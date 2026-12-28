@@ -185,26 +185,45 @@ func parseProjectHead(raw []byte) projectHead {
 }
 
 func (s *session) load() {
+	s.loadAfter(nil, "")
+}
+
+// A cached ledger is exclusively owned by the caller. Only extend it at
+// the exact same chain head and sequence. Even on a hit, verify each old
+// event and evidence digest against this scan, including orphan checks.
+func (s *session) loadAfter(prior *ledger, priorHead string) {
 	rawHead, readErr := s.view.Read(pointer)
 	checkArchive(readErr == nil, "missing project metadata")
 	h := parseProjectHead(rawHead)
 	checkArchive(h.Seq <= len(s.actual), "invalid project sequence")
 	s.uid, s.title, s.head, s.at, s.seq = h.UID, h.Title, h.Head, h.Seq, h.Seq
-	s.log = newLedger()
-	chain := make([]*event, h.Seq)
+	s.log = nil
+	var suffix []*event
 	key := h.Head
 	for j := h.Seq; j > 0; j-- {
 		p := journalPath(key)
-		checkArchive(s.actual[p] == key, "missing or modified save record "+p)
+		if s.actual[p] != key {
+			fail("CORRUPT_ARCHIVE", "missing or modified save record "+p)
+		}
+		if prior != nil && j == len(prior.events)-1 && key == priorHead {
+			s.log = prior
+		}
+		if s.log != nil {
+			key = s.log.events[j].Parent
+			continue
+		}
 		var e event
 		rawEvent, readErr := s.view.Read(p)
 		checkArchive(readErr == nil && json.Unmarshal(rawEvent, &e) == nil && e.Seq == j, "unreadable save record "+p)
-		chain[j-1] = &e
+		suffix = append(suffix, &e)
 		key = e.Parent
 	}
 	checkArchive(key == "", "broken event chain")
-	for _, e := range chain {
-		s.log.add(e)
+	if s.log == nil {
+		s.log = newLedger()
+	}
+	for j := len(suffix) - 1; j >= 0; j-- {
+		s.log.add(suffix[j])
 	}
 	// A syntactically valid but older pointer must not make later saves
 	// disappear from the catalog. Only this chain owns the archive namespace.
@@ -220,7 +239,9 @@ func (s *session) load() {
 	checkArchive(records == h.Seq, "orphan save record or unexpected metadata; verify the project pointer")
 	for _, items := range s.log.versions {
 		for _, entry := range items {
-			checkArchive(s.actual[evidencePath(entry.Evidence)] == entry.Evidence, "missing or modified evidence for "+entry.ID)
+			if s.actual[evidencePath(entry.Evidence)] != entry.Evidence {
+				fail("CORRUPT_ARCHIVE", "missing or modified evidence for "+entry.ID)
+			}
 		}
 	}
 	s.reset()

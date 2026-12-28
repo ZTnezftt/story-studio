@@ -1,5 +1,5 @@
-// Package ferry holds public sample data, with no dependency on a model service.
-package ferry
+// Package fixture holds public sample data, with no dependency on a model service.
+package fixture
 
 import _ "embed"
 

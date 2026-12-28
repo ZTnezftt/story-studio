@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -116,6 +117,12 @@ func (t intent) dir() string                    { return ".docdb/tx-" + t.ID }
 func (t intent) part(j int, kind string) string { return fmt.Sprintf("%s/%05d.%s", t.dir(), j, kind) }
 func uniqueID() string                          { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
 func writeSync(r *os.Root, p string, b []byte, mode fs.FileMode) error {
+	return writeSyncFrom(r, p, mode, func(dst io.Writer) error {
+		_, err := dst.Write(b)
+		return err
+	})
+}
+func writeSyncFrom(r *os.Root, p string, mode fs.FileMode, write func(io.Writer) error) error {
 	if e := checkComponents(r, p); e != nil {
 		return e
 	}
@@ -123,11 +130,50 @@ func writeSync(r *os.Root, p string, b []byte, mode fs.FileMode) error {
 	if e != nil {
 		return e
 	}
-	_, e = f.Write(b)
+	e = write(f)
 	if e == nil {
 		e = f.Sync()
 	}
 	return errors.Join(e, f.Close())
+}
+func (i *index) writeContent(p string, dst io.Writer) error {
+	if a, stream := i.streamed[p]; stream {
+		return a.copyTo(p, dst)
+	}
+	_, err := dst.Write(i.files[p])
+	return err
+}
+
+// Build two independent copies before publishing intent. A streamed Git
+// blob is read and checked once here. Validation checks each file again.
+func (t intent) stageNew(r *os.Root, j int, x journalEntry, next *index) error {
+	return writeSyncFrom(r, t.part(j, "new"), 0600, func(journal io.Writer) error {
+		return writeSyncFrom(r, t.part(j, "swap"), fs.FileMode(x.Mode), func(install io.Writer) error {
+			return next.writeContent(x.Path, io.MultiWriter(journal, install))
+		})
+	})
+}
+
+// Install copies must be independent of the retained journal bytes.
+func copySync(r *os.Root, src, dst, expected string, mode fs.FileMode) error {
+	if err := checkComponents(r, src); err != nil {
+		return err
+	}
+	in, err := r.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	return writeSyncFrom(r, dst, mode, func(w io.Writer) error {
+		sum, _, err := streamDigest(io.TeeReader(in, w))
+		if err != nil {
+			return err
+		}
+		if hex.EncodeToString(sum[:]) != expected {
+			return ErrConflict
+		}
+		return nil
+	})
 }
 func syncDir(r *os.Root, p string) error {
 	f, e := r.Open(p)
@@ -159,15 +205,26 @@ func moveFile(r *os.Root, src, dst string, swap bool) error {
 	}
 	return errors.Join(a.Sync(), b.Sync())
 }
+
+// The journal verifies the same files several times. Stream each digest
+// with bounded scratch space even for a large managed attachment.
 func diskRevision(r *os.Root, p string) (string, error) {
-	b, e := plainRead(r, p)
+	if e := checkComponents(r, p); e != nil {
+		return "", e
+	}
+	f, e := r.Open(p)
 	if errors.Is(e, os.ErrNotExist) {
 		return "absent", nil
 	}
 	if e != nil {
 		return "", e
 	}
-	return digest(b), nil
+	defer f.Close()
+	sum, _, e := streamDigest(f)
+	if e != nil {
+		return "", e
+	}
+	return hex.EncodeToString(sum[:]), nil
 }
 func expectFile(r *os.Root, p, expected string) error {
 	got, e := diskRevision(r, p)
@@ -179,7 +236,71 @@ func expectFile(r *os.Root, p, expected string) error {
 	}
 	return nil
 }
-func (t intent) validate(r *os.Root) error {
+
+// Probe new names on the project's filesystem before publishing a batch.
+// Two distinct strings can alias via case folding or Unicode normalization.
+// A file can also collide with another entry's parent directory. Hard links
+// exercise the actual filesystem rules without copying any payload.
+func (t intent) checkNewPaths(r *os.Root) error {
+	tree := t.dir() + "/names"
+	dirs := map[string]bool{}
+	existing := map[string]map[string]bool{}
+	var ensureDir func(string) error
+	ensureDir = func(dir string) error {
+		if dirs[dir] {
+			return nil
+		}
+		if dir != "." {
+			parent := path.Dir(dir)
+			if err := ensureDir(parent); err != nil {
+				return err
+			}
+			// An existing "Docs" may answer to "docs" but disappear on
+			// the next case-sensitive collection scan. Match actual names.
+			if _, err := r.Lstat(dir); err == nil {
+				if existing[parent] == nil {
+					entries, err := fs.ReadDir(r.FS(), parent)
+					if err != nil {
+						return err
+					}
+					existing[parent] = map[string]bool{}
+					for _, entry := range entries {
+						if entry.IsDir() {
+							existing[parent][entry.Name()] = true
+						}
+					}
+				}
+				if !existing[parent][path.Base(dir)] {
+					return fmt.Errorf("directory spelling differs from disk: %s", dir)
+				}
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		if err := r.Mkdir(path.Join(tree, dir), 0700); err != nil {
+			return err
+		}
+		dirs[dir] = true
+		return nil
+	}
+	for j, x := range t.Entries {
+		if x.Before != "absent" {
+			continue
+		}
+		if err := ensureDir(path.Dir(x.Path)); err != nil {
+			return fmt.Errorf("%w: cannot stage parent for %s: %w", ErrConflict, x.Path, err)
+		}
+		if err := r.Link(t.part(j, "new"), path.Join(tree, x.Path)); err != nil {
+			return fmt.Errorf("%w: cannot stage %s: %w", ErrConflict, x.Path, err)
+		}
+	}
+	if len(dirs) != 0 {
+		return r.RemoveAll(tree)
+	}
+	return nil
+}
+
+func (t intent) validate(r *os.Root, installed bool) error {
 	if b, e := hex.DecodeString(t.ID); e != nil || len(b) != 16 || len(t.Entries) == 0 {
 		return errors.New("invalid recovery record")
 	}
@@ -219,22 +340,39 @@ func (t intent) validate(r *os.Root) error {
 		return e
 	}
 	seen := map[string]bool{}
-	for j, x := range t.Entries {
+	for _, x := range t.Entries {
 		if !cfg.managed(x.Path) || (x.Path == configName && t.Change == nil) || seen[x.Path] || x.Before == x.After || x.Mode > 0777 {
 			return fmt.Errorf("invalid recovery entry %q", x.Path)
 		}
 		seen[x.Path] = true
-		if e = expectFile(r, t.part(j, "old"), x.Before); e != nil {
-			return e
+	}
+	// Verify the independent archive and live installation in parallel.
+	// Both checks finish before any write, even when either one fails.
+	copies := make(chan error, 1)
+	go func() { copies <- t.verifyCopies(r) }()
+	live := t.verifyInstallation(r, installed)
+	return errors.Join(<-copies, live)
+}
+
+func (t intent) verifyCopies(r *os.Root) error {
+	for j, x := range t.Entries {
+		if err := expectFile(r, t.part(j, "old"), x.Before); err != nil {
+			return err
 		}
-		if e = expectFile(r, t.part(j, "new"), x.After); e != nil {
-			return e
+		if err := expectFile(r, t.part(j, "new"), x.After); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func (t intent) verifyInstallation(r *os.Root, installed bool) error {
+	for j, x := range t.Entries {
 		got, e := diskRevision(r, x.Path)
 		if e != nil {
 			return e
 		}
-		if got != x.Before && got != x.After {
+		if got != x.After && (installed || got != x.Before) {
 			return fmt.Errorf("%w: %s has third-party edits; keep journal and both versions", ErrConflict, x.Path)
 		}
 		displaced, e := diskRevision(r, t.part(j, "swap"))
@@ -265,7 +403,35 @@ func (t intent) applyOne(r *os.Root, j int) error {
 	if e != nil {
 		return e
 	}
-	if prev != "" && prev != "absent" && prev != x.After {
+	if prev != "absent" && prev == x.Before {
+		// A completed swap/delete was interrupted, then the original
+		// bytes were put back at the destination. The journal has a
+		// verified .old copy. Recheck the displaced inode before freeing
+		// its slot, just as we do for the worktree path below.
+		duplicate := slot + "-duplicate-" + uniqueID()
+		if err := moveFile(r, slot, duplicate, false); err != nil {
+			return err
+		}
+		if err := expectFile(r, duplicate, x.Before); err != nil {
+			return errors.Join(err, moveFile(r, duplicate, slot, false))
+		}
+		if err := r.Remove(duplicate); err != nil {
+			return err
+		}
+		prev = "absent"
+	}
+	if prev == "absent" && x.After != "absent" {
+		// Reconstruct a missing install copy from the verified backup.
+		// Never write directly into the published slot or replace a file
+		// that arrived since validation.
+		tmp := slot + "-" + uniqueID()
+		if err := copySync(r, t.part(j, "new"), tmp, x.After, fs.FileMode(x.Mode)); err != nil {
+			return err
+		}
+		if err := moveFile(r, tmp, slot, false); err != nil {
+			return err
+		}
+	} else if prev != x.After {
 		return fmt.Errorf("%w: inconsistent swap slot %s", ErrConflict, slot)
 	}
 	if x.After == "absent" {
@@ -279,18 +445,6 @@ func (t intent) applyOne(r *os.Root, j int) error {
 	}
 	if e = r.MkdirAll(path.Dir(p), 0755); e != nil {
 		return e
-	}
-	if prev == "absent" {
-		b, e := plainRead(r, t.part(j, "new"))
-		if e != nil {
-			return e
-		}
-		if digest(b) != x.After {
-			return ErrConflict
-		}
-		if e = writeSync(r, slot, b, fs.FileMode(x.Mode)); e != nil {
-			return e
-		}
 	}
 	if e = expectFile(r, p, x.Before); e != nil {
 		return e
@@ -312,7 +466,7 @@ func (t intent) applyOne(r *os.Root, j int) error {
 	return expectFile(r, p, x.After)
 }
 func (t intent) finish(r *os.Root, inject func(string) error) error {
-	if e := t.validate(r); e != nil {
+	if e := t.validate(r, false); e != nil {
 		return e
 	}
 	for j := range t.Entries {
@@ -323,19 +477,32 @@ func (t intent) finish(r *os.Root, inject func(string) error) error {
 			return e
 		}
 	}
+	// moveFile syncs the two directories involved in each rename. Also
+	// persist any newly created ancestors before retiring the journal.
+	synced := make(map[string]bool)
 	for _, x := range t.Entries {
-		if e := expectFile(r, x.Path, x.After); e != nil {
-			return e
+		if x.Before != "absent" {
+			continue
+		}
+		for dir := path.Dir(x.Path); !synced[dir]; dir = path.Dir(dir) {
+			synced[dir] = true
+			if e := syncDir(r, dir); e != nil {
+				return e
+			}
 		}
 	}
-	if e := t.validate(r); e != nil {
+	// One final pass verifies both the journal and the exact installed
+	// state. At this point a return to Before is no longer success.
+	if e := t.validate(r, true); e != nil {
 		return e
 	}
 	// A scanner that started before this batch can detect crossing its boundary.
-	if e := writeSync(r, t.dir()+"/epoch", []byte(t.ID), 0600); e != nil && !errors.Is(e, os.ErrExist) {
+	// Never promote a partial marker left behind by an interrupted attempt.
+	marker := t.dir() + "/epoch-" + uniqueID()
+	if e := writeSync(r, marker, []byte(t.ID), 0600); e != nil {
 		return e
 	}
-	if e := r.Rename(t.dir()+"/epoch", ".docdb/epoch"); e != nil {
+	if e := r.Rename(marker, ".docdb/epoch"); e != nil {
 		return e
 	}
 	if e := syncDir(r, ".docdb"); e != nil {
@@ -357,7 +524,7 @@ func (t intent) finish(r *os.Root, inject func(string) error) error {
 	_ = r.Remove(t.dir())
 	return nil
 }
-func (d *DB) persist(old, next files, paths []string, upgrade *ConfigChange) error {
+func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) error {
 	r, e := os.OpenRoot(d.dir)
 	if e != nil {
 		return e
@@ -381,22 +548,27 @@ func (d *DB) persist(old, next files, paths []string, upgrade *ConfigChange) err
 		if e = expectFile(r, p, x.Before); e != nil {
 			return e
 		}
-		if b, ok := old[p]; ok {
+		if _, ok := old.files[p]; ok {
 			info, e := r.Lstat(p)
 			if e != nil {
 				return e
 			}
 			x.Mode = uint32(info.Mode().Perm())
-			if e = writeSync(r, t.part(j, "old"), b, 0600); e != nil {
+			if e = writeSyncFrom(r, t.part(j, "old"), 0600, func(w io.Writer) error {
+				return old.writeContent(p, w)
+			}); e != nil {
 				return e
 			}
 		}
-		if b, ok := next[p]; ok {
-			if e = writeSync(r, t.part(j, "new"), b, 0600); e != nil {
+		if _, ok := next.files[p]; ok {
+			if e = t.stageNew(r, j, x, next); e != nil {
 				return e
 			}
 		}
 		t.Entries = append(t.Entries, x)
+	}
+	if e = t.checkNewPaths(r); e != nil {
+		return e
 	}
 	if e = writeSync(r, t.dir()+"/intent", pretty(t), 0600); e != nil {
 		return e
@@ -404,7 +576,7 @@ func (d *DB) persist(old, next files, paths []string, upgrade *ConfigChange) err
 	if e = syncDir(r, t.dir()); e != nil {
 		return e
 	}
-	if e = t.validate(r); e != nil {
+	if e = t.validate(r, false); e != nil {
 		return e
 	}
 	if e = d.inject("before-intent"); e != nil {

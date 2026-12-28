@@ -53,8 +53,8 @@ def run():
     shots=studio('catalog',parent=b)['items']
     def card(k,name,kind,**kw):
         return dict(key=k,name=name,kind=kind,description=name,evidence=[shots[0]['id']],**kw)
-    cards=[card('room','修复工作室','location'),card('box','纸盒','prop',aliases=['盒子']),
-           card('opened','已开盒','prop',base='box',reason='开盖后复用同一处划痕。')]
+    cards=[card('room','值班室','location'),card('box','工具箱','prop',aliases=['箱子']),
+           card('opened','工具箱·打开','prop',base='box',reason='开盖后复用同一处划痕。')]
     spec=dict(board=b,requestId='extract-1',elements=cards,
               shots={'m1':{'setting':['room'],'visible':['box']},
                      'm2':{'setting':['room'],'visible':['opened']}})
@@ -75,7 +75,7 @@ def run():
     del cards[1]['base']
     cards[2]['reason']=''
     plan('需要理由')
-    cards[2]['reason']='保持纸盒开口位置'
+    cards[2]['reason']='保持工具箱开口位置'
     cards[2]['base']='room'
     plan('须与来源同类')
     cards[2]['base']='box'
@@ -86,15 +86,15 @@ def run():
     write(req)
     assert 'reason' not in helper('show','opened')['data']
     assert not helper('why','box')['reasons']
-    assert '保持纸盒开口位置' in helper('why','opened')['reasons'][0]['text']
+    assert '保持工具箱开口位置' in helper('why','opened')['reasons'][0]['text']
     note=studio('read',target='workspace/assets/derivations/opened-v1.md')['object']
-    assert '保持纸盒开口位置' in note['fields']['text'] and note['refs'][0]['version']==1
+    assert '保持工具箱开口位置' in note['fields']['text'] and note['refs'][0]['version']==1
     old=studio('brief')['through']
     studio('submit',**req)
     assert old==studio('brief')['through']
     plan('读取位置变化',False)
     assert not plan()['edits']
-    assert helper('uses','盒子')['count']==2 and helper('uses','box','--exact')['count']==1
+    assert helper('uses','箱子')['count']==2 and helper('uses','box','--exact')['count']==1
     assert helper('show','box')['variants'][0]['key']=='opened'
     assert helper('audit')['coverage'][0]['missing']==list(range(3,9))
     assert helper('shot',1,1)['shotId']==shots[0]['id']
@@ -116,7 +116,7 @@ def run():
     assert len(helper('audit')['changes'])==2
     assert helper('shot',1,2)['assets'][1]['current']==2
     assert helper('shot',1,2)['assets'][1]['used']==1
-    assert all(s['review'] for s in helper('uses','盒子')['groups'][0]['shots'])
+    assert all(s['review'] for s in helper('uses','箱子')['groups'][0]['shots'])
     plan('baseHash')
     studio('submit',error='PROTECTED',mode='edit',requestId='overwrite',edits=[
         dict(target=box['id'],base=2,baseHash=helper('show','box')['hash'],set=dict(data=box['data']))])

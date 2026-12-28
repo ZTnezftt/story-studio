@@ -57,5 +57,5 @@ func Demo(dir string) (CommitResult, error) {
 	if e != nil {
 		return result, e
 	}
-	return d.Commit(review.Token, "示例 V1 · 七号寿柜")
+	return d.Commit(review.Token, "示例 V1 · 值班室铁柜")
 }

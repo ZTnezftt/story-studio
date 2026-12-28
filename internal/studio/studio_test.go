@@ -83,14 +83,14 @@ func file(t *testing.T, p string) string {
 }
 func fixture(t *testing.T, name string) M {
 	var m M
-	decode(file(t, "examples/ferry/"+name+".json"), &m)
+	decode(file(t, "examples/fixture/"+name+".json"), &m)
 	return m
 }
 func project(t *testing.T) *Store {
 	t.Helper()
 	s := Open(t.TempDir())
 	t.Cleanup(s.Close)
-	call(t, s, "init", M{"title": "零号渡口"})
+	call(t, s, "init", M{"title": "格式测试"})
 	return s
 }
 func edit(target string, base int, field string, value any) M {
@@ -129,7 +129,7 @@ func TestBothEntryPoints(t *testing.T) {
 		a := seed(t, s, novel)
 		for target, name := range map[string]string{a.ep: "screenplay", a.board: "storyboard"} {
 			out := call(t, s, "export", M{"target": target})
-			if str(out, "content") != file(t, "design/headless/"+name+".md") {
+			if str(out, "content") != file(t, "examples/fixture/"+name+".md") {
 				t.Fatalf("export mismatch: %s", str(out, "content"))
 			}
 		}
@@ -143,7 +143,7 @@ func TestBothEntryPoints(t *testing.T) {
 			t.Fatal("fabricated or missing origin")
 		}
 		c := call(t, s, "export", M{"target": a.board, "format": "csv"})
-		if !strings.Contains(str(c, "content"), "父亲（录音）：小穗。") {
+		if !strings.Contains(str(c, "content"), "角色丙（录音）：对白九。") {
 			t.Fatal("missing dialogue")
 		}
 	}
@@ -174,19 +174,19 @@ func TestHistoryAndRetry(t *testing.T) {
 	call(t, s, "backup", M{"destination": path})
 	copy := Open(path)
 	defer copy.Close()
-	if call(t, copy, "released", M{"target": release["id"]})["content"] != file(t, "design/headless/storyboard.md") {
+	if call(t, copy, "released", M{"target": release["id"]})["content"] != file(t, "examples/fixture/storyboard.md") {
 		t.Fatal("changed release")
 	}
 }
 func TestCandidateAndConflict(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	r := edit(a.m8, 1, "visual", "林澈按停。")
+	r := edit(a.m8, 1, "visual", "角色乙拔钥匙。")
 	r["actor"] = "human/director"
 	call(t, s, "submit", r)
 	bad(t, s, "VERSION_CONFLICT", "submit", edit(a.m8, 1, "visual", "被覆盖"))
 	bad(t, s, "PROTECTED", "submit", edit(a.m8, 2, "visual", "被覆盖"))
-	p := edit(a.m8, 2, "visual", "林澈抢先按停了卡座。")
+	p := edit(a.m8, 2, "visual", "角色乙抢先拔走了钥匙。")
 	p["mode"] = "candidate"
 	candidate := call(t, s, "submit", p)
 	if read(t, s, a.m8).Version != 2 {
@@ -200,12 +200,12 @@ func TestCandidateAndConflict(t *testing.T) {
 		t.Fatal("unwanted upstream mutation")
 	}
 	bad(t, s, "INVALID_REQUEST", "adopt", M{"confirm": true, "candidate": candidate["candidate"]})
-	call(t, s, "submit", edit(a.b9, 1, "text", "小禾。"))
+	call(t, s, "submit", edit(a.b9, 1, "text", "改稿九。"))
 	br := M{"product": fixture(t, "storyboard"), "basis": a.input["basis"]}
 	bad(t, s, "INPUT_CHANGED", "submit", br)
 	br["inputPolicy"] = "pinned"
 	call(t, s, "submit", br)
-	if !strings.Contains(str(call(t, s, "export", M{"target": a.board}), "content"), "小穗。") {
+	if !strings.Contains(str(call(t, s, "export", M{"target": a.board}), "content"), "对白九。") {
 		t.Fatal("reference drift")
 	}
 	bad(t, project(t), "INVALID_REFERENCE", "submit", br)
@@ -228,7 +228,7 @@ func TestAtomicFailure(t *testing.T) {
 func TestResume(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	r := M{"mode": "edit", "edits": []M{{"target": "workspace/progress.md", "base": 0, "set": M{"text": "已读到提交 2。林澈的动机待确认。"}, "refs": []M{{"kind": "about", "target": a.m8}}}}}
+	r := M{"mode": "edit", "edits": []M{{"target": "workspace/progress.md", "base": 0, "set": M{"text": "已读到提交 2。角色乙的动机待确认。"}, "refs": []M{{"kind": "about", "target": a.m8}}}}}
 	call(t, s, "submit", r)
 	if len(as[[]M](call(t, s, "search", M{"q": "动机"})["items"])) != 0 {
 		t.Fatal("private note leaked")
@@ -238,7 +238,7 @@ func TestResume(t *testing.T) {
 	}
 	next := call(t, s, "changes", M{"workspace": "both", "after": 0, "limit": 5})
 	through := integer(next, "through")
-	call(t, s, "submit", edit(a.b9, 1, "text", "小禾。"))
+	call(t, s, "submit", edit(a.b9, 1, "text", "改稿九。"))
 	s.Close()
 	count := 0
 	for {
@@ -283,7 +283,7 @@ func TestHundredEpisodes(t *testing.T) {
 	key := as[M](a["keys"])["ep37"]
 	data := call(t, s, "read", M{"target": key, "as": "screenplay/1"})
 	b, _ := json.Marshal(data)
-	if len(b) > 8192 || strings.Count(string(b), "小穗") != 1 {
+	if len(b) > 8192 || strings.Count(string(b), "对白九") != 1 {
 		t.Fatal("not localized")
 	}
 	t.Logf("100 episodes, %d objects, episode 37 response %d bytes", integer(a, "count"), len(b))
@@ -291,7 +291,7 @@ func TestHundredEpisodes(t *testing.T) {
 func TestExplicitRebind(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	call(t, s, "submit", edit(a.b9, 1, "text", "小禾。"))
+	call(t, s, "submit", edit(a.b9, 1, "text", "改稿九。"))
 	input := call(t, s, "read", M{"target": a.ep, "as": "screenplay/1"})
 	req := M{"mode": "rebind", "basis": input["basis"], "target": a.board, "baseAt": 2, "confirm": true}
 	preview := call(t, s, "preview", req)
@@ -302,10 +302,10 @@ func TestExplicitRebind(t *testing.T) {
 	bad(t, s, "VERSION_CONFLICT", "submit", req)
 	req["baseAt"] = 4
 	call(t, s, "submit", req)
-	if !strings.Contains(str(call(t, s, "export", M{"target": a.board}), "content"), "小禾。") {
+	if !strings.Contains(str(call(t, s, "export", M{"target": a.board}), "content"), "改稿九。") {
 		t.Fatal("new dialogue missing")
 	}
-	if !strings.Contains(str(call(t, s, "export", M{"target": a.board, "at": 2}), "content"), "小穗。") {
+	if !strings.Contains(str(call(t, s, "export", M{"target": a.board, "at": 2}), "content"), "对白九。") {
 		t.Fatal("history changed")
 	}
 	if read(t, s, a.m8).Version != 2 {
@@ -358,17 +358,17 @@ func TestHandoffBasisAndBatchRefs(t *testing.T) {
 	a := seed(t, s, false)
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": "comments/director.md", "base": 0, "set": M{"text": "保留这一镜"}, "refs": []M{{"target": a.m8, "kind": "about"}}},
-		{"target": a.m8, "base": 1, "set": M{"visual": "林澈按停。"}},
+		{"target": a.m8, "base": 1, "set": M{"visual": "角色乙拔钥匙。"}},
 	}})
 	ref := read(t, s, "comments/director.md").Refs[0]
 	if ref.Version != 2 || ref.At != 3 {
 		t.Fatal("comment attached to stale shot", ref)
 	}
-	proposal := edit(a.b10, 1, "text", "林澈按停。")
+	proposal := edit(a.b10, 1, "text", "角色乙拔钥匙。")
 	proposal["basis"] = call(t, s, "checkout", M{"target": a.board})["basis"]
 	proposal["mode"] = "candidate"
 	result := call(t, s, "submit", proposal)
-	call(t, s, "submit", edit(a.m8, 2, "visual", "唐禾没抬手。"))
+	call(t, s, "submit", edit(a.m8, 2, "visual", "角色甲没抬手。"))
 	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": result["candidate"], "confirm": true})
 	if read(t, s, a.b10).Version != 1 {
 		t.Fatal("stale candidate adopted")

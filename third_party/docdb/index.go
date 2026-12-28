@@ -62,12 +62,14 @@ type index struct {
 	revisions   map[string][32]byte
 	scoped      bool
 	files       files
+	streamed    map[string]attachment
 	cfg         Config
 	fingerprint string
 	parsed      map[string]*parsedFile
 	schemas     map[string]*jsonschema.Schema
 	objects     map[string]*record
 	list        []*record
+	find        findIndex
 	groups      map[string][]*record
 	out         map[string][]Link
 	in          map[string][]*Link
@@ -128,38 +130,40 @@ func (i *index) compile() {
 }
 
 func build(f files, prior *index) (*index, error) {
-	return buildIndex(f, prior, nil)
+	return buildIndex(fileSet{files: f}, prior, nil)
 }
 
-func buildIndex(f files, prior *index, load *readBatch) (*index, error) {
+func buildIndex(set fileSet, prior *index, load *readBatch) (*index, error) {
+	f := set.files
+	sameAttachments := prior != nil && maps.Equal(prior.streamed, set.streamed)
 	// An unchanged file set reuses the whole prior index: no rehash, no
 	// reparse, no graph rebuild. sameFiles is exact (pointer identity
 	// first, bytes.Equal otherwise), so external edits, deletes and
 	// renames all fall through to a full build. Scoped and read-only
 	// indexes hold trimmed file sets and never qualify.
-	if load == nil && prior != nil && !prior.scoped && prior.readDir == "" &&
+	if load == nil && sameAttachments && !prior.scoped && prior.readDir == "" &&
 		prior.parsed != nil && prior.groups != nil && prior.snapshots != nil &&
 		prior.fingerprint != "" && sameFiles(f, prior.files) {
 		return prior, nil
 	}
 	sorted := keys(f)
-	i := &index{files: f, objects: map[string]*record{}, parsed: map[string]*parsedFile{}, groups: map[string][]*record{}, out: map[string][]Link{}, in: map[string][]*Link{}, bad: map[string]bool{}, snapshots: map[string]snapshotMeta{}, schemas: map[string]*jsonschema.Schema{}}
+	i := &index{files: f, streamed: set.streamed, objects: map[string]*record{}, parsed: map[string]*parsedFile{}, groups: map[string][]*record{}, out: map[string][]Link{}, in: map[string][]*Link{}, bad: map[string]bool{}, snapshots: map[string]snapshotMeta{}, schemas: map[string]*jsonschema.Schema{}}
 	if load == nil {
-		i.revisions, i.fingerprint = f.digests(sorted, prior)
+		i.revisions, i.fingerprint = set.digests(sorted, prior)
 	}
 	if len(f) == 0 {
 		return i, nil
 	}
-	var e error
-	if i.cfg, e = config(f[configName]); e != nil {
-		return nil, e
+	if load == nil && sameAttachments && prior.fingerprint == i.fingerprint && prior.parsed != nil && !prior.scoped && prior.readDir == "" {
+		return prior, nil
 	}
-	if prior != nil {
-		if load == nil && prior.fingerprint == i.fingerprint && prior.parsed != nil && !prior.scoped && prior.readDir == "" {
-			return prior, nil
-		}
-		if !bytes.Equal(f[configName], prior.files[configName]) {
-			prior = nil
+	if prior != nil && prior.cfg.compiled != nil && bytes.Equal(f[configName], prior.files[configName]) {
+		i.cfg = prior.cfg
+	} else {
+		prior = nil
+		var e error
+		if i.cfg, e = config(f[configName]); e != nil {
+			return nil, e
 		}
 	}
 	if prior != nil {
@@ -414,6 +418,25 @@ type located struct {
 	parents []Doc
 }
 
+// Relative path owned by a nested collection. Use the selector even when
+// the optional container has never been written. The first array and all
+// its elements belong to the child, not the enclosing object.
+func childField(loc, parts []string) []string {
+	if len(parts) <= len(loc) {
+		return nil
+	}
+	for j, k := range loc {
+		if parts[j] != "[*]" && parts[j] != k {
+			return nil
+		}
+	}
+	sub := parts[len(loc):]
+	if cut := slices.Index(sub, "[*]"); cut >= 0 {
+		sub = sub[:cut]
+	}
+	return sub
+}
+
 func locate(v any, parts, loc []string, ancestors []Doc, fn func(located), bad func([]string, string)) {
 	if len(parts) == 0 {
 		if d, ok := v.(Doc); ok {
@@ -479,9 +502,13 @@ func (i *index) parseFile(p string, cols []string, raw []byte) *parsedFile {
 		root = n.v
 	}
 	locations := map[string]*record{}
+	var selectors [][]string
 	for _, name := range cols {
 		c := i.cfg.Collections[name]
 		parts, _ := selector(c.Path)
+		if len(parts) > 0 {
+			selectors = append(selectors, parts)
+		}
 		locate(root, parts, nil, nil, func(x located) {
 			d := x.data
 			if !matches(d, c.Match) {
@@ -574,26 +601,8 @@ func (i *index) parseFile(p string, cols []string, raw []byte) *parsedFile {
 				}
 			}
 		}
-		for _, name := range cols {
-			parts, _ := selector(i.cfg.Collections[name].Path)
-			if len(parts) <= len(r.loc) {
-				continue
-			}
-			match := true
-			for j, k := range r.loc {
-				if parts[j] != "[*]" && parts[j] != k {
-					match = false
-					break
-				}
-			}
-			if !match {
-				continue
-			}
-			sub := parts[len(r.loc):]
-			if cut := slices.Index(sub, "[*]"); cut >= 0 {
-				sub = sub[:cut]
-			}
-			if len(sub) > 0 {
+		for _, parts := range selectors {
+			if sub := childField(r.loc, parts); len(sub) > 0 {
 				r.data = omit(r.data, sub)
 			}
 		}

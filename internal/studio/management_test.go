@@ -229,3 +229,32 @@ func TestDocDBPrimaryAndVerifiedBackup(t *testing.T) {
 		t.Fatal("released live project")
 	}
 }
+
+func TestBackupDestinationAlias(t *testing.T) {
+	s := project(t)
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(s.dir, alias); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(alias, "missing", "nested", "copy")
+	bad(t, s, "INVALID_REQUEST", "backup", M{"destination": dest})
+	if _, err := os.Stat(filepath.Join(s.dir, "missing")); !os.IsNotExist(err) {
+		t.Fatalf("rejected backup created directories inside the source: %v", err)
+	}
+}
+
+func TestBackupRegisteredMedia(t *testing.T) {
+	s := project(t)
+	const clip = "media/large.bin"
+	data := strings.Repeat("binary\x00\xff", 300000)
+	putFile(t, s, clip, data)
+	call(t, s, "sync", M{"confirm": true})
+	dest := filepath.Join(t.TempDir(), "new", "nested", "copy")
+	if result := call(t, s, "backup", M{"destination": dest}); result["verified"] != true {
+		t.Fatal(result)
+	}
+	got, err := os.ReadFile(filepath.Join(dest, clip))
+	if err != nil || string(got) != data {
+		t.Fatal("backup changed registered media", err)
+	}
+}

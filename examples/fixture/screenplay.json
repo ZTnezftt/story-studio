@@ -1,75 +1,75 @@
 {
   "format": "screenplay/1",
-  "title": "零号渡口",
+  "title": "格式测试",
   "episodes": [
     {
       "key": "e1",
-      "title": "迟到的包裹",
+      "title": "第一集",
       "scenes": [
         {
           "key": "s1",
-          "location": "声音修复工作室",
+          "location": "测试场地",
           "time": "傍晚",
           "setting": "内景",
           "cast": [
-            "唐禾",
-            "林澈",
-            "父亲（录音）"
+            "角色甲",
+            "角色乙",
+            "角色丙（录音）"
           ],
           "blocks": [
             {
               "key": "b1",
               "kind": "action",
-              "text": "林澈将一只旧纸盒放上修复台。唐禾翻过纸盒，拂去邮戳上的灰。"
+              "text": "动作1。"
             },
             {
               "key": "b2",
               "kind": "subtitle",
-              "text": "父亲失踪十二年后"
+              "text": "字幕2。"
             },
             {
               "key": "b3",
               "kind": "action",
-              "text": "寄件人栏只有一个手写的“0”，右上角没封口。唐禾沿着那道缺口摸了一下。"
+              "text": "动作3。"
             },
             {
               "key": "b4",
               "kind": "dialogue",
-              "speaker": "林澈",
-              "text": "明早就拆渡口，你还找他吗？"
+              "speaker": "角色乙",
+              "text": "对白4。"
             },
             {
               "key": "b5",
               "kind": "action",
-              "text": "唐禾拆开纸盒，取出一盘边角泛着水渍的磁带。"
+              "text": "动作5。"
             },
             {
               "key": "b6",
               "kind": "dialogue",
-              "speaker": "唐禾",
-              "text": "我想知道他最后说了什么。"
+              "speaker": "角色乙",
+              "text": "对白6。"
             },
             {
               "key": "b7",
               "kind": "action",
-              "text": "她把磁带送进卡座，按下播放键。"
+              "text": "动作7。"
             },
             {
               "key": "b8",
               "kind": "sound",
-              "text": "沙沙的雨声从扬声器里传来。"
+              "text": "音效8。"
             },
             {
               "key": "b9",
               "kind": "dialogue",
-              "speaker": "父亲",
+              "speaker": "角色丙",
               "delivery": "录音",
-              "text": "小穗。"
+              "text": "对白九。"
             },
             {
               "key": "b10",
               "kind": "action",
-              "text": "唐禾猛地抬头，伸向停止键的手悬在半空。"
+              "text": "动作10。"
             }
           ]
         }

@@ -155,7 +155,7 @@ func TestLegacyDirectoryIsNeverChanged(t *testing.T) {
 func TestImpactPagesAndIncomingIDs(t *testing.T) {
 	s := project(t)
 	const source = "comments/source.md"
-	call(t, s, "submit", edit(source, 0, "text", "寿柜"))
+	call(t, s, "submit", edit(source, 0, "text", "铁柜"))
 	public := []string{"comments/a.md", "comments/b.md", "comments/c.md", "comments/d.md"}
 	var edits []M
 	for _, path := range append(public, "workspace/private.md") {
@@ -168,12 +168,16 @@ func TestImpactPagesAndIncomingIDs(t *testing.T) {
 		t.Fatal("direct incoming IDs", all)
 	}
 	_, raw := rawPath(t, s, source)
-	putFile(t, s, source, strings.Replace(string(raw), "寿柜", "布袋", 1))
+	putFile(t, s, source, strings.Replace(string(raw), "铁柜", "木柜", 1))
 	const budget = 1024
 	var ids []string
 	var cursor, firstNext string
 	for {
 		page := call(t, s, "impact", M{"limit": 10, "maxBytes": budget, "cursor": cursor})
+		work := call(t, s, "impact", M{"version": "work", "limit": 10, "maxBytes": budget, "cursor": cursor})
+		if enc(work) != enc(page) {
+			t.Fatalf("explicit work view lost pending targets or changed pagination: %v vs %v", work, page)
+		}
 		rows := as[[]M](page["items"])
 		if len(rows) == 0 || len(enc(page))+1 > budget || integer(page, "total") != len(public) {
 			t.Fatal("incorrect page size or scope", page)
@@ -247,5 +251,45 @@ func TestCurrentFormatOnly(t *testing.T) {
 				t.Fatal("unsupported project rewritten")
 			}
 		})
+	}
+}
+
+func TestLedgerPrefixReuseAndCorruption(t *testing.T) {
+	s := project(t)
+	const a = "workspace/a.md"
+	call(t, s, "submit", edit(a, 0, "text", "first"))
+	first, head := s.cacheLog.events[1], s.cacheHead
+	// A different client saves twice between requests to the warm store.
+	other := Open(s.dir)
+	defer other.Close()
+	call(t, other, "submit", edit(a, 1, "text", "second"))
+	call(t, other, "submit", edit("workspace/b.md", 0, "text", "another"))
+	call(t, s, "check", nil)
+	if s.cacheSeq != 3 || s.cacheLog.events[1] != first || s.cacheLog.versions[a][1].seq != 2 {
+		t.Fatal("failed to extend verified prefix")
+	}
+	r := s.Run(M{"op": "receipt", "requestId": first.RequestID})
+	r["data"].(M)["record"].(M)["ok"] = false
+	if first.Receipt["ok"] != true {
+		t.Fatal("mutable receipt leaked from ledger")
+	}
+	putFile(t, s, a, "external")
+	if got := read(t, s, a); got.Version != 2 || s.cacheLog.events[1] != first {
+		t.Fatal("pending edit changed accepted history", got)
+	}
+	// Corruption in the cached prefix must still fail even if the head and
+	// the suffix are valid. No partially verified cache may survive.
+	for _, p := range []string{journalPath(head), evidencePath(first.Changes[0].Evidence)} {
+		data, err := os.ReadFile(filepath.Join(s.dir, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		putFile(t, s, p, string(data)+" ")
+		bad(t, s, "CORRUPT_ARCHIVE", "brief", nil)
+		if s.cacheLog != nil {
+			t.Fatal("corrupt history still cached")
+		}
+		putFile(t, s, p, string(data))
+		call(t, s, "brief", nil)
 	}
 }

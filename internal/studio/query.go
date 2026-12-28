@@ -295,7 +295,7 @@ func (s *session) query(op string, r M) M {
 			}
 		case "receipt":
 			if e := s.log.byRequest[need(r, "requestId")]; e != nil {
-				return M{"record": e.Receipt, "state": ""}
+				return M{"record": as[M](e.Receipt), "state": ""}
 			}
 		case "proposal":
 			state := s.proposalState(target, at)
@@ -306,7 +306,7 @@ func (s *session) query(op string, r M) M {
 			return M{"record": request, "state": state}
 		case "released":
 			if e := s.log.releases[target]; e != nil {
-				return M{"content": e.Content, "manifest": e.Manifest}
+				return M{"content": e.Content, "manifest": as[M](e.Manifest)}
 			}
 		}
 		fail("NOT_FOUND", target)

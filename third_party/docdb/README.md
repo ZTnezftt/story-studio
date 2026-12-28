@@ -16,11 +16,11 @@
 
 ```sh
 ../../bin/docdb -C examples/cabinet search 柜门 shots
-../../bin/docdb -C examples/cabinet query '{"collection":"assets","filter":{"aliases":{"$fuzzy":{"value":"寿桂","mode":"phonetic"}}},"fields":["name"]}'
+../../bin/docdb -C examples/cabinet query '{"collection":"assets","filter":{"aliases":{"$fuzzy":{"value":"铁桂","mode":"phonetic"}}},"fields":["name"]}'
 ../../bin/docdb help
 ```
 
-第一条命中镜头 `e4m16`，返回动作字段、短摘及从 0 开始的字符位置 2。第二条用同音字找到“七号寿柜”。示例目录本身没有正式版本，演练写入、审查和恢复请用下面的独立副本。
+第一条命中镜头 `e4m16`，返回动作字段、短摘及从 0 开始的字符位置 2。第二条用同音字找到“值班室铁柜”。示例目录本身没有正式版本，演练写入、审查和恢复请用下面的独立副本。
 
 ### 多步写入要事先领用写会话
 
@@ -35,11 +35,11 @@ echo "$DEMO"
 ../../bin/docdb -C "$DEMO" refs p38 '{"depth":2}'
 ```
 
-`demo` 仅在空目录创建示例，固定三处对象的引用依据，生成独立 Git 仓库与 v1。可直接在编辑器里打开输出目录的 `novel/01.json`，把“柜门弹开”改为“布袋的袋口松开”，保存。以下每条命令都是新进程。
+`demo` 仅在空目录创建示例，固定三处对象的引用依据，生成独立 Git 仓库与 v1。可直接在编辑器里打开输出目录的 `novel/01.json`，把“柜门弹开”改为“抽屉滑出”，保存。以下每条命令都是新进程。
 
 ```sh
 ../../bin/docdb -C "$DEMO" --all diff
-../../bin/docdb -C "$DEMO" search 布袋
+../../bin/docdb -C "$DEMO" search 抽屉
 ../../bin/docdb -C "$DEMO" --pretty refs p38 '{"depth":2}'
 ../../bin/docdb -C "$DEMO" basis e4b16 p38
 ../../bin/docdb -C "$DEMO" get e4b16
@@ -50,7 +50,7 @@ echo "$DEMO"
 
 ```sh
 ../../bin/docdb -C "$DEMO" --all save '[
-  {"op":"update","id":"e4b16","ifMatch":"剧本摘要","$set":{"text":"拉开绳结，纸角散落"}},
+  {"op":"update","id":"e4b16","ifMatch":"剧本摘要","$set":{"text":"值班员转动钥匙，抽屉滑出"}},
   {"op":"pin","id":"e4b16","target":"p38","ifMatch":"剧本摘要","targetIfMatch":"小说摘要"}
 ]'
 ../../bin/docdb -C "$DEMO" query '{"collection":"shots","filter":{"$refsChanged":true}}'
@@ -64,7 +64,7 @@ echo "$DEMO"
 ../../bin/docdb -C "$DEMO" get e4b16
 # 用刚读到的镜头和新剧本摘要替换下方占位文字
 ../../bin/docdb -C "$DEMO" --all save '[
-  {"op":"update","id":"e4m16","ifMatch":"镜头摘要","$set":{"action":"袋口松开"}},
+  {"op":"update","id":"e4m16","ifMatch":"镜头摘要","$set":{"action":"抽屉滑出"}},
   {"op":"pin","id":"e4m16","target":"e4b16","ifMatch":"镜头摘要","targetIfMatch":"新剧本摘要"}
 ]'
 ../../bin/docdb -C "$DEMO" --all review
@@ -94,7 +94,7 @@ echo "$DEMO"
 单独浏览差异仍可使用 `--all diff`。审查期间建议每页都带上 `reviewToken`。若有外部改动，重新执行 `review` 并从第一页开始核对。确认完毕后才把本轮 `token` 传给 `commit`。筛选或分页不改变正式提交范围。
 
 ```sh
-../../bin/docdb -C "$DEMO" --all commit '审查令牌' '第四集改布袋'
+../../bin/docdb -C "$DEMO" --all commit '审查令牌' '第四集改抽屉'
 ../../bin/docdb -C "$DEMO" --all diff '{"from":"v1","to":"v2","id":"board-04","subtree":true}'
 ../../bin/docdb -C "$DEMO" --all history board-04 '{"subtree":true,"limit":5}'
 ../../bin/docdb -C "$DEMO" --at v1 get e4m16
@@ -135,7 +135,7 @@ echo "$DEMO"
     },
     "notes": {"files": "notes/**/*.md", "scope": "internal"}
   },
-  "synonyms": {"柜子": ["寿柜", "储物柜"]},
+  "synonyms": {"柜子": ["铁柜", "储物柜"]},
   "attachments": ["media/**"]
 }
 ```
@@ -147,8 +147,7 @@ echo "$DEMO"
 - `schema` 指向本地 JSON Schema 文件，按对象原始结构校验。默认草案为 2020-12。可引用已登记的 Schema，不从网络加载。缺 ID、重复 ID、非法 JSON、校验失败和悬空引用会进入诊断。
 - `scope` 默认 `public`。同一物理文件采用同一可见范围。外部调用只暴露应用指定的 `DB.Reader(...)`。CLI 的 `--all`、`--scope` 用于可信本机操作，不提供操作系统级访问控制。持有项目目录的人能直接读取文件和历史。
 - Markdown 默认按 `.md` 识别，亦可设 `format: "markdown"`。建议第一行写 `<!-- docdb {"id":"n1","refs":[{"kind":"source","target":"p38"}]} -->`，其余正文自由书写。无头信息的 Markdown 仍可查，临时 ID 为 `md:相对路径`，移动后会变化。刷新不替用户补写文件。
-- 附件按文件字节比较，纳入正式 Git 树，支持整文件恢复。只读索引流式计算附件摘要。写入、管理和版本操作仍需保存受管文件字节，适合文档和小附件。大型音视频请放在匹配范围外。
-- 宿主可在 `OpenOptions.ExcludeAttachments` 列出应排除的纯附件相对路径。按完整路径匹配，通配符无效。该选项仅影响当前句柄的工作稿及 Git 视图，并禁止通过该句柄写入这些附件。配置、Schema、集合正文、快照和受管符号链接检查不受影响。
+- 附件按文件字节比较，纳入正式 Git 树，支持整文件恢复。配置、Schema、集合文件和取材快照即使匹配附件规则，也按各自的文档类型处理。只读索引分块计算纯附件摘要。可写库处理大附件时可以[启用分块读取](#内嵌版的读写成本)。
 
 ## 查询协议
 
@@ -159,10 +158,10 @@ echo "$DEMO"
   "collection": "shots",
   "filter": {
     "episode": {"$gte": 4, "$lte": 8},
-    "characters.name": "葵葵",
+    "characters.name": "值班员",
     "camera.move": {"$contains": "推进"}
   },
-  "$search": {"any": ["铝牌", "柜门"], "exclude": ["衣柜"]},
+  "$search": {"any": ["钥匙", "柜门"], "exclude": ["衣柜"]},
   "sort": ["episode", "-duration"],
   "fields": ["action", "camera.move"],
   "limit": 5
@@ -175,7 +174,7 @@ echo "$DEMO"
 | 文本 | `$contains`、`$startsWith`、`$endsWith`、`$like`、`$regex`、`$fuzzy` |
 | 逻辑 | `$and`、`$or` 接过滤器数组，`$not` 接单个过滤器。字段默认求交集 |
 | 数组 | `characters.name` 搜索任意成员。`characters.1.name` 指定下标。`$elemMatch` 要求多个条件由同一成员满足 |
-| 全文 | `"$search":"柜门"` 或 `"$search":{"all":["铝牌","细缝"],"exclude":["柜门"]}`。同义词用 `{"any":["柜子"],"synonyms":true}`，按项目字典单向展开 |
+| 全文 | `"$search":"柜门"` 或 `"$search":{"all":["钥匙","锁孔"],"exclude":["柜门"]}`。同义词用 `{"any":["柜子"],"synonyms":true}`，按项目字典单向展开 |
 | 范围 | `collection`、`parent`、`path`、`filter` 和 `$search` 可组合。`text` 是搜索简写 |
 | 输出 | 默认最多 20 条，`limit` 取 1–500。`fields` 显式展开字段，保留 ID。`countOnly:true` 只计数 |
 | 分页 | 把返回的 `next` 作为下一次同一查询的 `cursor`。默认按匹配代价再按 ID。`sort` 字段前的 `-` 表示降序，最终用 ID 破同值。视图或权限变化时旧游标会失效 |
@@ -185,8 +184,8 @@ echo "$DEMO"
 
 - 普通关键词按原文子串匹配，区分大小写，支持一字、两字中文。默认全文检索对象的字符串值，排除 ID、引用和父级元数据。`offset` 和 `length` 按 Unicode 码点计算，`offset` 从 0 开始，`excerpt` 是局部短摘。
 - `$like` 全字段匹配，`*` 匹配任意长度，`?` 匹配单个字符，反斜杠转义。`$regex` 使用 Go 正则语法。
-- `{"$fuzzy":"寿桂"}` 默认在字段内找最接近的子串，允许一次增、删或替换。同距离优先同音候选。两字词只差一个字时可能产生较多候选。
-- `{"$fuzzy":{"value":"寿桂","mode":"phonetic","maxEdits":1}}` 只允许汉字同音替换。忽略声调，接受字典中多音字的任一读音，不做语境消歧。英文、数字和标点仍要求相同。
+- `{"$fuzzy":"铁桂"}` 默认在字段内找最接近的子串，允许一次增、删或替换。同距离优先同音候选。两字词只差一个字时可能产生较多候选。
+- `{"$fuzzy":{"value":"铁桂","mode":"phonetic","maxEdits":1}}` 只允许汉字同音替换。忽略声调，接受字典中多音字的任一读音，不做语境消歧。英文、数字和标点仍要求相同。
 - `mode:"whole"` 比较整段字段，`mode:"edit"` 是默认子串模式。最多 96 个字符，`maxEdits` 在 0–3 之间且小于词长。单字使用原文匹配。也可在 `$search` 中写 `{"$fuzzy":...}`、`{"$regex":...}` 或 `{"$like":...}`。
 - 按对象去重。一个对象默认给出一个命中位置。多关键词可分布在同一对象的不同字段中，全文检索只提供线索。引擎不会据此创建引用或改写其他对象。
 
@@ -201,6 +200,18 @@ printf '%s\n' '{"$search":"柜门","limit":2}' ':refresh' '{"collection":"assets
 纯查询可用 `docdb.OpenReadOnly(projectDir)`，返回的 `ReadStore` 提供 `Reader`、`Admin` 和 `Refresh`。它只保存查询所需数据，获取取材原文时按摘要读取并核对快照。快照外部丢失或损坏时读取会失败。
 
 需要写入或跨版本比较时，Go 端可以直接持有 `DB`。读取器固定在创建时的视图，刷新或保存后须重新获取。用同一个读取器完成多页查询，结果不会被后续变动打乱。
+
+## 内嵌版的读写成本
+
+常驻客户端可在请求之间调用 `RefreshCached`。保存前后仍会枚举整个受管目录，检查新增、删除和替换。设备、文件号、大小、修改时间和状态变更时间都相同且时间精度可靠时，扫描可以沿用旧视图的字节。刚写入的文件、配置、Schema 和时间不可靠的文件会重新读取。事务对目标文件和日志副本仍逐次核对内容摘要。
+
+- `db.LastSaveScans()` 分别返回最近一次进入磁盘校验阶段的保存前、保存后统计。`Read`、`Reused` 和 `Bytes` 只计工作区扫描，不含事务日志或 Git 的 I/O。跳过或失败的扫描返回零值。
+- `Refresh` 重读全部字节，`Rebuild` 还会丢弃解析缓存。默认 `Open` 把全部受管文件保存在内存，重读大文件时逐块比对旧内容。只读检索大附件项目可用 `OpenReadOnly`。
+- 可写库可选 `docdb.OpenWithOptions(projectDir, docdb.OpenOptions{StreamAttachmentsAt: 1 << 20})`。这个例子对至少 1 MiB 的纯附件分块计算摘要，配置、Schema、集合文件和取材快照不受影响。阈值小于等于零时与 `Open` 一致。扫描、差异比较和恢复预览仍覆盖完整内容，历史附件按对应 Git 对象读取。
+- 宿主可在 `OpenOptions.ExcludeAttachments` 列出应排除的纯附件相对路径。按完整路径匹配，通配符无效。该选项仅影响当前句柄的工作稿及 Git 视图，并禁止通过该句柄写入这些附件。配置、Schema、集合正文、快照和受管符号链接检查不受影响。
+- `Worktree.Read` 显式返回完整的 `[]byte`，需要容纳单个文件。启用分块读取后，工作稿附件如果已被改动或删除，旧视图读取时返回 `ErrConflict`，调用方应刷新后复核。已取得的正式版视图不会回退到工作目录取数据。
+- 同一次历史查询只复用上一个正式版本里路径和 Git 对象 ID 都未变的文件。`docdb.json` 变化时重新读取整棵树，按该版本的配置重新判断文件类型。工作稿和提交审查不会使用这份历史缓存。
+- 同一视图的 `Find` 按需建立集合、父级、路径和字符串 `key` 等值索引。筛选后仍逐项核对可见性，再计数和分页。默认顺序的普通列表复用 ID 顺序，全文搜索及自定义排序仍需处理候选记录。索引随视图保存在内存中。
 
 ```go
 db, err := docdb.Open(projectDir)
@@ -221,10 +232,11 @@ for _, hit := range page.Items {
 当前目录包含上游库源码及查询样例。StoryStudio 使用根目录的 [Go 依赖](../../vendor/modules.txt) 构建。可在 StoryStudio 根目录验证源码摘要和宿主测试。
 
 ```sh
-(cd third_party/docdb && shasum -a 256 -c UPSTREAM.sha256)
+(cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
 go test -race ./...
 go vet ./...
 python3 -B tests/docdb_integrity.py
+go test ./third_party/docdb -run '^$' -bench 'Benchmark(OpenMedia|RestoreMedia|HistoryMedia|PatchDocument|SmallSaveWithMedia|IndexedFind|GraphQueries|DiffDocuments)' -benchmem
 ```
 
 [管理 CLI](../../README.md) · [写入、Git、恢复与迁移约定](OPERATIONS.md)

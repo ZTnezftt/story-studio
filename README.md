@@ -29,38 +29,28 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 最后一条只预览。确认、分组、恢复、权限与 HTTP 用法见[对象正式版本](design/headless/formal-versions.md)。
 
-## 在临时目录复现十集流程
-
-用固定草稿重放小说、剧本、分镜与全局资产，给下面的查询示例准备一份十集测试作品。命令只向新建的临时目录写入。运行后保留当前 Shell 的 `P` 变量。
-
-```sh
-T=$(mktemp -d)
-P="$T/replay"
-python3 -B tests/forty_days.py "$P" "$T/replay-result"
-bin/studio "$P" versions
-bin/docdb -C "$P" --all check
-```
-
 ## 导出作品
 
 `bin/studio 作品目录 export` 在当前目录生成 ZIP。浏览器用户运行 `bin/studio 作品目录 serve` 后打开回执里的 `exportURL`，点击「导出 ZIP」。已有稿件合并为小说原文 TXT、剧本 Fountain、分镜 CSV，缺稿和原件缺失会提示。详见[导入原文与导出作品](design/headless/delivery.md)。
 
 ## 通过 Agent 查询制作资产
 
-在已有分镜的作品上，可请 Agent 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取全局资产，或查询已登记的资产。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。
+在已有分镜的作品上，可请 Agent 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取全局资产，或查询已登记的资产。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。请将下方的名称、集号和镜号换成作品中的实际值。
 
 ```sh
 A=.agents/skills/asset-extraction/scripts/assets.py
 python3 "$A" "$P" find --kind character
-python3 "$A" "$P" resolve 寿宴布置
-python3 "$A" "$P" why 七号寿柜·开门
+python3 "$A" "$P" resolve 场景名称
+python3 "$A" "$P" why 道具状态名称
 python3 "$A" "$P" shot 2 17 --expand recorded
-python3 "$A" "$P" uses 七号寿柜 --related --summary
-python3 "$A" "$P" uses 何秀兰 --summary
+python3 "$A" "$P" uses 道具名称 --related --summary
+python3 "$A" "$P" uses 角色名称 --summary
 python3 "$A" "$P" audit
 ```
 
 ## 创作 Skill
+
+直接说「把这篇小说改编成 60 集，每集 1 分钟，红果风格」即可启动完整项目。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
 
 打开本仓库后，可以直接委托 Agent「用 $story-project 接手指定项目，将第一章改编成一集，保留取舍，提交后拆成文字分镜」。已有单集剧本可只做下一步。未自动发现 Skill 的客户端可以直接读下列文件。
 
@@ -86,7 +76,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 
 [使用指南](design/headless/asset-runtime.md) · [类型与资产示例](examples/assets/seed.json)
 
-项目支持自定义 JSON Schema、Markdown 工作区、DocDB 查询、文件同步、局部变更和本地 Git 快照。在十集样本上可以执行以下命令。
+项目支持自定义 JSON Schema、Markdown 工作区、DocDB 查询、文件同步、局部变更和本地 Git 快照。在已登记资产的作品上可以执行以下命令。
 
 ```sh
 bin/studio "$P" types
@@ -107,7 +97,7 @@ bin/studio "$P" read '{"target":"workspace/progress.md"}'
 bin/studio "$P" changes '{"after":3,"workspace":"both"}'
 ```
 
-`demo` 在全新目录用[固定样稿](examples/ferry/)建《零号渡口》，输出第 1 集、关键对白、分镜与末镜 ID。已有项目不覆盖。这里演示的是产物接收。实际创作时改用上面的两套创作 Skill。
+`demo` 在全新目录用[编号占位数据](examples/fixture/)创建格式测试项目，输出第 1 集、关键对白、分镜与末镜 ID。已有项目不覆盖。这里演示的是产物接收。实际创作时改用上面的两套创作 Skill。
 
 从 demo 回执复制 data.board，替换下面的 BOARD。修改前先查看目标。
 
@@ -132,7 +122,7 @@ bin/studio "$P" init '{"title":"新作"}'
 )
 ```
 
-纯文本输入按非空行索引为一章，原文保留。持锁时可用 `bin/studio "$P" import @examples/ferry/screenplay.json` 开始。自由排版的剧本需要先由人或外部工具整理。查看[三种格式与镜头引用](design/headless/formats.md)和[完整数据](design/headless/example.md)。单独运行 `schema` 可以拿到实际使用的 JSON Schema。
+纯文本输入按非空行索引为一章，原文保留。持锁时可用 `bin/studio "$P" import @examples/fixture/screenplay.json` 开始。自由排版的剧本需要先由人或外部工具整理。查看[三种格式与镜头引用](design/headless/formats.md)和[完整数据](design/headless/example.md)。单独运行 `schema` 可以拿到实际使用的 JSON Schema。
 
 ### 调用约定
 
@@ -172,7 +162,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 - [设计入口](design/headless/README.md) 和 [项目管理 Skill 设计](design/headless/project-skill.md)
 - [CLI 入口](cmd/studio/main.go) 和 [核心与测试](internal/studio/)
-- [交换格式 Schema](internal/studio/schema/) 和 [测试样例](examples/ferry/)
+- [交换格式 Schema](internal/studio/schema/) 和 [测试样例](examples/fixture/)
 
 ## 当前边界
 

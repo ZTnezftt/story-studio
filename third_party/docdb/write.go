@@ -1,6 +1,7 @@
 package docdb
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -105,7 +106,8 @@ func (w *Writer) Save(ops ...Op) (Receipt, error) {
 			continue
 		}
 		// Published index snapshots are immutable, even during simulation.
-		idx, e = build(maps.Clone(next), idx)
+		// Object operations only touch collection files and evidence.
+		idx, e = buildIndex(fileSet{maps.Clone(next), idx.streamed}, idx, nil)
 		if e != nil {
 			return Receipt{}, e
 		}
@@ -126,8 +128,8 @@ func (d *DB) writeLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
 	if d.view == nil {
 		return Receipt{}, ErrUnavailable
 	}
-	old := d.view.files
-	paths := fileChanges(old, next.files)
+	old := d.view.contents()
+	paths := fileChanges(old, next.contents())
 	for _, p := range paths {
 		if next.bad[p] {
 			for _, diag := range next.diagnostics {
@@ -147,32 +149,45 @@ func (d *DB) writeLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
 			}
 		}
 	}
-	disk, e := d.scan()
+	// Re-enumerate every path, including unrelated external edits. Reuse
+	// bytes only from the observed view, never the speculative next index.
+	// persist also checks every destination by digest before replacement.
+	prior := d.view
+	d.beforeSave, d.afterSave = ScanStats{}, ScanStats{}
+	disk, stamps, stats, e := scanFiles(d.dir, prior, d.stamps, configName, d.options)
 	if e != nil {
 		return Receipt{}, e
 	}
+	d.beforeSave = stats
 	if changed := fileChanges(old, disk); len(changed) > 0 {
 		return Receipt{}, fmt.Errorf("%w: %s; refresh and review before retrying", ErrConflict, changed[0])
 	}
 	if len(paths) == 0 {
 		return Receipt{Saved: true, IndexReady: true, Paths: []string{}}, nil
 	}
-	if e = d.persist(old, next.files, paths, upgrade); e != nil {
+	if e = d.persist(prior, next, paths, upgrade); e != nil {
 		if errors.Is(e, ErrPending) {
 			d.view = nil
 			d.stamps = nil
-			d.names = nil
 		}
 		return Receipt{}, e
 	}
 	result := Receipt{Saved: true, Paths: paths}
 	d.view = nil
 	d.stamps = nil
-	d.names = nil
 	if e = d.inject("after-save"); e == nil {
-		disk, e = d.scan()
+		// The preflight stamp table is now ours alone. Force a fresh
+		// read of every installed file even on coarse filesystems.
+		for _, p := range paths {
+			delete(stamps, p)
+		}
+		disk, stamps, stats, e = scanFiles(d.dir, prior, stamps, configName, d.options)
 		if e == nil {
-			d.view, e = build(disk, next)
+			d.afterSave = stats
+			d.view, e = buildIndex(disk, next, nil)
+			if e == nil {
+				d.stamps, d.lastScan = stamps, stats
+			}
 			if e == nil && d.view.fingerprint != next.fingerprint {
 				result.Warning = "external changes detected after saving; re-read the affected objects"
 			}
@@ -279,7 +294,7 @@ func applyOp(i *index, base, next files, op Op) error {
 			}
 			op.Set = Doc{c.RefsField: refs}
 		}
-		b, e = update(b, r, c, op)
+		b, e = update(b, r, i.cfg, op)
 	case "move", "delete":
 		if len(r.loc) == 0 {
 			if op.Op == "move" {
@@ -297,14 +312,31 @@ func applyOp(i *index, base, next files, op Op) error {
 	return nil
 }
 
-func update(b []byte, r *record, c Collection, op Op) ([]byte, error) {
+func update(b []byte, r *record, cfg Config, op Op) ([]byte, error) {
+	c := cfg.Collections[r.col]
 	fields := append(keys(op.Set), op.Unset...)
 	slices.Sort(fields)
 	if len(fields) == 0 {
 		return nil, errors.New("update needs $set or $unset")
 	}
+	var outer []byte
+	var start, end int
 	if c.Format == "markdown" {
 		b = encoded(r.data)
+	} else if len(r.loc) > 0 {
+		var err error
+		start, end, err = recordSpan(b, r.loc)
+		if err != nil {
+			return nil, err
+		}
+		outer, b = b, b[start:end]
+	}
+	var children [][]string
+	for _, name := range cfg.collections(r.file) {
+		path, _ := selector(cfg.Collections[name].Path)
+		if sub := childField(r.loc, path); len(sub) > 0 {
+			children = append(children, sub)
+		}
 	}
 	for j, key := range fields {
 		parts := strings.Split(key, ".")
@@ -313,7 +345,9 @@ func update(b []byte, r *record, c Collection, op Op) ([]byte, error) {
 				return nil, fmt.Errorf("invalid field %q", key)
 			}
 		}
-		if j > 0 && (fields[j-1] == key || strings.HasPrefix(key, fields[j-1]+".")) {
+		// A sibling like "a-" can sort between "a" and "a.b".
+		idx, _ := slices.BinarySearch(fields, key+".")
+		if j > 0 && fields[j-1] == key || idx < len(fields) && strings.HasPrefix(fields[idx], key+".") {
 			return nil, fmt.Errorf("overlapping patch %q", key)
 		}
 		top := parts[0]
@@ -323,12 +357,21 @@ func update(b []byte, r *record, c Collection, op Op) ([]byte, error) {
 		if _, matchField := c.Match[top]; matchField {
 			return nil, fmt.Errorf("cannot change collection discriminator %q", key)
 		}
-		if !same(r.original[top], r.data[top]) {
-			return nil, fmt.Errorf("%q contains a mapped child collection; edit children by ID", key)
+		for _, child := range children {
+			n := min(len(parts), len(child))
+			if slices.Equal(parts[:n], child[:n]) {
+				return nil, fmt.Errorf("%q overlaps a mapped child collection; edit children by ID", key)
+			}
+		}
+		n, e := parse(b, true)
+		if e != nil {
+			return nil, e
+		}
+		if data, ok := n.v.(Doc); !ok || str(data[c.IDField]) != r.id {
+			return nil, ErrConflict
 		}
 		v, set := op.Set[key]
-		var e error
-		b, e = patch(b, append(slices.Clone(r.loc), parts...), v, !set)
+		b, e = n.patch(b, parts, v, !set)
 		if e != nil {
 			return nil, e
 		}
@@ -339,6 +382,9 @@ func update(b []byte, r *record, c Collection, op Op) ([]byte, error) {
 			return nil, e
 		}
 		return markdown(n.v.(Doc))
+	}
+	if outer != nil {
+		return splice(outer, start, end, b), nil
 	}
 	return b, nil
 }
@@ -412,7 +458,11 @@ func pin(i *index, base, next files, r *record, op Op) ([]any, error) {
 		}
 		b := pretty(i.capture(t))
 		hash := digest(b)
-		next[snapshotDir+hash+".json"] = b
+		path := snapshotDir + hash + ".json"
+		if existing, ok := next[path]; ok && !bytes.Equal(existing, b) {
+			return nil, fmt.Errorf("%w: modified evidence %s", ErrConflict, path)
+		}
+		next[path] = b
 		a[j].(Doc)["basis"] = hash
 		count++
 	}
@@ -421,7 +471,7 @@ func pin(i *index, base, next files, r *record, op Op) ([]any, error) {
 	}
 	return a, nil
 }
-func insert(i *index, p string, op Op) ([]byte, error) {
+func arrayPath(i *index, p string, op Op) ([]string, error) {
 	c, ok := i.cfg.Collections[op.Collection]
 	if !ok || !glob(c.Files, p) || !matches(op.Value, c.Match) {
 		return nil, errors.New("insert needs a matching collection, path/parent and value")
@@ -449,32 +499,51 @@ func insert(i *index, p string, op Op) ([]byte, error) {
 	if slices.Contains(a, "[*]") {
 		return nil, errors.New("specify the immediate parent ID")
 	}
-	root, e := parse(i.files[p], true)
+	return a, nil
+}
+
+func (r *record) inArray(p string, a []string) bool {
+	return r != nil && r.file == p && len(r.loc) == len(a)+1 && slices.Equal(r.loc[:len(a)], a)
+}
+
+func insert(i *index, p string, op Op) ([]byte, error) {
+	a, err := arrayPath(i, p, op)
+	if err != nil {
+		return nil, err
+	}
+	var before *record
+	if op.Before != "" {
+		before, err = i.require(op.Before)
+		if err != nil {
+			return nil, err
+		}
+		if before.col != op.Collection || !before.inArray(p, a) {
+			return nil, errors.New("before must identify a member of this array")
+		}
+	}
+	return insertValue(i.files[p], a, op.Value, before)
+}
+
+func insertValue(raw []byte, a []string, value Doc, before *record) ([]byte, error) {
+	root, e := parse(raw, true)
 	if e != nil {
 		return nil, e
 	}
 	array := root.get(a)
 	if array == nil {
-		if op.Before != "" {
+		if before != nil {
 			return nil, ErrNotFound
 		}
-		return patch(i.files[p], a, []any{op.Value}, false)
+		return patch(raw, a, []any{value}, false)
 	}
 	if _, ok := array.v.([]any); !ok {
 		return nil, errors.New("invalid array collection")
 	}
 	j := len(array.members)
-	if op.Before != "" {
-		peer, e := i.require(op.Before)
-		if e != nil {
-			return nil, e
-		}
-		if peer.file != p || peer.col != op.Collection || len(peer.loc) != len(a)+1 || !slices.Equal(peer.loc[:len(a)], a) {
-			return nil, errors.New("before must identify a member of this array")
-		}
-		j = peer.order
+	if before != nil {
+		j = before.order
 	}
-	return array.insertRaw(i.files[p], j, encoded(op.Value)), nil
+	return array.insertRaw(raw, j, encoded(value)), nil
 }
 func moveOrDelete(i *index, r *record, op Op) ([]byte, error) {
 	b := i.files[r.file]
@@ -503,7 +572,7 @@ func moveOrDelete(i *index, r *record, op Op) ([]byte, error) {
 		if e != nil {
 			return nil, e
 		}
-		if peer.file != r.file || peer.col != r.col || len(peer.loc) != len(a)+1 || !slices.Equal(a, peer.loc[:len(a)]) {
+		if peer.col != r.col || !peer.inArray(r.file, a) {
 			return nil, errors.New("move only supports array siblings")
 		}
 		to = peer.order

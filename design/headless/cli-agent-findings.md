@@ -1,10 +1,79 @@
 # StoryStudio CLI 输入输出与 Agent 上下文开销
 
+本页记录原调查、当前用法和回归结果。第 1、2 节保留最初调查的历史数据，当时 Git HEAD 为 `210b225`，工作区另有未提交修改。第 3 至 5 节对应当前 CLI，复测只用新建的临时项目。第 6 节记录 Finder 误报的原因和修复范围。
+
+## 接手先看
+
 **用 `handoff` 接手，用 `--compact` 查看结果，用 `--full-out` 留存同次完整回执。** 完整检出、提交映射和版本依据由调用方保管。CLI 沿用原有对象 ID、归档和版本机制。新增展示选项不参与业务请求摘要。
 
 在同规模合成项目中，导入、预览、提交三份响应合计从 44,404 降到 211 个 token。逐集流程的 180 份草稿响应合计从 96,868 降到 40,701 个。这里统计 `o200k_base` 编码的响应文本，不含创作正文的生成或模型调用开销。
 
-## 当前调用方式
+接手时先读 [AGENTS.md](../../AGENTS.md) 和 [存储约定](storage.md)。保留已有工作区改动。仅在新临时项目中测试，业务写入使用 `bin/studio`。不要清理或修复用户原作品。
+
+## 1. 样本与测量口径
+
+样本为《叫我沈栀就好》，共 2 次业务提交。第一次导入小说，第二次提交整部剧本和 4 份内部笔记。
+
+| 小说 | 剧本 | 内部笔记 | 合计 |
+|---|---|---|---|
+| 1 部、11 个章节对象（含引子）、635 段 | 1 部、60 集、78 场、621 个内容块 | 4 份 | 1,411 个对象 |
+
+- 查询在原项目的临时副本上完成，仅排除了副本中 `studio/meta/.DS_Store`。写入数据来自当时保存的真实回执，未重复写入项目。
+- 下表按紧凑 JSON 的 Unicode 字符数统计，含响应外层，不含末尾换行。纯文本对照按其正文计。未使用模型分词器，不能将比例直接换算成 Token、计费、耗时或内存收益。
+- CLI 打印的内容只有送入模型才占用模型上下文。重定向到文件、在调用方筛选能减少上下文，未必降低底层扫描和序列化开销。
+- 样本为批量补录作品。新流程会逐集存稿，提交次数和对象分布会变化。下列历史总量是展开全部明细的成本，不能算作每轮必付成本。
+
+## 2. 实测结果
+
+### 接手与变更
+
+| 操作 | 字符数 | 观察 |
+|---|---:|---|
+| `brief` | 7,468 | 默认 40 条 recent 占 7,097 |
+| `brief {"limit":1}` | 545 | 现有能力，减少约 93%。同时缩小 open 样本，仍须检查 openCount |
+| `status` | 375 | 本样本没有待同步文件 |
+| `overview` 双区 | 1,305 | 适合先定位作品根和笔记 |
+| `impact` 双区 | 76 | 本样本没有变化引用 |
+| `project-diff` 双区首页 | 16,328 | 文件和对象两类明细，含快照路径 |
+| `project-diff` 双区全量 | 590,536 | 38 页，基准为 empty，1,492 个文件、1,411 个对象 |
+| `changes` 双区首页 | 8,661 | 逐对象重复操作者、时间和请求信息 |
+| `changes` 双区全量 | 309,502 | 从 after=0 开始，共 36 页、1,411 条 |
+
+按调查时的接手约定，`brief + status + project-diff + impact` 默认首页合计 24,247 字符。只需要判断是否发生变化时，返回数量、范围、异常和后续入口即可。两个历史命令的基准不同，不能互相替代。
+
+### 目录、取材与正文
+
+| 任务 | 完整返回 | 精简对照 | 限制 |
+|---|---:|---:|---|
+| 60 集目录 | catalog 19,338 | list 9,542；仅 key 和标题 927 | list 需指定剧本根；仅标题不够用于写入 |
+| 读取分集规划 | read 8,104 | fields 2,605；纯正文 2,528 | refs 单独占 5,268，查取材时仍需要 |
+| 检出原著 | checkout 27,578 | 段落 key 加正文 14,199 | 投影示例省略章题，正式设计应保留章界 |
+| 检出第 1 集 | checkout 1,556 | product 1,026；Markdown 正文 455 | Markdown 缺少精确块标识与凭据 |
+| 逐集检出 60 集并累加 | 95,281 | product 合计 63,027；紧凑带 key 文本约 28,688 | 紧凑试算保留场次、演员、块字段值，未计集标题及外层信息 |
+| 整部导出 Markdown | 26,164 | content 26,093 | 一次整剧导出与逐集独立检出用途不同 |
+
+正文阅读和编辑定位应分开考虑。阅读可使用导出，改稿和拆镜还需要场、块的 key、说话人、语气、声音来源等信息。以下是当时的短文本示意。当前精简检出使用可还原字段的 JSON 数组。
+
+```text
+e1 第01集 把我的车开回来
+s1_1 校门口 夜 外景
+b1_1_1 △ 沈栀刚拉开宾利后门……
+b1_1_2 陆媛：刘叔，走吧。今天我带叙白回家吃饭，就别让她上来了。
+```
+
+### 写入与回执
+
+| 操作 | 总字符数 | 其中 keys 映射 |
+|---|---:|---:|
+| import 小说 | 21,935 | 21,844 |
+| preview 整剧 | 27,935 | 27,634 |
+| submit 整剧 | 27,897 | 27,634 |
+
+整剧回执有 759 个短名映射，约占提交返回的 99%。预览映射属于临时结果，不能用于正式操作。提交成功后，程序通常只需提取根 ID、当前涉及的少数对象和笔记回执。
+
+本次整剧输入包的 product 为 59,782 字符，links 为 16,396，records 为 5,685，sourceBasis 为 159。已有 `@请求文件`、`productFile`、`basisFile` 可以避免模型在预览、提交、重试时反复复制整包。创作正文自身仍有生成成本。
+
+## 3. 当前调用方式
 
 在仓库根目录执行。P 为临时项目，按实际值替换 ID、已读位置和行号。双区摘要与单集上下文含内部资料，只在本机管理端使用。
 
@@ -48,9 +117,9 @@ bin/studio "$P" submit "@$T/edit.json" --compact --full-out "$T/saved.json"
 bin/studio "$P" receipt '{"requestId":"line-b4-take1"}' --compact
 ```
 
-## 合成项目复测
+## 4. 合成项目复测
 
-[规模测试](../../tests/agent_scale.py) 通过真实 CLI 在临时目录运行。批量样本包含 11 章、635 段原著、60 集剧本、78 场、621 个内容块和 4 份笔记，2 次业务保存，共 1,411 个对象。逐集样本单独保存配置、原著、规划、60 份草稿及汇总剧本，共 64 次业务保存、1,469 个对象。两组都使用合成文字。每次生成的 ID、摘要和时间会导致分词数小幅波动。
+[规模测试](../../tests/agent_scale.py) 通过真实 CLI 在临时目录运行。批量样本保持第 1 节的对象数量和分布，2 次业务保存，共 1,411 个对象。逐集样本单独保存配置、原著、规划、60 份草稿及汇总剧本，共 64 次业务保存、1,469 个对象。两组都使用合成文字。每次生成的 ID、摘要和时间会导致分词数小幅波动。
 
 | 任务 | 完整响应字符 | 精简响应字符 | 完整 token | 精简 token | token 减少 |
 |---|---:|---:|---:|---:|---:|
@@ -67,7 +136,7 @@ bin/studio "$P" receipt '{"requestId":"line-b4-take1"}' --compact
 
 用 `tiktoken` 1.0.22 的 `o200k_base` 对各份紧凑 JSON 响应独立分词后求和。只计实际送给模型的响应文本。调用参数、缓存、工具包装、模型输出及后续展开另计。此测试不衡量计费、端到端耗时或内存。
 
-## 源码入口与验证
+## 5. 源码入口与验证
 
 | 原调查优先级 | 已实现内容 | 回归入口 |
 |---|---|---|
@@ -81,8 +150,27 @@ bin/studio "$P" receipt '{"requestId":"line-b4-take1"}' --compact
 | 位置 | 关注点 |
 |---|---|
 | [CLI](../../cmd/studio/main.go)、[输出校验](../../cmd/studio/view.go)、[精简视图](../../internal/studio/view.go) | 分离请求与展示，保存完整响应，投影后输出 |
+| [brief.go](../../internal/studio/brief.go)、[query.go](../../internal/studio/query.go) | recent、默认 limit、list、read、checkout、changes |
 | [catalog.go](../../internal/studio/catalog.go)、[keys.go](../../internal/studio/keys.go) | 目录选列、短名查找及检出时点核对 |
 | [episode_context.go](../../internal/studio/episode_context.go) | 逐集取材、草稿缺失、引用版本、候选和人工修订 |
+| [objects.go](../../internal/studio/objects.go)、[store.go](../../internal/studio/store.go) | 创建结果的 keys 映射及预览 plan |
+| [snapshot.go](../../internal/studio/snapshot.go) | impact、project-diff 和 DocDB 分页 |
+| [项目 Skill](../../.agents/skills/story-project/SKILL.md)、[交接流程](../../.agents/skills/story-project/references/creative.md) | 接手、选区、逐集回读和恢复要求 |
+
+测量公式如下。对完整 JSON 回执做一次解析，避免把缩进、换行或中文转义差异算入收益。按页累计时每页只计一次。
+
+```python
+import json
+
+def chars(value):
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+# reply 为完整 CLI JSON 回执
+# chars(reply)                          完整输出
+# chars(reply["data"]["keys"])          正式提交映射
+# chars(reply["data"]["plan"]["keys"])  预览映射
+# len(reply["data"]["content"])         导出的纯文本
+```
 
 以下脚本自行创建临时项目。省略 `--samples` 时不会保留合成响应。常规验收只需 Python 标准库。最后一段为可选的离线分词复核，使用已装有 tiktoken 的 Node 环境。
 
@@ -107,7 +195,18 @@ encoder.free()
 JS
 ```
 
-## Finder 元数据
+## 6. 独立问题：Finder 文件触发归档损坏告警
+
+**历史现象**　调查时原作品《叫我沈栀就好》调用 brief、status、checkout 等均返回以下错误。
+
+```text
+CORRUPT_ARCHIVE
+orphan save record or unexpected metadata; verify the project pointer
+```
+
+**证据**　原目录根、creative/、studio/ 和 studio/meta/ 下均有 Finder 的 .DS_Store。复制到临时目录时仅排除 studio/meta/.DS_Store，保留其他位置的同名文件，副本即可执行 brief、check、checkout 等操作。修复与回归均未操作原作品。
+
+**定位**　[ledger.go](../../internal/studio/ledger.go) 中检查 `records == h.Seq` 的逻辑会统计 studio/meta/ 下除项目指针以外的路径。额外的 Finder 文件也会增加计数。这个错误本身不能证明业务记录已经损坏。
 
 **当前行为**　Studio 打开 DocDB 时，只从纯附件中排除两个确定路径的普通文件，分别是 `studio/meta/.DS_Store`、`studio/meta/events/.DS_Store`。保留磁盘文件和原有归档计数检查。其他未知元数据、孤立事件、篡改、缺失证据及受管符号链接仍会报错。
 

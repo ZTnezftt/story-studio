@@ -32,7 +32,7 @@ func TestDownloadIsReadOnly(t *testing.T) {
 		return w
 	}
 	page := get("/export", "", 200)
-	if !strings.Contains(page.Body.String(), "导出 ZIP") || strings.Contains(page.Body.String(), "零号渡口") {
+	if !strings.Contains(page.Body.String(), "导出 ZIP") || strings.Contains(page.Body.String(), "格式测试") {
 		t.Fatal("unexpected page contents")
 	}
 	get("/v1/export", "", 401)
@@ -76,7 +76,7 @@ func TestPackageAndNovelFiles(t *testing.T) {
 	if err := os.WriteFile(src, []byte(raw), 0600); err != nil {
 		t.Fatal(err)
 	}
-	arg, _ := json.Marshal(studio.M{"productFile": "../../examples/ferry/novel.json", "novelFile": src})
+	arg, _ := json.Marshal(studio.M{"productFile": "../../examples/fixture/novel.json", "novelFile": src})
 	req, err := prepare("import", string(arg))
 	if err != nil || req["originalText"] != raw || req["novelText"] != nil {
 		t.Fatal(err)

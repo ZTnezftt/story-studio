@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -40,11 +39,7 @@ func (v *Worktree) Revisions() map[string]string {
 	return m
 }
 func (v *Worktree) Read(path string) ([]byte, error) {
-	b, ok := v.i.files[path]
-	if !ok {
-		return nil, ErrNotFound
-	}
-	return bytes.Clone(b), nil
+	return v.i.contents().read(path)
 }
 
 // PreparedEvidence binds immutable native bytes to the scan that validated them.
@@ -169,7 +164,8 @@ func (d *DB) SaveFilesInSession(token string, v *Worktree, b FileBatch) (Receipt
 		return zero, err
 	}
 	defer root.Close()
-	f := maps.Clone(v.i.files)
+	set := v.i.fork()
+	f := set.files
 	var change *ConfigChange
 	if b.ConfigChange != nil {
 		spec := *b.ConfigChange
@@ -184,13 +180,13 @@ func (d *DB) SaveFilesInSession(token string, v *Worktree, b FileBatch) (Receipt
 		if !v.i.cfg.writable(p) || edit.Data == nil {
 			return zero, fmt.Errorf("invalid replacement %q", p)
 		}
-		if edit.IfMatch != v.i.files.revision(p) {
+		if edit.IfMatch != v.i.revision(p) {
 			return zero, fmt.Errorf("%w: %s", ErrConflict, p)
 		}
 		if err = checkComponents(root, p); err != nil {
 			return zero, err
 		}
-		f[p] = bytes.Clone(edit.Data)
+		set.replace(p, bytes.Clone(edit.Data))
 	}
 	for _, ev := range b.Evidence {
 		if ev.base != v.i || digest(ev.raw) != ev.key {
@@ -202,7 +198,7 @@ func (d *DB) SaveFilesInSession(token string, v *Worktree, b FileBatch) (Receipt
 		}
 		f[p] = ev.raw
 	}
-	next, err := build(f, v.i)
+	next, err := buildIndex(set, v.i, nil)
 	if err != nil {
 		return zero, err
 	}

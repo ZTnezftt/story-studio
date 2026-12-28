@@ -8,13 +8,13 @@
       "size": "中景",
       "angle": "平视",
       "move": "固定",
-      "visual": "林澈把纸盒搁上修复台。唐禾翻过盒子，拂去灰尘。",
+      "visual": "画面1",
       "sources": [
         "b1"
       ],
       "audio": [
         {
-          "text": "纸盒落桌的闷响"
+          "text": "声音 1"
         }
       ],
       "subtitles": [
@@ -28,15 +28,15 @@
       "scene": "s1",
       "durationMs": 3000,
       "size": "特写",
-      "angle": "俯拍",
+      "angle": "平视",
       "move": "缓推",
-      "visual": "唐禾指尖沿着寄件人栏的“0”划过，停在右上角的缺口。",
+      "visual": "画面2",
       "sources": [
         "b3"
       ],
       "audio": [
         {
-          "text": "指腹摩擦纸面"
+          "text": "声音 2"
         }
       ]
     },
@@ -45,9 +45,9 @@
       "scene": "s1",
       "durationMs": 4000,
       "size": "近景",
-      "angle": "唐禾过肩",
+      "angle": "平视",
       "move": "固定",
-      "visual": "林澈低头看着她的手，问到一半抬眼看她。",
+      "visual": "画面3",
       "audio": [
         {
           "use": "b4"
@@ -59,15 +59,15 @@
       "scene": "s1",
       "durationMs": 3000,
       "size": "特写",
-      "angle": "俯拍",
+      "angle": "平视",
       "move": "固定",
-      "visual": "唐禾拆开盒盖，捏住磁带两边。塑料壳一角留着水渍。",
+      "visual": "画面4",
       "sources": [
         "b5"
       ],
       "audio": [
         {
-          "text": "纸板撕裂声"
+          "text": "声音 4"
         }
       ]
     },
@@ -76,9 +76,9 @@
       "scene": "s1",
       "durationMs": 4000,
       "size": "近景",
-      "angle": "侧面",
+      "angle": "平视",
       "move": "微推",
-      "visual": "唐禾看着磁带，没有看林澈。说完才把磁带移向卡座。",
+      "visual": "画面5",
       "audio": [
         {
           "use": "b6"
@@ -90,15 +90,15 @@
       "scene": "s1",
       "durationMs": 2000,
       "size": "特写",
-      "angle": "侧面",
+      "angle": "平视",
       "move": "固定",
-      "visual": "磁带入仓，唐禾按下播放键。",
+      "visual": "画面6",
       "sources": [
         "b7"
       ],
       "audio": [
         {
-          "text": "按键咔嗒一声"
+          "text": "声音 6"
         }
       ]
     },
@@ -107,15 +107,15 @@
       "scene": "s1",
       "durationMs": 2000,
       "size": "特写",
-      "angle": "正面",
+      "angle": "平视",
       "move": "固定",
-      "visual": "两个卷轴转动起来。",
+      "visual": "画面7",
       "sources": [
         "b8"
       ],
       "audio": [
         {
-          "text": "录音中的雨声渐起。"
+          "text": "声音 7"
         },
         {
           "use": "b9"
@@ -129,14 +129,14 @@
       "size": "近景",
       "angle": "平视",
       "move": "固定",
-      "visual": "唐禾猛地抬头，手悬在停止键上方。切黑。",
+      "visual": "画面8",
       "sources": [
         "b8",
         "b10"
       ],
       "audio": [
         {
-          "text": "雨声延续，切黑时骤停"
+          "text": "声音 8"
         }
       ]
     }

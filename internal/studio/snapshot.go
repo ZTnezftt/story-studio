@@ -74,6 +74,9 @@ func (s *session) impact(r M) M {
 	rd := s.scoped(r)
 	q := docdb.Query{Collection: str(r, "collection"), Filter: M{"$refsChanged": true}, Limit: integer(r, "limit"), MaxBytes: integer(r, "maxBytes"), Cursor: str(r, "cursor"), CountOnly: r["countOnly"] == true}
 	version := str(r, "version")
+	if version == "work" {
+		version = ""
+	}
 	// Only pending files in the requested scope can affect this projection.
 	deps := map[string]string{}
 	if version == "" && !q.CountOnly {
@@ -102,7 +105,7 @@ func (s *session) impact(r M) M {
 		for _, l := range as[[]docdb.Link](doc["references"]) {
 			if l.Status == "changed" {
 				reasons = append(reasons, l)
-				if str(r, "version") == "" && !seen[l.To] && s.dirty(l.To) {
+				if version == "" && !seen[l.To] && s.dirty(l.To) {
 					seen[l.To] = true
 					if current, err := s.reader.Get(l.To); err == nil && enc(current["data"]) != enc(s.linked(s.get(l.To, s.at), nil)) {
 						pending = append(pending, l.To)

@@ -1,6 +1,6 @@
 # 文件、DocDB 和本地 API
 
-本页记录已实现的行为。测试用例在 `internal/studio/assets_test.go` 与 `cmd/studio/serve_test.go`。示例从仓库根目录运行。十集作品的类型包括 `element-v2` 和 `shot-use-v2`。新建一份独立作品可用下列命令。
+本页记录已实现的行为。测试用例在 `internal/studio/assets_test.go` 与 `cmd/studio/serve_test.go`。示例从仓库根目录运行。资产示例使用 `element-v2` 和 `shot-use-v2`。新建一份独立作品可用下列命令。
 
 ```sh
 P=./projects/my-demo

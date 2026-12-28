@@ -303,11 +303,13 @@ func config(b []byte) (Config, error) {
 		if s.Schema != "" && (!validPath(s.Schema) || s.Schema == configName) {
 			return c, fmt.Errorf("invalid schema %s", s.Schema)
 		}
-		if !validField(s.IDField) || !validField(s.RefsField) || s.IDField == s.RefsField || s.ParentField != "" && !validField(s.ParentField) {
+		badParent := s.ParentField != "" && (!validField(s.ParentField) || s.ParentField == s.IDField || s.ParentField == s.RefsField)
+		bodyConflict := s.Format == "markdown" && (s.IDField == "text" || s.RefsField == "text" || s.ParentField == "text")
+		if !validField(s.IDField) || !validField(s.RefsField) || s.IDField == s.RefsField || badParent || bodyConflict {
 			return c, fmt.Errorf("%s: invalid or overlapping field names", name)
 		}
 		for _, f := range s.Inherit {
-			if !validField(f) || f == s.IDField || f == s.RefsField {
+			if !validField(f) || f == s.IDField || f == s.RefsField || f == s.ParentField {
 				return c, fmt.Errorf("%s: invalid inherited field %s", name, f)
 			}
 		}
@@ -438,7 +440,8 @@ func sameFiles(a, b files) bool {
 // (identical to files.hash) for f in sorted path order. A digest is
 // reused from prior whenever the file bytes are unchanged, so a refresh
 // that touched one file hashes only that file instead of the project.
-func (f files) digests(sorted []string, prior *index) (map[string][32]byte, string) {
+func (s fileSet) digests(sorted []string, prior *index) (map[string][32]byte, string) {
+	f := s.files
 	revisions := make(map[string][32]byte, len(f))
 	type job struct {
 		p string
@@ -446,10 +449,15 @@ func (f files) digests(sorted []string, prior *index) (map[string][32]byte, stri
 	}
 	var jobs []job
 	for _, p := range sorted {
+		if a, ok := s.streamed[p]; ok {
+			revisions[p] = a.sum
+			continue
+		}
 		b := f[p]
 		if prior != nil {
 			if sum, ok := prior.revisions[p]; ok {
-				if old, exists := prior.files[p]; exists && (sameSlice(old, b) || bytes.Equal(old, b)) {
+				_, streamed := prior.streamed[p]
+				if old, exists := prior.files[p]; exists && !streamed && (sameSlice(old, b) || bytes.Equal(old, b)) {
 					revisions[p] = sum
 					continue
 				}
@@ -480,21 +488,21 @@ func (f files) revision(p string) string {
 
 // visitFileChanges compares managed bytes once. Summary callers can count
 // changes without retaining or sorting all the paths.
-func visitFileChanges(a, b files, visit func(path, change string)) {
-	for p, x := range a {
-		if y, ok := b[p]; !ok {
+func visitFileChanges(a, b fileSet, visit func(path, change string)) {
+	for p := range a.files {
+		if _, ok := b.files[p]; !ok {
 			visit(p, "deleted")
-		} else if !bytes.Equal(x, y) {
+		} else if !a.sameAt(p, b) {
 			visit(p, "modified")
 		}
 	}
-	for p := range b {
-		if _, ok := a[p]; !ok {
+	for p := range b.files {
+		if _, ok := a.files[p]; !ok {
 			visit(p, "added")
 		}
 	}
 }
-func fileChanges(a, b files) []string {
+func fileChanges(a, b fileSet) []string {
 	var paths []string
 	visitFileChanges(a, b, func(p, _ string) { paths = append(paths, p) })
 	slices.Sort(paths)
@@ -578,84 +586,74 @@ func parallelWorkers(n, workers int, fn func(int)) {
 	wg.Wait()
 }
 
-// dirRoots holds one open sub-root per visited directory. Stating or
-// reading a file through its parent sub-root is a single fstatat/openat
-// on the base name, instead of os.Root re-opening every path component
-// for each of thousands of files. The "" entry wraps the caller's root;
-// its sub-root is never closed here, only the directory handle is.
-type dirHandle struct {
-	root *os.Root
-	file *os.File // open directory handle; file.Fd() anchors fstatat
-}
-type dirRoots map[string]*dirHandle
+// Retain a bounded set of directory roots so opening a document usually
+// needs only its basename. Overflow paths resolve from the project root.
+type dirRoots map[string]*os.Root
 
 func (dirs dirRoots) close() {
 	for dir, h := range dirs {
-		h.file.Close()
 		if dir != "" {
-			h.root.Close()
+			h.Close()
 		}
 	}
 }
 
-// resolve returns the handle for p's directory and p's base name, or
-// the top handle and the full path when the directory was not visited.
-func (dirs dirRoots) resolve(p string) (*dirHandle, string) {
+func (dirs dirRoots) resolve(p string) (*os.Root, string) {
 	if i := strings.LastIndexByte(p, '/'); i >= 0 {
-		if h, ok := dirs[p[:i]]; ok {
-			return h, p[i+1:]
+		if sub := dirs[p[:i]]; sub != nil {
+			return sub, p[i+1:]
 		}
-	} else if h, ok := dirs[""]; ok {
-		return h, p
 	}
 	return dirs[""], p
 }
 
-func inventory(r *os.Root) (files, []string, dirRoots, error) {
-	return OpenOptions{}.inventory(r)
-}
-
-func (options OpenOptions) inventory(r *os.Root) (files, []string, dirRoots, error) {
+func inventory(r *os.Root, prior *index) (files, []scanItem, dirRoots, Config, error) {
 	raw, e := plainRead(r, configName)
 	if errors.Is(e, os.ErrNotExist) {
-		return nil, nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
+		return nil, nil, nil, Config{}, fmt.Errorf("%w: %w", ErrConfig, e)
 	}
 	if e != nil {
-		return nil, nil, nil, e
+		return nil, nil, nil, Config{}, e
 	}
-	c, e := config(raw)
-	if e != nil {
-		return nil, nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
+	var c Config
+	hint := 0
+	if prior != nil {
+		hint = len(prior.revisions)
+	}
+	if prior != nil && prior.cfg.compiled != nil && bytes.Equal(raw, prior.files[configName]) {
+		c = prior.cfg
+		raw = prior.files[configName]
+	} else {
+		c, e = config(raw)
+		if e != nil {
+			return nil, nil, nil, Config{}, fmt.Errorf("%w: %w", ErrConfig, e)
+		}
 	}
 	all := files{configName: raw}
-	top, e := r.Open(".")
-	if e != nil {
-		return nil, nil, nil, e
-	}
-	dirs := dirRoots{"": {root: r, file: top}}
-	var paths []string
-	// Retain at most 32 directory pairs. Overflow directories are enumerated
-	// and closed before descending, even on deep trees. Their files resolve
-	// relative to the project root, with no unbounded descriptor retention.
+	dirs := dirRoots{"": r}
+	items := scanItems(hint)[:0]
 	const maxCachedDirs = 32
-	var walk func(dir string, h *dirHandle) error
-	walk = func(dir string, h *dirHandle) error {
-		var entries []fs.DirEntry
-		var e error
+	var walk func(string, *os.Root) error
+	walk = func(dir string, h *os.Root) error {
+		var f *os.File
+		var err error
 		if h == nil {
-			f, err := r.Open(dir)
-			if err != nil {
-				return err
-			}
-			entries, e = f.ReadDir(-1)
-			f.Close()
+			f, err = r.Open(dir)
 		} else {
-			entries, e = h.file.ReadDir(-1)
+			f, err = h.Open(".")
 		}
-		if e != nil {
-			return e
+		if err != nil {
+			return err
 		}
-		slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+		// Readdir obtains lstat metadata for every entry. Use that same
+		// observation for both type checking and fast refresh, avoiding a
+		// second fstatat per file. Close before recursing, even on deep trees.
+		entries, err := f.Readdir(-1)
+		f.Close()
+		if err != nil {
+			return err
+		}
+		slices.SortFunc(entries, func(a, b os.FileInfo) int { return strings.Compare(a.Name(), b.Name()) })
 		for _, d := range entries {
 			name := d.Name()
 			if d.IsDir() {
@@ -675,18 +673,12 @@ func (options OpenOptions) inventory(r *os.Root) (files, []string, dirRoots, err
 					}
 					continue
 				}
-				child, e := h.root.OpenRoot(name)
+				child, e := h.OpenRoot(name)
 				if e != nil {
 					return e
 				}
-				cf, e := child.Open(".")
-				if e != nil {
-					child.Close()
-					return e
-				}
-				ch := &dirHandle{root: child, file: cf}
-				dirs[p] = ch
-				if e := walk(p, ch); e != nil {
+				dirs[p] = child
+				if e := walk(p, child); e != nil {
 					return e
 				}
 				continue
@@ -712,20 +704,19 @@ func (options OpenOptions) inventory(r *os.Root) (files, []string, dirRoots, err
 			if !managed {
 				continue
 			}
-			if !d.Type().IsRegular() {
+			if !d.Mode().IsRegular() {
 				return fmt.Errorf("managed path must be a regular file: %s", p)
 			}
-			if !options.excluded(c, p) {
-				paths = append(paths, p)
-			}
+			items = append(items, scanItem{path: p, stamp: stampOf(d)})
 		}
 		return nil
 	}
 	if e := walk("", dirs[""]); e != nil {
 		dirs.close()
-		return nil, nil, nil, e
+		recycleScanItems(items)
+		return nil, nil, nil, Config{}, e
 	}
-	return all, paths, dirs, nil
+	return all, items, dirs, c, nil
 }
 
 // A reader must not silently span a managed transaction.
@@ -748,22 +739,22 @@ func endScan(r *os.Root, start string) error {
 	}
 	return nil
 }
-func (d *DB) scan() (files, error) {
-	f, _, _, _, err := d.options.scanFiles(d.dir, nil, nil, nil, "", false)
-	return f, err
+func scan(dir string) (files, error) {
+	f, _, _, err := scanFiles(dir, nil, nil, "", OpenOptions{})
+	return f.files, err
 }
 
 // A DB owns an immutable in-memory view. Refresh swaps it out in one step.
 // A Reader remains bound to its original snapshot across later refreshes.
 type DB struct {
-	options  OpenOptions
-	dir      string
-	mu       sync.RWMutex
-	view     *index
-	stamps   map[string]fileStamp
-	names    map[string][]byte // NUL-terminated base names for fstatat, keyed by path
-	lastScan ScanStats
-	fault    func(string) error // same-package tests inject failures at durability boundaries
+	dir                   string
+	options               OpenOptions
+	mu                    sync.RWMutex
+	view                  *index
+	stamps                map[string]fileStamp
+	lastScan              ScanStats
+	beforeSave, afterSave ScanStats
+	fault                 func(string) error // same-package tests inject failures at durability boundaries
 }
 
 func Open(dir string) (*DB, error) { return OpenWithOptions(dir, OpenOptions{}) }
@@ -793,32 +784,51 @@ func (d *DB) reload(full bool) error { return d.reloadPath(full, "") }
 func (d *DB) reloadPath(full bool, requested string) error {
 	prior := d.view
 	stamps := d.stamps
-	names := d.names
 	d.view = nil
 	d.stamps = nil
-	d.names = nil
 	d.lastScan = ScanStats{}
 	if full {
 		prior = nil
 		stamps = nil
-		names = nil
 	}
-	f, next, nextNames, stats, e := d.options.scanFiles(d.dir, prior, stamps, names, requested, true)
+	f, next, stats, e := scanFiles(d.dir, prior, stamps, requested, d.options)
 	if e != nil {
 		return e
 	}
-	d.view, e = build(f, prior)
+	d.view, e = buildIndex(f, prior, nil)
 	if e == nil {
 		d.stamps = next
-		d.names = nextNames
 		d.lastScan = stats
 	}
 	return e
 }
+
+// verifyDisk forces every byte through a new read. It shares the current
+// snapshot for comparison only, and never advances the caller's view.
+func (d *DB) verifyDisk(view *index) error {
+	disk, _, _, err := scanFiles(d.dir, view, nil, "", d.options)
+	if err != nil {
+		return err
+	}
+	if changed := fileChanges(view.contents(), disk); len(changed) != 0 {
+		return fmt.Errorf("%w: %s changed since review", ErrConflict, changed[0])
+	}
+	return nil
+}
+
 func (d *DB) LastScan() ScanStats {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	return d.lastScan
+}
+
+// LastSaveScans reports the two worktree scans of the last batch that
+// reached disk verification. Journal I/O is separate. A skipped or failed
+// scan has zero counters.
+func (d *DB) LastSaveScans() (before, after ScanStats) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.beforeSave, d.afterSave
 }
 func (d *DB) Refresh() error { d.mu.Lock(); defer d.mu.Unlock(); return d.reload(false) }
 

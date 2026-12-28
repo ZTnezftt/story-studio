@@ -9,16 +9,16 @@ description: 从正式文字分镜提取跨镜头使用的人物、场景、道�
 
 ## 查询
 
-设 P 为作品目录，A=.agents/skills/asset-extraction/scripts/assets.py。Python 3.9+ 和 bin/studio 即可。只读查询无需锁。
+设 P 为作品目录，A=.agents/skills/asset-extraction/scripts/assets.py。Python 3.9+ 和 bin/studio 即可。只读查询无需锁。下例用职业、造型和道具名演示查询，请按作品替换名称、集号和镜号。
 
 ```sh
 python3 "$A" "$P" boards
 python3 "$A" "$P" find --kind character
-python3 "$A" "$P" show 何秀兰
-python3 "$A" "$P" resolve 老年何秀兰
+python3 "$A" "$P" show 值班员
+python3 "$A" "$P" resolve 值班员·雨衣
 python3 "$A" "$P" shot 2 17 --expand recorded
-python3 "$A" "$P" uses 何秀兰 --role screen --summary
-python3 "$A" "$P" uses 七号寿柜 --related
+python3 "$A" "$P" uses 值班员 --role screen --summary
+python3 "$A" "$P" uses 手电筒 --related
 python3 "$A" "$P" audit
 ```
 

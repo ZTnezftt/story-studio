@@ -216,18 +216,32 @@ func (s GitState) resolve(name string) (string, error) {
 	}
 	return "", fmt.Errorf("%w: unknown formal version %q", ErrNotFound, name)
 }
-func (g repository) at(id string) (files, error) { return g.atSharing(id, nil, OpenOptions{}) }
+func (g repository) at(id string) (files, error) {
+	set, err := g.readTree(id, nil, OpenOptions{})
+	return set.files, err
+}
 
-// Consume Git blobs one at a time. Reuse a current buffer only after an
-// actual byte comparison, including for empty files; never trust the index.
-func (g repository) atSharing(id string, prior files, options OpenOptions) (files, error) {
-	out := files{}
+func (g repository) readTree(id string, prior files, opts OpenOptions) (fileSet, error) {
+	return g.readTreeNext(id, prior, opts, nil)
+}
+
+// A history walk can share immutable blobs from the immediately preceding
+// formal tree. Never populate this from the worktree or share it across walks.
+type historyTree struct {
+	ids     map[string]string
+	content fileSet
+}
+
+// Consume one verified blob at a time. Read the historical configuration
+// first so each tree selects its own documents, schemas and attachments.
+func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previous *historyTree) (fileSet, error) {
+	out := fileSet{files: files{}}
 	if id == "" {
 		return out, nil
 	}
 	raw, e := g.run(nil, "ls-tree", "-rz", "--full-tree", id)
 	if e != nil {
-		return nil, e
+		return fileSet{}, e
 	}
 	var paths, oids []string
 	for _, line := range bytes.Split(raw, []byte{0}) {
@@ -237,22 +251,48 @@ func (g repository) atSharing(id string, prior files, options OpenOptions) (file
 		meta, name, ok := strings.Cut(string(line), "\t")
 		m := strings.Fields(meta)
 		if !ok || len(m) != 3 || m[1] != "blob" || !validManagedPath(name) || m[0] != "100644" && m[0] != "100755" {
-			return nil, fmt.Errorf("unsupported Git tree entry %q", name)
+			return fileSet{}, fmt.Errorf("unsupported Git tree entry %q", name)
 		}
 		paths = append(paths, name)
 		oids = append(oids, m[2])
 	}
-	if len(oids) == 0 {
-		return nil, errors.New("missing historical project configuration")
+	k := slices.Index(paths, configName)
+	if k < 0 {
+		return fileSet{}, errors.New("missing historical project configuration")
+	}
+	paths[0], paths[k] = paths[k], paths[0]
+	oids[0], oids[k] = oids[k], oids[0]
+	var ids map[string]string
+	if previous != nil {
+		ids = make(map[string]string, len(paths))
+		// A config change may turn the same blob from media into a
+		// document or schema. In that case read the entire tree afresh.
+		sameConfig := previous.ids[configName] == oids[0]
+		n := 0
+		for j, p := range paths {
+			oid := oids[j]
+			ids[p] = oid
+			if j != 0 && sameConfig && previous.ids[p] == oid {
+				if a, ok := previous.content.streamed[p]; ok {
+					out.deferFile(p, a)
+				} else {
+					out.files[p] = previous.content.files[p]
+				}
+				continue
+			}
+			paths[n], oids[n] = p, oid
+			n++
+		}
+		paths, oids = paths[:n], oids[:n]
 	}
 	cmd := g.command([]byte(strings.Join(oids, "\n")+"\n"), "cat-file", "--batch")
 	pipe, e := cmd.StdoutPipe()
 	if e != nil {
-		return nil, e
+		return fileSet{}, e
 	}
 	if e = cmd.Start(); e != nil {
 		pipe.Close()
-		return nil, e
+		return fileSet{}, e
 	}
 	done := false
 	defer func() {
@@ -263,51 +303,70 @@ func (g repository) atSharing(id string, prior files, options OpenOptions) (file
 	}()
 	r := bufio.NewReaderSize(pipe, 64<<10)
 	var buf []byte
+	var cfg Config
 	for j, p := range paths {
 		head, e := r.ReadString('\n')
 		fields := strings.Fields(head)
 		if e != nil || len(fields) != 3 || fields[0] != oids[j] || fields[1] != "blob" {
-			return nil, errors.New("unexpected Git object")
+			return fileSet{}, errors.New("unexpected Git object")
 		}
-		size, e := strconv.Atoi(fields[2])
+		size, e := strconv.ParseInt(fields[2], 10, 64)
 		if e != nil || size < 0 {
-			return nil, errors.New("invalid Git object size")
+			return fileSet{}, errors.New("invalid Git object size")
 		}
-		if cap(buf) < size {
-			buf = make([]byte, size)
-		}
-		b := buf[:size]
-		if _, e = io.ReadFull(r, b); e != nil {
-			return nil, errors.New("truncated Git object")
+		switch {
+		case opts.excluded(cfg, p):
+			// Consume the blob without retaining its bytes or advertising
+			// it for reuse on the next step of a history walk.
+			if _, err := io.CopyN(io.Discard, r, size); err != nil {
+				return fileSet{}, errors.New("truncated Git object")
+			}
+			delete(ids, p)
+		case opts.StreamAttachmentsAt > 0 && size >= opts.StreamAttachmentsAt && cfg.pureAttachment(p):
+			sum, n, err := streamDigest(io.LimitReader(r, size))
+			if err != nil || n != size {
+				return fileSet{}, errors.New("truncated Git object")
+			}
+			out.deferFile(p, attachment{sum: sum, size: n, dir: g.dir, oid: oids[j]})
+		case size >= int64(len(fileBuffer{})):
+			out.files[p], e = readContent(r, size, prior[p])
+			if e != nil {
+				return fileSet{}, errors.New("truncated Git object")
+			}
+		default:
+			if int64(cap(buf)) < size {
+				buf = make([]byte, size)
+			}
+			b := buf[:size]
+			if _, e = io.ReadFull(r, b); e != nil {
+				return fileSet{}, errors.New("truncated Git object")
+			}
+			if old, ok := prior[p]; ok && old != nil && bytes.Equal(old, b) {
+				out.files[p] = old
+			} else {
+				out.files[p] = bytes.Clone(b)
+			}
 		}
 		if sep, e := r.ReadByte(); e != nil || sep != '\n' {
-			return nil, errors.New("unterminated Git object")
+			return fileSet{}, errors.New("unterminated Git object")
 		}
-		if old, ok := prior[p]; ok && bytes.Equal(old, b) {
-			out[p] = old
-		} else {
-			out[p] = bytes.Clone(b)
+		if p == configName && (opts.StreamAttachmentsAt > 0 || len(opts.ExcludeAttachments) != 0) {
+			cfg, e = config(out.files[p])
+			if e != nil {
+				// Retain the complete bytes for configuration repair.
+				opts = OpenOptions{}
+			}
 		}
 	}
 	if _, e := r.ReadByte(); e != io.EOF {
-		return nil, errors.New("unexpected trailing Git output")
+		return fileSet{}, errors.New("unexpected trailing Git output")
 	}
 	done = true
 	if e = cmd.Wait(); e != nil {
-		return nil, fmt.Errorf("git cat-file: %w", e)
+		return fileSet{}, fmt.Errorf("git cat-file: %w", e)
 	}
-	if _, ok := out[configName]; !ok {
-		return nil, errors.New("missing historical project configuration")
-	}
-	if len(options.ExcludeAttachments) > 0 {
-		// A historical collection can have a different configuration.
-		if cfg, err := config(out[configName]); err == nil {
-			for _, p := range options.ExcludeAttachments {
-				if options.excluded(cfg, p) {
-					delete(out, p)
-				}
-			}
-		}
+	if previous != nil {
+		*previous = historyTree{ids, out}
 	}
 	return out, nil
 }
@@ -345,12 +404,12 @@ func reviewToken(i *index, s GitState) string {
 	return digest(encoded([]any{"docdb-review-1", s.Branch, s.Base, s.Head, s.Version, i.fingerprint}))
 }
 
-func reviewOf(i *index, s GitState, base files) (Review, error) {
+func reviewOf(i *index, s GitState, base fileSet) (Review, error) {
 	var r Review
 	if err := reviewReady(i, s); err != nil {
 		return r, err
 	}
-	visitFileChanges(base, i.files, func(_, change string) {
+	visitFileChanges(base, i.contents(), func(_, change string) {
 		switch change {
 		case "added":
 			r.Added++
@@ -382,7 +441,7 @@ func (d *DB) Review() (Review, error) {
 	if e != nil {
 		return Review{}, e
 	}
-	base, e := g.atSharing(s.Base, d.view.files, d.options)
+	base, e := g.readTree(s.Base, d.view.files, d.options)
 	if e != nil {
 		return Review{}, e
 	}
@@ -449,7 +508,7 @@ func (w *Writer) Commit(token, message string) (CommitResult, error) {
 	if e != nil {
 		return result, e
 	}
-	base, e := g.atSharing(s.Base, d.view.files, d.options)
+	base, e := g.readTree(s.Base, d.view.files, d.options)
 	if e != nil {
 		return result, e
 	}
@@ -476,11 +535,11 @@ func (w *Writer) Commit(token, message string) (CommitResult, error) {
 	}
 	id := strings.TrimSpace(string(b))
 	// The proposed tree must byte-for-byte match the reviewed content.
-	content, e := g.at(id)
+	content, e := g.readTree(id, d.view.files, d.options)
 	if e != nil {
 		return result, e
 	}
-	if delta := fileChanges(d.view.files, content); len(delta) > 0 {
+	if delta := fileChanges(d.view.contents(), content); len(delta) > 0 {
 		return result, fmt.Errorf("%w: candidate differs at %s", ErrConflict, delta[0])
 	}
 	tmp, e := os.Open(candidate.tempIndex)
@@ -501,12 +560,9 @@ func (w *Writer) Commit(token, message string) (CommitResult, error) {
 	if e = d.inject("before-publish"); e != nil {
 		return result, e
 	}
-	fresh, e := d.scan()
-	if e != nil {
+	reviewed := d.view.fingerprint
+	if e = d.verifyDisk(d.view); e != nil {
 		return result, e
-	}
-	if fresh.hash() != d.view.fingerprint {
-		return result, fmt.Errorf("%w: files changed during commit", ErrConflict)
 	}
 	current, e := g.state()
 	if e != nil {
@@ -538,7 +594,7 @@ func (w *Writer) Commit(token, message string) (CommitResult, error) {
 	}
 	if e = d.reload(false); e != nil {
 		result.Warning += " committed; refresh required: " + e.Error()
-	} else if d.view.fingerprint != fresh.hash() {
+	} else if d.view.fingerprint != reviewed {
 		result.Warning += " further working changes remain"
 	}
 	return result, nil
@@ -596,11 +652,11 @@ func (d *DB) atSharing(s GitState, name string, prior *index) (*index, error) {
 	if prior != nil {
 		baseline = prior.files
 	}
-	f, e := (repository{dir: d.dir}).atSharing(id, baseline, d.options)
+	f, e := (repository{dir: d.dir}).readTree(id, baseline, d.options)
 	if e != nil {
 		return nil, e
 	}
-	return build(f, prior)
+	return buildIndex(f, prior, nil)
 }
 
 // At constructs a reader using the historical configuration and schemas.

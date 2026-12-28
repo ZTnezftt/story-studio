@@ -1,6 +1,6 @@
 # CLI 速查 · StoryStudio
 
-在工具仓库根目录执行，`P` 指向作品目录。示例中的 ID、版本和读取位置换成当前项目返回值。获取帮助用 `bin/studio --help`，只在明确新建时运行 `init` 或 `demo`。当前版本按本地协作设计，作者字段用于追溯。
+在工具仓库根目录执行，`P` 指向作品目录。示例中的 ID、版本和读取位置换成当前项目返回值。获取帮助用 `bin/studio --help`，完整新作按[新作启动](creative.md#新作启动)运行 `init`，已有作品直接接手。`demo` 只用于明确要求的示例。当前版本按本地协作设计，作者字段用于追溯。
 
 ## 写入约定
 
@@ -34,7 +34,7 @@ bin/studio "$P" changes '{"after":3,"workspace":"both","limit":40}' --compact
 ```sh
 bin/studio "$P" diff '{"target":"对象ID","from":1,"to":2}'
 bin/studio "$P" refs '{"target":"对象ID","workspace":"both"}'
-bin/studio "$P" search '{"q":"小穗","workspace":"both"}'
+bin/studio "$P" search '{"q":"备用钥匙","workspace":"both"}'
 bin/studio "$P" catalog '{"parent":"剧本ID","fields":["id","position","key","title","protected"]}'
 ```
 

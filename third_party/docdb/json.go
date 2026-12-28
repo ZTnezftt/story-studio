@@ -4,6 +4,7 @@ package docdb
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -111,13 +112,44 @@ func cmpNumber(a, b json.Number) int {
 		}
 		return 0
 	}
-	// Decimal comparison without losing large integral IDs to float64.
-	ax, _ := new(big.Rat).SetString(a.String())
-	bx, _ := new(big.Rat).SetString(b.String())
-	if ax == nil || bx == nil {
-		return strings.Compare(string(a), string(b))
+	// Compare normalized decimal positions, then significant digits. Never
+	// expand an exponent into a power of ten or fall back to lexical order.
+	as, ad, ap := decimalParts(a)
+	bs, bd, bp := decimalParts(b)
+	if as != bs {
+		return cmp.Compare(as, bs)
 	}
-	return ax.Cmp(bx)
+	if order := ap.Cmp(&bp); order != 0 {
+		return as * order
+	}
+	return as * strings.Compare(ad, bd)
+}
+
+// The input has already passed JSON number validation. For example,
+// -0.01230e5 has sign -1, significant digits "123" and decimal position 4.
+func decimalParts(n json.Number) (sign int, digits string, position big.Int) {
+	mantissa := string(n)
+	sign = 1
+	if mantissa[0] == '-' {
+		sign = -1
+		mantissa = mantissa[1:]
+	}
+	var exponent string
+	if j := strings.IndexAny(mantissa, "Ee"); j >= 0 {
+		mantissa, exponent = mantissa[:j], mantissa[j+1:]
+	}
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits = strings.TrimLeft(whole+fraction, "0")
+	if digits == "" {
+		return 0, "", position
+	}
+	position.SetInt64(int64(len(digits) - len(fraction)))
+	if exponent != "" {
+		var exp big.Int
+		exp.SetString(exponent, 10)
+		position.Add(&position, &exp)
+	}
+	return sign, strings.TrimRight(digits, "0"), position
 }
 func same(a, b any) bool {
 	if v, ok := a.(refList); ok {
@@ -311,6 +343,55 @@ func (n *node) insertRaw(b []byte, i int, raw []byte) []byte {
 	return splice(b, pos, pos, raw)
 }
 
+// recordSpan is for a path in an already validated and indexed document.
+// Skip siblings without building their JSON trees. The decoder handles
+// escaped object keys and only the selected object's byte range is edited.
+func recordSpan(b []byte, loc []string) (int, int, error) {
+	d := json.NewDecoder(bytes.NewReader(b))
+	var raw json.RawMessage
+	for _, key := range loc {
+		open, err := d.Token()
+		if err != nil {
+			return 0, 0, err
+		}
+		switch open {
+		case json.Delim('['):
+			pos, err := strconv.Atoi(key)
+			if err != nil || pos < 0 {
+				return 0, 0, ErrConflict
+			}
+			for range pos {
+				if err := d.Decode(&raw); err != nil {
+					return 0, 0, err
+				}
+			}
+		case json.Delim('{'):
+			for {
+				if !d.More() {
+					return 0, 0, ErrConflict
+				}
+				name, err := d.Token()
+				if err != nil {
+					return 0, 0, err
+				}
+				if name == key {
+					break
+				}
+				if err := d.Decode(&raw); err != nil {
+					return 0, 0, err
+				}
+			}
+		default:
+			return 0, 0, ErrConflict
+		}
+	}
+	if err := d.Decode(&raw); err != nil {
+		return 0, 0, err
+	}
+	end := int(d.InputOffset())
+	return end - len(raw), end, nil
+}
+
 // Patch just the selected span. Formatting, extension fields and numeric
 // lexemes of neighboring objects are not rewritten by a one-field edit.
 func patch(b []byte, p []string, v any, unset bool) ([]byte, error) {
@@ -318,6 +399,10 @@ func patch(b []byte, p []string, v any, unset bool) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
+	return root.patch(b, p, v, unset)
+}
+
+func (root *node) patch(b []byte, p []string, v any, unset bool) ([]byte, error) {
 	if len(p) == 0 {
 		return nil, errors.New("empty patch path")
 	}

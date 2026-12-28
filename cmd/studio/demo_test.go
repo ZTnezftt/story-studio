@@ -29,8 +29,8 @@ func TestDirectorHandoff(t *testing.T) {
 	}
 	keys := p["data"].(M)
 	change := submitTest(first, M{"op": "submit", "actor": "human/director", "requestId": "d1", "mode": "edit", "edits": []M{
-		{"target": keys["lastShot"], "base": 1, "set": M{"visual": "林澈按停。"}},
-		{"target": "comments/director.md", "base": 0, "set": M{"text": "先不解释他为什么按停。"}},
+		{"target": keys["lastShot"], "base": 1, "set": M{"visual": "角色乙拔钥匙。"}},
+		{"target": "comments/director.md", "base": 0, "set": M{"text": "先不解释他为什么拔钥匙。"}},
 	}})
 	if change["ok"] != true {
 		t.Fatal(change)
@@ -46,7 +46,7 @@ func TestDirectorHandoff(t *testing.T) {
 		t.Fatal(c)
 	}
 	proposal := submitTest(next, M{"op": "submit", "mode": "candidate", "actor": "agent/next", "requestId": "c1", "edits": []M{
-		{"target": keys["lastAction"], "base": 1, "set": M{"text": "林澈按下停止键。"}},
+		{"target": keys["lastAction"], "base": 1, "set": M{"text": "角色乙拔走钥匙。"}},
 	}})
 	if proposal["ok"] != true {
 		t.Fatal(proposal)

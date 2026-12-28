@@ -23,7 +23,8 @@ type Reader struct {
 	// reference from a record this reader can already see
 	// (Collection.ExposeOnRef). Direct references only: an exposed
 	// record does not expose its own restricted targets.
-	exposed map[string]bool
+	exposed      map[string]bool
+	exposedFiles map[string]bool
 	// An exposed target grants no authority over other pins to that target.
 	// Link values are immutable and include source, target, kind and digest.
 	approved   map[Link]bool
@@ -71,9 +72,11 @@ func approvedReader(i *index, e error, all bool, scopes []string, approve func(s
 					}
 					if r.exposed == nil {
 						r.exposed = map[string]bool{}
+						r.exposedFiles = map[string]bool{}
 						r.approved = map[Link]bool{}
 					}
 					r.exposed[t.id] = true
+					r.exposedFiles[t.file] = true
 					r.approved[l] = true
 				}
 			}
@@ -84,7 +87,7 @@ func approvedReader(i *index, e error, all bool, scopes []string, approve func(s
 			if d.Code == "unstable_id" {
 				continue
 			}
-			if all || i.parsed[d.Path] != nil && (r.allowed[i.parsed[d.Path].scope] || r.exposedFile(d.Path)) {
+			if all || i.parsed[d.Path] != nil && (r.allowed[i.parsed[d.Path].scope] || r.exposedFiles[d.Path]) {
 				r.incomplete = true
 				break
 			}
@@ -94,17 +97,6 @@ func approvedReader(i *index, e error, all bool, scopes []string, approve func(s
 }
 func (r *Reader) visible(x *record) bool {
 	return x != nil && (r.all || r.allowed[r.i.cfg.Collections[x.col].Scope] || r.exposed[x.id])
-}
-func (r *Reader) exposedFile(p string) bool {
-	if len(r.exposed) == 0 {
-		return false
-	}
-	for id := range r.exposed {
-		if x := r.i.objects[id]; x != nil && x.file == p {
-			return true
-		}
-	}
-	return false
 }
 func (r *Reader) object(id string) (*record, error) {
 	if r.err != nil {
@@ -133,7 +125,7 @@ func (r *Reader) token() string {
 		}
 		// Hidden files and their counts do not influence a public page cursor.
 		for _, p := range keys(r.i.parsed) {
-			if r.allowed[r.i.parsed[p].scope] || r.exposedFile(p) {
+			if r.allowed[r.i.parsed[p].scope] || r.exposedFiles[p] {
 				h.Write(encoded(p))
 				h.Write([]byte(r.i.revision(p)))
 			}
@@ -374,6 +366,90 @@ type result struct {
 	order []any
 }
 
+// Postings belong to one immutable view. Build them on demand and leave
+// i.list in its original order for other readers and scoped cursor hashes.
+type findIndex struct {
+	once                     sync.Once
+	all                      []*record
+	collection, parent, path map[string][]*record
+	keyOnce                  sync.Once
+	key                      map[string][]*record
+}
+
+// String equality also matches elements of nested arrays. A repeated key
+// within one record must not duplicate that record in results or counts.
+func (f *findIndex) addKey(x *record, v any) {
+	switch v := v.(type) {
+	case string:
+		a := f.key[v]
+		if len(a) == 0 || a[len(a)-1] != x {
+			f.key[v] = append(a, x)
+		}
+	case []any:
+		for _, item := range v {
+			f.addKey(x, item)
+		}
+	}
+}
+
+func (i *index) candidates(q Query, ordered bool) []*record {
+	f := &i.find
+	best := i.list
+	v := q.Filter["key"]
+	if ops, ok := v.(Doc); ok {
+		v = ops["$eq"]
+	}
+	if key, ok := v.(string); ok {
+		f.keyOnce.Do(func() {
+			f.key = make(map[string][]*record)
+			for _, x := range i.list {
+				f.addKey(x, x.flat["key"])
+			}
+		})
+		best = f.key[key]
+		if len(best) <= 1 {
+			return best
+		}
+	}
+	// Full scans such as counting changed references need no auxiliary
+	// index. Filters and custom ranking sort their own results below.
+	if !ordered && q.Collection == "" && q.Path == "" && q.Parent == "" {
+		return best
+	}
+	f.once.Do(func() {
+		f.all = slices.Clone(i.list)
+		slices.SortFunc(f.all, func(a, b *record) int { return strings.Compare(a.id, b.id) })
+		f.collection = make(map[string][]*record)
+		f.parent = make(map[string][]*record)
+		f.path = make(map[string][]*record)
+		for _, x := range f.all {
+			f.collection[x.col] = append(f.collection[x.col], x)
+			f.path[x.file] = append(f.path[x.file], x)
+			if x.parent != "" {
+				f.parent[x.parent] = append(f.parent[x.parent], x)
+			}
+		}
+	})
+	if ordered {
+		best = f.all
+	}
+	narrow := func(rows []*record) {
+		if len(rows) < len(best) {
+			best = rows
+		}
+	}
+	if q.Collection != "" {
+		narrow(f.collection[q.Collection])
+	}
+	if q.Parent != "" {
+		narrow(f.parent[q.Parent])
+	}
+	if q.Path != "" {
+		narrow(f.path[q.Path])
+	}
+	return best
+}
+
 func (r *Reader) Find(q Query) (Page, error) { return r.find(q, "", nil) }
 
 // FindMapped applies a one-to-one projection before measuring the final JSON page.
@@ -427,9 +503,27 @@ func (r *Reader) find(q Query, key string, mapper projection) (Page, error) {
 	}
 	needsChange := bytes.Contains(b, []byte("$refsChanged"))
 	var rows []result
+	plain := len(q.Sort) == 0 && search == nil && len(q.Filter) == 0
+	candidates := r.i.candidates(q, plain && !q.CountOnly)
+	var selected []*record
 	total := 0
-	for _, x := range r.i.list {
+	// The shortest posting is only a candidate set. Recheck every constraint,
+	// including visibility and redacted fields, before counting a row.
+	for j, x := range candidates {
 		if !r.visible(x) || q.Collection != "" && q.Collection != x.col || q.Path != "" && x.file != q.Path || q.Parent != "" && (x.parent != q.Parent || !r.visible(r.i.objects[x.parent])) {
+			continue
+		}
+		if plain {
+			total++
+			if !q.CountOnly {
+				// Share the sorted prefix until the first gap. Clip to keep
+				// subsequent appends from overwriting a shared posting.
+				if total == j+1 {
+					selected = slices.Clip(candidates[:total])
+				} else {
+					selected = append(selected, x)
+				}
+			}
 			continue
 		}
 		var d Doc
@@ -498,7 +592,15 @@ func (r *Reader) find(q Query, key string, mapper projection) (Page, error) {
 		spec = []any{"mapped", q, key}
 	}
 	return r.mappedPage(total, PageOptions{q.Limit, cursor, q.MaxBytes}, spec, func(j int) Doc {
-		x := rows[j]
+		var x result
+		if plain {
+			x.x = selected[j]
+			if len(q.Fields) > 0 {
+				x.d = r.fields(x.x)
+			}
+		} else {
+			x = rows[j]
+		}
 		var m Doc
 		if len(q.Fields) > 0 {
 			m = Doc{"id": x.x.id}
@@ -543,58 +645,66 @@ func (r *Reader) Refs(id string, q RefQuery) (Page, error) {
 	if q.Direction != "incoming" && q.Direction != "outgoing" {
 		return Page{}, errors.New("direction must be incoming or outgoing")
 	}
-	type step struct {
-		id  string
-		via []Link
+	if _, _, err := (PageOptions{Limit: q.Limit, MaxBytes: q.MaxBytes}).bounds(20); err != nil {
+		return Page{}, err
 	}
-	queue := []step{{id, nil}}
+	// Keep only each node's first predecessor. A wide graph can have many
+	// thousands of shared prefixes, even when a page only needs ten paths.
+	type step struct {
+		id            string
+		parent, depth int
+		edge          *Link
+	}
+	queue := []step{{id: id}}
 	seen := map[string]bool{id: true}
+	out := q.Direction == "outgoing"
 	for j := 0; j < len(queue); j++ {
 		cur := queue[j]
-		if len(cur.via) >= q.Depth {
-			continue
+		if cur.depth >= q.Depth {
+			break // breadth-first order
 		}
 		incoming := r.i.in[cur.id]
 		outgoing := r.i.out[cur.id]
 		size := len(incoming)
-		if q.Direction == "outgoing" {
+		if out {
 			size = len(outgoing)
 		}
 		for k := 0; k < size; k++ {
-			var l Link
-			if q.Direction == "outgoing" {
-				l = outgoing[k]
+			var edge *Link
+			var next string
+			if out {
+				edge = &outgoing[k]
+				next = edge.To
 			} else {
-				l = *incoming[k]
+				edge = incoming[k]
+				next = edge.From
 			}
-			v, ok := r.link(l)
-			if !ok || len(q.Kinds) > 0 && !slices.Contains(q.Kinds, v.Kind) {
+			if seen[next] || len(q.Kinds) > 0 && !slices.Contains(q.Kinds, edge.Kind) {
 				continue
 			}
-			next := v.From
-			if q.Direction == "outgoing" {
-				next = v.To
-			}
-			if seen[next] {
+			if _, ok := r.link(*edge); !ok {
 				continue
 			}
 			seen[next] = true
-			via := append(slices.Clone(cur.via), v)
-			queue = append(queue, step{next, via})
+			queue = append(queue, step{id: next, parent: j, depth: cur.depth + 1, edge: edge})
 		}
 	}
-	rows := queue[1:]
 	cursor := q.Cursor
 	q.Cursor = ""
-	return r.readPage(len(rows), PageOptions{q.Limit, cursor, q.MaxBytes}, []any{id, q}, func(j int) Doc {
-		s := rows[j]
+	return r.readPage(len(queue)-1, PageOptions{q.Limit, cursor, q.MaxBytes}, []any{id, q}, func(j int) Doc {
+		s := queue[j+1]
 		m := Doc{"id": s.id}
 		if x := r.i.objects[s.id]; x != nil {
 			m = r.meta(x)
 		}
-		m["depth"] = len(s.via)
-		m["via"] = s.via
-		m["status"] = s.via[len(s.via)-1].Status
+		via := make([]Link, s.depth)
+		for k := s; k.depth > 0; k = queue[k.parent] {
+			// Apply the same scope redactions used during traversal.
+			via[k.depth-1], _ = r.link(*k.edge)
+		}
+		m["depth"] = s.depth
+		m["via"] = via
+		m["status"] = via[len(via)-1].Status
 		return m
 	})
 }
@@ -620,24 +730,33 @@ func (r *Reader) ContextPage(id string, o ContextOptions) (Page, error) {
 	if radius < 0 || radius > 50 {
 		return Page{}, errors.New("radius must be 0–50")
 	}
-	var a []*record
-	pos := 0
-	for _, y := range r.i.groups[x.group()] {
-		if r.visible(y) {
-			if y == x {
-				pos = len(a)
-			}
-			a = append(a, y)
+	group := r.i.groups[x.group()]
+	pos := slices.Index(group, x)
+	if pos < 0 {
+		return Page{}, ErrNotFound
+	}
+	// Count only visible neighbors. The result is bounded by the radius,
+	// even for a root collection with tens of thousands of siblings.
+	window := make([]*record, 0, min(len(group), 2*radius+1))
+	for j := pos - 1; j >= 0 && len(window) < radius; j-- {
+		if r.visible(group[j]) {
+			window = append(window, group[j])
 		}
 	}
-	lo, hi := max(0, pos-radius), min(len(a), pos+radius+1)
+	slices.Reverse(window)
+	center := len(window)
+	window = append(window, x)
+	for j := pos + 1; j < len(group) && len(window) <= center+radius; j++ {
+		if r.visible(group[j]) {
+			window = append(window, group[j])
+		}
+	}
 	opts := o.PageOptions
 	o.Cursor = ""
-	return r.readPage(hi-lo, opts, []any{"context", id, o}, func(n int) Doc {
-		j := n + lo
-		y := a[j]
+	return r.readPage(len(window), opts, []any{"context", id, o}, func(n int) Doc {
+		y := window[n]
 		m := r.meta(y)
-		m["offset"] = j - pos
+		m["offset"] = n - center
 		if len(fields) == 0 {
 			for _, l := range y.text {
 				if l.s != "" {
@@ -648,8 +767,9 @@ func (r *Reader) ContextPage(id string, o ContextOptions) (Page, error) {
 			}
 		} else {
 			data := Doc{}
+			visible := r.fields(y)
 			for _, k := range fields {
-				if v, ok := project(r.fields(y), k); ok {
+				if v, ok := project(visible, k); ok {
 					data[k] = clone(v)
 				}
 			}

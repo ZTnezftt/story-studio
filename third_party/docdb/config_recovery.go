@@ -233,7 +233,6 @@ func (d *DB) RepairConfigInSession(session string, version, token string) (Confi
 	swap := plan.Before != "absent"
 	d.view = nil
 	d.stamps = nil
-	d.names = nil
 	if e = moveFile(root, slot, configName, swap); e != nil {
 		return empty, fmt.Errorf("inspect %s and docdb.json: %w", slot, e)
 	}

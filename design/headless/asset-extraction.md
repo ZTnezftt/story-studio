@@ -30,7 +30,7 @@
     {"key":"home","kind":"character","name":"沈雁·居家","base":"yan","description":"米白棉睡衣。","reason":"匹配夜谈中反打的衣领和袖口。","evidence":["镜头ID"]},
     {"key":"tag","kind":"prop","name":"腰牌","description":"双燕青铜牌。","evidence":["段落ID"]},
     {"key":"trip","kind":"character","name":"沈雁·出行","base":"yan","description":"束发，靛青窄袖。","references":[{"asset":"tag","role":"信物","note":"佩在左腰"}],"reason":"追踪戏要认出同一套衣着和信物。","evidence":["镜头ID"]},
-    {"key":"pier","kind":"location","name":"渡口","description":"右侧木栈桥。","evidence":["场ID"]}
+    {"key":"pier","kind":"location","name":"码头","description":"右侧木栈桥。","evidence":["场ID"]}
   ],
   "shots":{"m1":{"setting":["pier"],"visible":["trip"],"detail":"中景只露出腰牌绳。"}}
 }

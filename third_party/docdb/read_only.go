@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"io"
 	"os"
 	"sync"
 )
@@ -55,18 +54,15 @@ func (s *ReadStore) Refresh() error {
 	if e != nil {
 		return e
 	}
-	f, paths, dirs, e := inventory(root)
+	f, items, dirs, cfg, e := inventory(root, prior)
 	if e != nil {
 		return e
 	}
 	defer dirs.close()
-	cfg, e := config(f[configName])
-	if e != nil {
-		return e
+	for _, item := range items {
+		f[item.path] = nil
 	}
-	for _, p := range paths {
-		f[p] = nil
-	}
+	recycleScanItems(items)
 	// Schemas must be available before validating documents.
 	for _, c := range cfg.Collections {
 		if c.Schema == "" {
@@ -74,7 +70,7 @@ func (s *ReadStore) Refresh() error {
 		}
 		if b, exists := f[c.Schema]; exists && b == nil {
 			sub, base := dirs.resolve(c.Schema)
-			f[c.Schema], e = sub.root.ReadFile(base)
+			f[c.Schema], e = sub.ReadFile(base)
 			if e != nil {
 				return e
 			}
@@ -82,7 +78,7 @@ func (s *ReadStore) Refresh() error {
 	}
 	load := &readBatch{dir: s.dir, root: root, dirs: dirs, revisions: make(map[string][32]byte, len(f))}
 	load.revisions[configName] = sha256.Sum256(f[configName])
-	idx, e := buildIndex(f, prior, load)
+	idx, e := buildIndex(fileSet{files: f}, prior, load)
 	if e != nil {
 		return e
 	}
@@ -116,7 +112,7 @@ func (load *readBatch) read(f files, p string, prior *index) ([]byte, bool) {
 	var err error
 	if raw == nil {
 		sub, base := load.dirs.resolve(p)
-		raw, err = sub.root.ReadFile(base)
+		raw, err = sub.ReadFile(base)
 	}
 	sum := sha256.Sum256(raw)
 	load.mu.Lock()
@@ -136,10 +132,10 @@ func (load *readBatch) read(f files, p string, prior *index) ([]byte, bool) {
 // their contents. Hash them in a stream even if one is much larger than RAM.
 func (load *readBatch) hashOnly(p string) {
 	sub, base := load.dirs.resolve(p)
-	f, e := sub.root.Open(base)
-	h := sha256.New()
+	f, e := sub.Open(base)
+	var sum [32]byte
 	if e == nil {
-		_, e = io.Copy(h, f)
+		sum, _, e = streamDigest(f)
 		f.Close()
 	}
 	load.mu.Lock()
@@ -147,7 +143,7 @@ func (load *readBatch) hashOnly(p string) {
 	if e != nil && load.err == nil {
 		load.err = e
 	}
-	load.revisions[p] = [32]byte(h.Sum(nil))
+	load.revisions[p] = sum
 }
 func (load *readBatch) finish(i *index) error {
 	if load == nil {

@@ -151,9 +151,72 @@ def check_local_edits(ep, board, block, shot):
     print("单改镜长不碰剧本，另改台词保留原分镜依据")
 
 
+def check_resume():
+    """Resume a two-episode draft using only saved project data."""
+    def read(path):
+        return run("read", target=path)["data"]["object"]["fields"]["text"]
+
+    def store(path, text, **extra):
+        edit = dict(target=path, base=0, set=dict(text=text))
+        if "basis" in extra:
+            edit["refs"] = [dict(kind="about", target=source, version=1)]
+        args = dict(mode="edit", requestId="save-" + Path(path).stem,
+                    edits=[edit], **extra)
+        run("preview", **args)
+        receipt = run("submit", **args)
+        assert read(path) == text
+        return receipt["commit"]
+
+    config = "workspace/创作配置.json"
+    plan = "workspace/分集规划.md"
+    first = "workspace/drafts/剧本/01.json"
+    second = "workspace/drafts/剧本/02.json"
+    start = store(config, json.dumps({"集数": 2, "单集目标秒数": 60}))
+    imported = run("import", product=load(ROOT / "examples/fixture/novel.json"),
+                   requestId="source")
+    source = imported["data"]["id"]
+    basis = run("checkout", target=source)["data"]["basis"]
+    planned = store(plan, "# 分集规划\n第一集取 p1，第二集接 p2。", basis=basis)
+
+    def draft(number, basis):
+        block = dict(key=f"b{number}", kind="action", text=f"动作{number}。",
+                     **{"from": [f"p{number}"]})
+        scene = dict(key=f"s{number}", location="测试场地", setting="内景",
+                     time="日", cast=["甲"], blocks=[block])
+        episode = dict(key=f"e{number}", title=f"第{number}集", scenes=[scene])
+        return json.dumps(dict(basis=basis, selection="1", episode=episode))
+
+    saved = store(first, draft(1, basis), basis=basis)
+    assert start < imported["commit"] < planned < saved
+    run("unlock")
+    ENV["STUDIO_SESSION"] = run("lock", actor="agent/next-writer")["data"]["session"]
+    assert not run("brief")["data"]["pendingFiles"]
+    assert json.loads(read(config))["集数"] == 2 and "接 p2" in read(plan)
+    prior = json.loads(read(first))
+    assert prior["episode"]["key"] == "e1"
+    old = prior["basis"]
+    book = run("checkout", target=old["target"], at=old["at"])
+    assert book["data"]["basis"]["snapshot"] == old["snapshot"]
+    assert saved < store(second, draft(2, old), basis=old)
+    episodes = [json.loads(read(path))["episode"] for path in (first, second)]
+    assert not run("catalog", kind="episode")["data"]["items"]
+    save(tmp / "input.json", book)
+    save(tmp / "draft.json", dict(title="测试", episodes=episodes))
+    output = tmp / "merged.json"
+    prepare(tmp / "input.json", tmp / "draft.json", output,
+            "--skill", "novel-to-screenplay", "--chapters", prior["selection"])
+    args = dict(mode="create", requestId="merged", productFile=str(output),
+                basisFile=str(tmp / "input.json"))
+    run("preview", **args)
+    run("submit", **args)
+    assert len(run("catalog", kind="screenplay")["data"]["items"]) == 1
+    assert len(run("catalog", kind="episode")["data"]["items"]) == 2
+    print("配置先行、设计落盘、逐集回读、换人续写与合稿通过")
+
+
 def exercise(out, handoff):
     run("brief")
-    book = run("import", product=load(ROOT / "examples/ferry/novel.json"), requestId="novel")["data"]
+    book = run("import", product=load(ROOT / "examples/fixture/novel.json"), requestId="novel")["data"]
     novel = checkout(book["id"], "book.json")
     script = tmp / "script.json"
     report = prepare(novel, DRAFTS / "script.draft.json", script, "--chapters", "1",
@@ -215,7 +278,7 @@ def exercise(out, handoff):
     for name, target in [("screenplay",ep), ("storyboard",adopted["id"])]:
         content = run("export", target=target, format="md")["data"]["content"]
         assert "workspace/" not in content and "知情边界" not in content and "接下一镜" not in content
-        assert "明早就拆渡口，" in content and "你还找他吗？" in content
+        assert "这里是前半句，" in content and "这是后半句。" in content
         if out:
             (out / (name + ".md")).write_text(content, encoding="utf-8")
     assert "门外脚步声" in content and "凌晨三点" in content
@@ -233,14 +296,17 @@ if __name__ == "__main__":
     dest = parser.parse_args().export
     if dest:
         dest.mkdir()
-    for handoff in (True, False):
+    for handoff in (None, True, False):
         with tempfile.TemporaryDirectory(prefix="studio-creative-") as root:
             tmp = Path(root)
             project = tmp / "project"
-            run("init", title="零号渡口")
+            run("init", title="格式测试")
             ENV["STUDIO_SESSION"] = run("lock", actor="agent/writer")["data"]["session"]
             try:
-                exercise(dest if handoff else None, handoff)
+                if handoff is None:
+                    check_resume()
+                else:
+                    exercise(dest if handoff else None, handoff)
             finally:
                 run("unlock")
                 ENV.pop("STUDIO_SESSION")

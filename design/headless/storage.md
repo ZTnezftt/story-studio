@@ -44,7 +44,7 @@ StoryStudio 在 Go 进程内调用 DocDB 0.5.0。每部作品有独立 Git 仓�
 
 ### 集成边界
 
-Headless 的内嵌库基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/docdb/UPSTREAM.sha256) 保留上游基线，[EMBEDDED.sha256](../../third_party/docdb/EMBEDDED.sha256) 对应本分支 26 个生产源码文件。旧版 CLI 无法识别 `exposeOnRef`，需用同一套内嵌源码编译。可在仓库根目录设置 `DOCDB_SOURCE` 指向含 vendor 和 cmd/docdb 的独立 0.5.0 源码目录，按以下步骤构建，整个过程不改上游目录。
+Headless 的内嵌库基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/docdb/UPSTREAM.sha256) 保留上游基线，[EMBEDDED.sha256](../../third_party/docdb/EMBEDDED.sha256) 列出本分支参与构建的全部 Go 源码及其摘要。旧版 CLI 无法识别 `exposeOnRef`，需用同一套内嵌源码编译。可在仓库根目录设置 `DOCDB_SOURCE` 指向含 vendor 和 cmd/docdb 的独立 0.5.0 源码目录，按以下步骤构建，整个过程不改上游目录。
 
 ```sh
 (
@@ -56,6 +56,7 @@ Headless 的内嵌库基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/do
   while read -r hash file; do
     cp "third_party/docdb/$file" "$tmp/$file"
   done < third_party/docdb/EMBEDDED.sha256
+  cp -R third_party/docdb/examples/cabinet/. "$tmp/examples/cabinet/"
   mkdir -p bin
   cd "$tmp"
   go build -mod=vendor -trimpath -ldflags="-s -w" -o "$root/bin/docdb" ./cmd/docdb
@@ -64,9 +65,13 @@ Headless 的内嵌库基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/do
 
 开发期只维护当前 Headless 格式 5。初始化直接写入当前项目头和集合配置，包括 notes 的引用授权设置。项目格式或配置不匹配时，Studio 拒绝打开、写入或恢复，不在原地迁移。DocDB 的通用 FileBatch.ConfigChange 仍可执行受限的集合配置变更。恢复日志只接受当前字段，未知字段会中止恢复并保留日志。
 
+Studio 通过 `OpenWithOptions` 打开作品。达到 1 MiB 的纯附件在扫描和检出 Git 历史时分块计算 SHA-256，保留路径、大小和摘要。配置、Schema、集合正文和取材快照始终按原方式读取。显式读取附件时再次核对摘要，若工作目录中的原件已被替换或移除，则返回冲突。备份在临时目录中分块复制，逐个核对工作稿及 Git 文件，独立重开并通过校验后才发布。
+
 Studio 在元数据附件中仅排除 Finder 产生的普通文件 `studio/meta/.DS_Store` 和 `studio/meta/events/.DS_Store`。它们不参与业务记录计数、工作稿差异、快照和备份。程序保留磁盘原件。符号链接、其他未知元数据、孤立事件及被篡改的证据仍按原规则检查。DocDB 默认打开方式不排除附件。
 
-常驻 Store 使用 `RefreshCached`，按文件元数据复用未变内容。普通 `Refresh` 重新读全部字节，`Rebuild` 同时重建解析结果。扫描最多保留 32 组目录句柄，超出部分从项目根读取。
+常驻 Store 使用 `RefreshCached`。保存前后仍枚举全部受管路径，按可靠的文件元数据复用未变内容，事务内按内容摘要检查写入目标。普通 `Refresh` 重新读全部字节，`Rebuild` 同时重建解析结果。扫描最多保留 32 组目录句柄，超出部分从项目根读取。详见 [DocDB 扫描统计和查询索引](../../third_party/docdb/README.md#内嵌版的读写成本)。
+
+工作区指纹不变时，Store 直接复用已验证的业务历史。指纹改变后，从最新事件沿父摘要回查，只有在原保存号遇到相同的事件摘要时才复用此前解析的历史，按顺序追加新事件。旧事件和各版证据的文件摘要仍逐一核对。检查失败会丢弃本次使用的历史缓存。新进程和历史快照读取仍从头还原，不写入额外的索引文件。
 
 当前工作稿的跨范围查询使用 `ReaderWithApprovedRefs`。只有引用文件与已确认记录一致，且引用目标、范围、集合及历史证据核对通过时，才允许公开这一跳笔记。引用文件有未确认修改时，其引用暂时不能授予公开可见性。已确认引用指向的笔记自身有改动时，仍可查看工作稿影响，导出按原来固定的版本。目标可见不代表其他来源、关系类型或历史摘要获批。受限读取、反查、遍历、计数及分页均按批准的引用过滤。
 
@@ -81,18 +86,14 @@ Studio 在元数据附件中仅排除 Finder 产生的普通文件 `studio/meta/
 
 切换开发版本前结束原客户端的写会话。重新编译 studio 与 docdb 时使用同一份内嵌源码。业务写入统一使用 `bin/studio`。旧客户端、直接 Git 操作或外部编辑器可以绕过业务校验。工作目录只供受信任的本机调用者使用。
 
-## 检查寿柜改成布袋
+## 检查改稿影响
 
-在仓库根执行。前两条 Python 命令在临时目录重放作品并生成外部改稿样例，其余命令只读。
+将 P 设为已有作品目录，在仓库根目录执行以下只读查询。
 
 ```sh
-T=$(mktemp -d)
-python3 -B tests/forty_days.py "$T/replay" "$T/results"
-python3 -B tests/cabinet.py "$T/replay" "$T/bag" "$T/changes"
-P="$T/bag"
 bin/studio "$P" brief '{"limit":1}'
 bin/studio "$P" project-diff '{"limit":30}'
-bin/studio "$P" find '{"query":{"collection":"paragraphs","filter":{"key":"p38"},"fields":["key","fields.text"]}}'
+bin/studio "$P" find '{"query":{"collection":"paragraphs","limit":5,"fields":["key","fields.text"]}}'
 bin/studio "$P" impact '{"workspace":"both","collection":"blocks","limit":5}'
 python3 .agents/skills/asset-extraction/scripts/assets.py "$P" audit
 ```

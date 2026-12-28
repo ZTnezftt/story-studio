@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-FIX=ROOT/'tests/fixtures/forty-days'
 STUDIO=ROOT/'bin/studio'
 DOCDB=ROOT/'bin/docdb'
 PREPARE=ROOT/'.agents/skills/story-project/scripts/prepare.py'

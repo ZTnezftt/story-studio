@@ -50,9 +50,5 @@
 | 什么时候需要读写内部资料、怎样协调创作 Skill | [项目管理 Skill](project-skill.md) |
 | 如何存版本、查引用、避免覆盖手改 | [DocDB 存储设计](storage.md) |
 | Agent 如何局部读写，失败怎样恢复 | [数据操作](operations.md) · [首版接口](api.md) |
-| 上下游哪些差异需要处理 | [协作与改稿](collaboration.md) · [内部交接笔记](handoff-example.md) |
+| 上下游哪些差异需要处理 | [协作与改稿](collaboration.md) |
 | 第一版做到什么程度 | [交付范围与验收](acceptance.md) |
-
-## 《零号渡口》试读
-
-[小说节选](novel.md) → [分集剧本](screenplay.md) → [文字分镜表](storyboard.md)。同一集共一场、八镜、24 秒。三份是本次改稿以前的干净正文。交接笔记演示导演改掉最后一镜后，新 Agent 怎样接手。集数、场数、镜数和时长均由作品决定。

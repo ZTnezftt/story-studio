@@ -27,7 +27,7 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR formal-diff '{"target":"ID","from":1,"to":2}'    omit to for saved draft
   studio DIR read '{"target":"ID","formalVersion":1}'   pinned approval, not a Git snapshot
   studio DIR restore '{"target":"ID","version":1}'   preview; confirm with previewId and requestId
-  studio DIR init '{"title":"零号渡口"}'
+  studio DIR init '{"title":"格式测试"}'
   studio DIR overview '{"workspace":"both"}'
   studio DIR OP [JSON | @request.json]
   studio DIR checkout '{"target":"EPISODE_ID"}'   data.product + data.basis

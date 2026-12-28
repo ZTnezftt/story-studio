@@ -23,8 +23,8 @@ type Store struct {
 	dir string
 	mu  sync.Mutex
 	db  *docdb.DB
-	// Cached ledger replay, valid only for the exact revision set it was
-	// built from. Any file change changes the fingerprint and forces reload.
+	// Exact fingerprint hits skip replay. After a change a matching prefix
+	// may be extended only after rechecking the archive against the new scan.
 	cacheFP  string
 	cacheLog *ledger
 	// cacheActual is the Revisions map for cacheFP. Sessions only read
@@ -144,12 +144,14 @@ func errorReply(v any) M {
 	return M{"api": 1, "ok": false, "error": f}
 }
 
+// Keep large media and exports out of every request's in-memory snapshot.
+// Worktree.Read verifies them against the scanned digest on demand.
 func (st *Store) openDB() (*docdb.DB, error) {
 	// Keep Finder metadata outside the managed view (including diff, backup
 	// and review) without weakening the ledger's exact record count.
 	return docdb.OpenWithOptions(st.dir, docdb.OpenOptions{
-
-		ExcludeAttachments: []string{"studio/meta/.DS_Store", "studio/meta/events/.DS_Store"},
+		StreamAttachmentsAt: 1 << 20,
+		ExcludeAttachments:  []string{"studio/meta/.DS_Store", "studio/meta/events/.DS_Store"},
 	})
 }
 
@@ -218,7 +220,11 @@ func (st *Store) session(root *os.Root, key string) *session {
 		must(err)
 		requireStudioConfig(cfg)
 		s.actual = view.Revisions()
-		s.load()
+		// Run holds st.mu. Detach before appending so a failed check can
+		// never publish a partially updated ledger under the old fingerprint.
+		prior := st.cacheLog
+		st.cacheLog = nil
+		s.loadAfter(prior, st.cacheHead)
 		st.cacheFP, st.cacheLog, st.cacheActual, st.cacheUID, st.cacheName, st.cacheHead, st.cacheSeq = fp, s.log, s.actual, s.uid, s.title, s.head, s.seq
 	}
 	return s
@@ -322,7 +328,7 @@ func (s *session) transact(op string, r M) M {
 			if old.Digest != digest {
 				fail("REQUEST_REUSED", "same requestId has different content")
 			}
-			return old.Receipt
+			return as[M](old.Receipt)
 		}
 		s.event.RequestID, s.event.Digest, s.event.Reason = rid, digest, str(r, "reason")
 		s.event.Actor, s.event.Op, s.event.Time = s.actor, op, time.Now().UTC().Format(time.RFC3339Nano)

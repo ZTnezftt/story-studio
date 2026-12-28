@@ -2,7 +2,7 @@ package docdb
 
 import (
 	"errors"
-	"maps"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 )
@@ -67,11 +67,11 @@ func (d *DB) FullStatus() (Status, error) {
 	if s.Git, e = g.state(); e != nil {
 		return s, e
 	}
-	b, e := g.atSharing(s.Git.Base, r.i.files, d.options)
+	b, e := g.readTree(s.Git.Base, r.i.files, d.options)
 	if e != nil {
 		return s, e
 	}
-	s.Changes = append([]string{}, fileChanges(b, r.i.files)...)
+	s.Changes = append([]string{}, fileChanges(b, r.i.contents())...)
 	s.ChangeCount = len(s.Changes)
 	s.DiagnosticCount = len(s.Diagnostics)
 	return s, nil
@@ -133,12 +133,12 @@ type Diff struct {
 func diffFields(out []string, p string, a, b Doc, skipA, skipB string) []string {
 	names := map[string]bool{}
 	for k := range a {
-		if k != skipA {
+		if skipA == "" || k != skipA {
 			names[k] = true
 		}
 	}
 	for k := range b {
-		if k != skipB {
+		if skipB == "" || k != skipB {
 			names[k] = true
 		}
 	}
@@ -185,19 +185,61 @@ func inScope(i *index, r *record, o DiffOptions) bool {
 	}
 	return false
 }
-func commonRanks(a, b *index) map[string]int {
-	ranks := map[string]int{}
-	for _, siblings := range a.groups {
-		pos := 0
-		for _, x := range siblings {
-			y := b.objects[x.id]
-			if y != nil && x.group() == y.group() {
-				ranks[x.id] = pos
-				pos++
+
+// sameGroup is the allocation-free equivalent of comparing record.group()
+// for two records, including root documents and parentless array members.
+func sameGroup(a, b *record) bool {
+	if a == nil || b == nil || a.col != b.col || a.parent != b.parent {
+		return false
+	}
+	if a.parent != "" {
+		return true
+	}
+	if len(a.loc) == 0 || len(b.loc) == 0 {
+		return len(a.loc) == len(b.loc)
+	}
+	return a.file == b.file && slices.Equal(a.loc[:len(a.loc)-1], b.loc[:len(b.loc)-1])
+}
+
+// Compare the common subsequences in lockstep. Insertions, deletions and
+// moves to other groups do not change the rank of surviving siblings.
+func reordered(a, b *index, only string) map[string]bool {
+	changed := make(map[string]bool)
+	compareGroup := func(left, right []*record) {
+		for len(left) > 0 && len(right) > 0 {
+			x, y := left[0], right[0]
+			if x.id != y.id {
+				if !sameGroup(x, b.objects[x.id]) {
+					left = left[1:]
+					continue
+				}
+				if !sameGroup(y, a.objects[y.id]) {
+					right = right[1:]
+					continue
+				}
+				if only == "" {
+					changed[x.id], changed[y.id] = true, true
+				} else if x.id == only || y.id == only {
+					changed[only] = true
+					return
+				}
+			} else if only == x.id {
+				return
 			}
+			left, right = left[1:], right[1:]
 		}
 	}
-	return ranks
+	if only != "" {
+		if x := a.objects[only]; sameGroup(x, b.objects[only]) {
+			group := x.group()
+			compareGroup(a.groups[group], b.groups[group])
+		}
+	} else {
+		for group, left := range a.groups {
+			compareGroup(left, b.groups[group])
+		}
+	}
+	return changed
 }
 func hasPath(i *index, p string, o DiffOptions) bool {
 	if o.Path != "" && o.Path != p {
@@ -242,12 +284,35 @@ func (w *restoreWindow) render(page Diff, lo, hi int) RestorePlan {
 // The same membership and change rules serve diff and history. Check both
 // endpoints so that a move appears in the old and the new parent's history.
 func visitObjectChanges(a, b *index, o DiffOptions, visit func(ObjectChange, *record, *record)) {
-	all := maps.Clone(a.objects)
-	maps.Copy(all, b.objects)
-	rankA, rankB := commonRanks(a, b), commonRanks(b, a)
-	for _, id := range keys(all) {
+	if a == b {
+		return
+	}
+	var ids []string
+	only := o.ID
+	if o.Subtree {
+		only = ""
+	}
+	orderChanged := reordered(a, b, only)
+	if only != "" {
+		ids = []string{only}
+	} else {
+		// Shared parsed records require no comparison unless their common
+		// sibling rank changed. Only sort candidates for the requested view.
+		for id, x := range a.objects {
+			if x != b.objects[id] || orderChanged[id] {
+				ids = append(ids, id)
+			}
+		}
+		for id := range b.objects {
+			if a.objects[id] == nil {
+				ids = append(ids, id)
+			}
+		}
+		slices.Sort(ids)
+	}
+	for _, id := range ids {
 		x, y := a.objects[id], b.objects[id]
-		if x == y && rankA[id] == rankB[id] {
+		if x == y && !orderChanged[id] {
 			continue
 		}
 		if !inScope(a, x, o) && !inScope(b, y, o) {
@@ -257,7 +322,11 @@ func visitObjectChanges(a, b *index, o DiffOptions, visit func(ObjectChange, *re
 		if x != nil && (a.bad[x.file] || b.bad[x.file]) || y != nil && (a.bad[y.file] || b.bad[y.file]) {
 			continue
 		}
-		row := ObjectChange{ID: id, Collection: all[id].col}
+		current := y
+		if current == nil {
+			current = x
+		}
+		row := ObjectChange{ID: id, Collection: current.col}
 		if x == nil {
 			row.Changes = []string{"added"}
 		} else if y == nil {
@@ -266,17 +335,19 @@ func visitObjectChanges(a, b *index, o DiffOptions, visit func(ObjectChange, *re
 			if x.file != y.file || x.parent != y.parent || x.col != y.col {
 				row.Changes = append(row.Changes, "moved")
 			}
-			if rankA[id] != rankB[id] {
+			if orderChanged[id] {
 				row.Changes = append(row.Changes, "reordered")
 			}
 			af := a.cfg.Collections[x.col].RefsField
 			bf := b.cfg.Collections[y.col].RefsField
-			if !same(x.data[af], y.data[bf]) {
-				row.Changes = append(row.Changes, "references")
-			}
-			row.Fields = diffFields(nil, "", x.data, y.data, af, bf)
-			if len(row.Fields) > 0 {
-				row.Changes = append(row.Changes, "modified")
+			if af != bf || !same(x.data, y.data) {
+				if !same(x.data[af], y.data[bf]) {
+					row.Changes = append(row.Changes, "references")
+				}
+				row.Fields = diffFields(nil, "", x.data, y.data, af, bf)
+				if len(row.Fields) > 0 {
+					row.Changes = append(row.Changes, "modified")
+				}
 			}
 		}
 		if len(row.Changes) > 0 {
@@ -311,7 +382,7 @@ func comparePage(a, b *index, o DiffOptions, w *restoreWindow) (Diff, error) {
 	// Count both lists in full, but only retain the requested page. The two
 	// lists share an offset and may run out on different pages.
 	result := Diff{Scoped: a.scoped || b.scoped, From: o.From, To: o.To, Files: []FileChange{}, Objects: []ObjectChange{}, Incomplete: len(a.bad)+len(b.bad) > 0}
-	for _, p := range fileChanges(a.files, b.files) {
+	for _, p := range fileChanges(a.contents(), b.contents()) {
 		if !hasPath(a, p, o) && !hasPath(b, p, o) {
 			continue
 		}
@@ -319,7 +390,7 @@ func comparePage(a, b *index, o DiffOptions, w *restoreWindow) (Diff, error) {
 		if result.FileCount <= start || result.FileCount > end {
 			continue
 		}
-		file := FileChange{Path: p, Change: "modified", Before: a.files.revision(p), After: b.files.revision(p), RawOnly: a.bad[p] || b.bad[p]}
+		file := FileChange{Path: p, Change: "modified", Before: a.revision(p), After: b.revision(p), RawOnly: a.bad[p] || b.bad[p]}
 		if file.Before == "absent" {
 			file.Change = "added"
 		} else if file.After == "absent" {
@@ -420,14 +491,7 @@ func (d *DB) checkDiffReview(o *DiffOptions, s GitState, work *index) error {
 	}
 	// An embedded caller may still hold the reviewed view after an external
 	// edit. Check disk without replacing that caller's snapshot on failure.
-	disk, err := d.scan()
-	if err != nil {
-		return err
-	}
-	if disk.hash() != work.fingerprint {
-		return ErrConflict
-	}
-	return nil
+	return d.verifyDisk(work)
 }
 
 func (d *DB) endpoints(o *DiffOptions) (*index, *index, error) {
@@ -492,8 +556,15 @@ func (d *DB) RawDiff(p, from, to string) (Doc, error) {
 		if !ok {
 			return nil
 		}
-		m := Doc{"bytes": len(raw), "digest": digest(raw)}
-		if utf8.Valid(raw) && !i.cfg.attachment(p) {
+		if a, ok := i.streamed[p]; ok {
+			var size any = a.size
+			if int64(int(a.size)) == a.size {
+				size = int(a.size)
+			}
+			return Doc{"bytes": size, "digest": i.revision(p)}
+		}
+		m := Doc{"bytes": len(raw), "digest": i.revision(p)}
+		if !i.cfg.pureAttachment(p) && utf8.Valid(raw) {
 			m["text"] = string(raw)
 		}
 		return m
@@ -532,8 +603,14 @@ func (d *DB) traceHistory(id string, subtree bool, visit func(Version, string, O
 		return nil, err
 	}
 	from := "empty"
+	g := repository{dir: d.dir}
+	var previous historyTree
 	for _, v := range s.versions {
-		next, e := d.atSharing(s, v.Name, prior)
+		f, e := g.readTreeNext(v.Commit, prior.files, d.options, &previous)
+		if e != nil {
+			return nil, e
+		}
+		next, e := buildIndex(f, prior, nil)
 		if e != nil {
 			return nil, e
 		}

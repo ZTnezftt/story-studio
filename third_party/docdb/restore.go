@@ -32,21 +32,13 @@ func restoreObject(old, now *index, id string, f files) error {
 	}
 	oldC := old.cfg.Collections[src.col]
 	c, ok := now.cfg.Collections[src.col]
-	if !ok || oldC.IDField != c.IDField || oldC.RefsField != c.RefsField || oldC.Format != c.Format || oldC.Scope != c.Scope || oldC.Path != c.Path {
+	if !ok || oldC.IDField != c.IDField || oldC.RefsField != c.RefsField || oldC.ParentField != c.ParentField || oldC.Format != c.Format || oldC.Scope != c.Scope || oldC.Path != c.Path {
 		return errors.New("historical and current collection definitions are incompatible")
 	}
 	current := now.objects[id]
 	if current != nil {
 		if now.bad[current.file] || current.col != src.col {
 			return errors.New("ambiguous or incompatible destination")
-		}
-		if c.Format == "markdown" {
-			b, e := markdown(src.data)
-			if e != nil {
-				return e
-			}
-			f[current.file] = b
-			return nil
 		}
 		// Restore owned fields at the current location. Leave registered descendants
 		// and the current parent/order alone. File restore is explicit and separate.
@@ -56,6 +48,14 @@ func restoreObject(old, now *index, id string, f files) error {
 			if parent, ok := current.data[c.ParentField]; ok {
 				values[c.ParentField] = parent
 			}
+		}
+		if c.Format == "markdown" {
+			b, e := markdown(values)
+			if e != nil {
+				return e
+			}
+			f[current.file] = b
+			return nil
 		}
 		for key, v := range current.original {
 			if !same(v, current.data[key]) {
@@ -88,6 +88,11 @@ func restoreObject(old, now *index, id string, f files) error {
 	if !same(src.data, src.original) {
 		return errors.New("restoring this deleted container would also restore children; explicitly restore its file")
 	}
+	if src.parent != "" {
+		if _, e := now.require(src.parent); e != nil {
+			return fmt.Errorf("missing parent: %w", e)
+		}
+	}
 	if len(src.loc) == 0 {
 		if _, exists := f[src.file]; exists {
 			return errors.New("destination path occupied by another object")
@@ -98,27 +103,42 @@ func restoreObject(old, now *index, id string, f files) error {
 		f[src.file] = old.files[src.file]
 		return nil
 	}
-	p := src.file
-	if src.parent != "" {
-		par, e := now.require(src.parent)
-		if e != nil {
-			return fmt.Errorf("missing parent: %w", e)
+	// ParentField can point to a sibling in a flat array or even another
+	// file. Only a physical ancestor can supply array coordinates to insert.
+	p, container := src.file, ""
+	var owner *record
+	for _, r := range old.parsed[src.file].records {
+		if len(r.loc) < len(src.loc) && (owner == nil || len(r.loc) > len(owner.loc)) && slices.Equal(r.loc, src.loc[:len(r.loc)]) {
+			owner = r
 		}
-		p = par.file
+	}
+	if owner != nil {
+		dst, err := now.require(owner.id)
+		if err != nil || dst.col != owner.col {
+			return errors.New("missing or incompatible array container")
+		}
+		p, container = dst.file, dst.id
 	}
 	if _, ok := f[p]; !ok || now.bad[p] {
 		return errors.New("destination missing or invalid; restore the file explicitly")
 	}
-	before := ""
-	for _, peer := range old.groups[src.group()] {
-		if peer.order > src.order {
-			if dst := now.objects[peer.id]; dst != nil && dst.parent == src.parent && dst.file == p {
-				before = peer.id
+	dest, e := arrayPath(now, p, Op{Collection: src.col, Parent: container, Value: src.original})
+	if e != nil {
+		return e
+	}
+	// The next surviving member may have a different collection or
+	// logical parent. Ignore neighbors moved into another physical array.
+	source := src.loc[:len(src.loc)-1]
+	var before *record
+	for _, peer := range old.parsed[src.file].records {
+		if peer.order > src.order && peer.inArray(src.file, source) {
+			if dst := now.objects[peer.id]; dst.inArray(p, dest) {
+				before = dst
 				break
 			}
 		}
 	}
-	b, e := insert(now, p, Op{Collection: src.col, Parent: src.parent, Before: before, Value: src.original})
+	b, e := insertValue(now.files[p], dest, src.original, before)
 	if e != nil {
 		return e
 	}
@@ -147,14 +167,15 @@ func (d *DB) planLocked(req RestoreRequest) (RestorePlan, *index, error) {
 		return plan, nil, e
 	}
 	now := d.view
-	f := maps.Clone(now.files)
+	set := now.fork()
+	f := set.files
 	if req.Path != "" {
 		p := req.Path
 		if !validPath(p) || p == configName || !now.cfg.managed(p) {
 			return plan, nil, errors.New("unsafe or unmanaged document path")
 		}
-		b, ok := old.files[p]
-		if !ok {
+		b, exists := old.files[p]
+		if !exists {
 			return plan, nil, ErrNotFound
 		}
 		if old.bad[p] {
@@ -167,7 +188,18 @@ func (d *DB) planLocked(req RestoreRequest) (RestorePlan, *index, error) {
 				}
 			}
 		}
-		f[p] = b
+		if a, stream := old.streamed[p]; stream && now.cfg.pureAttachment(p) {
+			set.deferFile(p, a)
+		} else {
+			if stream {
+				// A former attachment now participates in schema validation.
+				b, e = old.contents().read(p)
+				if e != nil {
+					return plan, nil, e
+				}
+			}
+			set.replace(p, b)
+		}
 	} else if e = restoreObject(old, now, req.ID, f); e != nil {
 		return plan, nil, e
 	}
@@ -186,19 +218,19 @@ func (d *DB) planLocked(req RestoreRequest) (RestorePlan, *index, error) {
 			}
 		}
 	}
-	next, e := build(f, now)
+	next, e := buildIndex(set, now, nil)
 	if e != nil {
 		return plan, nil, e
 	}
 	if req.ID != "" {
 		r := next.objects[req.ID]
-		if r == nil || next.bad[r.file] {
+		if r == nil || r.col != old.objects[req.ID].col || next.bad[r.file] {
 			return plan, nil, errors.New("restored object fails the current schema or ID rules")
 		}
 	}
 	plan.Request = req
 	plan.Request.Cursor = ""
-	plan.Paths = fileChanges(now.files, next.files)
+	plan.Paths = fileChanges(now.contents(), next.contents())
 	for _, p := range plan.Paths {
 		if next.bad[p] {
 			return plan, nil, fmt.Errorf("incompatible restored file: %s", p)

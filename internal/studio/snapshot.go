@@ -138,6 +138,15 @@ func (s *session) manage(op string, r M) M {
 		if target := str(r, "target"); target != "" {
 			opts.ID = target
 		}
+		if space, ok := r["workspace"]; ok && space != "both" {
+			ensure(space == "creative" || space == "internal", "workspace")
+			ensure(opts.ReviewToken == "", "reviewToken requires the full project diff")
+			scope := "public"
+			if space == "internal" {
+				scope = "internal"
+			}
+			return dbResult(s.db.ScopedDiff(opts, scope))
+		}
 		return dbResult(s.db.Diff(opts))
 	case "check", "rebuild":
 		if op == "rebuild" {
@@ -158,10 +167,13 @@ func (s *session) manage(op string, r M) M {
 		out := M{"storage": engine, "project": s.uid, "head": s.head, "archive": true, "lock": s.currentLease().info(), "files": s.status(),
 			"changedReferences": s.impactCount(), "diagnostics": s.view.Diagnostics()}
 		if op == "status" {
-			st, e := s.db.Status()
+			st, e := s.db.FullStatus()
 			must(e)
 			out["git"] = st.Git
 			out["uncommittedFiles"] = st.ChangeCount
+			if n := integer(r, "limit"); n < 0 || n > 1000 {
+				fail("INVALID_REQUEST", "limit 1..1000")
+			}
 		}
 		return out
 	case "review", "snapshot":

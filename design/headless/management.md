@@ -9,11 +9,14 @@
 ```sh
 P=./projects/first-managed
 bin/studio "$P" demo
+bin/studio "$P" handoff
 bin/studio "$P" brief '{"limit":10}'
 bin/studio "$P" catalog '{"kind":"storyboard"}'
 ```
 
-brief 是只读的本机接手入口。它返回项目、提交位置、锁持有者和过期时间、对象数量、最近修改、未处理候选及待确认文件。recent 和 open 默认各取 40 条，openCount 为全部未决数量。pendingFiles 表示待确认的外部文件，changedReferences 按直接使用者去重，diagnosticCount 汇总文档诊断。摘要中含内部资料，不能直接交给公开前端。要完整补读，用 changes 的 workspace=both 和分页回执。
+`handoff` 一次汇总磁盘待确认文件、已保存内容、正式版本基线、引用变化和诊断，默认每组最多 3 条。传上次读完的 `after` 还会给出区间保存数与双区变更数。按 `expand` 展开相关命令。出现 `incomplete` 或截断标记时先核查详情。摘要含内部资料，不能直接交给公开前端，也不能当成已读进度或快照审查。详见[精简调用与完整回执](cli-agent-findings.md)。
+
+`brief` 返回项目、提交位置、锁持有者和过期时间、对象数量、最近修改、未处理候选及待确认文件。recent 和 open 默认各取 40 条，openCount 为全部未决数量。pendingFiles 表示待确认的外部文件，changedReferences 按直接使用者去重，diagnosticCount 汇总文档诊断。要完整补读，用 changes 的 workspace=both 和分页回执。
 
 ## 项目独占
 
@@ -51,9 +54,9 @@ bin/studio "$P" lock-status
 }
 ```
 
-把真实请求先交给 preview 再交给 submit。已有对象的 edit 和 candidate 都要提供 baseHash，新建对象使用 base=0。项目副本的同号对象如果内容不同，提交也会被拒绝。遇到冲突时重读、比较和决定是否重新修改。不要给尚未核对的旧稿直接换上新摘要。同一 human/ 身份可以连续修订自己的手改，其他写入者需提候选并经明确采用。提交重试使用相同的请求号和内容。
+把真实请求先交给 preview 再交给 submit。已有对象按 ID 编辑时，edit 和 candidate 都要提供 baseHash，新建对象使用 base=0。单次检出树内可用 `basisFile` 配合 `edits[].key`。系统从核验过的原始保存记录还原目标、版本和摘要。短名编辑不接受混合定位、重排和 pinned。遇到冲突时重读、比较和决定是否重新修改。不要给尚未核对的旧稿直接换上新摘要。同一 human/ 身份可以连续修订自己的手改，其他写入者需提候选并经明确采用。提交重试使用相同的请求号和内容。
 
-同一个项目换 Agent 时，从 brief、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
+同一个项目换 Agent 时，从 handoff、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
 
 ## 外部文件
 
@@ -98,7 +101,7 @@ bin/studio "$P" snapshot '{"message":"本轮改编已核对","confirm":true,"rev
 bin/studio "$P" versions
 ```
 
-`project-diff` 默认比较上次正式版本与磁盘工作稿。指定 `{"from":"v1","to":"v2"}` 比较两个版本。`tree-history` 追踪含子对象变化的正式版本。`history` 和 `changes` 查询更细的业务保存。请勿混用这两组序号。
+`project-diff` 默认比较上次正式版本与磁盘工作稿。指定 `{"from":"v1","to":"v2"}` 比较两个版本。省略 workspace 或指定 both 时检查全项目。creative 和 internal 分别只看对应范围内的对象与文件，不能与 reviewToken 混用。`tree-history` 追踪含子对象变化的正式版本。`history` 和 `changes` 查询更细的业务保存。请勿混用这两组序号。
 
 确认同步、批次恢复、手改保护及本地 DocDB 适配范围见[存储设计](storage.md)。
 

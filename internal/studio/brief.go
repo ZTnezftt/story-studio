@@ -41,3 +41,96 @@ func (s *session) brief(limit int) M {
 		"openCount": pending, "open": candidates, "recent": recent, "dbVersion": dbVersion, "storage": engine,
 		"pendingFiles": s.status(), "changedReferences": s.impactCount(), "diagnosticCount": len(s.view.Diagnostics())}
 }
+
+// An explicit sample always advertises the full count and whether rows were
+// omitted. A client can reopen status even when the saved sequence is stable.
+func sampleRows[T any](out M, field, count string, rows []T, n int) {
+	out[count] = len(rows)
+	out[field] = rows[:min(len(rows), n)]
+	if len(rows) > n {
+		out[field+"Truncated"] = true
+	}
+}
+
+func sampleBrief(out M, limit int) {
+	for _, k := range []string{"recent", "open"} {
+		rows := out[k].([]M)
+		out[k] = rows[:min(len(rows), limit)]
+		if len(rows) > limit {
+			out[k+"Truncated"] = true
+		}
+	}
+	sampleRows(out, "pendingFiles", "pendingCount", out["pendingFiles"].([]fileState), limit)
+	if out["openCount"].(int) > limit {
+		out["openTruncated"] = true
+	}
+}
+
+func sampleGit(out M, state docdb.GitState, limit int) {
+	state.Staged = state.Staged[:min(len(state.Staged), limit)]
+	out["git"] = state
+	if state.StagedCount > len(state.Staged) {
+		out["stagedTruncated"] = true
+	}
+}
+
+// Produce one read-only entry point for the three clocks. The diff summary
+// deliberately has no cursor: it has not consumed page one of a review.
+func (s *session) handoff(r M, limit int) M {
+	out := s.brief(limit)
+	sampleBrief(out, limit)
+	st, err := s.db.FullStatus()
+	must(err)
+	sampleGit(out, st.Git, limit)
+	sampleRows(out, "diagnostics", "diagnosticCount", st.Diagnostics, limit)
+	diff, err := s.db.Diff(docdb.DiffOptions{Limit: 1})
+	must(err)
+	base := st.Git.Version
+	if base == "" {
+		base = "empty"
+	}
+	if base != diff.From || diff.FileCount != st.ChangeCount {
+		fail("VERSION_CONFLICT", "formal baseline changed, repeat handoff")
+	}
+	out["diff"] = M{"from": diff.From, "to": diff.To, "fileCount": diff.FileCount, "objectCount": diff.ObjectCount}
+	out["incomplete"] = diff.Incomplete || st.Incomplete || st.DiagnosticCount != 0
+	after := integer(r, "after")
+	if after < 0 || after > s.at {
+		fail("CURSOR_INVALID", "outside history")
+	}
+	counts := map[string]int{}
+	total := 0
+	for _, e := range s.log.events[1:] {
+		total += len(e.Changes)
+		if r["after"] != nil && e.Seq > after {
+			for _, c := range e.Changes {
+				counts[c.Space]++
+			}
+		}
+	}
+	out["recentCount"] = total
+	if total > limit {
+		out["recentTruncated"] = true
+	}
+	if r["after"] != nil {
+		out["saved"] = M{"after": after, "through": s.at, "commits": s.at - after, "changes": counts}
+	}
+	expand := []string{}
+	if out["pendingCount"].(int) > 0 || out["incomplete"] == true || st.Git.StagedCount > 0 {
+		expand = append(expand, "status")
+	}
+	if s.at > after {
+		expand = append(expand, "changes")
+	}
+	if diff.FileCount > 0 || diff.ObjectCount > 0 {
+		expand = append(expand, "project-diff")
+	}
+	if out["changedReferences"].(int) > 0 {
+		expand = append(expand, "impact")
+	}
+	if out["openCount"].(int) > 0 {
+		expand = append(expand, "proposal")
+	}
+	out["expand"] = expand
+	return out
+}

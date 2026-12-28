@@ -4,12 +4,12 @@
 
 ## 写入约定
 
-先用 brief 判断项目状态。写任务开始前领取独占权，整个工作时段保留同一个凭据。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
+先用 handoff 判断项目状态。写任务开始前领取独占权，整个工作时段保留同一个凭据。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
 
 ```sh
 STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/editor"}' --raw)
 export STUDIO_SESSION
-bin/studio "$P" brief
+bin/studio "$P" handoff
 # 长任务到期前续期
 bin/studio "$P" renew
 # 完成本次写入后释放
@@ -17,25 +17,25 @@ bin/studio "$P" unlock
 unset STUDIO_SESSION
 ```
 
-下面的写入示例均在持锁期间执行。旧稿要同时传 base 和 baseHash。恢复和同步都要以预览的 previewId 确认，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
+下面的写入示例均在持锁期间执行。按 ID 修改旧稿要同时传 base 和 baseHash。在同一个检出范围内可以用短名编辑，见第四节。恢复和同步都要以预览的 previewId 确认，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
 
 ## 一、接手并定位变化
 
 ```sh
-bin/studio "$P" brief
+bin/studio "$P" handoff '{"after":3,"limit":1}'
 bin/studio "$P" overview '{"workspace":"both"}'
 # 内部笔记存在时按需阅读
-bin/studio "$P" read '{"target":"workspace/README.md"}'
-bin/studio "$P" changes '{"after":3,"workspace":"both","limit":40}'
+bin/studio "$P" read '{"target":"workspace/README.md"}' --raw
+bin/studio "$P" changes '{"after":3,"workspace":"both","limit":40}' --compact
 ```
 
-如果还没有笔记，先检查现行目录、目标和提交记录。`after` 是上次实际完整读取的位置，没有时从 0 起。`data.next` 非空时原样交回，包含固定的 through 和 offset。可以保存为 JSON 文件，再用 `bin/studio "$P" changes @next.json`。只在完整读完后保存 through。对象变更中 before=0 且 after>0 表示新建。format 表示已确认的文件排版变化，没有新的对象版本。
+没有笔记时先从现行目录、目标和提交记录建立基线。上面示例的 3 换成实际完整读取的位置，无记录时 handoff 省略 after。需要完整历史时 changes 从 0 起。精简视图将同页同提交的公共字段放在 groups，逐项信息在组内 items。跨页仍有同一提交时继续读。`data.next` 非空时原样交回，包含固定的 through、offset 和展示方式。可以保存为 JSON 文件，再用 `bin/studio "$P" changes @next.json`。只在完整读完后保存 through。对象变更中 before=0 且 after>0 表示新建。format 表示已确认的文件排版变化，没有新的对象版本。
 
 ```sh
 bin/studio "$P" diff '{"target":"对象ID","from":1,"to":2}'
 bin/studio "$P" refs '{"target":"对象ID","workspace":"both"}'
 bin/studio "$P" search '{"q":"小穗","workspace":"both"}'
-bin/studio "$P" list '{"target":"剧本ID"}'
+bin/studio "$P" catalog '{"parent":"剧本ID","fields":["id","position","key","title","protected"]}'
 ```
 
 sources 是依据，users 是登记的使用者。继续沿选定的 ID 查询。列表或反查返回 nextOffset 时，带同样筛选和新的 offset 续读。若变化是 candidate，改用 `proposal` 按候选 ID 读取。检查是否已经采用，不能只读候选内容。
@@ -55,22 +55,23 @@ bin/studio "$P" catalog '{"target":"对象ID","version":1}'
 
 仓库内置的两套创作 Skill 支持草稿、来源与 Markdown 记录。按[交回步骤](creative.md)准备标准包。以下通用流程也适用于已有的标准产物。
 
-对已有剧本，用上面 list 找到集 ID。导入的整剧 ID 和集 ID 不通用。取一个新的临时目录存放本次交换包，避免覆盖作品文件。
+对已有剧本，用上面 catalog 找到集 ID。导入的整剧 ID 和集 ID 不通用。取一个新的临时目录存放本次交换包，避免覆盖作品文件。
 
 ```sh
-bin/studio "$P" read '{"target":"集ID","as":"screenplay/1"}' > episode.json
+T=$(mktemp -d)
+bin/studio "$P" checkout '{"target":"集ID"}' --compact --full-out "$T/episode.json"
 bin/studio "$P" schema '{"format":"storyboard/1"}'
 ```
 
-交给创作方的是 episode.json 中的 data.product 和必要约束，保留 data.basis。假定取得了本次创作的 board.json，下面的请求另存为 request.json。也可把实际对象放进 product 和 basis 字段。
+交给创作方的是完整文件中 data.product 的必要内容和约束，管理方保留 data.basis。假定取得了本次创作的 board.json，按实际临时目录替换下方路径，请求另存为 `$T/request.json`。请求内相对路径基于执行命令的工作目录。
 
 ```json
-{"mode":"create","actor":"agent/editor","requestId":"board-e1-take1","productFile":"board.json","basisFile":"episode.json"}
+{"mode":"create","actor":"agent/editor","requestId":"board-e1-take1","productFile":"/临时目录/board.json","basisFile":"/临时目录/episode.json"}
 ```
 
 ```sh
-bin/studio "$P" preview @request.json
-bin/studio "$P" submit @request.json
+bin/studio "$P" preview "@$T/request.json" --compact
+bin/studio "$P" submit "@$T/request.json" --compact --full-out "$T/receipt.json"
 ```
 
 小说入口把输入换为小说 ID 和 novel/1，输出换为 screenplay/1。提交者可以附加 links，例如 `[{"owner":"b9","kind":"adapted_from","target":"p5"}]`。只能填本次产物与输入中真实存在的标识。普通剧本可以直接通过 `import @screenplay.json` 导入。
@@ -98,6 +99,15 @@ bin/studio "$P" submit @request.json
 公开批注用 comments/，内部资料用 workspace/。通过相同的 preview 和 submit 写入。若要登记关系，在编辑项中附 `"refs":[{"kind":"about","target":"实际对象ID","version":2}]`。省略 refs 保留旧关系，传数组将替换整组。未指定 version 时，同一批次的引用会指向该批次完成后的版本。内部文档用 workspace/ 开头，.md 或 .json 结尾，JSON 笔记的 text 也要传字符串。
 
 ## 四、提出修订与保留依据
+
+已检出某一集且只改其下的内容时，可用本次完整检出回执按短名批量定位。T 为项目外的私有临时目录。以下示例假设 b4 属于该集。核对定位和预览后再按授权提交。
+
+```sh
+bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}" --compact
+bin/studio "$P" preview "{\"mode\":\"candidate\",\"basisFile\":\"$T/episode.json\",\"edits\":[{\"key\":\"b4\",\"set\":{\"text\":\"修订台词\"}}]}" --compact
+```
+
+短名写入只查原检出树，自动核对当时的保存历史、ID、版本、内容摘要以及当前顺序。保留完整 basis 中的 editHead 和 snapshot。旧凭据缺少 editHead 时重新检出并比较。不能与 target、base、baseHash、order 或 pinned 混用。提交时补 requestId，采用候选时会再核对依据。出现 INPUT_CHANGED 先读差异。需要跨范围、重排或保留旧输入时继续走显式 ID 流程。
 
 - 局部编辑使用上面的 edits，把 target 换成实际对象 ID，base 换成目标版本，同时传 baseHash，set 只写改动字段。未获准覆盖、手改保护或需人决定时用 mode=candidate。若候选还依赖一份剧本或分镜，在请求顶层附上该输入的 basis。采用前会再次核对声明范围，避免使用陈旧依据。未采用前，计划和人物笔记不要将其写成事实。
 - 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。先 preview 检查 updatedShots，得到明确决定后再传 confirm=true 提交。

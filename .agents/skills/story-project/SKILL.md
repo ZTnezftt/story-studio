@@ -9,9 +9,9 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 接手
 
-- 先用 brief、status、project-diff 和 impact（workspace 为 both）核对未同步、已保存与未正式提交的差异。若有诊断或 incomplete，先处理缺失与解析错误。只查看时保持只读，结合 overview、history、changes、refs 和现行稿推断进展，按需看已有笔记。brief 含内部资料，recent 是有限摘要。
+- 先用 `handoff` 核对待同步文件、业务保存号和正式基线差异。有已读位置时传 after。检查 pendingCount、openCount、changedReferences、diagnosticCount、incomplete 和截断标记。按需展开 status、brief、project-diff、impact（双区）及 proposal。诊断或不完整时先核对缺失和解析错误。只查看时保持只读。摘要含内部资料，不可对外交付或据此推进读取位置。
 - 需要写入时先 lock 领取项目独占权，再读本次创作依据。凭据通过 STUDIO_SESSION 或顶层 session 传入，不能放进作品、日志、外部 Skill 或交接记录。锁被占用时保持只读。到期前 renew，任务结束 unlock。过期后重新领取并核对变化，不能直接继续旧写入。
-- 从笔记记录的实际读取位置补读 changes，工作区选 both。续读完固定上界内的每一页，再记下 through。进度笔记的保存时间不等于读到的位置。筛选过的记录不能充当全项目进度。若无进度，从目录和现行稿建立基线，必要时查完整历史。
+- 从笔记记录的实际读取位置补读 changes，工作区选 both。加 `--compact` 按提交查看 groups 及各组 items，原样传回 next。续读完固定上界内的每一页，再记下 through。进度笔记的保存时间不等于读到的位置。筛选过的记录不能充当全项目进度。若无进度，从目录和现行稿建立基线，必要时查完整历史。
 - 围绕变更查 diff、refs 和局部原文。显式引用与搜索命中分开看。核对新增块和未覆盖项，避免把查不到引用当作没有影响。保留旧问题，除非已有决定或确实处理完。
 
 ## 检索或提取全局制作资产
@@ -38,7 +38,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 **先检出剧本，再设计镜头。** 完成剧本任务后，重新 checkout 已采用的 episode，核对版本、用户修改和相关项目笔记，再开始设计镜头。不要依赖上一阶段的对话、临时文件、预制镜头或共用稿。分镜设计需要修改剧本时先记录影响，若获授权则另开剧本任务。禁止在一次创作返回中夹带另一种正文或其 edits。
 
-同一 Agent 可以保持独占会话，先结束一个 Skill，再按目标启动下一个。两位 Agent 接力时，A 完成剧本后 unlock，B 再 lock，通过 brief、catalog、refs 和 checkout 自行取得材料。不要传递凭据或要求 A 另写交接包。
+同一 Agent 可以保持独占会话，先结束一个 Skill，再按目标启动下一个。两位 Agent 接力时，A 完成剧本后 unlock，B 再 lock，通过 handoff、catalog、refs 和 checkout 自行取得材料。不要传递凭据或要求 A 另写交接包。
 
 ## 长任务主动保存
 
@@ -49,6 +49,8 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 - 长场次暂停、切换任务或交还写锁前，补存尚未入库的有效片段和必要疑问。用回执和回读确认落库。接手时先查已采用稿、候选和内部草稿，核对依据后接着写。不要仅凭计划、临时文件或导出结果判定完成。
 
 ## 保存和核对
+- 默认用 `--compact` 查看 import、preview、submit、adopt、read 和 checkout。需要原始检出或完整回执时加 `--full-out` 指向私有临时目录内的新文件。仅阅读选区时把完整 checkout 重定向到文件，再用 prepare.py --excerpt。原始凭据、完整映射由管理方保管。重新使用原请求号时请求内容须相同，异常时先读原始错误和提示。
+- 按集推进时用 episode-context 查已采用单集 ID 或内部草稿集号，按已知行号读规划。缺失、截断、旧取材和手改须回查。确认每集的保存结果并回读正文后再继续。详见[分阶段保存](references/creative.md#分阶段保存与恢复)。
 - 导入 TXT 时传 `novelFile`。已有分章的 `novel/1` 时在同一次 import 中传 `productFile` 和 `novelFile`，保留原文件的换行、空白和题记。只有结构化稿时如实标注，不能把重排稿当成原件。
 - 仅在需要交付文件时转换结构化正文。打包前先用 `export '{"preview":true}'` 查看所含文件、提交号和提醒，按相同 at 导出 ZIP。单独导出剧本用 fountain，文字分镜用 shotlist。详见[交付说明](../../../design/headless/delivery.md)。
 - 按[交接创作产物](references/creative.md)提取选区，把创作草稿整理成标准包。新建稿可带 records 一次写入新的内部笔记。采用前用 proposal 加 workspace=both 一起核对拟提交的笔记和依据。检查过的原笔记可用 uses 保留确切版本。需要修改已有笔记时用 edit。

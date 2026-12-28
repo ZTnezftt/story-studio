@@ -83,6 +83,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 ```
 
 - `catalog` 总是返回 items 数组。target 模式成功时只含一项。parent 模式下 position 从 1 开始。parent、target、分类筛选三种方式分开使用。根目录和跨层列表按登记顺序返回，作品内的排列以 parent 查询为准。
+- 本机 CLI 可用 `fields` 选列。例如 `{"parent":"剧本ID","fields":["id","key","position","title"]}`。可选 id、root、parent、kind、type、key、version、commit、hash、protected、childCount、position、data、refs、title。position 只在 parent 查询中提供。includeFormal 仍可单独追加正式版本概览。选列和 `--compact` 都是精简输出，`catalog/1` 描述完整响应。按 ID 写回前须取得完整 version 和 hash。
 - `catalog` 和 `history` 支持 limit、offset、at。默认 40 条，最多 1000 条。收到 nextOffset 时，保留本次 data.at 和原筛选条件，以 nextOffset 作为下一次的 offset。传入 version 时 data.at 固定为该版生成时的提交号。读取某个后续时间点的完整分镜，直接传 at。
 - 原生内容的 kind 和 type 相同，data 为本级字段。通用资产的 kind 为 asset，type 为项目自定义类型，data 为经类型验证的对象。父子内容按需展开。protected 是手改保护标记，实际可写性由提交时的检查决定。
 - 引用的 version、at 记录使用时的版本与时点。observedVersion 是 data.at 所见的目标版本。目标自身版本相同也可能有下属内容变化。查一集从取材至今是否改过，可用 `history`，target 设为该集 ID，scope 为 tree，after 用引用的 at，at 用页面的 data.at。系统只提供修改事实。

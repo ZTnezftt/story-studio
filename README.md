@@ -9,7 +9,7 @@
 ```sh
 P=./projects/my-story
 bin/studio "$P" init '{"title":"新作"}'
-bin/studio "$P" brief
+bin/studio "$P" handoff
 bin/studio "$P" check
 ```
 
@@ -74,7 +74,7 @@ python3 "$A" "$P" audit
 
 ## 管理 CLI 与公开数据
 
-[创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。已有调用方升级时要传 STUDIO_SESSION，修改已有对象还要传 baseHash。
+[创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。修改已有对象须持锁，使用目标 ID、base 和 baseHash，或在一次完整检出的范围内按 key 修订。
 
 ```sh
 bin/studio "$P" catalog '{"type":"element-v2","limit":5}'
@@ -116,7 +116,7 @@ bin/studio "$P" export '{"target":"BOARD"}' --raw
 bin/studio "$P" list '{"target":"BOARD"}'
 ```
 
-已经有作品时从 `brief` 开始。要交给 Agent，告诉它工具目录、作品目录和当前要求，例如「用 $story-project 接手指定目录，看看我改过的镜头，给我剧本修订候选，暂不采用」。[项目管理 Skill](.agents/skills/story-project/SKILL.md) 随仓库提供，未安装到全局。其他客户端可以直接读该文件和[操作速查](.agents/skills/story-project/references/cli.md)。
+已经有作品时从 `handoff` 开始。要交给 Agent，告诉它工具目录、作品目录和当前要求，例如「用 $story-project 接手指定目录，看看我改过的镜头，给我剧本修订候选，暂不采用」。[项目管理 Skill](.agents/skills/story-project/SKILL.md) 随仓库提供，未安装到全局。其他客户端可以直接读该文件和[操作速查](.agents/skills/story-project/references/cli.md)。
 
 ## 使用自己的作品
 
@@ -128,7 +128,7 @@ bin/studio "$P" init '{"title":"新作"}'
   STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/editor"}' --raw)
   export STUDIO_SESSION
   trap 'bin/studio "$P" unlock >/dev/null' EXIT
-  bin/studio "$P" import '{"novelFile":"小说.txt","title":"新作","requestId":"import-1"}'
+  bin/studio "$P" import '{"novelFile":"小说.txt","title":"新作","shortKeys":true,"requestId":"import-1"}' --compact
 )
 ```
 
@@ -136,15 +136,27 @@ bin/studio "$P" init '{"title":"新作"}'
 
 ### 调用约定
 
-`bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件或取签发文件可用 `--raw` 仅输出正文。
+`bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件、取签发文件或读带 text 的对象可用 `--raw` 仅输出正文。
+
+Agent 可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
+
+```sh
+T=$(mktemp -d)
+bin/studio "$P" handoff
+bin/studio "$P" catalog '{"parent":"剧本根ID","fields":["id","key","title"]}'
+bin/studio "$P" episode-context '{"target":"单集ID"}'
+bin/studio "$P" checkout '{"target":"单集ID"}' --compact --full-out "$T/episode.json"
+bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
+```
 
 | 需求 | 操作与参数 |
 | --- | --- |
-| 交接与锁 | brief 提供最近变更、待同步文件和未决候选。lock-status 查询，lock 领取，renew 续期，unlock 释放 |
+| 交接与锁 | handoff 汇总磁盘、业务保存和正式基线。brief 取最近变更和未决候选。lock-status 查询，lock 领取，renew 续期，unlock 释放 |
 | 定稿 | finalize 预览和确认。formal-versions 列出正式版本及工作稿。formal-diff 比较两个正式版或与工作稿比较 |
 | 恢复与同步 | restore 按 formalVersion、version 或 at 选取旧内容。sync 处理外部文件。两者都先预览，确认要带 previewId |
 | 公开数据和历史 | catalog 按 parent 有序读取子项，或按 target 选版。history 加 scope=tree 可查整集或整份分镜的修改。跨页复用 data.at 和 nextOffset |
 | 目录和对象 | overview / list，支持 workspace、limit、offset。按 target 读子项。read 带 target 和可选 at（项目提交号）或 version（对象版本）。传 as 返回完整产物和 basis |
+| 单集与定位 | episode-context 按已保存的单集 target 或内部草稿 number 汇总上下文。locate 带原始 basisFile 和 keys 批量找回目标、版本和保护状态 |
 | 查修改 | changes 按 after 和 workspace 增量查询，可按 actor 或 target 精确筛选。下一页使用 data.next。diff 给出 target 的 from / to 两个版本 |
 | 查关系和笔记 | refs 带 target 看依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
 | 写稿 | preview / validate 只做内存预演。submit 写入，mode 为 create、edit、candidate、rebind。actor 默认取当前持有者，requestId 必填，原请求重试复用原号。receipt 可按 requestId 取回回执 |
@@ -177,10 +189,14 @@ Go 1.26+、Git，测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提
 go test ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
+python3 -B tests/agent_io.py
+python3 -B tests/agent_scale.py --batch
+python3 -B tests/agent_scale.py
 python3 tests/creative.py
 python3 tests/asset_extraction.py
 python3 tests/management.py
 python3 tests/docdb_integrity.py
+python3 -B tests/formal_recovery.py
 ```
 
 作品放在独立目录。提交源码时请排除作品库、导出稿和本机二进制文件。

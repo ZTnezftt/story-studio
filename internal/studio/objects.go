@@ -3,6 +3,7 @@ package studio
 import (
 	"embed"
 	js "github.com/santhosh-tekuri/jsonschema/v6"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -228,6 +229,9 @@ func build(kind string, p M, root, parent string, index map[string]*Object, all 
 
 func (s *session) create(r M) M {
 	p := as[M](r["product"])
+	if v, ok := r["shortKeys"]; ok {
+		ensure((v == true || v == false) && str(r, "novelText") != "", "shortKeys requires plain novel text")
+	}
 	if t := str(r, "novelText"); t != "" {
 		ensure(p == nil, "supply product or novelText")
 		ps := []M{}
@@ -236,7 +240,14 @@ func (s *session) create(r M) M {
 				ps = append(ps, M{"text": strings.TrimSuffix(ln, "\r")})
 			}
 		}
-		p = M{"format": "novel/1", "title": need(r, "title"), "chapters": []M{{"paragraphs": ps}}}
+		chapter := M{"paragraphs": ps}
+		if r["shortKeys"] == true {
+			chapter["key"] = "c1"
+			for j, para := range ps {
+				para["key"] = "p" + strconv.Itoa(j+1)
+			}
+		}
+		p = M{"format": "novel/1", "title": need(r, "title"), "chapters": []M{chapter}}
 	}
 	format := str(p, "format")
 	kind := strings.TrimSuffix(format, "/1")
@@ -244,12 +255,12 @@ func (s *session) create(r M) M {
 		fail("INVALID_FORMAT", "unknown format")
 	}
 	validate(kind, p)
-	basis := as[*Basis](r["basis"])
+	basis := s.inputBasis(r["basis"], false)
 	policy := str(r, "inputPolicy")
 	ensure(policy == "" || policy == "pinned" || policy == "current", "inputPolicy")
 	ensure(len(as[[]M](r["links"])) == 0 || kind == "screenplay", "links are for novel to screenplay mapping")
 	if r["sourceBasis"] != nil {
-		original := as[*Basis](r["sourceBasis"])
+		original := s.inputBasis(r["sourceBasis"], false)
 		if original == nil || original.Snapshot == "" || basis == nil || *original != *basis {
 			fail("INPUT_CHANGED", "use the original checkout paired with this product")
 		}

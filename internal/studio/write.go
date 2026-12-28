@@ -113,11 +113,7 @@ func (s *session) canEdit(o *Object) bool {
 func (s *session) edit(r M, adopt, trial bool) M {
 	edits := as[[]M](r["edits"])
 	ensure(len(edits) > 0, "empty edits")
-	if r["basis"] != nil {
-		policy := str(r, "inputPolicy")
-		ensure(policy == "" || policy == "current" || policy == "pinned", "inputPolicy")
-		s.basisIndex(as[*Basis](r["basis"]), !trial && policy != "pinned")
-	}
+	s.resolveEditKeys(r, edits, trial)
 	// An implicit reference inside a batch follows the result of that edit,
 	// regardless of the order of the entries. Explicit versions stay pinned.
 	planned := map[string]int{}
@@ -330,7 +326,7 @@ func (s *session) rebind(r M) M {
 	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
 	baseAt := integer(r, "baseAt")
 	ensure(baseAt > 0 && baseAt <= s.at, "baseAt must be the board read position")
-	b := as[*Basis](r["basis"])
+	b := s.inputBasis(r["basis"], false)
 	if b == nil || b.Target != board.Basis.Target {
 		fail("INVALID_REFERENCE", "select the same episode")
 	}

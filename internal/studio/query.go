@@ -28,6 +28,12 @@ func (s *session) query(op string, r M) M {
 	limit := integer(r, "limit")
 	if limit == 0 {
 		limit = 40
+		if op == "handoff" {
+			limit = 3
+		}
+		if op == "episode-context" {
+			limit = 8
+		}
 	}
 	ensure(limit > 0 && limit <= 1000, "limit 1..1000")
 	if r["formalVersion"] != nil && op != "export" {
@@ -42,8 +48,17 @@ func (s *session) query(op string, r M) M {
 	case "brief":
 		ensure(at == s.at, "brief is current only")
 		return s.brief(limit)
+	case "handoff":
+		ensure(at == s.at && (r["workspace"] == nil || space == "both"), "handoff is current and covers both workspaces")
+		return s.handoff(r, limit)
+	case "episode-context":
+		ensure(at == s.at && (r["workspace"] == nil || space == "both"), "episode-context is current and covers both workspaces")
+		return s.episodeBrief(r, limit)
 	case "catalog":
 		return s.catalog(r, at, limit)
+	case "locate":
+		ensure(r["at"] == nil && r["version"] == nil, "locate uses the checkout basis")
+		return s.locate(r)
 	case "history":
 		return s.history(r, space, at, limit)
 	case "assets", "types":
@@ -151,7 +166,10 @@ func (s *session) query(op string, r M) M {
 			if o.Kind == "episode" {
 				contents = as[[]M](p["episodes"])[0]
 			}
-			out["basis"] = Basis{Project: s.uid, Target: target, At: at, Snapshot: s.fingerprint(o, contents, at)}
+			out["basis"] = checkoutBasis{
+				Basis:    Basis{Project: s.uid, Target: target, At: at, Snapshot: s.fingerprint(o, contents, at)},
+				EditHead: s.editHead(at),
+			}
 		}
 		return out
 	case "diff":

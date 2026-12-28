@@ -17,6 +17,11 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR lock '{"actor":"agent/editor","ttl":900}'    --raw prints STUDIO_SESSION only
   studio DIR lock-status | renew | unlock
   studio DIR brief                 review recent activity, pending files and open proposals
+  studio DIR handoff               bounded overview of disk, saved events and formal baseline
+  studio DIR episode-context '{"target":"EPISODE_ID","planLines":[2,3]}'
+  studio DIR OP [JSON | @request.json] --compact [--full-out NEW_FILE]
+  studio DIR changes '{"workspace":"both","after":0}' --compact    group rows within each page
+  studio DIR locate '{"basisFile":"book.json","keys":["p1","p3"]}'
   studio DIR finalize '{"target":"ID"}'   preview current object or entire subtree
   studio DIR formal-versions '{"target":"ID"}'    grouped approvals and draft
   studio DIR formal-diff '{"target":"ID","from":1,"to":2}'    omit to for saved draft
@@ -26,9 +31,9 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR overview '{"workspace":"both"}'
   studio DIR OP [JSON | @request.json]
   studio DIR checkout '{"target":"EPISODE_ID"}'   data.product + data.basis
-  studio DIR read '{"target":"workspace/progress.md"}'    data.object
-  studio DIR preview '{"mode":"candidate","edits":[{"target":"BLOCK_ID","base":1,"set":{"text":"..."}}]}'
-  studio DIR                          read NDJSON from stdin
+  studio DIR read '{"target":"workspace/progress.md"}'    --raw for plain text
+  studio DIR preview '{"mode":"candidate","basisFile":"episode.json","edits":[{"key":"b4","set":{"text":"..."}}]}' --compact
+  studio DIR                          read NDJSON from stdin (optional "view":"compact")
   studio DIR import @product.json     import standard product with a content-based request ID
   studio DIR submit @request.json     productFile may bundle product, links, records, sourceBasis
   studio DIR preview @request.json    basisFile accepts the original checkout response
@@ -63,8 +68,13 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
 init overview list schema read checkout changes diff refs search original receipt
 import validate preview submit proposal adopt reject export release released backup
 
-Content writes require an active session and requestId. Existing edits require
-base and baseHash (from read data.hash). Importing a product file generates requestId.
+Content writes require an active session and requestId. Existing edits use
+target + base + baseHash (from read data.hash), or key + original checkout basisFile.
+Importing a product file generates requestId.
+Use --compact for import, preview, validate, submit, adopt, reject, receipt, read,
+checkout, locate, catalog, changes, brief, status, handoff and episode-context.
+Append --full-out NEW_FILE to keep the full response outside the project.
+Only a full checkout can be used as a basisFile. See design/headless/cli-agent-findings.md.
 Confirmation requires confirm=true and the exact previewId for sync, restore and finalize.
 For finalize send base, baseHash, expectedFormalVersion from plan plus reason.
 Approval requires human/* or agent/manager. See design/headless/formal-versions.md.
@@ -201,11 +211,22 @@ func main() {
 		fmt.Print(usage)
 		return
 	}
+	var fullPath string
+	if len(args) >= 4 && args[len(args)-2] == "--full-out" {
+		fullPath = args[len(args)-1]
+		args = args[:len(args)-2]
+		if fullPath == "" || args[len(args)-1] != "--compact" || len(args) < 3 {
+			fmt.Fprint(os.Stderr, usage)
+			os.Exit(2)
+		}
+	}
 	raw := args[len(args)-1] == "--raw"
-	if raw {
+	compact := args[len(args)-1] == "--compact"
+	if raw || compact {
 		args = args[:len(args)-1]
 	}
-	if len(args) < 1 || len(args) > 3 || (raw && (len(args) < 2 || (args[1] != "export" && args[1] != "released" && args[1] != "original" && args[1] != "lock"))) {
+	if len(args) < 1 || len(args) > 3 || (raw && (len(args) < 2 || (args[1] != "export" && args[1] != "released" && args[1] != "original" && args[1] != "lock" && args[1] != "read"))) ||
+		compact && (len(args) < 2 || args[1] == "demo" || args[1] == "serve") {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -238,6 +259,13 @@ func main() {
 	bad := false
 	handle := func(op, line string) {
 		r, e := prepare(op, line)
+		var short bool
+		if e == nil {
+			short, e = presentation(r, compact, raw)
+		}
+		if e == nil && fullPath != "" {
+			e = checkOutputPath(args[0], fullPath)
+		}
 		if e == nil && raw && r["output"] != nil {
 			e = fmt.Errorf("choose output or --raw")
 		}
@@ -249,6 +277,17 @@ func main() {
 				r["session"] = key
 			}
 			out = s.Run(r)
+		}
+		if raw && op == "read" && out["ok"] == true {
+			obj := out["data"].(studio.M)["object"].(*studio.Object)
+			if text, ok := obj.Fields["text"].(string); ok {
+				if _, err := fmt.Print(text); err != nil {
+					bad = true
+					fmt.Fprintln(os.Stderr, err)
+				}
+				return
+			}
+			out = studio.M{"api": 1, "ok": false, "error": studio.M{"code": "INVALID_REQUEST", "message": "read --raw requires a text field"}}
 		}
 		if out["ok"] != true {
 			bad = true
@@ -278,6 +317,21 @@ func main() {
 				data["output"] = name
 				data["bytes"] = len(buf)
 			}
+		}
+		if out["ok"] == true && fullPath != "" {
+			b, err := json.Marshal(out)
+			if err == nil {
+				_, err = savePackage(fullPath, append(b, '\n'))
+			}
+			if err != nil {
+				// The operation may already be committed. Preserve its complete
+				// receipt and make the local output failure independently visible.
+				bad, short = true, false
+				fmt.Fprintln(os.Stderr, "full output not saved:", err)
+			}
+		}
+		if short {
+			out = studio.CompactReply(r, out)
 		}
 		if raw {
 			if op == "lock" {

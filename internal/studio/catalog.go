@@ -21,6 +21,20 @@ func (s *session) catalog(r M, at, limit int) M {
 	offset := integer(r, "offset")
 	target, parent, kind, typ := str(r, "target"), str(r, "parent"), str(r, "kind"), str(r, "type")
 	ensure(offset >= 0, "invalid offset")
+	var fields map[string]bool
+	if raw, ok := r["fields"]; ok {
+		fields = map[string]bool{}
+		for _, name := range as[[]string](raw) {
+			switch name {
+			case "id", "root", "parent", "kind", "type", "key", "version", "commit", "hash",
+				"protected", "childCount", "position", "data", "refs", "title":
+				fields[name] = true
+			default:
+				fail("INVALID_REQUEST", "unknown catalog field "+name)
+			}
+		}
+		ensure(len(fields) > 0, "choose at least one catalog field")
+	}
 	ensure(str(r, "workspace") == "" || str(r, "workspace") == "creative", "catalog is public")
 	ensure(r["version"] == nil || (target != "" && integer(r, "version") > 0 && r["at"] == nil), "version requires a target and cannot be combined with at")
 	if target != "" || parent != "" {
@@ -80,16 +94,35 @@ func (s *session) catalog(r M, at, limit int) M {
 			_, t = typedID(o.ID)
 			data = o.Fields["data"]
 		}
-		refs := make([]M, 0, len(o.Refs))
-		for _, l := range o.Refs {
-			row := M{"target": l.Target, "kind": l.Kind, "version": l.Version, "at": l.At, "observedVersion": s.revision(l.Target, at, 0).After}
-			if pinned := s.find(l.Target, at, l.Version); pinned != nil {
-				row["hash"] = pinned.Hash()
-			}
-			refs = append(refs, row)
-		}
 		row := M{"id": o.ID, "root": o.Root, "parent": o.Parent, "kind": o.Kind, "type": t, "key": o.Key,
-			"version": o.Version, "commit": o.Commit, "hash": o.Hash(), "protected": o.Protected, "childCount": len(o.Children), "data": data, "refs": refs}
+			"version": o.Version, "commit": o.Commit, "protected": o.Protected, "childCount": len(o.Children), "data": data}
+		if fields == nil || fields["refs"] {
+			refs := make([]M, 0, len(o.Refs))
+			for _, l := range o.Refs {
+				ref := M{"target": l.Target, "kind": l.Kind, "version": l.Version, "at": l.At, "observedVersion": s.revision(l.Target, at, 0).After}
+				if pinned := s.find(l.Target, at, l.Version); pinned != nil {
+					ref["hash"] = pinned.Hash()
+				}
+				refs = append(refs, ref)
+			}
+			row["refs"] = refs
+		}
+		if fields == nil || fields["hash"] {
+			row["hash"] = o.Hash()
+		}
+		if fields["title"] {
+			row["title"] = str(o.Fields, "title")
+		}
+		if parent != "" {
+			row["position"] = offset + i + 1
+		}
+		if fields != nil {
+			for k := range row {
+				if !fields[k] {
+					delete(row, k)
+				}
+			}
+		}
 		if r["includeFormal"] == true && formalScope(o.Kind) != "" {
 			summaryAt := at
 			// Include the approval itself when reading that named version.
@@ -97,9 +130,6 @@ func (s *session) catalog(r M, at, limit int) M {
 				summaryAt = at + 1
 			}
 			row["formal"] = s.formalSummary(o, summaryAt)
-		}
-		if parent != "" {
-			row["position"] = offset + i + 1
 		}
 		items = append(items, row)
 	}

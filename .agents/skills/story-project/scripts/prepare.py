@@ -230,6 +230,46 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None):
     return result, report
 
 
+def draft_request(checkout, episode, number, request_id, chapters, paragraphs, skill):
+    """Prepare one new internal draft. Never infer an overwrite or a new basis."""
+    require(number > 0 and request_id and request_id.strip(), "请提供正集号和 --request-id")
+    require(skill in (None, "novel-to-screenplay"), "逐集草稿只接受剧本")
+    require(isinstance(episode, dict) and set(episode) <= {"key", "title", "summary", "scenes", "extra"},
+            "只接受单个 episode 对象")
+    require(isinstance(episode.get("scenes"), list) and episode["scenes"], "单集草稿缺少场次")
+    text(episode, "title")
+    # This request saves a JSON note, so normal product validation will
+    # only run when the episodes are assembled. Catch missing dialogue
+    # and accidental storyboard fields before the next episode starts.
+    for scene in episode["scenes"]:
+        require(isinstance(scene, dict) and set(scene) <= {"key", "location", "time", "setting", "cast", "blocks", "extra"},
+                "请只提供剧本场次")
+        for field in ("location", "time", "setting"):
+            text(scene, field)
+        require(isinstance(scene.get("cast"), list) and all(isinstance(v, str) and v.strip() for v in scene["cast"]),
+                "场次 cast 需要演员名数组")
+        require(isinstance(scene.get("blocks"), list) and scene["blocks"], "场次缺少内容块")
+        for block in scene["blocks"]:
+            require(isinstance(block, dict) and set(block) <= {"key", "kind", "text", "speaker", "delivery",
+                                                             "tone", "extra", "from"}, "请只提供剧本内容块")
+            require(text(block, "kind") in {*CHANNELS, "action", "transition"}, "未知剧本内容块类型")
+            text(block, "text")
+            if block["kind"] == "dialogue":
+                text(block, "speaker")
+    source = checkout["data"]
+    basis, root = source["basis"], source["object"]
+    require(root["id"] == basis["target"] and root["kind"] == "novel", "请提供原始小说检出回执")
+    _, report = prepare(checkout, {"title": source["product"]["title"], "episodes": [episode]},
+                        chapters, paragraphs, "novel-to-screenplay")
+    selection = {"chapters": chapters} if chapters else {"paragraphs": paragraphs} if paragraphs else {"all": True}
+    payload = {"basis": basis, "selection": selection, "episode": episode}
+    path = f"workspace/drafts/剧本/{number:02}.json"
+    edit = dict(target=path, base=0, set=dict(text=json.dumps(payload, ensure_ascii=False, separators=(",", ":"))),
+                refs=[dict(kind="about", target=root["id"], version=root["version"])])
+    report["target"] = path
+    return dict(mode="edit", requestId=request_id, basis=basis, edits=[edit]), report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=Path)
@@ -239,19 +279,26 @@ def main():
     parser.add_argument("--chapters", help="按章序号选区，例如 1-3,6")
     parser.add_argument("--paragraphs", help="按全书段序选区，例如 2-45,50")
     parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
+    parser.add_argument("--draft-request", type=int, metavar="集号", help="用单集 episode 生成新建内部草稿的请求")
+    parser.add_argument("--request-id", help="本次草稿保存的唯一请求号")
     args = parser.parse_args()
     try:
         checkout = read(args.checkout)
+        require(args.draft_request is not None or args.request_id is None, "--request-id 只用于逐集草稿")
         if args.excerpt:
-            require(args.draft is None and args.output is None, "选区模式只需提供 checkout")
-            print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.skill), ensure_ascii=False, indent=2))
+            require(args.draft is None and args.output is None and args.draft_request is None, "选区模式只需提供 checkout")
+            print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.skill), ensure_ascii=False, separators=(",", ":")))
             return
         require(args.draft and args.output, "请给出草稿与新输出路径")
-        result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.skill)
+        if args.draft_request is not None:
+            result, report = draft_request(checkout, read(args.draft), args.draft_request, args.request_id,
+                                           args.chapters, args.paragraphs, args.skill)
+        else:
+            result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.skill)
         with args.output.open("x", encoding="utf-8") as out:
             json.dump(result, out, ensure_ascii=False, indent=2)
             out.write("\n")
-        print(json.dumps(report, ensure_ascii=False, indent=2))
+        print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
     except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
         print(f"准备失败　{exc}", file=sys.stderr)
         raise SystemExit(1)

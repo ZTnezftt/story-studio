@@ -155,47 +155,21 @@ func (t intent) stageNew(r *os.Root, j int, x journalEntry, next *index) error {
 	})
 }
 
-func (t intent) stageOne(r *os.Root, j int, p string, old, next *index) error {
-	x := journalEntry{p, old.revision(p), next.revision(p), 0644}
-	if err := expectFile(r, p, x.Before); err != nil {
-		return err
-	}
-	if x.Before != "absent" {
-		info, err := r.Lstat(p)
-		if err != nil {
-			return err
-		}
-		x.Mode = uint32(info.Mode().Perm())
-		if err := writeSyncFrom(r, t.part(j, "old"), 0600, func(w io.Writer) error {
-			return old.writeContent(p, w)
-		}); err != nil {
-			return err
-		}
-	}
-	if x.After != "absent" {
-		if err := t.stageNew(r, j, x, next); err != nil {
-			return err
-		}
-	}
-	t.Entries[j] = x
-	return nil
-}
+const maxStagingWorkers = 16
 
-// Only unpublished, disjoint journal slots are written concurrently. Keep
-// the manifest and the first reported failure in path order. Always join
-// all workers before validating, publishing or removing the scratch tree.
-func (t intent) stage(r *os.Root, paths []string, old, next *index) error {
-	const maxWorkers = 16
-	workers := min(len(paths), maxWorkers)
-	if len(paths) == 1 {
-		return t.stageOne(r, 0, paths[0], old, next)
+// Only independent tasks in an unpublished journal can run concurrently.
+// Report failures in input order and always join every worker before cleanup.
+func runStaging(n int, fn func(int) error) error {
+	if n == 1 {
+		return fn(0)
 	}
-	errs := make([]error, len(paths))
+	workers := min(n, maxStagingWorkers)
+	errs := make([]error, n)
 	var wg sync.WaitGroup
 	for w := range workers {
 		wg.Go(func() {
-			for j := w; j < len(paths); j += workers {
-				if err := t.stageOne(r, j, paths[j], old, next); err != nil {
+			for j := w; j < n; j += workers {
+				if err := fn(j); err != nil {
 					errs[j] = err
 					return
 				}
@@ -209,6 +183,66 @@ func (t intent) stage(r *os.Root, paths []string, old, next *index) error {
 		}
 	}
 	return nil
+}
+
+// Resolve modes before encoding the manifest. Only the private journal
+// directory exists at this point. Worktree files are checked again after
+// staging and the transaction remains unpublished until all checks pass.
+func (t intent) stage(r *os.Root, paths []string, old, next *index) (string, error) {
+	err := runStaging(len(paths), func(j int) error {
+		p := paths[j]
+		x := journalEntry{p, old.revision(p), next.revision(p), 0644}
+		if err := expectFile(r, p, x.Before); err != nil {
+			return err
+		}
+		if x.Before != "absent" {
+			info, err := r.Lstat(p)
+			if err != nil {
+				return err
+			}
+			x.Mode = uint32(info.Mode().Perm())
+		}
+		t.Entries[j] = x
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+
+	writes := make([]func() error, 0, 2*len(paths)+2)
+	for j, x := range t.Entries {
+		if x.Before != "absent" {
+			writes = append(writes, func() error {
+				return writeSyncFrom(r, t.part(j, "old"), 0600, func(w io.Writer) error {
+					return old.writeContent(x.Path, w)
+				})
+			})
+		}
+		if x.After == "absent" {
+			continue
+		}
+		// For streams, both outputs must share one verified read. For
+		// big batches, keeping each pair on one worker avoids extra I/O
+		// contention. Otherwise use spare workers to overlap both syncs.
+		if _, stream := next.streamed[x.Path]; stream || len(paths) >= maxStagingWorkers {
+			writes = append(writes, func() error { return t.stageNew(r, j, x, next) })
+			continue
+		}
+		b := next.files[x.Path]
+		writes = append(writes,
+			func() error { return writeSync(r, t.part(j, "new"), b, 0600) },
+			func() error { return writeSync(r, t.part(j, "swap"), b, fs.FileMode(x.Mode)) },
+		)
+	}
+	// Separate files ensure in-place edits to pending.json cannot also
+	// modify the record used to check its completeness during recovery.
+	raw := pretty(t)
+	writes = append(writes,
+		func() error { return writeSync(r, t.dir()+"/intent", raw, 0600) },
+		func() error { return writeSync(r, t.dir()+"/publish", raw, 0600) },
+	)
+	err = runStaging(len(writes), func(j int) error { return writes[j]() })
+	return digest(raw), err
 }
 
 // Install copies must be independent of the retained journal bytes.
@@ -559,16 +593,6 @@ func (t intent) syncInstalled(flush func(string) error) error {
 	return nil
 }
 
-// The retained intent and published record must be independent files.
-// Otherwise an in-place edit to pending.json also changes the only copy
-// that could reveal a missing entry or a different destination.
-func (t intent) stageManifest(r *os.Root, raw []byte) error {
-	archive := make(chan error, 1)
-	go func() { archive <- writeSync(r, t.dir()+"/intent", raw, 0600) }()
-	publish := writeSync(r, t.dir()+"/publish", raw, 0600)
-	return errors.Join(<-archive, publish)
-}
-
 func (t intent) checkManifest(r *os.Root, published, want string) error {
 	if err := expectFile(r, t.dir()+"/intent", want); err != nil {
 		return err
@@ -656,15 +680,11 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 		}
 	}()
 	t.Entries = make([]journalEntry, len(paths))
-	if e = t.stage(r, paths, old, next); e != nil {
+	want, e := t.stage(r, paths, old, next)
+	if e != nil {
 		return e
 	}
 	if e = t.checkNewPaths(r); e != nil {
-		return e
-	}
-	raw := pretty(t)
-	want := digest(raw)
-	if e = t.stageManifest(r, raw); e != nil {
 		return e
 	}
 	if e = syncDir(r, t.dir()); e != nil {

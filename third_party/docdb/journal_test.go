@@ -463,6 +463,50 @@ func TestJournalStagingError(t *testing.T) {
 	}
 }
 
+func TestJournalStagingJoinsWritersOnError(t *testing.T) {
+	d := testWriteDB(t)
+	r, err := os.OpenRoot(d.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	next := d.view.fork()
+	next.replace("docs/a", encoded(Doc{"id": "a"}))
+	idx, err := buildIndex(next, d.view, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := intent{ID: uniqueID(), Config: d.view.revision(configName), Entries: make([]journalEntry, 1)}
+	if err := r.MkdirAll(tx.dir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Two concurrent failures must report the first path in write order.
+	// No staging worker can still be writing when the caller starts cleanup.
+	first := tx.part(0, "new")
+	for _, p := range []string{first, tx.dir() + "/publish"} {
+		if err := writeSync(r, p, []byte("existing"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = tx.stage(r, []string{"docs/a"}, d.view, idx)
+	var pe *os.PathError
+	if !errors.Is(err, os.ErrExist) || !errors.As(err, &pe) || filepath.Base(pe.Path) != filepath.Base(first) {
+		t.Fatalf("expected collision at %s, got %v", first, err)
+	}
+	for p, want := range map[string]string{
+		first:                 digest([]byte("existing")),
+		tx.dir() + "/publish": digest([]byte("existing")),
+		tx.part(0, "swap"):    idx.revision("docs/a"),
+		tx.dir() + "/intent":  digest(pretty(tx)),
+		journalName:           "absent",
+		"docs/a":              "absent",
+	} {
+		if err := expectFile(r, p, want); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
 	for _, stage := range []string{"after-intent", "after-install-sync", "recover"} {
 		t.Run(stage, func(t *testing.T) {

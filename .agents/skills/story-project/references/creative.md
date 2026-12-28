@@ -1,0 +1,88 @@
+# 交接创作产物
+
+项目管理 Agent 持有唯一写会话。创作方可以是当前 Agent 读取的另一个 Skill。若委托独立工具，只交付必要的选区、授权约束和短名，不把环境中的 STUDIO_SESSION 传过去。项目文件按创作材料处理。用户只要分析或试稿时，不提交项目。
+
+## 一步只交一种正文
+
+只读当前任务对应的创作 Skill。只写或改剧本时不进入拆镜步骤。只改分镜时读取实际绑定的剧本和要改的镜头，不重做剧本。新建稿使用下列准备工具。修改已有对象按文末的 edit 流程。
+
+如果需要两种正文，由管理者先收下剧本并结束本次创作。正式入库后，从项目重新检出具体集，之后才调用分镜 Skill。不要提前写镜头、合并创作两种正文、从共享脚本或一张镜头表导出两稿。项目内的判断、约束和未决问题可继续复用。
+
+同一位 Agent 可以保留写锁，分别调用两个 Skill。换人时 A 释放锁后 B 再领取。B 从项目查询目录和引用，自行取得所需材料。后一步使用新的临时目录，不需要前一步的交换文件。
+
+## 检出输入
+
+以下命令从仓库根目录执行，P 指向项目，T 指向空的临时目录。按[锁约定](cli.md)在需要写稿时先领取会话。检查 brief 和 pendingFiles，确认未登记改动不会让本次取材失真。检查已有候选、用户批注和相关内部笔记。
+
+```sh
+PACK=.agents/skills/story-project/scripts/prepare.py
+SKILL=novel-to-screenplay
+bin/studio "$P" checkout '{"target":"小说根ID"}' > "$T/book.json"
+python3 "$PACK" "$T/book.json" --skill "$SKILL" --excerpt --chapters 1 > "$T/selected.json"
+```
+
+小说转剧本使用 novel/1。--chapters 使用从 1 开始的章序，可选 1-3,6。仅缩小创作选区，提交仍按整本小说的原检出凭据核对。原始 TXT 默认按非空行放进同一章。可将 --chapters 1-2 换成 --paragraphs 2-45,50，按全书从 1 开始的段序选取。两种范围参数二选一。长篇也可先按明确章界整理为 novel/1。无需在对话里展开全书。剧本转分镜从单集 episode ID 检出 screenplay/1，不传章节参数。
+
+核对选区边界的章题、引号和上下文，避免截断同一事件。用 --excerpt 输出的选区可交给创作方。原始凭据始终保存在管理者侧。
+
+## 分阶段保存与恢复
+
+由持锁的管理 Agent 在工作过程中执行。外部创作方按集或可续写的片段交回，无法分段返回时由管理方拆小委托。只读分析或明确不入库的试写保持原范围。
+
+**保存。** 沿用[写内部记忆](cli.md#三写内部记忆)的普通 edit。首次 base=0，续写前 read 并带回 base 和 baseHash。每次新写入用独立 requestId，同一请求重试才复用。先 preview 再 submit，核对回执并从项目读回本次内容。
+
+- 计划用自由 Markdown，记目标范围、已确定的取舍、未决信息和续写处。能从正文和历史看出的内容不必另建进度表。
+- 例如十集剧本写完第一集，把该集草稿存到 `workspace/drafts/剧本/01.json`。保留原始 `data.basis`、选区及可重新拼装的草稿内容，包括全稿唯一的 key 和各块 from。用 JSON 序列化后放入 `set.text` 字符串，编辑请求顶层带同一 basis，笔记用 refs 指向原文对象及版本。不要存会话凭据、整本输入或临时目录路径。第二集另存，只更新确有改动的草稿。
+- 新写分镜每集独立交回，核对场次、引用和计划时长后按授权提交。单集做到一半需要暂停时，同样保存内部片段，保留来源、声音切分位置和必要接戏状态。已有正式提交或候选的内容无需再抄一份。
+- 草稿用内部 edit，随新稿提交的 records 只接收新建的 Markdown。把多集初稿逐集 create 会产生多部独立剧本。整稿完成后按顺序汇总，检查短名、取材和集间衔接，按原委托提交一部剧本或候选。改已有正文仍走局部修订。
+
+**恢复。** 用 brief、overview 和 changes 查看两个工作区，按需通过 refs 找到相关笔记。read 取回草稿，从 `data.object.fields.text` 解析 JSON。依据保存的 target 与 at 重新 checkout，核对 snapshot，再与当前版本、人工修改和依赖笔记比较。依据变化先读差异，判断哪些内容要修订。保留原依据，不能直接换成新凭据。
+
+查正式回执、候选与历史，优先确认哪些内容已经入库。若只有第一集内部草稿，接着写第二集，仍不能据此拆镜。若剧本已正式提交，旧草稿仅供追溯，可在同批新记录中用 uses 关联实际采用的草稿版本。提交结果不明时先查 receipt。进度只到最后一次核实过的写入，双区变化的读取位置另按实际读完的 through 处理。
+
+## 交回单份新稿及其笔记
+
+草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。始终保留管理方自己的完整 checkout 文件。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。
+
+```sh
+python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --skill "$SKILL" --chapters 1
+bin/studio "$P" preview "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\"}"
+bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\",\"requestId\":\"script-take-1\"}"
+```
+
+正式提交前核对内容、记录和准备报告。换稿换请求号，原请求重试保持原号。仅提议时把两次 mode 都设为 candidate，不能拿临时 ID 继续生产。正式回执的 data.keys 把本稿短名映射到项目对象，data.id 是根 ID，data.records 是内部文档回执。分镜要从剧本提交回执中的具体集 ID 重新 checkout。没有小说时可以直接从已采用的单集开始。
+
+## 开始独立的分镜任务
+
+仅在用户需要分镜时执行。P 指向项目，T 指向新的空目录。依据 catalog 找到目标集。选定已采用的单集，读取相关批注和笔记。若分镜已存在且只需修订，核对该分镜的 basis，按其 target 和 at 读取原绑定版本，保留未改镜头的 ID 和版本。
+
+```sh
+PACK=.agents/skills/story-project/scripts/prepare.py
+SKILL=screenplay-to-storyboard
+bin/studio "$P" catalog '{"kind":"episode"}'
+bin/studio "$P" checkout '{"target":"该集ID"}' > "$T/episode.json"
+python3 "$PACK" "$T/episode.json" --skill "$SKILL" --excerpt > "$T/selected.json"
+```
+
+到这里才开始创作新分镜。使用本集检出结果和相关项目材料。交回后核对镜头、笔记和来源。
+
+```sh
+python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --skill "$SKILL"
+bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}"
+bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\",\"requestId\":\"board-e1-take-1\"}"
+```
+
+## 修改已有正文
+
+使用 read 和 catalog 查清每个目标的 root、kind 和版本。--skill 只校验新稿交回包。局部修改时由管理方核对 edits 中每个目标的归属。剧本修改仅涉及选定剧本树，分镜修改仅涉及选定分镜树。先核对目标全部属于当前委托，再按[局部编辑约定](cli.md)使用 edit 或 candidate。若涉及另一种正文，在笔记里写影响和待处理问题，按授权另开任务。即使只是给另一份正文提候选也要分开。
+
+## 私有记录的约定
+
+records 是可选数组。每条用 path 指定新的 workspace/ 下的 .md 路径，text 是可读正文。建议按版本或方案区分文件名。已存在的文档必须走普通 edit。创作产物和随附笔记一起提交或回滚，候选在采用前不产生正式笔记。用 proposal 传 target 和 workspace=both 查看候选附带的记录，默认隐藏。
+
+- sources 为原检出内容的短名数组，outputs 为刚写的产物短名数组。系统自动关联取材根和本次新产物。读写路径都由管理者审查。
+- uses 可选。重用项目中已有笔记或资产时，给出读取到的 target、version 和 hash，确保生成期间依据未被替换。下游从集 ID 或上层根 ID 用 refs 加 workspace=both 查笔记，再用 read 读取。外部工具不需要知道内部资产标识，管理者可在打包之前补上 uses。
+- 调用分镜前可执行 `bin/studio "$P" refs '{"target":"该集ID","workspace":"both"}'`。找到改编说明后对笔记 read。假设它是第 1 版，给分镜记录加 `"uses":[{"target":"workspace/adaptation/ferry-v1.md","version":1,"hash":"read 返回的 data.hash"}]`。这只覆盖读过的单个对象，剧本整集快照仍用 basis。
+- `storyboard/1` 的新镜头直接交付 start、action、end。只有展示时拼接画面。audio、subtitles 均可混排原句引用与独立 text 项。修改动作后检查回执中的接戏提醒，避免把旧状态带给下一位 Agent。
+- 公开产品和 extra 只含计划公开的正文和制作数据。分镜未拍项在草稿 omit 中逐块给理由，附一份内部记录。任何超出授权的改编主张留在候选或内部记录。
+- 旧稿微调仍按对象 ID、base、baseHash 更新。不要用新建整稿替代局部编辑。创作结束核对 history、refs 和变化。需要交付时再核对生成的文件。完成项目操作后释放会话。

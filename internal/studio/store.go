@@ -1,0 +1,321 @@
+// Package studio implements the local project API shared by clients.
+package studio
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"story.studio/headless/third_party/docdb"
+)
+
+type M = map[string]any
+type Store struct {
+	dir string
+	mu  sync.Mutex
+	db  *docdb.DB
+}
+
+func Open(dir string) *Store { return &Store{dir: dir} }
+func (s *Store) Close()      { s.mu.Lock(); defer s.mu.Unlock(); s.db = nil }
+
+type session struct {
+	root                           *os.Root
+	db                             *docdb.DB
+	view                           *docdb.Worktree
+	reader                         *docdb.Reader
+	actual                         map[string]string
+	log                            *ledger
+	event                          event
+	staged                         map[string]*Object
+	writes                         map[string]docdb.FileWrite
+	inputs                         map[string]string
+	token, uid, title, actor, head string
+	seq, at, n                     int
+}
+
+type Failure struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Details any    `json:"details,omitempty"`
+}
+
+// A failed assertion discards the in-memory request before publication.
+func fail(code, msg string, detail ...any) {
+	f := Failure{Code: code, Message: msg}
+	if len(detail) > 0 {
+		f.Details = detail[0]
+	}
+	panic(f)
+}
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+func ensure(ok bool, msg string) {
+	if !ok {
+		fail("INVALID_REQUEST", msg)
+	}
+}
+func id() string {
+	var v [12]byte
+	_, err := rand.Read(v[:])
+	must(err)
+	return hex.EncodeToString(v[:])
+}
+func enc(v any) string         { b, e := json.Marshal(v); must(e); return string(b) }
+func decode(raw string, v any) { must(json.Unmarshal([]byte(raw), v)) }
+func as[T any](v any) T {
+	var t T
+	if e := json.Unmarshal([]byte(enc(v)), &t); e != nil {
+		fail("INVALID_REQUEST", e.Error())
+	}
+	return t
+}
+func str(m M, k string) string { v, _ := m[k].(string); return v }
+func integer(m M, k string) int {
+	if v, ok := m[k]; ok {
+		return as[int](v)
+	}
+	return 0
+}
+func need(m M, k string) string {
+	v := str(m, k)
+	ensure(strings.TrimSpace(v) != "", "missing "+k)
+	return v
+}
+func isConflict(err error) bool {
+	return errors.Is(err, docdb.ErrConflict) || errors.Is(err, docdb.ErrBusy)
+}
+func errorReply(v any) M {
+	var f Failure
+	switch e := v.(type) {
+	case Failure:
+		f = e
+	case error:
+		code := "STORAGE_ERROR"
+		switch {
+		case errors.Is(e, docdb.ErrBusy):
+			code = "PROJECT_LOCKED"
+		case errors.Is(e, docdb.ErrSession):
+			code = "SESSION_INVALID"
+		case errors.Is(e, docdb.ErrPending):
+			code = "RECOVERY_REQUIRED"
+		case errors.Is(e, docdb.ErrNotFound):
+			code = "NOT_FOUND"
+		case errors.Is(e, docdb.ErrConflict):
+			code = "VERSION_CONFLICT"
+		case errors.Is(e, docdb.ErrInvalidCursor):
+			code = "CURSOR_INVALID"
+		}
+		f = Failure{Code: code, Message: e.Error()}
+	default:
+		f = Failure{Code: "INTERNAL", Message: fmt.Sprint(e)}
+	}
+	return M{"api": 1, "ok": false, "error": f}
+}
+
+func (st *Store) init(title string) {
+	must(os.MkdirAll(st.dir, 0755))
+	entries, e := os.ReadDir(st.dir)
+	must(e)
+	for _, f := range entries {
+		if f.Name() != ".DS_Store" {
+			fail("EXISTS", "init requires an empty project directory")
+		}
+	}
+	root, e := os.OpenRoot(st.dir)
+	must(e)
+	defer root.Close()
+	// Exclusive create protects concurrent init attempts. No existing work is
+	// staged, touched, or upgraded in place.
+	f, e := root.OpenFile("docdb.json", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if os.IsExist(e) {
+		fail("EXISTS", "project already initialized")
+	}
+	must(e)
+	defer f.Close()
+	_, e = f.Write(pretty(config()))
+	must(e)
+	must(f.Sync())
+	must(f.Close())
+	must(docdb.Init(st.dir))
+	info, e := docdb.AcquireSession(st.dir, docdb.SessionOptions{TTLSeconds: 30})
+	must(e)
+	defer func() { _ = docdb.ReleaseSession(st.dir, info.SessionToken) }()
+	st.db, e = docdb.Open(st.dir)
+	must(e)
+	view, e := st.db.Worktree()
+	must(e)
+	header := projectHead{Format: dbVersion, UID: id(), Title: title}
+	_, e = st.db.SaveFilesInSession(info.SessionToken, view, docdb.FileBatch{Files: map[string]docdb.FileWrite{pointer: {IfMatch: "absent", Data: pretty(header)}}})
+	must(e)
+}
+func (st *Store) session(root *os.Root, key string) *session {
+	var err error
+	if st.db == nil {
+		st.db, err = docdb.Open(st.dir)
+	} else {
+		err = st.db.Refresh()
+	}
+	must(err)
+	view, err := st.db.Worktree()
+	must(err)
+	cfg, err := view.Read("docdb.json")
+	must(err)
+	if !bytes.Equal(cfg, pretty(config())) {
+		fail("UNSUPPORTED_CONFIG", "unexpected StoryStudio collection config; restore docdb.json")
+	}
+	s := &session{db: st.db, root: root, view: view, reader: view.Admin(), token: key, actual: view.Revisions()}
+	s.load()
+	return s
+}
+func reply(seq int, data M) M { return M{"api": 1, "ok": true, "commit": seq, "data": data} }
+
+// Each request uses one immutable DocDB scan. All mutations are prepared in
+// memory then submitted in one conditional, crash-recoverable file batch.
+func (st *Store) Run(r M) (result M) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	defer func() {
+		if v := recover(); v != nil {
+			result = errorReply(v)
+		}
+	}()
+	if _, ok := r["api"]; ok {
+		ensure(integer(r, "api") == 1, "unsupported api")
+	}
+	r = maps.Clone(r)
+	key := str(r, "session")
+	delete(r, "session")
+	op := need(r, "op")
+	if op == "schema" {
+		return M{"api": 1, "ok": true, "data": schemaDoc(need(r, "format"))}
+	}
+	// Never initialize DocDB inside a legacy project or let either store
+	// become an accidental second source of truth for the other.
+	if _, err := os.Lstat(filepath.Join(st.dir, "project.sqlite")); err == nil {
+		fail("LEGACY_PROJECT", "旧版 SQLite 作品已原样保留。请使用旧版 Studio 打开，或另选空目录建立 DocDB 作品。")
+	} else if !os.IsNotExist(err) {
+		must(err)
+	}
+	if op == "init" {
+		st.init(need(r, "title"))
+	}
+	if _, err := os.Stat(filepath.Join(st.dir, "docdb.json")); os.IsNotExist(err) {
+		fail("NO_PROJECT", "run init first")
+	}
+	root, err := os.OpenRoot(st.dir)
+	must(err)
+	defer root.Close()
+	if op == "recover" {
+		ensure(r["confirm"] == true, "recovery requires confirm")
+		must(docdb.RecoverInSession(st.dir, key))
+		st.db = nil
+		s := st.session(root, key)
+		return reply(s.at, M{"recovered": true, "files": s.status()})
+	}
+	s := st.session(root, key)
+	switch op {
+	case "lock", "renew", "unlock", "lock-status":
+		return reply(s.at, s.manageLease(op, r, key))
+	case "status", "track", "backup", "snapshot", "review", "project-diff", "versions", "rebuild", "check", "impact", "live", "evidence", "find", "graph", "tree-history":
+		if op == "track" || op == "backup" || op == "snapshot" || op == "rebuild" {
+			s.authorize(r, key, op != "snapshot")
+		}
+		return reply(s.at, s.manage(op, r))
+	case "import", "submit", "adopt", "reject", "release", "preview", "validate", "sync", "restore":
+		return s.transact(op, r)
+	default:
+		data := s.query(op, r)
+		if op == "changes" && str(r, "workspace") == "both" && r["through"] == nil && r["scan"] != false {
+			data["pendingFiles"] = s.status()
+		}
+		return reply(s.at, data)
+	}
+}
+func (s *session) transact(op string, r M) M {
+	dry := op == "preview" || op == "validate" || (op == "sync" || op == "restore") && r["confirm"] != true
+	if dry {
+		s.actor = "agent/preview"
+		if str(r, "actor") != "" {
+			s.actor = str(r, "actor")
+		}
+		if s.token != "" {
+			l := s.currentLease()
+			l.check(s.token)
+			s.actor = l.owner
+		}
+	} else {
+		s.authorize(r, s.token, false)
+		s.actor = need(r, "actor")
+		rid := need(r, "requestId")
+		digest := sum([]byte(enc(r)))
+		if old := s.log.byRequest[rid]; old != nil {
+			if old.Digest != digest {
+				fail("REQUEST_REUSED", "same requestId has different content")
+			}
+			return old.Receipt
+		}
+		s.event.RequestID, s.event.Digest, s.event.Reason = rid, digest, str(r, "reason")
+		s.event.Actor, s.event.Op, s.event.Time = s.actor, op, time.Now().UTC().Format(time.RFC3339Nano)
+	}
+	s.seq++
+	var data M
+	switch op {
+	case "restore":
+		data = s.restoreVersion(r, dry)
+	case "sync":
+		if dry {
+			r["op"] = "preview"
+		}
+		data = s.syncFiles(r)
+		if s.n == 0 {
+			return reply(s.at, M{"changes": 0, "paths": []string{}})
+		}
+	default:
+		if dry {
+			op = "submit"
+		}
+		data = s.write(op, r)
+	}
+	if dry {
+		out := M{"preview": true, "changes": s.n, "plan": data}
+		if op == "sync" || op == "restore" {
+			out["previewId"] = data["previewId"]
+			delete(data, "previewId")
+		}
+		return reply(s.at, out)
+	}
+	result := reply(s.seq, data)
+	s.event.Receipt = result
+	receipt := s.publish()
+	if receipt.Warning != "" {
+		result["warning"] = receipt.Warning
+	}
+	return result
+}
+
+func Parse(b []byte) (M, error) {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	var r M
+	if !json.Valid(b) {
+		return nil, errors.New("invalid JSON")
+	}
+	err := d.Decode(&r)
+	if err == nil && r == nil {
+		err = errors.New("expected object")
+	}
+	return r, err
+}

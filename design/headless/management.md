@@ -1,0 +1,117 @@
+# StoryStudio 管理 CLI 使用指南
+
+本版面向本机项目。DocDB 从文件管理正文、取材依据、回执和候选。正式版本由本地 Git 保存。程序不会判断剧情是否需要传播修改。
+
+## 先试一次
+
+从程序目录运行。演示在新目录生成一份独立作品，已有目录中的作品不会被重置。
+
+```sh
+P=./projects/first-managed
+bin/studio "$P" demo
+bin/studio "$P" brief '{"limit":10}'
+bin/studio "$P" catalog '{"kind":"storyboard"}'
+```
+
+brief 是只读的本机接手入口。它返回项目、提交位置、锁持有者和过期时间、对象数量、最近修改、未处理候选及待确认文件。recent 和 open 默认各取 40 条，openCount 为全部未决数量。pendingFiles 表示待确认的外部文件，changedReferences 按直接使用者去重，diagnosticCount 汇总文档诊断。摘要中含内部资料，不能直接交给公开前端。要完整补读，用 changes 的 workspace=both 和分页回执。
+
+## 项目独占
+
+准备修改时，在读创作依据之前领取写权限。下面的括号让凭据仅存在于当前子 Shell。外部创作工具只需要输入和产物格式，向无关进程传参时不要附带 STUDIO_SESSION。
+
+```sh
+(
+  set -e
+  STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/editor","ttl":900}' --raw)
+  export STUDIO_SESSION
+  trap 'bin/studio "$P" unlock >/dev/null' EXIT
+  bin/studio "$P" brief
+  bin/studio "$P" renew
+  bin/studio "$P" submit '{"mode":"edit","requestId":"memo-1","edits":[{"target":"workspace/decisions.md","base":0,"set":{"text":"保留旧版旁白，原因待确认。"}}]}'
+)
+bin/studio "$P" lock-status
+```
+
+- lock、renew 的 ttl 单位为秒，可设 1 到 3600，默认 900。续期从调用时重新计时。长任务要在到期前续期，不能依赖任意读操作延长锁。进程断开后锁保留到显式释放或到期。过期后重新领取并重读基准。没有强行抢占接口。
+- lock 的 JSON 回执含 data.session。NDJSON 客户端可以给每次写请求传顶层 session。命令行推荐环境变量，避免凭据出现在参数或作品文件。不同进程若共享同一个凭据，系统会视为同一持有者。
+- 内容写入都需要有效凭据与 requestId。actor 默认取当前持有者，显式传入时必须一致。init 与 demo 用于全新项目。backup、track、rebuild 可以在空闲时单独运行，已有持有者时也需要其凭据。snapshot 始终需要写会话。读取无需锁。
+- 本机锁约束遵守本协议的调用方。actor 是本机声明的身份。持有项目文件写权限的用户、旧二进制或外部编辑器可以绕过 CLI。请统一使用新版客户端。
+
+## 修改与接手
+
+读取目标时同时保存版本和对象摘要。read 返回 data.object.version 与 data.hash。catalog 返回每一项的 version 和 hash。assets 中的通用资产也返回 hash。
+
+```json
+{
+  "mode": "edit",
+  "requestId": "line-23",
+  "edits": [
+    {"target": "对象ID", "base": 2, "baseHash": "本次读取的hash", "set": {"text": "修订后的台词"}}
+  ]
+}
+```
+
+把真实请求先交给 preview 再交给 submit。已有对象的 edit 和 candidate 都要提供 baseHash，新建对象使用 base=0。项目副本的同号对象如果内容不同，提交也会被拒绝。遇到冲突时重读、比较和决定是否重新修改。不要给尚未核对的旧稿直接换上新摘要。同一 human/ 身份可以连续修订自己的手改，其他写入者需提候选并经明确采用。提交重试使用相同的请求号和内容。
+
+同一个项目换 Agent 时，从 brief、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
+
+## 外部文件
+
+1. status 列出变化。changes 的双区首个回执另列 pendingFiles。正式历史只含已确认变更。
+2. 在写会话中运行 `bin/studio "$P" sync`。检查 data.plan 中的文件摘要和正文差异，记录 data.previewId。未带版本的 Markdown 无法证明外部编辑器最初读的是哪一版，需特别核对新增内容是否被删掉。
+3. 确认时提交 `{"confirm":true,"previewId":"预览回执中的值","requestId":"sync-1"}`。改动范围、文件内容或项目提交号发生变化时重新预览。已成功请求可以用原请求重试。
+4. 一批中有损坏的文件时，保留原件。根据错误定位文件，可在两次调用中都传相同的 `paths` 数组，只处理独立的有效变更。关联文件在同一批确认。watch 只提示待处理变化，默认关闭。
+
+## 恢复版本
+
+以下示例在持锁会话中执行。把 ID、旧版号和预览凭据替换为实际值。
+
+```sh
+bin/studio "$P" history '{"target":"镜头ID"}'
+bin/studio "$P" diff '{"target":"镜头ID","from":1,"to":2}'
+bin/studio "$P" restore '{"target":"镜头ID","version":1}'
+bin/studio "$P" restore '{"target":"镜头ID","version":1,"confirm":true,"previewId":"预览回执中的值","requestId":"restore-1"}'
+```
+
+- 恢复动作追加一个版本，保留原有历史。只恢复某一级字段时，两次调用均带 field。如 `"field":"quantity"`。自定义资产取 data 内的一级字段。
+- 需要重现一整套分镜时，使用 `{"target":"分镜ID","at":15,"scope":"tree"}`。at 指项目提交号，只有发生差异的对象会产生新版。version 表示对象自身的某一版，不能与 at 同传。一个根对象的版本可能早于其下属内容的最近修改。
+- 单对象恢复不会暗中改动子项。成员新增或删除、分镜依据不兼容、手改保护以及未确认的外部文件冲突都会阻止不安全写入。类型声明、原始文件和媒体二进制不适用对象恢复。项目整体恢复请打开已验证的备份。
+
+## 备份与兼容
+
+```sh
+bin/studio "$P" backup '{"destination":"./projects/first-managed-backup"}'
+bin/studio ./projects/first-managed-backup brief
+```
+
+使用项目外尚不存在的新目录。程序检查待处理变更、对象、证据、引用、Git 状态和文件摘要，再独立打开备份。仅当 `data.verified` 为 true 时发布。备份不继承写锁。`track` 兼容旧调用，返回当前登记状态。`rebuild` 单独使用会重建视图，带 `destination` 时进行核验复制。
+
+## 正式版本
+
+在同一写会话内先 `review`，再将获得的 token 带入以下请求。`hasMore` 为真时，保留原参数并把 `next` 传给 `cursor`。核实所有变化，处理需修改的内容或确定有意保留的旧依据后才创建正式版本。令牌失效时重新检查。
+
+```sh
+bin/studio "$P" review
+bin/studio "$P" project-diff '{"reviewToken":"TOKEN","limit":40}'
+bin/studio "$P" impact '{"workspace":"both"}'
+bin/studio "$P" snapshot '{"message":"本轮改编已核对","confirm":true,"reviewToken":"TOKEN"}'
+bin/studio "$P" versions
+```
+
+`project-diff` 默认比较上次正式版本与磁盘工作稿。指定 `{"from":"v1","to":"v2"}` 比较两个版本。`tree-history` 追踪含子对象变化的正式版本。`history` 和 `changes` 查询更细的业务保存。请勿混用这两组序号。
+
+确认同步、批次恢复、手改保护及本地 DocDB 适配范围见[存储设计](storage.md)。
+
+## 前端写接口
+
+HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请求锁。公开 API 不返回内部 brief 和工作区笔记。
+
+| 方法 | 路径 | 操作 |
+| --- | --- | --- |
+| GET | /v1/lock | 查看 locked、owner 和 expiresAt |
+| POST | /v1/lock?ttl=900 | 以 human/ui 领取凭据，取 data.session |
+| POST | /v1/renew?ttl=900 | 用 X-Studio-Session 请求头续期 |
+| PUT 或 PATCH | 原有公开资产或对象路径 | 携带 X-Studio-Session，正文含 requestId、base 和已有对象的 baseHash |
+| POST | /v1/unlock | 用 X-Studio-Session 释放权限 |
+
+423 表示项目被占用，403 表示写会话无效，428 表示缺少基准摘要，409 表示保护或版本冲突。HTTP 的 Bearer 口令与写会话凭据作用不同。退出编辑时主动释放写权限。

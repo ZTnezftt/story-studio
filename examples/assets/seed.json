@@ -1,0 +1,156 @@
+{
+  "mode": "edit",
+  "requestId": "opening-assets-1",
+  "actor": "agent/extract",
+  "edits": [
+    {
+      "target": "types/character.json",
+      "base": 0,
+      "set": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "age": {
+              "type": "string"
+            },
+            "traits": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "name",
+            "age",
+            "traits"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "target": "types/location.json",
+      "base": 0,
+      "set": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "exterior": {
+              "type": "boolean"
+            },
+            "season": {
+              "enum": [
+                "春",
+                "夏",
+                "秋",
+                "冬"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "exterior",
+            "season"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "target": "types/prop.json",
+      "base": 0,
+      "set": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "continuity": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "quantity",
+            "continuity"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "target": "assets/character/yubao.json",
+      "base": 0,
+      "set": {
+        "data": {
+          "name": "小鱼宝",
+          "age": "三岁八个月",
+          "traits": [
+            "天真",
+            "机灵"
+          ]
+        }
+      }
+    },
+    {
+      "target": "assets/location/gate.json",
+      "base": 0,
+      "set": {
+        "data": {
+          "name": "晋王府大门",
+          "exterior": true,
+          "season": "冬"
+        }
+      }
+    },
+    {
+      "target": "assets/prop/mallet.json",
+      "base": 0,
+      "set": {
+        "data": {
+          "name": "棒槌",
+          "quantity": 1,
+          "continuity": "从麻袋里翻出。"
+        }
+      },
+      "refs": [
+        {
+          "kind": "held_by",
+          "target": "assets/character/yubao.json"
+        },
+        {
+          "kind": "used_at",
+          "target": "assets/location/gate.json"
+        }
+      ]
+    },
+    {
+      "target": "workspace/notes/opening.md",
+      "base": 0,
+      "set": {
+        "text": "# 开场观察\n\n小鱼宝坐进雪里时可以留一拍。棒槌敲门的次数需要和音效一起核对。\n\n这是待讨论的表演建议。"
+      },
+      "refs": [
+        {
+          "kind": "about",
+          "target": "assets/prop/mallet.json"
+        }
+      ]
+    }
+  ]
+}

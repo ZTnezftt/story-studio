@@ -1,0 +1,225 @@
+{
+  "A": {
+    "paragraph": "p35",
+    "before": "七号柜。下面一排黄铜小抽屉，最上面一只喇叭。正中间，那道插铝牌的细缝还在。",
+    "after": "七号布袋。一只粗麻袋，袋口穿着一根蓝麻绳，袋身绣着个七。把铝牌套进绳结，一拉就开。",
+    "scriptRefVersionChanges": {
+      "e4b13": [
+        "adapted_from",
+        1,
+        2
+      ],
+      "e4b14": [
+        "adapted_from",
+        1,
+        2
+      ],
+      "e4b15": [
+        "adapted_from",
+        1,
+        2
+      ]
+    },
+    "shotsSelectedThroughScript": {
+      "e4m13": [
+        "宴会厅·八十寿宴",
+        "葵葵",
+        "寿柜红绸",
+        "七号寿柜",
+        "铜喇叭",
+        "捐赠灯牌"
+      ],
+      "e4m14": [
+        "宴会厅·八十寿宴",
+        "江万春·得寿",
+        "七号寿柜",
+        "七号铝牌",
+        "葵葵",
+        "江万春·得寿"
+      ],
+      "e4m15": [
+        "宴会厅·八十寿宴",
+        "七号铝牌",
+        "葵葵",
+        "七号寿柜",
+        "葵葵"
+      ]
+    },
+    "shotSourceVersionChanges": {},
+    "assetEvidenceChanges": [
+      "铜喇叭",
+      "七号寿柜"
+    ],
+    "assetReview": [
+      "cab",
+      "feast",
+      "open",
+      "speaker"
+    ],
+    "shotsWithReviewAssets": 137
+  },
+  "B": {
+    "paragraph": "p38",
+    "before": "我把铝牌按进细缝。柜门弹开。整整一柜子粉红色的纸角，雪片似的撒了一地。",
+    "after": "我把七号铝牌扣进布袋的绳结，猛地一拉。袋口松开，整袋粉红色的纸角，雪片似的撒了一地。",
+    "scriptRefVersionChanges": {
+      "e4b16": [
+        "adapted_from",
+        1,
+        2
+      ]
+    },
+    "shotsSelectedThroughScript": {
+      "e4m15": [
+        "宴会厅·八十寿宴",
+        "七号铝牌",
+        "葵葵",
+        "七号寿柜",
+        "葵葵"
+      ],
+      "e4m16": [
+        "宴会厅·八十寿宴",
+        "七号寿柜",
+        "七号寿柜·开门",
+        "天字纸角",
+        "江万春·得寿"
+      ]
+    },
+    "shotSourceVersionChanges": {},
+    "assetEvidenceChanges": [],
+    "assetReview": [],
+    "shotsWithReviewAssets": 0
+  },
+  "C": {
+    "paragraph": "p35",
+    "before": "七号柜。下面一排黄铜小抽屉，最上面一只喇叭。正中间，那道插铝牌的细缝还在。",
+    "after": "七号柜！下面一排黄铜小抽屉，最上面一只喇叭。正中间，那道插铝牌的细缝还在。",
+    "scriptRefVersionChanges": {
+      "e4b13": [
+        "adapted_from",
+        1,
+        2
+      ],
+      "e4b14": [
+        "adapted_from",
+        1,
+        2
+      ],
+      "e4b15": [
+        "adapted_from",
+        1,
+        2
+      ]
+    },
+    "shotsSelectedThroughScript": {
+      "e4m13": [
+        "宴会厅·八十寿宴",
+        "葵葵",
+        "寿柜红绸",
+        "七号寿柜",
+        "铜喇叭",
+        "捐赠灯牌"
+      ],
+      "e4m14": [
+        "宴会厅·八十寿宴",
+        "江万春·得寿",
+        "七号寿柜",
+        "七号铝牌",
+        "葵葵",
+        "江万春·得寿"
+      ],
+      "e4m15": [
+        "宴会厅·八十寿宴",
+        "七号铝牌",
+        "葵葵",
+        "七号寿柜",
+        "葵葵"
+      ]
+    },
+    "shotSourceVersionChanges": {},
+    "assetEvidenceChanges": [
+      "铜喇叭",
+      "七号寿柜"
+    ],
+    "assetReview": [
+      "cab",
+      "feast",
+      "open",
+      "speaker"
+    ],
+    "shotsWithReviewAssets": 137
+  },
+  "D": {
+    "paragraph": "p38",
+    "before": "我把铝牌按进细缝。柜门弹开。整整一柜子粉红色的纸角，雪片似的撒了一地。",
+    "after": "我把七号铝牌扣进布袋的绳结，猛地一拉。袋口松开，整袋粉红色的纸角，雪片似的撒了一地。",
+    "scriptRefVersionChanges": {
+      "e4b16": [
+        "adapted_from",
+        1,
+        2
+      ]
+    },
+    "shotsSelectedThroughScript": {
+      "e4m15": [
+        "宴会厅·八十寿宴",
+        "七号铝牌",
+        "葵葵",
+        "七号寿柜",
+        "葵葵"
+      ],
+      "e4m16": [
+        "宴会厅·八十寿宴",
+        "七号寿柜",
+        "七号寿柜·开门",
+        "天字纸角",
+        "江万春·得寿"
+      ]
+    },
+    "shotSourceVersionChanges": {},
+    "assetEvidenceChanges": [],
+    "assetReview": [],
+    "shotsWithReviewAssets": 0
+  },
+  "E": {
+    "paragraph": "p38",
+    "before": "我把铝牌按进细缝。柜门弹开。整整一柜子粉红色的纸角，雪片似的撒了一地。",
+    "after": "我把七号铝牌扣进布袋的绳结，猛地一拉。袋口松开，整袋粉红色的纸角，雪片似的撒了一地。",
+    "scriptRefVersionChanges": {},
+    "shotsSelectedThroughScript": {
+      "e4m15": [
+        "宴会厅·八十寿宴",
+        "七号铝牌",
+        "葵葵",
+        "七号寿柜",
+        "葵葵"
+      ],
+      "e4m16": [
+        "宴会厅·八十寿宴",
+        "七号寿柜",
+        "七号寿柜·开门",
+        "天字纸角",
+        "江万春·得寿"
+      ]
+    },
+    "shotSourceVersionChanges": {
+      "e4m15": [
+        "source",
+        1,
+        2
+      ],
+      "e4m16": [
+        "source",
+        1,
+        2
+      ]
+    },
+    "assetEvidenceChanges": [
+      "七号铝牌"
+    ],
+    "assetReview": [
+      "tag"
+    ],
+    "shotsWithReviewAssets": 12
+  }
+}

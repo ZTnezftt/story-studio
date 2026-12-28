@@ -1,0 +1,140 @@
+{
+  "requestId": "extraction-review-v2",
+  "mode": "edit",
+  "edits": [
+    {
+      "target": "workspace/assets/提取范围与待核对项.md",
+      "base": 0,
+      "set": {
+        "text": "# 《我妈只卖了四十天》全局制作资产第二版\n\n以第 12 次提交的六章原著、十集剧本、十组文字分镜及编剧和分镜记录为依据。第 13 至 22 次提交分集登记。按当前分镜顺序查询，重排后以镜头 ID 为准。每次建派生的理由见同目录下 derivations，工具 why 按资产查找。首次在较早镜头选用的资产可以引用后文给出的外观证据，注意揭晓顺序。\n\n## 人物和身份\n\n- 何秀兰左眉痣同时保留。监控里和返寿后共用四十二岁形象。第二集第 17 至 19 镜有现场与回放两种形象，第五集第 17、18 镜及第七集第 14 镜把年轻声与现场画面分开。第八集第 19 镜从白发到黑发只画一位何秀兰，先后顺序见镜头。按板和取钱遵从当镜左右手。\n- 江万春与录音男声共用身份，第七集第 19 镜前保留“录音里的男人”这一剧本称呼，不能提前暴露脸或姓名。第 23 镜中本人与手机有同一造型的两个用途。寿行玻璃后的人影身份没有证据，仅在镜头说明里留痕。\n- 送面锅、阻拦与捡钱的传菜员暂按同一位处理。围裙和袖标只属于相应造型，允许镜头只拍到手。其他服装、颜色、纹样没有统一设计，留给造型环节确定。司机等临时人物只在原始正文里出现。\n\n## 空间与物件\n\n- 寿宴台位统一。厅灯和署名灯牌有不同电源，断电过程、局部遮挡和复亮状态见逐镜说明。场景组合包含固定陈设，配件不必出现在每个机位。查直接选用用 uses，评估组合影响时加 --related，别把结果当出镜数。\n- 七号寿柜开门后才出现印板。第六集露出踏板之前不给特写。电线属于捐赠牌。保温箱换内容物及现金从整扎到散落再收齐的数量由镜头确定，数目见接戏笔记。柜退白票在第九集第 13 镜落章，与寿行白底票分开。\n- 两张粉票按持有人区分。敲门暗号在第一集箱盖、第十集直播箱盖和最后木门复现，节奏一致但音色不同。女孩的白发保留到最后一格。\n"
+      },
+      "refs": [
+        {
+          "kind": "uses",
+          "target": "workspace/adaptation/十集改编.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/adaptation/旧物和人情.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/adaptation/票据和时限.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/01-寿面.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/02-缺的那一角.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/03-牙印.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/04-给寿星尝尝.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/05-听她亲口说.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/06-四十张.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/07-松手.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/08-断电.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/09-最后一百.md",
+          "version": 1
+        },
+        {
+          "kind": "uses",
+          "target": "workspace/storyboard/10-今天还早.md",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/old.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/young.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/jiang.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/feast.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/open.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/box.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/cash.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/pink.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/ticket.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/white.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/receipt.json",
+          "version": 1
+        },
+        {
+          "kind": "about",
+          "target": "assets/element-v2/knock.json",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

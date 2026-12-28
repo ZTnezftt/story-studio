@@ -1,0 +1,530 @@
+{
+  "shots": [
+    {
+      "key": "e6m1",
+      "size": "中景",
+      "durationMs": 2500,
+      "angle": "台阶侧低仰",
+      "move": "跟冲",
+      "start": "空箱往下一沉，空出台阶",
+      "action": "保安挤上来，从背后反扭葵葵的右臂",
+      "end": "她挣了一下，手背擦到金卡盒",
+      "scene": "e6s1",
+      "sources": [
+        "e6b1"
+      ],
+      "audio": [
+        {
+          "text": "布料绷响"
+        }
+      ]
+    },
+    {
+      "key": "e6m2",
+      "size": "大特写",
+      "durationMs": 1700,
+      "angle": "盒边齐平",
+      "move": "小幅侧倾",
+      "start": "盒角猛地错开",
+      "action": "手机顺着盒沿滑歪，一角卡住",
+      "end": "倾斜的画面里寿柜仍在正中",
+      "scene": "e6s1",
+      "sources": [
+        "e6b1"
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "手机": "歪靠金卡盒对准柜"
+        }
+      }
+    },
+    {
+      "key": "e6m3",
+      "size": "中近景",
+      "durationMs": 2200,
+      "angle": "柜门正侧",
+      "move": "缓移",
+      "start": "江万春右手稳稳拄杖",
+      "action": "他腾出左手替何秀兰拢好衣领",
+      "end": "俯身凑到她耳边",
+      "scene": "e6s1",
+      "sources": [
+        "e6b2"
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "杖": "江右手",
+          "左手": "何秀兰贴印板"
+        }
+      }
+    },
+    {
+      "key": "e6m4",
+      "size": "特写",
+      "durationMs": 4700,
+      "angle": "两人耳侧",
+      "move": "推近",
+      "start": "左指掸去衣领上的纸角",
+      "action": "江万春贴着她低语，指尖抚平最后一道褶",
+      "end": "何秀兰眼皮动了一下",
+      "scene": "e6s1",
+      "sources": [
+        "e6b2"
+      ],
+      "audio": [
+        {
+          "use": "e6b3"
+        }
+      ]
+    },
+    {
+      "key": "e6m5",
+      "size": "面部特写",
+      "durationMs": 1800,
+      "angle": "江肩后微俯",
+      "move": "固定",
+      "start": "母亲盯着空处",
+      "action": "她出人意料地问了一句",
+      "end": "眼睛抬了起来",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b4"
+        }
+      ]
+    },
+    {
+      "key": "e6m6",
+      "size": "近景",
+      "durationMs": 1400,
+      "angle": "何秀兰肩后仰拍",
+      "move": "固定",
+      "start": "江万春弯着腰",
+      "action": "他笑了一下，手掌向上摊开",
+      "end": "下巴冲金卡盒一偏",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b5"
+        }
+      ]
+    },
+    {
+      "key": "e6m7",
+      "size": "双人近景",
+      "durationMs": 3200,
+      "angle": "台侧平视",
+      "move": "移焦",
+      "start": "老人盯着他的手掌",
+      "action": "她认真盘算桌子和锅，焦点转向身后",
+      "end": "葵葵停止挣扎，瞪大眼睛",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b6"
+        }
+      ]
+    },
+    {
+      "key": "e6m8",
+      "size": "中近景",
+      "durationMs": 1700,
+      "angle": "柜门前斜拍",
+      "move": "固定",
+      "start": "江万春连连点头",
+      "action": "左手再指手机",
+      "end": "何秀兰的右手已落到腰包边",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b7"
+        }
+      ]
+    },
+    {
+      "key": "e6m9",
+      "size": "特写",
+      "durationMs": 2900,
+      "angle": "掌印板上方斜俯",
+      "move": "跟手",
+      "start": "枯瘦的左掌还贴着板",
+      "action": "右手从腰包抽出原来那卷钱，送到嘴边",
+      "end": "门牙咬住银行纸带",
+      "scene": "e6s1",
+      "sources": [
+        "e6b8"
+      ],
+      "continuity": {
+        "in": {
+          "左手": "何秀兰贴印板"
+        },
+        "out": {
+          "左手": "何秀兰贴印板",
+          "钱": "右手整沓"
+        }
+      }
+    },
+    {
+      "key": "e6m10",
+      "size": "大特写",
+      "durationMs": 2400,
+      "angle": "柜面齐平",
+      "move": "下摇",
+      "start": "牙齿咬住一端",
+      "action": "右手一扯，纸带断开，钞票在柜上铺成扇面",
+      "end": "第一张翘起一个红角",
+      "scene": "e6s1",
+      "sources": [
+        "e6b8"
+      ],
+      "audio": [
+        {
+          "use": "e6b9",
+          "span": [
+            0,
+            8
+          ]
+        },
+        {
+          "text": "纸带撕裂"
+        }
+      ],
+      "continuity": {
+        "in": {
+          "钱": "右手整沓"
+        },
+        "out": {
+          "钱": "柜面散开"
+        }
+      }
+    },
+    {
+      "key": "e6m11",
+      "size": "近景",
+      "durationMs": 3300,
+      "angle": "江肩侧平视",
+      "move": "侧移",
+      "start": "母亲回头去找葵葵",
+      "action": "她声音抬高，末三个字转向江万春",
+      "end": "江的笑挂在脸上",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b9",
+          "span": [
+            8,
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e6m12",
+      "size": "面部特写",
+      "durationMs": 2200,
+      "angle": "母亲视线平拍",
+      "move": "固定",
+      "start": "葵葵望着柜面",
+      "action": "她数到第三声，眼白发红",
+      "end": "下唇咬住，没再数下去",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b10"
+        }
+      ]
+    },
+    {
+      "key": "e6m13",
+      "size": "特写",
+      "durationMs": 3000,
+      "angle": "柜面正俯",
+      "move": "锁机跳切",
+      "start": "何秀兰右指拨出一张",
+      "action": "每拨一张就压一下，接连跳切到余下薄薄几张",
+      "end": "柜边江万春的影子纹丝不动",
+      "scene": "e6s1",
+      "sources": [
+        "e6b11"
+      ],
+      "audio": [
+        {
+          "text": "拨钞声由疏到密"
+        }
+      ]
+    },
+    {
+      "key": "e6m14",
+      "size": "群像中景",
+      "durationMs": 2600,
+      "angle": "台下侧平视",
+      "move": "快移",
+      "start": "头排一人跟着开口",
+      "action": "数声沿席间传开，一排人同时抬头",
+      "end": "最前排齐刷刷指向江万春",
+      "scene": "e6s1",
+      "sources": [
+        "e6b11"
+      ],
+      "audio": [
+        {
+          "use": "e6b12"
+        }
+      ]
+    },
+    {
+      "key": "e6m15",
+      "size": "特写",
+      "durationMs": 2700,
+      "angle": "柜面侧俯",
+      "move": "拉近",
+      "start": "最后一张钱压实",
+      "action": "母亲右手将钞票拢回一摞，拇指扣牢",
+      "end": "四十张齐在她手里",
+      "scene": "e6s1",
+      "sources": [
+        "e6b11"
+      ],
+      "audio": [
+        {
+          "use": "e6b13",
+          "span": [
+            0,
+            13
+          ]
+        }
+      ],
+      "continuity": {
+        "in": {
+          "钱": "柜面散开"
+        },
+        "out": {
+          "钱": "右手四十张"
+        }
+      }
+    },
+    {
+      "key": "e6m16",
+      "size": "近景",
+      "durationMs": 2600,
+      "angle": "柜右侧微仰",
+      "move": "固定",
+      "start": "何秀兰扭脸问他",
+      "action": "她将那一摞钱扬到视线齐高",
+      "end": "江万春眼皮急跳",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b13",
+          "span": [
+            13,
+            24
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e6m17",
+      "size": "中景",
+      "durationMs": 2300,
+      "angle": "江脸侧平拍",
+      "move": "甩跟",
+      "start": "母亲左手牢牢压板",
+      "action": "右手一扬，整摞百元钞迎面甩上江万春",
+      "end": "钞票从鼻梁两侧炸开",
+      "scene": "e6s1",
+      "sources": [
+        "e6b14"
+      ],
+      "audio": [
+        {
+          "text": "一记清脆的拍响"
+        }
+      ],
+      "continuity": {
+        "in": {
+          "钱": "右手四十张",
+          "左手": "何秀兰贴印板"
+        },
+        "out": {
+          "钱": "四十张散落",
+          "左手": "何秀兰贴印板"
+        }
+      }
+    },
+    {
+      "key": "e6m18",
+      "size": "近景",
+      "durationMs": 3600,
+      "angle": "从左阶隔钞票斜拍",
+      "move": "跟降",
+      "start": "纸钞翻飞，母亲当众喊破价钱",
+      "action": "跟着一片红落到台阶下，领班将箱夹到左臂",
+      "end": "他的右手腾了出来",
+      "scene": "e6s1",
+      "sources": [
+        "e6b14"
+      ],
+      "audio": [
+        {
+          "use": "e6b15",
+          "span": [
+            0,
+            16
+          ]
+        }
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "箱": "领班左臂"
+        }
+      }
+    },
+    {
+      "key": "e6m19",
+      "size": "中近景",
+      "durationMs": 3600,
+      "angle": "柜门斜侧",
+      "move": "前推",
+      "start": "何秀兰越过飞钞逼问",
+      "action": "葵葵听到后一句蓦地扭头",
+      "end": "她在铜门边找到了计时盘",
+      "scene": "e6s1",
+      "audio": [
+        {
+          "use": "e6b15",
+          "span": [
+            16,
+            31
+          ]
+        }
+      ],
+      "sources": [
+        "e6b16"
+      ]
+    },
+    {
+      "key": "e6m20",
+      "size": "大特写",
+      "durationMs": 3400,
+      "angle": "计时盘正面",
+      "move": "急推",
+      "start": "红针尖正压十四",
+      "action": "葵葵数着刻度，红针始终不动",
+      "end": "盘下缘一线黑漆入画",
+      "scene": "e6s1",
+      "sources": [
+        "e6b16"
+      ],
+      "audio": [
+        {
+          "use": "e6b17"
+        }
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "红针": "停在十四"
+        }
+      }
+    },
+    {
+      "key": "e6m21",
+      "size": "特写",
+      "durationMs": 2200,
+      "angle": "贴铜座低拍",
+      "move": "顺杖下摇",
+      "start": "黑漆杖身斜穿铜座",
+      "action": "一只手向下加力，杖尖死抵踏板",
+      "end": "踏板被压到底",
+      "scene": "e6s1",
+      "sources": [
+        "e6b18"
+      ],
+      "continuity": {
+        "in": {
+          "杖": "江右手"
+        },
+        "out": {
+          "杖": "江右手抵踏板"
+        }
+      }
+    },
+    {
+      "key": "e6m22",
+      "size": "双人近景",
+      "durationMs": 4000,
+      "angle": "台阶侧低仰",
+      "move": "沿杖上摇",
+      "start": "两只皮鞋分开站稳",
+      "action": "葵葵的视线沿杖上移，盯住江万春",
+      "end": "他攥杖的指关节发白",
+      "scene": "e6s1",
+      "sources": [
+        "e6b18"
+      ],
+      "audio": [
+        {
+          "use": "e6b19"
+        }
+      ],
+      "continuity": {
+        "in": {
+          "杖": "江右手抵踏板",
+          "红针": "停在十四"
+        },
+        "out": {
+          "杖": "江右手抵踏板",
+          "红针": "停在十四"
+        }
+      }
+    }
+  ],
+  "records": [
+    {
+      "path": "workspace/storyboard/06-四十张.md",
+      "text": "# 四十张 · 接戏\n\n母亲在柜左，左手持续按板，右手从腰包取钱、拨钱、扬钱。四十张都是百元钞，宣传片的两百只在对白里出现。保安从左阶上来控住葵葵，手机歪向盒角仍拍柜。江万春在母亲右侧，脚和右手黑杖始终不离原处，揭到十四秒才给杖尖。纸钞落向桌区，不点出蛋糕上的那张。",
+      "sources": [
+        "e6b1",
+        "e6b2",
+        "e6b8",
+        "e6b11",
+        "e6b14",
+        "e6b16",
+        "e6b18"
+      ],
+      "outputs": [
+        "e6m2",
+        "e6m3",
+        "e6m9",
+        "e6m10",
+        "e6m15",
+        "e6m17",
+        "e6m18",
+        "e6m20",
+        "e6m21",
+        "e6m22"
+      ],
+      "uses": [
+        {
+          "target": "workspace/adaptation/十集改编.md",
+          "version": 1,
+          "textSha": "888d7953e11572fd90bd27e03810733299291c5afcb5e0bddb0f793c6e599e78"
+        },
+        {
+          "target": "workspace/adaptation/旧物和人情.md",
+          "version": 1,
+          "textSha": "2b9642ddcbd2014ba84edffc3dbca409ee9969f1972dc216a9fe1a6bf28fb9ed"
+        },
+        {
+          "target": "workspace/adaptation/票据和时限.md",
+          "version": 1,
+          "textSha": "d4a1b0c02efc89edc9e196954801ba1aea016e79fb482ccb2e04870d36b74876"
+        }
+      ]
+    }
+  ]
+}

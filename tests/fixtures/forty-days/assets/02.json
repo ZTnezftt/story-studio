@@ -1,0 +1,418 @@
+{
+  "requestId": "forty-assets-v2-2",
+  "elements": [
+    {
+      "key": "young",
+      "name": "何秀兰·四十二岁",
+      "description": "黑发，背部挺直，与女儿视线等高，声音清亮。",
+      "kind": "character",
+      "aliases": [
+        "年轻何秀兰",
+        "黑发何秀兰"
+      ],
+      "references": [],
+      "evidence": [
+        "p9",
+        "e2m17",
+        "p47",
+        "e8m18",
+        "e8m19",
+        "e8m21"
+      ],
+      "base": "he",
+      "reason": "交易前的监控回放和返寿后的面馆戏要让观众一眼认出同一个四十二岁的何秀兰，复用黑发形象。"
+    },
+    {
+      "key": "zhao",
+      "name": "赵平",
+      "description": "葵葵的高中同桌，柜台办事员和门外举票作证的人为同一人。",
+      "kind": "character",
+      "aliases": [
+        "小赵",
+        "办事员"
+      ],
+      "references": [],
+      "evidence": [
+        "p22",
+        "p26",
+        "e9b19"
+      ]
+    },
+    {
+      "key": "lobby",
+      "name": "江家酒店门厅",
+      "description": "门顶有大钟，右门通往隔壁寿行。",
+      "kind": "location",
+      "aliases": [
+        "门厅"
+      ],
+      "references": [],
+      "evidence": [
+        "e2s1",
+        "e2b10",
+        "e2m12"
+      ]
+    },
+    {
+      "key": "counter",
+      "name": "江家寿行柜台",
+      "description": "隔着能起雾和反光的玻璃，下沿设金属找零槽。",
+      "kind": "location",
+      "aliases": [
+        "寿行柜台"
+      ],
+      "references": [
+        {
+          "asset": "monitor",
+          "role": "回放屏",
+          "note": "在玻璃上方，能同时出现回放和柜外倒影。"
+        },
+        {
+          "asset": "talk",
+          "role": "通话设备",
+          "note": "置于办事员手边。"
+        }
+      ],
+      "evidence": [
+        "e2s2",
+        "e2m13",
+        "e2m17",
+        "e3b5"
+      ]
+    },
+    {
+      "key": "cash",
+      "name": "四千元现金",
+      "description": "四十张红色百元钞，交款时有银行纸带。区别于录宣传片的两百元。",
+      "kind": "prop",
+      "aliases": [
+        "四千块",
+        "百元钞",
+        "尾钞"
+      ],
+      "references": [],
+      "evidence": [
+        "p16",
+        "e6b8",
+        "e8b19",
+        "e9b5",
+        "e9m9"
+      ]
+    },
+    {
+      "key": "cart",
+      "name": "酒店行李车",
+      "description": "低平台带轮推车，可载送面保温箱。",
+      "kind": "prop",
+      "aliases": [
+        "行李车"
+      ],
+      "references": [],
+      "evidence": [
+        "e2m1",
+        "e2m12",
+        "e4m1"
+      ]
+    },
+    {
+      "key": "monitor",
+      "name": "寿行监控屏",
+      "description": "玻璃上方的回放屏，屏角可映出柜外的人。",
+      "kind": "prop",
+      "aliases": [
+        "监控屏"
+      ],
+      "references": [],
+      "evidence": [
+        "p23",
+        "e2m17",
+        "e2m19"
+      ]
+    },
+    {
+      "key": "talk",
+      "name": "柜台对讲机",
+      "description": "置于柜内侧，按键边缘有红色通话灯。",
+      "kind": "prop",
+      "aliases": [
+        "对讲机"
+      ],
+      "references": [],
+      "evidence": [
+        "p26",
+        "e3m3",
+        "e3m5",
+        "e3m8"
+      ]
+    },
+    {
+      "key": "white",
+      "name": "寿行白底票",
+      "description": "寿行留存的白底票据，姓名下有真实指印。母亲那张红字为肆拾年。",
+      "kind": "prop",
+      "aliases": [
+        "白底票",
+        "寿行存根"
+      ],
+      "references": [],
+      "evidence": [
+        "p23",
+        "e2b15",
+        "e9m20",
+        "e9m21"
+      ]
+    }
+  ],
+  "shots": {
+    "e2m1": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "box",
+        "cart",
+        "old",
+        "pink",
+        "wallet",
+        "cash"
+      ],
+      "detail": "票换左手，右手从腰包掏出带银行纸带的钱。"
+    },
+    "e2m2": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "old",
+        "k",
+        "cash"
+      ],
+      "voice": [
+        "old"
+      ]
+    },
+    "e2m3": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k",
+        "cash",
+        "old"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m4": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "old",
+        "k"
+      ],
+      "voice": [
+        "old"
+      ]
+    },
+    "e2m5": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k",
+        "old",
+        "screen",
+        "cash"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m6": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k",
+        "old",
+        "cash",
+        "wallet",
+        "pink"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m7": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "old",
+        "k",
+        "pink"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m8": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "old",
+        "k",
+        "pink"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m9": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k",
+        "pink"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m10": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m11": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k",
+        "old"
+      ],
+      "voice": [
+        "k"
+      ],
+      "detail": "门顶钟指十一点二十八。"
+    },
+    "e2m12": {
+      "setting": [
+        "lobby"
+      ],
+      "visible": [
+        "k",
+        "old",
+        "pink",
+        "cart"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m13": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "pink",
+        "zhao"
+      ],
+      "voice": [
+        "zhao"
+      ]
+    },
+    "e2m14": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "k",
+        "pink",
+        "old"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m15": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "zhao",
+        "k",
+        "white"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e2m16": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "white"
+      ],
+      "detail": "放大存根，指印在何秀兰名下。"
+    },
+    "e2m17": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "white",
+        "monitor",
+        "old"
+      ],
+      "screen": [
+        "young"
+      ],
+      "detail": "黑发只在无声回放，现场白发只露屏角反光。"
+    },
+    "e2m18": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "zhao",
+        "monitor",
+        "old"
+      ],
+      "screen": [
+        "young"
+      ],
+      "voice": [
+        "zhao"
+      ]
+    },
+    "e2m19": {
+      "setting": [
+        "counter"
+      ],
+      "visible": [
+        "old",
+        "monitor"
+      ],
+      "screen": [
+        "young"
+      ],
+      "voice": [
+        "old"
+      ],
+      "detail": "现场白发本人回答，玻璃上年轻的她无声微笑。"
+    }
+  }
+}

@@ -1,0 +1,65 @@
+package main
+
+import (
+	_ "embed"
+	"fmt"
+	"net/http"
+	"net/url"
+	"story.studio/headless/internal/studio"
+	"strconv"
+)
+
+//go:embed export.html
+var downloadPage []byte
+
+func showDownload(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.Write(downloadPage)
+}
+
+func downloadQuery(raw string) (studio.M, error) {
+	q, e := url.ParseQuery(raw)
+	if e != nil {
+		return nil, e
+	}
+	req := studio.M{"op": "export", "format": "zip"}
+	for k, v := range q {
+		if len(v) != 1 {
+			return nil, fmt.Errorf("invalid query parameter")
+		}
+		switch k {
+		case "preview":
+			if v[0] != "1" {
+				return nil, fmt.Errorf("expected preview=1")
+			}
+			req["preview"] = true
+		case "at":
+			n, e := strconv.Atoi(v[0])
+			if e != nil || n < 0 {
+				return nil, fmt.Errorf("invalid at")
+			}
+			req["at"] = n
+		case "target":
+			if !oid.MatchString(v[0]) {
+				return nil, fmt.Errorf("expected a screenplay ID")
+			}
+			req["target"] = v[0]
+		default:
+			return nil, fmt.Errorf("unexpected parameter")
+		}
+	}
+	return req, nil
+}
+
+func sendDownload(w http.ResponseWriter, data studio.M) {
+	raw := data["content"].([]byte)
+	h := w.Header()
+	h.Set("Content-Type", "application/zip")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"StoryStudio-%v.zip\"", data["at"]))
+	h.Set("Content-Length", strconv.Itoa(len(raw)))
+	w.Write(raw)
+}

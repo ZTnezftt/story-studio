@@ -1,0 +1,307 @@
+package studio
+
+import (
+	"embed"
+	js "github.com/santhosh-tekuri/jsonschema/v6"
+	"strings"
+	"sync"
+)
+
+//go:embed schema/*.json
+var files embed.FS
+var shape = map[string]string{"novel": "chapters", "chapter": "paragraphs", "screenplay": "episodes", "episode": "scenes", "scene": "blocks", "storyboard": "shots"}
+var child = map[string]string{"novel": "chapter", "chapter": "paragraph", "screenplay": "episode", "episode": "scene", "scene": "block", "storyboard": "shot"}
+
+func schemaDoc(format string) M {
+	switch format {
+	case "novel/1", "screenplay/1", "storyboard/1", "catalog/1", "history/1":
+	default:
+		fail("INVALID_FORMAT", "expected novel/1, screenplay/1, storyboard/1, catalog/1 or history/1")
+	}
+	b, e := files.ReadFile("schema/" + strings.TrimSuffix(format, "/1") + ".json")
+	must(e)
+	var doc M
+	decode(string(b), &doc)
+	return doc
+}
+
+var compiled = sync.OnceValue(func() map[string]*js.Schema {
+	result := map[string]*js.Schema{}
+	for _, name := range []string{"novel", "screenplay", "storyboard"} {
+		c := js.NewCompiler()
+		uri := "https://local.invalid/" + name + ".json"
+		must(c.AddResource(uri, schemaDoc(name+"/1")))
+		for k := name; k != ""; k = child[k] {
+			sh, e := c.Compile(uri)
+			must(e)
+			result[k] = sh
+			if k == name {
+				uri += "#"
+			}
+			uri += "/properties/" + shape[k] + "/items"
+		}
+	}
+	return result
+})
+
+func validate(k string, p M) {
+	sh := compiled()[k]
+	if sh == nil {
+		fail("INVALID_FORMAT", "unknown product "+k)
+	}
+	if err := sh.Validate(as[M](p)); err != nil {
+		fail("INVALID_FORMAT", err.Error())
+	}
+}
+
+type Link struct {
+	Kind    string `json:"kind"`
+	Target  string `json:"target"`
+	Version int    `json:"version"`
+	At      int    `json:"at"`
+}
+type Basis struct {
+	Project  string `json:"project"`
+	Snapshot string `json:"snapshot,omitempty"`
+	Target   string `json:"target"`
+	At       int    `json:"at"`
+}
+type Object struct {
+	ID        string   `json:"id"`
+	Kind      string   `json:"kind"`
+	Key       string   `json:"key,omitempty"`
+	Root      string   `json:"root"`
+	Parent    string   `json:"parent,omitempty"`
+	Version   int      `json:"version"`
+	Commit    int      `json:"commit"`
+	Fields    M        `json:"fields"`
+	Children  []string `json:"children,omitempty"`
+	Refs      []Link   `json:"refs,omitempty"`
+	Basis     *Basis   `json:"basis,omitempty"`
+	Protected bool     `json:"protected,omitempty"`
+}
+
+// Hash covers identity, revision, full content, order and pinned references.
+func (o *Object) Hash() string { return sum([]byte(enc(o))) }
+
+func (o *Object) space() string {
+	if o.Kind == "note" || o.Kind == "file" {
+		return "internal"
+	}
+	return "creative"
+}
+func (s *session) assemble(o *Object, at int, index map[string]*Object) M {
+	p := as[M](o.Fields)
+	if o.Key != "" {
+		p["key"] = o.Key
+		if index != nil {
+			index[o.Key] = o
+		}
+	}
+	if field := shape[o.Kind]; field != "" {
+		items := []M{}
+		for _, cid := range o.Children {
+			items = append(items, s.assemble(s.get(cid, at), at, index))
+		}
+		p[field] = items
+	}
+	return p
+}
+func (s *session) product(o *Object, at int) M {
+	p := s.assemble(o, at, nil)
+	if o.Kind == "episode" {
+		parent := s.get(o.Parent, at)
+		return M{"format": "screenplay/1", "title": parent.Fields["title"], "episodes": []M{p}}
+	}
+	return p
+}
+func (s *session) fingerprint(o *Object, p M, at int) string {
+	title := ""
+	if o.Kind == "episode" {
+		title = str(s.get(o.Parent, at).Fields, "title")
+	}
+	return sum([]byte(enc([]any{o.ID, title, p})))
+}
+func (s *session) basisIndex(b *Basis, current bool) map[string]*Object {
+	idx := map[string]*Object{}
+	if b == nil {
+		return idx
+	}
+	if b.Project != s.uid || b.At < 1 || b.At > s.at {
+		fail("INVALID_REFERENCE", "wrong project or input commit")
+	}
+	root := s.get(b.Target, b.At)
+	p := s.assemble(root, b.At, idx)
+	if b.Snapshot != "" && s.fingerprint(root, p, b.At) != b.Snapshot {
+		fail("INPUT_CHANGED", "snapshot mismatch", b.Target)
+	}
+	if current {
+		compare := func(o *Object) {
+			if s.dirty(o.ID) {
+				fail("INPUT_CHANGED", "pending file edit: "+o.ID)
+			}
+			if n := s.get(o.ID, s.at); o.Version != n.Version {
+				fail("INPUT_CHANGED", o.ID, M{"expected": o.Version, "actual": n.Version})
+			}
+		}
+		compare(root)
+		for _, n := range idx {
+			compare(n)
+		}
+		if root.Kind == "episode" && (s.dirty(root.Parent) || str(s.get(root.Parent, b.At).Fields, "title") != str(s.get(root.Parent, s.at).Fields, "title")) {
+			fail("INPUT_CHANGED", "script title")
+		}
+	}
+	return idx
+}
+func lookup(idx map[string]*Object, key, kind string) *Object {
+	n := idx[key]
+	if n == nil || (kind != "" && n.Kind != kind) {
+		fail("INVALID_REFERENCE", "invalid "+kind+" reference "+key)
+	}
+	return n
+}
+func (o *Object) link(k string, t *Object, at int) {
+	link := Link{k, t.ID, t.Version, at}
+	for _, v := range o.Refs {
+		if v == link {
+			return
+		}
+	}
+	o.Refs = append(o.Refs, link)
+}
+func (o *Object) shotLinks(idx map[string]*Object, at int) {
+	o.Refs = nil
+	o.link("scene", lookup(idx, str(o.Fields, "scene"), "scene"), at)
+	for _, key := range as[[]string](o.Fields["sources"]) {
+		o.link("source", lookup(idx, key, "block"), at)
+	}
+	for _, field := range []string{"audio", "subtitles"} {
+		for _, cue := range as[[]M](o.Fields[field]) {
+			k := str(cue, "use")
+			if k == "" {
+				continue
+			}
+			t := lookup(idx, k, "block")
+			kind := str(t.Fields, "kind")
+			if (field == "subtitles" && kind != "subtitle") || (field == "audio" && kind != "dialogue" && kind != "sound" && kind != "narration") {
+				fail("INVALID_REFERENCE", "invalid cue type "+k)
+			}
+			if span := as[[]int](cue["span"]); span != nil {
+				if len(span) != 2 || span[0] < 0 || span[0] >= span[1] || span[1] > len([]rune(str(t.Fields, "text"))) {
+					fail("INVALID_REFERENCE", "bad span "+k)
+				}
+			}
+			o.link(field, t, at)
+		}
+	}
+}
+
+func build(kind string, p M, root, parent string, index map[string]*Object, all *[]*Object) *Object {
+	key := str(p, "key")
+	oid := id()
+	if parent != "" && key == "" {
+		key = "k_" + oid
+	}
+	if root == "" {
+		root = oid
+	}
+	o := &Object{ID: oid, Kind: kind, Key: key, Root: root, Parent: parent, Fields: p}
+	if key != "" {
+		if index[key] != nil {
+			fail("INVALID_FORMAT", "duplicate key "+key)
+		}
+		index[key] = o
+		delete(p, "key")
+	}
+	*all = append(*all, o)
+	if field := shape[kind]; field != "" {
+		list := as[[]M](p[field])
+		delete(p, field)
+		for _, c := range list {
+			n := build(child[kind], c, root, oid, index, all)
+			o.Children = append(o.Children, n.ID)
+		}
+	}
+	return o
+}
+
+func (s *session) create(r M) M {
+	p := as[M](r["product"])
+	if t := str(r, "novelText"); t != "" {
+		ensure(p == nil, "supply product or novelText")
+		ps := []M{}
+		for _, ln := range strings.Split(strings.TrimPrefix(t, "\ufeff"), "\n") {
+			if strings.TrimSpace(ln) != "" {
+				ps = append(ps, M{"text": strings.TrimSuffix(ln, "\r")})
+			}
+		}
+		p = M{"format": "novel/1", "title": need(r, "title"), "chapters": []M{{"paragraphs": ps}}}
+	}
+	format := str(p, "format")
+	kind := strings.TrimSuffix(format, "/1")
+	if format != kind+"/1" || (kind != "novel" && kind != "screenplay" && kind != "storyboard") {
+		fail("INVALID_FORMAT", "unknown format")
+	}
+	validate(kind, p)
+	basis := as[*Basis](r["basis"])
+	policy := str(r, "inputPolicy")
+	ensure(policy == "" || policy == "pinned" || policy == "current", "inputPolicy")
+	ensure(len(as[[]M](r["links"])) == 0 || kind == "screenplay", "links are for novel to screenplay mapping")
+	if r["sourceBasis"] != nil {
+		original := as[*Basis](r["sourceBasis"])
+		if original == nil || original.Snapshot == "" || basis == nil || *original != *basis {
+			fail("INPUT_CHANGED", "use the original checkout paired with this product")
+		}
+	}
+	prior := s.basisIndex(basis, policy != "pinned")
+	if kind == "storyboard" && (basis == nil || s.get(basis.Target, basis.At).Kind != "episode") {
+		fail("INVALID_REFERENCE", "storyboard requires a single episode basis")
+	}
+	if kind == "screenplay" && basis != nil && s.get(basis.Target, basis.At).Kind != "novel" {
+		fail("INVALID_REFERENCE", "script basis must be a novel")
+	}
+	var all []*Object
+	idx := map[string]*Object{}
+	root := build(kind, p, "", "", idx, &all)
+	if basis != nil {
+		root.Basis = basis
+		root.link("basis", s.get(basis.Target, basis.At), basis.At)
+	}
+	for _, l := range as[[]M](r["links"]) {
+		if basis == nil {
+			fail("INVALID_REFERENCE", "links need an input basis")
+		}
+		lookup(idx, need(l, "owner"), "").link(need(l, "kind"), lookup(prior, need(l, "target"), ""), basis.At)
+	}
+	keys := M{}
+	for _, o := range all {
+		if o.Kind == "shot" {
+			normalizeShot(o.Fields, nil, nil)
+			o.shotLinks(prior, basis.At)
+		}
+		s.save(o, "create")
+		if o.Key != "" {
+			keys[o.Key] = o.ID
+		}
+	}
+	if str(r, "op") == "import" || kind == "novel" {
+		original := str(r, "novelText")
+		if r["originalText"] != nil {
+			ensure(kind == "novel" && original == "", "originalText needs a structured novel")
+			original = need(r, "originalText")
+			var src sourceNovel
+			decode(enc(r["product"]), &src)
+			ensure(src.matches([]byte(original)), "小说原件与结构化稿段落不符，未导入")
+		}
+		if original == "" {
+			original = enc(r["product"])
+		}
+		s.event.Originals = map[string]string{root.ID: original}
+	}
+	out := M{"id": root.ID, "keys": keys, "count": len(all)}
+	if r["records"] != nil {
+		out["records"] = s.attachRecords(r, root, prior, idx)
+	}
+	return out
+}

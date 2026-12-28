@@ -1,0 +1,318 @@
+{
+  "requestId": "forty-assets-v2-5",
+  "elements": [
+    {
+      "key": "guard",
+      "name": "酒店保安",
+      "description": "受江万春指使，在台阶阻止母女和伙计的保安。",
+      "kind": "character",
+      "aliases": [
+        "保安"
+      ],
+      "references": [],
+      "evidence": [
+        "p52",
+        "e6b1",
+        "e7b5",
+        "e9b1"
+      ]
+    },
+    {
+      "key": "band",
+      "name": "保安·执勤装",
+      "description": "上臂佩戴可从低角度辨认的保安袖标。",
+      "kind": "character",
+      "aliases": [
+        "保安袖标",
+        "袖标"
+      ],
+      "references": [],
+      "evidence": [
+        "e5m14",
+        "e6m1",
+        "e9m2"
+      ],
+      "base": "guard",
+      "reason": "从反扭葵葵到最后扣住伙计，侧后方镜头需凭同一袖标辨认保安，尤其是亮灯揭示时。"
+    },
+    {
+      "key": "audio",
+      "name": "老柜放音",
+      "description": "狭窄频带、底噪带沙响，声音来源固定在柜顶。",
+      "kind": "sound",
+      "aliases": [
+        "录音底噪"
+      ],
+      "references": [],
+      "evidence": [
+        "e5b16",
+        "e7b8",
+        "e7b11",
+        "e7m17"
+      ]
+    }
+  ],
+  "shots": {
+    "e5m1": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "corner",
+        "rich",
+        "cane",
+        "k"
+      ]
+    },
+    "e5m2": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "rich",
+        "cane"
+      ],
+      "voice": [
+        "rich"
+      ]
+    },
+    "e5m3": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "old",
+        "pink",
+        "corner"
+      ],
+      "voice": [
+        "rich"
+      ]
+    },
+    "e5m4": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "pink",
+        "corner"
+      ],
+      "detail": "天字第一次嵌入票角。"
+    },
+    "e5m5": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "pink",
+        "corner"
+      ],
+      "voice": [
+        "rich"
+      ]
+    },
+    "e5m6": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "crowd",
+        "corner"
+      ]
+    },
+    "e5m7": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "pink",
+        "corner",
+        "k",
+        "rich"
+      ],
+      "detail": "腕表走针声混入纸声。"
+    },
+    "e5m8": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "rich",
+        "k"
+      ],
+      "detail": "腕表特写到十一点五十五。"
+    },
+    "e5m9": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "corner",
+        "pad"
+      ]
+    },
+    "e5m10": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "pad"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e5m11": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "pink"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e5m12": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "old",
+        "pink",
+        "rich"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e5m13": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "rich",
+        "band",
+        "box"
+      ],
+      "detail": "盘子在保安脚边炸开，空箱从左入画。"
+    },
+    "e5m14": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "boss",
+        "box",
+        "band"
+      ],
+      "voice": [
+        "boss"
+      ]
+    },
+    "e5m15": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "boss",
+        "old",
+        "apron"
+      ],
+      "voice": [
+        "boss"
+      ]
+    },
+    "e5m16": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "pink",
+        "old",
+        "pad",
+        "open"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "detail": "票送入口，何秀兰左掌贴紧印板。"
+    },
+    "e5m17": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "speaker",
+        "old"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "现场无回放画面，年轻声从铜喇叭传来，现场老人嘴闭紧。"
+    },
+    "e5m18": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "speaker"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "young"
+      ]
+    },
+    "e5m19": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "boss",
+        "box",
+        "band"
+      ],
+      "detail": "放音突然中断。"
+    },
+    "e5m20": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "old"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e5m21": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "old",
+        "pad"
+      ],
+      "voice": [
+        "old"
+      ],
+      "detail": "左掌未挪。"
+    }
+  }
+}

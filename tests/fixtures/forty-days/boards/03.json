@@ -1,0 +1,456 @@
+{
+  "shots": [
+    {
+      "key": "e3m1",
+      "size": "双人近景",
+      "durationMs": 4400,
+      "angle": "柜内侧平视",
+      "move": "前推",
+      "start": "葵葵把脸凑到玻璃前",
+      "action": "她盯着赵平连问，赵平却低下眼",
+      "end": "两人的视线在票边错开",
+      "scene": "e3s1",
+      "audio": [
+        {
+          "use": "e3b1"
+        }
+      ],
+      "sources": [
+        "e3b2"
+      ]
+    },
+    {
+      "key": "e3m2",
+      "size": "近景",
+      "durationMs": 3600,
+      "angle": "赵平肩后平拍",
+      "move": "固定",
+      "start": "何秀兰从右侧贴近玻璃",
+      "action": "她认认真真喊出小平，掌心贴上玻璃",
+      "end": "赵平的肩动了一下",
+      "scene": "e3s1",
+      "sources": [
+        "e3b2"
+      ],
+      "audio": [
+        {
+          "use": "e3b3",
+          "span": [
+            0,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m3",
+      "size": "特写",
+      "durationMs": 3000,
+      "angle": "柜台侧俯",
+      "move": "微移",
+      "start": "赵平手指压着对讲键边缘",
+      "action": "说到软面，手指缓缓蜷起",
+      "end": "指节抵住按键",
+      "scene": "e3s1",
+      "audio": [
+        {
+          "use": "e3b3",
+          "span": [
+            17,
+            28
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m4",
+      "size": "面部特写",
+      "durationMs": 3200,
+      "angle": "柜内隔窗平拍",
+      "move": "固定",
+      "start": "何秀兰嘴唇离玻璃很近",
+      "action": "她放低声音，一小团白气散开",
+      "end": "透过雾气仍看得清她在等",
+      "scene": "e3s1",
+      "audio": [
+        {
+          "use": "e3b4"
+        }
+      ]
+    },
+    {
+      "key": "e3m5",
+      "size": "特写",
+      "durationMs": 2600,
+      "angle": "赵平右肩后俯拍",
+      "move": "下摇",
+      "start": "红色通话灯亮着",
+      "action": "他摁黑灯，手从台下摸出铝牌，推进槽里",
+      "end": "半截蓝绳滑出槽口",
+      "scene": "e3s1",
+      "sources": [
+        "e3b5"
+      ],
+      "audio": [
+        {
+          "text": "电流声断掉"
+        }
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "通话灯": "灭",
+          "牌": "槽里"
+        }
+      }
+    },
+    {
+      "key": "e3m6",
+      "size": "近景",
+      "durationMs": 2300,
+      "angle": "柜内斜对玻璃",
+      "move": "移焦",
+      "start": "赵平余光扫向玻璃",
+      "action": "倒影里一道人影从他背后逼近",
+      "end": "影子压上他的肩线",
+      "scene": "e3s1",
+      "sources": [
+        "e3b5"
+      ]
+    },
+    {
+      "key": "e3m7",
+      "size": "大特写",
+      "durationMs": 3000,
+      "angle": "柜外正视",
+      "move": "跟指",
+      "start": "赵平贴近玻璃呵气",
+      "action": "从葵葵这侧看，指头在雾里急急划出一个七",
+      "end": "指尖往下点，铝牌又送出一寸",
+      "scene": "e3s1",
+      "sources": [
+        "e3b6"
+      ],
+      "continuity": {
+        "in": {
+          "牌": "槽里"
+        },
+        "out": {
+          "牌": "伸出槽口"
+        }
+      }
+    },
+    {
+      "key": "e3m8",
+      "size": "特写",
+      "durationMs": 2400,
+      "angle": "槽边俯拍",
+      "move": "甩摇",
+      "start": "葵葵左手抽回粉票",
+      "action": "右手一把扣住牌，赵平同时拍亮对讲机",
+      "end": "蓝绳消失在她拳里",
+      "scene": "e3s1",
+      "sources": [
+        "e3b7"
+      ],
+      "continuity": {
+        "in": {
+          "通话灯": "灭",
+          "牌": "伸出槽口"
+        },
+        "out": {
+          "通话灯": "亮",
+          "牌": "葵葵右拳",
+          "粉票": "葵葵左手"
+        }
+      }
+    },
+    {
+      "key": "e3m9",
+      "size": "近景",
+      "durationMs": 3000,
+      "angle": "柜外平视",
+      "move": "急退",
+      "start": "赵平猛然直起腰",
+      "action": "骂声撞出喇叭，葵葵搀着母亲后退",
+      "end": "玻璃上的七正淡去",
+      "scene": "e3s1",
+      "audio": [
+        {
+          "use": "e3b8"
+        }
+      ]
+    },
+    {
+      "key": "e3m10",
+      "size": "中景",
+      "durationMs": 2500,
+      "angle": "店门外侧",
+      "move": "跟移",
+      "start": "母女从门里出来",
+      "action": "葵葵扶稳母亲，把粉票递回去",
+      "end": "何秀兰接票贴在胸前",
+      "scene": "e3s2",
+      "sources": [
+        "e3b9"
+      ],
+      "continuity": {
+        "in": {
+          "粉票": "葵葵左手"
+        },
+        "out": {
+          "粉票": "母亲右手"
+        }
+      }
+    },
+    {
+      "key": "e3m11",
+      "size": "大特写",
+      "durationMs": 2700,
+      "angle": "掌心上方正俯",
+      "move": "拉焦",
+      "start": "葵葵右拳松开",
+      "action": "铝牌从掌纹间翘起",
+      "end": "凸起的七旁边红了一片",
+      "scene": "e3s2",
+      "sources": [
+        "e3b9"
+      ],
+      "audio": [
+        {
+          "use": "e3b10",
+          "span": [
+            0,
+            11
+          ]
+        }
+      ],
+      "continuity": {
+        "in": {
+          "牌": "葵葵右拳"
+        },
+        "out": {
+          "牌": "葵葵右掌"
+        }
+      }
+    },
+    {
+      "key": "e3m12",
+      "size": "近景",
+      "durationMs": 2700,
+      "angle": "门框侧逆光",
+      "move": "固定",
+      "start": "葵葵拿起铝牌",
+      "action": "她往店里看了一眼，又低头",
+      "end": "拇指搭上薄薄的牌边",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b10",
+          "span": [
+            11,
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m13",
+      "size": "特写",
+      "durationMs": 3600,
+      "angle": "葵葵肩后俯拍",
+      "move": "微推",
+      "start": "蓝绳垂在手腕外",
+      "action": "她翻过铝牌，斜着对光打趣",
+      "end": "两粒小牙印亮出来",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b11"
+        }
+      ],
+      "continuity": {
+        "in": {
+          "牌": "葵葵右掌"
+        },
+        "out": {
+          "牌": "葵葵右手"
+        }
+      }
+    },
+    {
+      "key": "e3m14",
+      "size": "双人近景",
+      "durationMs": 3100,
+      "angle": "门边侧平视",
+      "move": "微移",
+      "start": "母亲左指摸了摸门牙",
+      "action": "她冲那两粒牙印摇头",
+      "end": "葵葵嘴边的笑刚收了一半",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b12",
+          "span": [
+            0,
+            11
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m15",
+      "size": "特写",
+      "durationMs": 3000,
+      "angle": "母亲肩头斜俯",
+      "move": "固定",
+      "start": "母亲左手停在半空",
+      "action": "她把两根手指轻轻勾在女儿左手上",
+      "end": "两只手勾在一起",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b12",
+          "span": [
+            11,
+            25
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m16",
+      "size": "近景",
+      "durationMs": 2600,
+      "angle": "葵葵肩后平视",
+      "move": "缓推",
+      "start": "母亲还望着店门",
+      "action": "她眉梢抬起，嘴角弯了弯",
+      "end": "那点笑一下僵住",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b13",
+          "span": [
+            0,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m17",
+      "size": "面部特写",
+      "durationMs": 3500,
+      "angle": "母亲眼高平视",
+      "move": "固定",
+      "start": "葵葵等着她往下说",
+      "action": "停顿间她慢慢攥紧铝牌",
+      "end": "眼睛越过母亲看向空门口",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b13",
+          "span": [
+            12,
+            24
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m18",
+      "size": "中景",
+      "durationMs": 3700,
+      "angle": "店外斜后仰",
+      "move": "快摇",
+      "start": "大屏声音从右侧压过来",
+      "action": "葵葵猛转身，镜头随她扫向隔壁酒店",
+      "end": "屏上红绸被风掀起",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b14"
+        }
+      ],
+      "sources": [
+        "e3b15"
+      ]
+    },
+    {
+      "key": "e3m19",
+      "size": "大特写",
+      "durationMs": 2600,
+      "angle": "屏幕正视",
+      "move": "急推",
+      "start": "绸底闪过一角金黄",
+      "action": "熟悉的黄铜柜脚露出完整轮廓",
+      "end": "红绸重新盖回去",
+      "scene": "e3s2",
+      "sources": [
+        "e3b15"
+      ],
+      "audio": [
+        {
+          "use": "e3b16",
+          "span": [
+            0,
+            11
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e3m20",
+      "size": "近景",
+      "durationMs": 2500,
+      "angle": "屏下微仰",
+      "move": "移焦",
+      "start": "葵葵举起铝牌",
+      "action": "她在母亲眼前把七转正",
+      "end": "蓝绳在酒店招牌下晃动",
+      "scene": "e3s2",
+      "audio": [
+        {
+          "use": "e3b16",
+          "span": [
+            11,
+            18
+          ]
+        }
+      ]
+    }
+  ],
+  "records": [
+    {
+      "path": "workspace/storyboard/03-牙印.md",
+      "text": "# 牙印 · 接戏\n\n柜台轴线沿上集。赵平在内侧写反向笔顺，确保柜外读到正七。对讲机熄灯后柜外听不到来人，复亮才有骂声。出门后母亲收票，葵葵右手留牌。牙印及母亲的叙述先行，孩子相貌、发色和父亲留到第九集视频再出现。",
+      "sources": [
+        "e3b5",
+        "e3b6",
+        "e3b7",
+        "e3b9"
+      ],
+      "outputs": [
+        "e3m5",
+        "e3m7",
+        "e3m8",
+        "e3m10",
+        "e3m11",
+        "e3m13"
+      ],
+      "uses": [
+        {
+          "target": "workspace/adaptation/十集改编.md",
+          "version": 1,
+          "textSha": "888d7953e11572fd90bd27e03810733299291c5afcb5e0bddb0f793c6e599e78"
+        },
+        {
+          "target": "workspace/adaptation/旧物和人情.md",
+          "version": 1,
+          "textSha": "2b9642ddcbd2014ba84edffc3dbca409ee9969f1972dc216a9fe1a6bf28fb9ed"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "novel/1"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "chapters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "extra": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          },
+          "extra": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "paragraphs"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "extra": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "format",
+    "title",
+    "chapters"
+  ],
+  "additionalProperties": false
+}

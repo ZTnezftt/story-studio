@@ -1,0 +1,261 @@
+"""Assemble a human/agent-authored draft against a StoryStudio checkout.
+
+Offline. No CLI execution, session access, inference, or project writes.
+"""
+import argparse
+import copy
+import json
+from pathlib import Path
+import sys
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def text(obj, key):
+    value = obj.get(key)
+    require(isinstance(value, str) and value.strip(), f"缺少文本 {key}")
+    return value
+
+
+def key_of(obj, seen):
+    key = text(obj, "key")
+    require(key not in seen, f"重复 key {key}")
+    seen.add(key)
+    return key
+
+
+def selection(spec, count):
+    if not spec:
+        return set(range(count))
+    selected = set()
+    for section in spec.split(","):
+        parts = section.split("-")
+        lo, hi = int(parts[0]), int(parts[-1])
+        require(len(parts) <= 2 and 1 <= lo <= hi <= count, f"取材范围越界 {section}")
+        selected.update(range(lo - 1, hi))
+    return selected
+
+
+# The manager checks one creative return at a time. Existing callers without
+# --skill still have exactly one possible output for their checkout.
+SKILLS = {
+    "novel-to-screenplay": ("novel/1", "screenplay/1", "episodes", {"title", "synopsis"}),
+    "screenplay-to-storyboard": ("screenplay/1", "storyboard/1", "shots", {"omit"}),
+}
+
+
+def extract(checkout, chapters=None, paragraphs=None, skill=None):
+    data = checkout["data"]
+    basis = data["basis"]
+    require(checkout.get("ok") is True and basis.get("snapshot"), "请提供原始 checkout 回执")
+    p = data["product"]
+    if skill is not None:
+        require(skill in SKILLS, "未知创作 Skill")
+        require(SKILLS[skill][0] == p["format"], f"{skill} 的检出输入不匹配")
+    if p["format"] == "novel/1":
+        require(not (chapters and paragraphs), "按章或按全书段序选择一种选区")
+        if paragraphs:
+            count = sum(len(c["paragraphs"]) for c in p["chapters"])
+            keep = selection(paragraphs, count)
+            clipped, offset = [], 0
+            for chapter in p["chapters"]:
+                rows = chapter["paragraphs"]
+                subset = [row for i, row in enumerate(rows, offset) if i in keep]
+                if subset:
+                    clipped.append(dict(chapter, paragraphs=subset))
+                offset += len(rows)
+            return dict(p, chapters=clipped)
+        selected = selection(chapters, len(p["chapters"]))
+        return dict(p, chapters=[c for i, c in enumerate(p["chapters"]) if i in selected])
+    require(not chapters and not paragraphs and p["format"] == "screenplay/1" and len(p["episodes"]) == 1
+            and data["object"]["kind"] == "episode", "请 checkout 单集 ID")
+    return p
+
+
+def screenplay(raw, plan, report):
+    paras = {p["key"] for c in raw["chapters"] for p in c["paragraphs"]}
+    used, keys, links = set(), set(), []
+    added = []
+    for ep in plan["episodes"]:
+        key_of(ep, keys)
+        for scene in ep["scenes"]:
+            key_of(scene, keys)
+            for block in scene["blocks"]:
+                key = key_of(block, keys)
+                origins = block.pop("from", [])
+                require(isinstance(origins, list), f"{key} 的 from 应为段落 key 数组")
+                if not origins:
+                    added.append(key)
+                for source in dict.fromkeys(origins):
+                    require(source in paras, f"{key} 取材超出选区或段落不存在 {source}")
+                    links.append(dict(owner=key, kind="adapted_from", target=source))
+                    used.add(source)
+    report.update(episodes=len(plan["episodes"]), sourceParagraphs=len(paras),
+                  linkedParagraphs=len(used), unlinkedBlocks=added)
+    return dict(product=dict(plan, format="screenplay/1"), links=links)
+
+
+CHANNELS = dict(dialogue="audio", narration="audio", sound="audio", subtitle="subtitles")
+
+
+def storyboard(raw, plan, report):
+    scenes = raw["episodes"][0]["scenes"]
+    scene_keys = {s["key"] for s in scenes}
+    blocks = {b["key"]: b for s in scenes for b in s["blocks"]}
+    places = {b["key"]: s["key"] for s in scenes for b in s["blocks"]}
+    sequence = {key: i for i, key in enumerate(blocks)}
+    last_cue = {}
+    covered, ranges, cuts = set(), {}, set()
+    duration, previous, timeline = 0, {}, []
+    warnings = []
+    omitted = plan.pop("omit", {})
+    require(isinstance(omitted, dict), "omit 应为内容块 key 到理由的映射")
+    for key in omitted:
+        require(key in blocks, f"omit 指向未知内容 {key}")
+        text(omitted, key)
+    for shot in plan["shots"]:
+        k = key_of(shot, cuts)
+        scene = shot["scene"]
+        require(scene in scene_keys, f"{k} 场次不在本集 {scene}")
+        ms = shot["durationMs"]
+        require(type(ms) is int and ms > 0, f"{k} 需要正整数毫秒数")
+        for field in ("start", "action", "end", "size", "angle", "move"):
+            text(shot, field)
+        require("visual" not in shot, f"{k} 用 start、action、end 编排画面")
+        extra = shot.setdefault("extra", {})
+        require(isinstance(extra, dict), f"{k} extra 应为对象")
+        require(not {"start", "action", "end"}.intersection(extra), f"{k} 重复定义起止动作")
+        if "purpose" in shot:
+            extra["purpose"] = shot.pop("purpose")
+        if "continuity" in shot:
+            current = shot.pop("continuity")
+            require(isinstance(current, dict), "continuity 需要 in 和 out")
+            for side in ("in", "out"):
+                require(isinstance(current.get(side), dict), f"{k} 缺少 continuity.{side}")
+            for name, value in current["in"].items():
+                if name in previous and previous[name] != value:
+                    warnings.append(f"{k} 核查 {name} 从 {previous[name]} 到 {value} 的衔接")
+            previous.update(current["out"])
+            extra["continuity"] = current
+        if not extra:
+            del shot["extra"]
+        for field in ("sources", "audio", "subtitles"):
+            require(isinstance(shot.get(field, []), list), f"{k} 的 {field} 应为数组")
+        for source in shot.get("sources", []):
+            require(source in blocks, f"{k} 未知画面依据 {source}")
+            if places[source] != scene:
+                warnings.append(f"{k} 跨场引用画面 {source}")
+            require(blocks[source]["kind"] not in CHANNELS, f"{k} 请将 {source} 放到声音或字幕栏")
+            covered.add(source)
+        for channel in ("audio", "subtitles"):
+            for cue in shot.get(channel, []):
+                require(isinstance(cue, dict), f"{k} 的 {channel} 需要对象")
+                if "text" in cue:
+                    require(set(cue) <= {"text", "extra"}, f"{k} 自写内容不能混用 use 或 span")
+                    text(cue, "text")
+                    continue
+                source = text(cue, "use")
+                require(source in blocks and CHANNELS.get(blocks[source]["kind"]) == channel,
+                        f"{k} 的 {channel} 不能引用 {source}")
+                if places[source] != scene:
+                    warnings.append(f"{k} 核查跨场声音或字幕 {source}")
+                last = last_cue.get(channel)
+                if last is not None and sequence[source] < sequence[last]:
+                    warnings.append(f"{k} 核查 {channel} 在 {last} 后回到 {source} 的顺序")
+                last_cue[channel] = source
+                n = len(blocks[source]["text"])
+                a, b = cue.get("span", [0, n])
+                require(type(a) is int and type(b) is int and 0 <= a < b <= n, f"{k} 非法片段 {source}")
+                ranges.setdefault(source, []).append((a, b))
+                covered.add(source)
+        timeline.append(dict(key=k, startMs=duration, endMs=duration + ms))
+        duration += ms
+    for key, intervals in ranges.items():
+        end = 0
+        for a, b in intervals:
+            require(a == end, f"{key} 的声音或字幕在第 {end} 字后缺漏、重复或乱序")
+            end = b
+        require(end == len(blocks[key]["text"]), f"{key} 最后一个片段没有覆盖结尾")
+    require(not set(omitted).intersection(covered), "已使用的内容不能同时标为略过")
+    missing = sorted(set(blocks) - covered - set(omitted))
+    require(not missing, "尚未落镜或说明略过理由 " + ", ".join(missing))
+    report.update(shots=len(cuts), durationMs=duration, timeline=timeline,
+                  coveredBlocks=len(covered), omitted=omitted, warnings=warnings)
+    return dict(product=dict(plan, format="storyboard/1"))
+
+
+def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None):
+    raw = extract(checkout, chapters, paragraphs, skill)
+    if skill is None:
+        skill = next(k for k, spec in SKILLS.items() if spec[0] == raw["format"])
+    _, output, body, optional = SKILLS[skill]
+    require(isinstance(draft, dict), "每次只接收一份创作草稿")
+    unknown = set(draft) - {"format", "extra", "records", body} - optional
+    require(not unknown, f"{skill} 只接受 {output}，请移除字段 {sorted(unknown)}")
+    require(draft.get("format", output) == output, f"{skill} 只接受 {output}")
+    require(isinstance(draft.get(body), list) and draft[body], f"请交付 {output} 的 {body}")
+    plan = copy.deepcopy(draft)
+    records = plan.pop("records", [])
+    require(isinstance(records, list), "records 应为数组")
+    report = {}
+    for record in records:
+        text(record, "path")
+        text(record, "text")
+    if raw["format"] == "novel/1":
+        allowed = {c["key"] for c in raw["chapters"]}
+        allowed.update(p["key"] for c in raw["chapters"] for p in c["paragraphs"])
+        for record in records:
+            refs = record.get("sources", [])
+            require(isinstance(refs, list) and set(refs) <= allowed, "笔记引用了选区外的章节或段落")
+        result = screenplay(raw, plan, report)
+    else:
+        result = storyboard(raw, plan, report)
+        if report["omitted"]:
+            require(records, "请在 records 中提供一份内部记录，承载本次未拍内容的理由")
+            notes = report["omitted"]
+            records[0]["text"] += "\n\n## 本版未拍内容\n\n" + "\n".join(
+                f"- {k}　{reason}" for k, reason in notes.items())
+            records[0]["sources"] = list(dict.fromkeys(records[0].get("sources", []) + list(notes)))
+    result["sourceBasis"] = checkout["data"]["basis"]
+    if records:
+        result["records"] = records
+    report["recordCount"] = len(records)
+    return result, report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("checkout", type=Path)
+    parser.add_argument("draft", nargs="?", type=Path)
+    parser.add_argument("output", nargs="?", type=Path)
+    parser.add_argument("--skill", choices=SKILLS, help="核对本次委托的创作 Skill 与输入输出")
+    parser.add_argument("--chapters", help="按章序号选区，例如 1-3,6")
+    parser.add_argument("--paragraphs", help="按全书段序选区，例如 2-45,50")
+    parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
+    args = parser.parse_args()
+    try:
+        checkout = read(args.checkout)
+        if args.excerpt:
+            require(args.draft is None and args.output is None, "选区模式只需提供 checkout")
+            print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.skill), ensure_ascii=False, indent=2))
+            return
+        require(args.draft and args.output, "请给出草稿与新输出路径")
+        result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.skill)
+        with args.output.open("x", encoding="utf-8") as out:
+            json.dump(result, out, ensure_ascii=False, indent=2)
+            out.write("\n")
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
+        print(f"准备失败　{exc}", file=sys.stderr)
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

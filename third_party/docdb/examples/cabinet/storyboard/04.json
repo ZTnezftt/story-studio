@@ -1,0 +1,28 @@
+{
+  "id": "board-04",
+  "episode": 4,
+  "title": "给寿星尝尝",
+  "shots": [
+    {
+      "id": "e4m14",
+      "action": "镜头掠过成排抽屉",
+      "duration": 2
+    },
+    {
+      "id": "e4m15",
+      "action": "铝牌卡进细缝",
+      "duration": 3,
+      "camera": {"size": "特写", "move": "缓慢推进"},
+      "characters": [{"name": "葵葵", "action": "把铝牌塞进细缝"}],
+      "refs": [{"kind": "source", "target": "e4b16"}]
+    },
+    {
+      "id": "e4m16",
+      "action": "左扇柜门猛开，纸角迎面喷向江万春",
+      "duration": 4,
+      "camera": {"size": "中景", "move": "固定"},
+      "characters": [{"name": "葵葵", "action": "抬手"}, {"name": "江万春", "action": "退后"}],
+      "refs": [{"kind": "source", "target": "e4b16"}, {"kind": "asset", "target": "cab"}]
+    }
+  ]
+}

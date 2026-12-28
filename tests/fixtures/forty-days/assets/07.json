@@ -1,0 +1,325 @@
+{
+  "requestId": "forty-assets-v2-7",
+  "elements": [
+    {
+      "key": "ticks",
+      "name": "老柜机械走时",
+      "description": "齿轮咬合后规律咔嗒声，断电后仍可听见。",
+      "kind": "sound",
+      "aliases": [
+        "咔嗒声"
+      ],
+      "references": [],
+      "evidence": [
+        "p67",
+        "e7m11",
+        "e8m10"
+      ]
+    }
+  ],
+  "shots": {
+    "e7m1": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "cane",
+        "pedal",
+        "k"
+      ]
+    },
+    "e7m2": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "band",
+        "k",
+        "rich",
+        "cane",
+        "pedal"
+      ]
+    },
+    "e7m3": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "cab",
+        "crowd"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e7m4": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "cane",
+        "pedal",
+        "old"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e7m5": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "band",
+        "old",
+        "rich"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e7m6": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "dial",
+        "k",
+        "cane",
+        "band"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e7m7": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "rich",
+        "pad",
+        "old"
+      ],
+      "voice": [
+        "rich"
+      ]
+    },
+    "e7m8": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "band",
+        "k",
+        "old",
+        "pad"
+      ]
+    },
+    "e7m9": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "old",
+        "rich",
+        "cane"
+      ]
+    },
+    "e7m10": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "cane",
+        "pedal"
+      ],
+      "voice": [
+        "rich"
+      ],
+      "detail": "杖滚下台阶，江万春的惨叫在画外。"
+    },
+    "e7m11": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "dial"
+      ],
+      "sound": [
+        "ticks"
+      ]
+    },
+    "e7m12": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "speaker",
+        "corner"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "jiang"
+      ],
+      "detail": "录音男声，未揭晓前不给姓名条或现场嘴型。仅用男声录音，不标说话者姓名，不切现场口型。"
+    },
+    "e7m13": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "old",
+        "pad"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "jiang"
+      ],
+      "detail": "仅用男声录音，不标说话者姓名，不切现场口型。"
+    },
+    "e7m14": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "old",
+        "k"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "年轻的何秀兰在录音中说话，现场老人只有喉头动作。"
+    },
+    "e7m15": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "band",
+        "old"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "jiang"
+      ],
+      "detail": "仅用男声录音，不标说话者姓名，不切现场口型。"
+    },
+    "e7m16": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "band"
+      ],
+      "sound": [
+        "audio"
+      ]
+    },
+    "e7m17": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "speaker",
+        "crowd"
+      ],
+      "sound": [
+        "audio"
+      ],
+      "voice": [
+        "jiang"
+      ],
+      "detail": "铜圈只映宾客。仍不提前揭晓男声身份。仅用男声录音，不标说话者姓名，不切现场口型。"
+    },
+    "e7m18": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "phone",
+        "gift"
+      ],
+      "screen": [
+        "rich"
+      ],
+      "detail": "先给直播中和冲近的衣襟，暂不露完整脸。"
+    },
+    "e7m19": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "rich",
+        "phone"
+      ],
+      "voice": [
+        "rich"
+      ],
+      "detail": "本镜江万春现场吼声与喇叭里的男人对上。"
+    },
+    "e7m20": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "band",
+        "k",
+        "crowd",
+        "rich"
+      ]
+    },
+    "e7m21": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "dial"
+      ]
+    },
+    "e7m22": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "band",
+        "rich",
+        "phone"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e7m23": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "rich",
+        "k",
+        "phone",
+        "gift"
+      ],
+      "screen": [
+        "rich"
+      ],
+      "voice": [
+        "k"
+      ],
+      "detail": "同一人、同一造型的本人和手机内直播，视线由现场移向歪屏。"
+    }
+  }
+}

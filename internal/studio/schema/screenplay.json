@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "screenplay/1"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "episodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "location": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "time": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "setting": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "cast": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "minItems": 0
+                },
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "kind": {
+                        "enum": [
+                          "dialogue",
+                          "narration",
+                          "sound",
+                          "subtitle",
+                          "action",
+                          "transition"
+                        ]
+                      },
+                      "text": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "speaker": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "delivery": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "tone": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "extra": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ],
+                    "additionalProperties": false,
+                    "if": {
+                      "properties": {
+                        "kind": {
+                          "const": "dialogue"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "speaker"
+                      ]
+                    }
+                  },
+                  "minItems": 1
+                },
+                "extra": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "location",
+                "time",
+                "setting",
+                "cast",
+                "blocks"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          },
+          "summary": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "extra": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "title",
+          "scenes"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "extra": {
+      "type": "object"
+    },
+    "synopsis": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "required": [
+    "format",
+    "title",
+    "episodes"
+  ],
+  "additionalProperties": false
+}

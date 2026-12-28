@@ -1,0 +1,4 @@
+interface:
+  display_name: "剧本转分镜"
+  short_description: "把单集剧本拆成可拍镜头，检查动作连续性、台词切分与时间线"
+  default_prompt: "用 $screenplay-to-storyboard 将项目中选定的一集拆成文字分镜，核对声音、字幕和连续性。"

@@ -1,0 +1,173 @@
+# StoryStudio Headless · DocDB
+
+本地无头短剧工作室，技术预览版。输入小说或剧本，保存结构化作品、项目记忆和历史版本。创作由人或外部 Skill 完成，程序不调用模型，不需要服务器。
+
+## 开始使用
+
+本机运行需要 Git。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
+
+```sh
+P=./projects/my-story
+bin/studio "$P" init '{"title":"新作"}'
+bin/studio "$P" brief
+bin/studio "$P" check
+```
+
+含 `project.sqlite` 的旧目录保留原格式。新版遇到这类目录会返回 `LEGACY_PROJECT`，不会打开旧库或创建新库。查看旧作品时使用切换前备份里的程序和作品副本。
+
+查看磁盘改动用 `live`，查已保存稿用 `read`，查当时的取材用 `evidence`。`graph` 的两个方向分别回答谁用了它、它用了谁。`impact` 只报告直接依据不同的使用者。同步、审查、备份和异常恢复见[存储与版本约定](design/headless/storage.md)。
+
+## 在临时目录复现十集流程
+
+用固定草稿重放小说、剧本、分镜与全局资产，给下面的查询示例准备一份十集测试作品。命令只向新建的临时目录写入。运行后保留当前 Shell 的 `P` 变量。
+
+```sh
+T=$(mktemp -d)
+P="$T/replay"
+python3 -B tests/forty_days.py "$P" "$T/replay-result"
+bin/studio "$P" versions
+bin/docdb -C "$P" --all check
+```
+
+## 导出作品
+
+`bin/studio 作品目录 export` 在当前目录生成 ZIP。浏览器用户运行 `bin/studio 作品目录 serve` 后打开回执里的 `exportURL`，点击「导出 ZIP」。已有稿件合并为小说原文 TXT、剧本 Fountain、分镜 CSV，缺稿和原件缺失会提示。详见[导入原文与导出作品](design/headless/delivery.md)。
+
+## 通过 Agent 查询制作资产
+
+在已有分镜的作品上，可请 Agent 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取全局资产，或查询已登记的资产。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。
+
+```sh
+A=.agents/skills/asset-extraction/scripts/assets.py
+python3 "$A" "$P" find --kind character
+python3 "$A" "$P" resolve 寿宴布置
+python3 "$A" "$P" why 七号寿柜·开门
+python3 "$A" "$P" shot 2 17 --expand recorded
+python3 "$A" "$P" uses 七号寿柜 --related --summary
+python3 "$A" "$P" uses 何秀兰 --summary
+python3 "$A" "$P" audit
+```
+
+## 创作 Skill
+
+打开本仓库后，可以直接委托 Agent「用 $story-project 接手指定项目，将第一章改编成一集，保留取舍，提交后拆成文字分镜」。已有单集剧本可只做下一步。未自动发现 Skill 的客户端可以直接读下列文件。
+
+每次只调用负责当前正文的创作 Skill。仅改分镜就只改镜头。若用户希望从小说得到分镜，先完成剧本并正式提交，再检出具体集，之后才开始独立拆镜。允许同一 Agent 连续执行两次，也允许编剧释放写锁后由另一位 Agent 只凭项目接手。双方可以留下 Markdown 判断，不共用同时包含剧本与分镜设计的中间稿。
+
+- [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
+- [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 规划机位、切点和镜长，逐句核对声音与字幕。
+- [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
+
+创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
+
+## 管理 CLI 与公开数据
+
+[创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。已有调用方升级时要传 STUDIO_SESSION，修改已有对象还要传 baseHash。
+
+```sh
+bin/studio "$P" catalog '{"type":"element-v2","limit":5}'
+bin/studio "$P" history '{"target":"assets/element-v2/cab.json"}'
+bin/studio "$P" schema '{"format":"catalog/1"}'
+```
+
+## 通用资产与本地服务
+
+[使用指南](design/headless/asset-runtime.md) · [类型与资产示例](examples/assets/seed.json)
+
+项目支持自定义 JSON Schema、Markdown 工作区、DocDB 查询、文件同步、局部变更和本地 Git 快照。在十集样本上可以执行以下命令。
+
+```sh
+bin/studio "$P" types
+bin/studio "$P" assets '{"type":"element-v2","limit":5}'
+bin/studio "$P" serve '{"port":7357,"watch":true}'
+```
+
+## 先试一次
+
+在此目录运行。本机的 `bin/studio` 适用于 macOS Apple Silicon。使用源码或其他平台时请先按文末说明构建。
+
+```sh
+P="$(mktemp -d)/first"
+bin/studio "$P" demo
+bin/studio "$P" brief
+bin/studio "$P" overview '{"workspace":"both"}'
+bin/studio "$P" read '{"target":"workspace/progress.md"}'
+bin/studio "$P" changes '{"after":3,"workspace":"both"}'
+```
+
+`demo` 在全新目录用[固定样稿](examples/ferry/)建《零号渡口》，输出第 1 集、关键对白、分镜与末镜 ID。已有项目不覆盖。这里演示的是产物接收。实际创作时改用上面的两套创作 Skill。
+
+从 demo 回执复制 data.board，替换下面的 BOARD。修改前先查看目标。
+
+```sh
+bin/studio "$P" export '{"target":"BOARD"}' --raw
+bin/studio "$P" list '{"target":"BOARD"}'
+```
+
+已经有作品时从 `brief` 开始。要交给 Agent，告诉它工具目录、作品目录和当前要求，例如「用 $story-project 接手指定目录，看看我改过的镜头，给我剧本修订候选，暂不采用」。[项目管理 Skill](.agents/skills/story-project/SKILL.md) 随仓库提供，未安装到全局。其他客户端可以直接读该文件和[操作速查](.agents/skills/story-project/references/cli.md)。
+
+## 使用自己的作品
+
+```sh
+P=./projects/book
+bin/studio "$P" init '{"title":"新作"}'
+(
+  set -e
+  STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/editor"}' --raw)
+  export STUDIO_SESSION
+  trap 'bin/studio "$P" unlock >/dev/null' EXIT
+  bin/studio "$P" import '{"novelFile":"小说.txt","title":"新作","requestId":"import-1"}'
+)
+```
+
+纯文本输入按非空行索引为一章，原文保留。持锁时可用 `bin/studio "$P" import @examples/ferry/screenplay.json` 开始。自由排版的剧本需要先由人或外部工具整理。查看[三种格式与镜头引用](design/headless/formats.md)和[完整数据](design/headless/example.md)。单独运行 `schema` 可以拿到实际使用的 JSON Schema。
+
+### 调用约定
+
+`bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件或取签发文件可用 `--raw` 仅输出正文。
+
+| 需求 | 操作与参数 |
+| --- | --- |
+| 交接与锁 | brief 提供最近变更、待同步文件和未决候选。lock-status 查询，lock 领取，renew 续期，unlock 释放 |
+| 恢复与同步 | restore 按 version 或 at 选取旧内容。sync 处理外部文件。两者都先预览，确认要带 previewId |
+| 公开数据和历史 | catalog 按 parent 有序读取子项，或按 target 选版。history 加 scope=tree 可查整集或整份分镜的修改。跨页复用 data.at 和 nextOffset |
+| 目录和对象 | overview / list，支持 workspace、limit、offset。按 target 读子项。read 带 target 和可选 at（项目提交号）或 version（对象版本）。传 as 返回完整产物和 basis |
+| 查修改 | changes 按 after 和 workspace 增量查询，可按 actor 或 target 精确筛选。下一页使用 data.next。diff 给出 target 的 from / to 两个版本 |
+| 查关系和笔记 | refs 带 target 看依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
+| 写稿 | preview / validate 只做内存预演。submit 写入，mode 为 create、edit、candidate、rebind。actor 默认取当前持有者，requestId 必填，原请求重试复用原号。receipt 可按 requestId 取回回执 |
+| 管理候选 | 用 proposal 加 target 查候选。adopt / reject 加 candidate、actor 和 requestId，采用另需 confirm=true。采用按原基准复核，不能越过旧版本冲突 |
+| 交付 | export 给 target 和 format，支持 md、json，分镜另支持 csv。release 加 confirm=true、actor 和 requestId。released 按签发 ID 返回文件与清单 |
+| 备份 | backup 带 destination，选择另一个全新目录。经核验的备份包含内部资料、原件、业务版本、签发和 Git 正式版本 |
+
+### 人工改稿
+
+人类通过本机 API 领取写权限后更新。先 GET /v1/lock 确认是否空闲，再 POST /v1/lock。后续写请求携带 X-Studio-Session。同一 human/ui 身份可按新版本和新摘要连续修改，Agent 直接覆盖手改会被拒绝。完成后 POST /v1/unlock。详见[管理 CLI 使用指南](design/headless/management.md)。本机凭据用于操作协调，无法拦截直接改动磁盘文件的用户。
+
+## 项目结构
+
+- [设计入口](design/headless/README.md) 和 [项目管理 Skill 设计](design/headless/project-skill.md)
+- [CLI 入口](cmd/studio/main.go) 和 [核心与测试](internal/studio/)
+- [交换格式 Schema](internal/studio/schema/) 和 [测试样例](examples/ferry/)
+
+## 当前边界
+
+- 已实现对象版本、局部更新、同级重排、受保护修改、整笔候选、按版本查引用和显式切换单集分镜依据。重做整份产物用新方案，不覆盖原树。
+- 目前 checkout 返回 JSON 编辑数据。可输出 Markdown、Fountain 和 CSV。排版稿直接回写、逐项合并候选、除场次内插入内容块以外的节点增删拆并留给后续。`search` 保留已采用稿的子串查询，`find` 提供 DocDB 的过滤、搜索和精简字段投影。
+- 已实现本机 HTTP API。未实现前端、MCP、调度器和模型调用。设计文档描述长期目标，当前可运行操作以本文和 --help 为准。
+
+## 从源码构建
+
+Go 1.26+、Git，测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
+
+```sh
+(cd third_party/docdb && shasum -a 256 -c UPSTREAM.sha256)
+go test ./...
+go vet ./...
+go build -trimpath -o bin/studio ./cmd/studio
+python3 tests/creative.py
+python3 tests/asset_extraction.py
+python3 tests/management.py
+python3 tests/docdb_integrity.py
+```
+
+作品放在独立目录。提交源码时请排除作品库、导出稿和本机二进制文件。

@@ -1,0 +1,134 @@
+# CLI 速查 · StoryStudio
+
+在工具仓库根目录执行，`P` 指向作品目录。示例中的 ID、版本和读取位置换成当前项目返回值。获取帮助用 `bin/studio --help`，只在明确新建时运行 `init` 或 `demo`。当前版本按本地协作设计，作者字段用于追溯。
+
+## 写入约定
+
+先用 brief 判断项目状态。写任务开始前领取独占权，整个工作时段保留同一个凭据。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
+
+```sh
+STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/editor"}' --raw)
+export STUDIO_SESSION
+bin/studio "$P" brief
+# 长任务到期前续期
+bin/studio "$P" renew
+# 完成本次写入后释放
+bin/studio "$P" unlock
+unset STUDIO_SESSION
+```
+
+下面的写入示例均在持锁期间执行。旧稿要同时传 base 和 baseHash。恢复和同步都要以预览的 previewId 确认，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
+
+## 一、接手并定位变化
+
+```sh
+bin/studio "$P" brief
+bin/studio "$P" overview '{"workspace":"both"}'
+# 内部笔记存在时按需阅读
+bin/studio "$P" read '{"target":"workspace/README.md"}'
+bin/studio "$P" changes '{"after":3,"workspace":"both","limit":40}'
+```
+
+如果还没有笔记，先检查现行目录、目标和提交记录。`after` 是上次实际完整读取的位置，没有时从 0 起。`data.next` 非空时原样交回，包含固定的 through 和 offset。可以保存为 JSON 文件，再用 `bin/studio "$P" changes @next.json`。只在完整读完后保存 through。对象变更中 before=0 且 after>0 表示新建。format 表示已确认的文件排版变化，没有新的对象版本。
+
+```sh
+bin/studio "$P" diff '{"target":"对象ID","from":1,"to":2}'
+bin/studio "$P" refs '{"target":"对象ID","workspace":"both"}'
+bin/studio "$P" search '{"q":"小穗","workspace":"both"}'
+bin/studio "$P" list '{"target":"剧本ID"}'
+```
+
+sources 是依据，users 是登记的使用者。继续沿选定的 ID 查询。列表或反查返回 nextOffset 时，带同样筛选和新的 offset 续读。若变化是 candidate，改用 `proposal` 按候选 ID 读取。检查是否已经采用，不能只读候选内容。
+
+### 从项目本身核对整集变化
+
+```sh
+bin/studio "$P" catalog '{"kind":"storyboard","limit":20}'
+bin/studio "$P" catalog '{"parent":"分镜ID","limit":20}'
+bin/studio "$P" history '{"target":"剧本集ID","scope":"tree","after":2}'
+bin/studio "$P" catalog '{"target":"对象ID","version":1}'
+```
+
+按实际引用的 at 替换 after。catalog 与 history 翻页用同一 data.at 和 nextOffset。catalog.items[].refs[] 中的 version 和 observedVersion 区分当时的取材版本与该页可见版本。refs 命令用 sources[].version 和 users[].usesVersion 双向查找引用。集本身的版本没有增加时也可能有对白更新。用 history 的 tree 范围查看下属内容，再按需查 diff 和 refs。是否改编由人或 Agent 判断。详见[接口约定](../../../../design/headless/content-api.md)。
+
+## 二、把输入交给创作方
+
+仓库内置的两套创作 Skill 支持草稿、来源与 Markdown 记录。按[交回步骤](creative.md)准备标准包。以下通用流程也适用于已有的标准产物。
+
+对已有剧本，用上面 list 找到集 ID。导入的整剧 ID 和集 ID 不通用。取一个新的临时目录存放本次交换包，避免覆盖作品文件。
+
+```sh
+bin/studio "$P" read '{"target":"集ID","as":"screenplay/1"}' > episode.json
+bin/studio "$P" schema '{"format":"storyboard/1"}'
+```
+
+交给创作方的是 episode.json 中的 data.product 和必要约束，保留 data.basis。假定取得了本次创作的 board.json，下面的请求另存为 request.json。也可把实际对象放进 product 和 basis 字段。
+
+```json
+{"mode":"create","actor":"agent/editor","requestId":"board-e1-take1","productFile":"board.json","basisFile":"episode.json"}
+```
+
+```sh
+bin/studio "$P" preview @request.json
+bin/studio "$P" submit @request.json
+```
+
+小说入口把输入换为小说 ID 和 novel/1，输出换为 screenplay/1。提交者可以附加 links，例如 `[{"owner":"b9","kind":"adapted_from","target":"p5"}]`。只能填本次产物与输入中真实存在的标识。普通剧本可以直接通过 `import @screenplay.json` 导入。
+
+预览返回的临时 ID 不可复用。以正式回执为准。同一写入重试复用 requestId 和同一内容，可先用 `receipt` 传 requestId 核对。新操作用新请求号。返回 INPUT_CHANGED 或 VERSION_CONFLICT 时先重读。不要盲目提高 base 或改成 pinned。
+
+## 三、写内部记忆
+
+先 read 获得 data.object.version 与 data.hash，第一次创建用 base=0。set.text 是**整篇替换**。保留其他人添加的内容。下面只是一次接手时的示例，请使用真实的进度和版本。
+
+```json
+{
+  "mode":"edit",
+  "actor":"agent/editor",
+  "requestId":"handoff-e1-5",
+  "edits":[{
+    "target":"workspace/progress.md",
+    "base":1,
+    "baseHash":"本次读到的hash",
+    "set":{"text":"# 第 1 集交接\n两个工作区已补读至提交 5。镜 08 的新动作已看到，导演意图未确认。未改剧本。下次从 after=5 继续。"}
+  }]
+}
+```
+
+公开批注用 comments/，内部资料用 workspace/。通过相同的 preview 和 submit 写入。若要登记关系，在编辑项中附 `"refs":[{"kind":"about","target":"实际对象ID","version":2}]`。省略 refs 保留旧关系，传数组将替换整组。未指定 version 时，同一批次的引用会指向该批次完成后的版本。内部文档用 workspace/ 开头，.md 或 .json 结尾，JSON 笔记的 text 也要传字符串。
+
+## 四、提出修订与保留依据
+
+- 局部编辑使用上面的 edits，把 target 换成实际对象 ID，base 换成目标版本，同时传 baseHash，set 只写改动字段。未获准覆盖、手改保护或需人决定时用 mode=candidate。若候选还依赖一份剧本或分镜，在请求顶层附上该输入的 basis。采用前会再次核对声明范围，避免使用陈旧依据。未采用前，计划和人物笔记不要将其写成事实。
+- 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。先 preview 检查 updatedShots，得到明确决定后再传 confirm=true 提交。
+- 已看到但未解决的事情写入进度或相关笔记。已决定沿用时记明理由和依据。项目查询不触发处理。
+
+## 五、用 DocDB 查未提交的改动
+
+在熟悉对象 ID 前，先用项目差异定位。查看未同步文件时读 `live`，核对已采用稿用 `read`，取得当时的取材快照用 `evidence`。下面示例按实际数据替换 ID。`target` 是使用者，`source` 是被使用的一方。
+
+```sh
+bin/studio "$P" status
+bin/studio "$P" project-diff '{"limit":20}'
+bin/studio "$P" find '{"query":{"collection":"paragraphs","filter":{"key":"p38"},"fields":["key","fields.text"]}}'
+bin/studio "$P" live '{"target":"段落ID"}'
+bin/studio "$P" read '{"target":"段落ID"}'
+bin/studio "$P" impact '{"workspace":"both","limit":10}'
+bin/studio "$P" graph '{"target":"段落ID","workspace":"both","depth":2}'
+bin/studio "$P" graph '{"target":"镜头ID","direction":"outgoing","depth":2}'
+bin/studio "$P" evidence '{"target":"剧本块ID","source":"段落ID"}'
+```
+
+`impact` 只列出直接引用依据不同的对象。`pendingTargets` 标明存在外部修改的目标。`graph` 给出可达链条。用 `history` 查从 `basis.at` 以后确认的全部输入改动，传 `target=basis.target`、`scope=tree`、`after=basis.at`。另外核对 `project-diff` 尚未同步的部分。没有手改迹象也要核对曾经有意保留的依据。`hasMore` 为真时原样保留筛选和预算，把 `next` 放进 `cursor`。`find` 放在 `query.cursor`。
+
+评估完成后，若需要建立正式版本，在同一写会话内执行下面的操作。审查令牌用实际值替换，逐页检查差异。定稿与交接分开执行。未审完时保留现状，不要为了得到干净状态而批量替换引用。
+
+```sh
+bin/studio "$P" review
+bin/studio "$P" project-diff '{"reviewToken":"TOKEN"}'
+bin/studio "$P" snapshot '{"reviewToken":"TOKEN","confirm":true,"message":"本轮变更已经核对"}'
+bin/studio "$P" versions
+bin/studio "$P" project-diff '{"from":"v1","to":"v2"}'
+bin/studio "$P" tree-history '{"target":"分镜稿ID"}'
+```
+

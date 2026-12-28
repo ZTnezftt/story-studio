@@ -1,0 +1,28 @@
+{
+  "title": "零号渡口",
+  "episodes": [{
+    "key": "e1", "title": "小穗",
+    "scenes": [{
+      "key": "s1", "location": "修复室", "time": "傍晚", "setting": "内", "cast": ["唐禾", "林澈"],
+      "blocks": [
+        {"key":"b1","kind":"action","text":"一只纸盒轻轻压住修复台上的镊子。林澈的手还搁在盒盖上，唐禾已经在抽底下的镊子。","from":["p2"]},
+        {"key":"b2","kind":"dialogue","speaker":"林澈","text":"明早就拆渡口，你还找他吗？","from":["p2"]},
+        {"key":"b3","kind":"action","text":"镊子停在半截。寄件人那一栏，只有一个手写的零。零的右上角缺了一小口。唐禾顺着邮戳上的年份抹掉一层灰。","from":["p1","p4"]},
+        {"key":"b4","kind":"subtitle","text":"父亲失踪第十二年","from":["p1"]},
+        {"key":"b5","kind":"dialogue","speaker":"唐禾","tone":"低声","text":"十二年前寄的。","from":["p1"]},
+        {"key":"b6","kind":"action","text":"林澈挪开手。唐禾抽出镊子，挑起胶带。纸盒里，一盘磁带洇出一圈水印。","from":["p4"]},
+        {"key":"b7","kind":"dialogue","speaker":"唐禾","text":"我想知道他最后说了什么。","from":["p3"]},
+        {"key":"b8","kind":"action","text":"唐禾把镊子搁下，取出磁带，推入卡座。食指按下播放键。","from":["p4"]},
+        {"key":"b9","kind":"sound","text":"磁带里响起沙沙的雨声。","from":["p5"]},
+        {"key":"b10","kind":"dialogue","speaker":"磁带里的声音","delivery":"录音","text":"小穗。","from":["p5"]},
+        {"key":"b11","kind":"action","text":"唐禾的嘴唇动了一下。食指移到停止键上方，悬着。带轮还在转。","from":[]},
+        {"key":"b12","kind":"narration","speaker":"唐禾","text":"六岁以后，没人再这么叫我。","from":["p5"]}
+      ]
+    }]
+  }],
+  "records": [{
+    "path": "workspace/adaptation/ferry-v1.md",
+    "text": "# 第 1 集的知情边界\n\n零的缺口让唐禾认出笔迹。磁带中说话的人仍未确认，字幕和配音表均保留匿名。\n\n把回答延至开盒后，先看见水印，再听到她要找的答案。新增悬指动作让下集能接着播放，尚未按停。",
+    "sources": ["p1", "p4", "p5"], "outputs": ["e1", "b10", "b11"]
+  }]
+}

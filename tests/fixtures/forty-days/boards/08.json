@@ -1,0 +1,543 @@
+{
+  "shots": [
+    {
+      "key": "e8m1",
+      "size": "大特写",
+      "durationMs": 1800,
+      "angle": "铜面正视",
+      "move": "下移",
+      "start": "计时盘刚停",
+      "action": "下方两排字轮一先一后翻转",
+      "end": "上排先定，下一排还差一格",
+      "scene": "e8s1",
+      "sources": [
+        "e8b1"
+      ],
+      "audio": [
+        {
+          "text": "金属轮连响"
+        }
+      ]
+    },
+    {
+      "key": "e8m2",
+      "size": "特写",
+      "durationMs": 2500,
+      "angle": "印板侧斜拍",
+      "move": "固定",
+      "start": "何秀兰五指压在画左",
+      "action": "下排末格猛地跳定",
+      "end": "同列的天与年上下对齐",
+      "scene": "e8s1",
+      "sources": [
+        "e8b1"
+      ],
+      "subtitles": [
+        {
+          "use": "e8b2"
+        }
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "左手": "何秀兰贴印板"
+        }
+      }
+    },
+    {
+      "key": "e8m3",
+      "size": "双人近景",
+      "durationMs": 4000,
+      "angle": "铜面反打平视",
+      "move": "急推",
+      "start": "女儿的目光从上往下扫",
+      "action": "她一把扶住何秀兰的肩，念出两个不同的单位",
+      "end": "母亲怔怔抬起眼",
+      "scene": "e8s1",
+      "audio": [
+        {
+          "use": "e8b3"
+        }
+      ]
+    },
+    {
+      "key": "e8m4",
+      "size": "中景",
+      "durationMs": 2100,
+      "angle": "台沿低机位",
+      "move": "跟扑",
+      "start": "江万春还伏在手机前",
+      "action": "他掉头扑向铜座，膝盖磕地",
+      "end": "两手攥住座旁一根粗线",
+      "scene": "e8s1",
+      "sources": [
+        "e8b4"
+      ],
+      "audio": [
+        {
+          "text": "膝盖撞地"
+        }
+      ]
+    },
+    {
+      "key": "e8m5",
+      "size": "近景",
+      "durationMs": 2300,
+      "angle": "桌脚斜俯",
+      "move": "横移",
+      "start": "电线被扯得一跳",
+      "action": "领班蹲下，将空箱推进左阶旁的桌布底下",
+      "end": "几只手跟着伸进去，桌布合上",
+      "scene": "e8s1",
+      "sources": [
+        "e8b4"
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "箱": "桌布下"
+        }
+      }
+    },
+    {
+      "key": "e8m6",
+      "size": "全景",
+      "durationMs": 2000,
+      "angle": "台边向后仰拍",
+      "move": "快摇",
+      "start": "江万春回头喝令",
+      "action": "保安冲到墙边拍下开关",
+      "end": "满厅灯一排接一排灭掉",
+      "scene": "e8s1",
+      "sources": [
+        "e8b4",
+        "e8b6"
+      ],
+      "audio": [
+        {
+          "use": "e8b5"
+        },
+        {
+          "text": "开关脆响"
+        }
+      ]
+    },
+    {
+      "key": "e8m7",
+      "size": "中景",
+      "durationMs": 1800,
+      "angle": "低位侧逆光",
+      "move": "拉开",
+      "start": "签名灯牌还亮着",
+      "action": "江万春扯线的影子投到大字上",
+      "end": "光圈里只看得清他的名字和脸",
+      "scene": "e8s1",
+      "sources": [
+        "e8b6"
+      ]
+    },
+    {
+      "key": "e8m8",
+      "size": "面部特写",
+      "durationMs": 2900,
+      "angle": "插座侧低仰",
+      "move": "缓推",
+      "start": "江万春摸到插头",
+      "action": "他扭头冲母女一笑，五指攥紧插头",
+      "end": "灯牌白光在他瞳仁里缩成一点",
+      "scene": "e8s1",
+      "audio": [
+        {
+          "use": "e8b7"
+        }
+      ]
+    },
+    {
+      "key": "e8m9",
+      "size": "大特写",
+      "durationMs": 1500,
+      "angle": "墙边贴地",
+      "move": "固定",
+      "start": "插脚还没离墙",
+      "action": "江万春猛地一拔",
+      "end": "牌上的江字一闪，全黑",
+      "scene": "e8s1",
+      "sources": [
+        "e8b8"
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "灯": "厅灯与灯牌皆灭"
+        }
+      }
+    },
+    {
+      "key": "e8m10",
+      "size": "特写",
+      "durationMs": 3100,
+      "angle": "柜身侧仰",
+      "move": "固定",
+      "start": "黑暗里只露一点铜面余光",
+      "action": "每响一下，柜侧便多一束手机光",
+      "end": "第三下照到葵葵的下巴",
+      "scene": "e8s1",
+      "audio": [
+        {
+          "use": "e8b9"
+        }
+      ]
+    },
+    {
+      "key": "e8m11",
+      "size": "近景",
+      "durationMs": 2900,
+      "angle": "柜下仰拍",
+      "move": "跟降",
+      "start": "葵葵低头看着江万春",
+      "action": "她沿铜框往下一指",
+      "end": "手机光斑追向柜底",
+      "scene": "e8s1",
+      "audio": [
+        {
+          "use": "e8b10",
+          "span": [
+            0,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "key": "e8m12",
+      "size": "特写",
+      "durationMs": 2100,
+      "angle": "铜座正面",
+      "move": "横移",
+      "start": "光束拂过满是划痕的底座",
+      "action": "一排旧刻字从阴影里露出来",
+      "end": "葵葵指尖点在第一字下",
+      "scene": "e8s1",
+      "audio": [
+        {
+          "use": "e8b10",
+          "span": [
+            14,
+            23
+          ]
+        }
+      ],
+      "sources": [
+        "e8b11"
+      ]
+    },
+    {
+      "key": "e8m13",
+      "size": "大特写",
+      "durationMs": 2600,
+      "angle": "沿刻字平拍",
+      "move": "缓移",
+      "start": "钟表厂的刻字被照亮",
+      "action": "光斑移到末四个字，凹槽投下细细的影子",
+      "end": "手动上弦清晰可读",
+      "scene": "e8s1",
+      "sources": [
+        "e8b11"
+      ],
+      "audio": [
+        {
+          "use": "e8b12",
+          "span": [
+            0,
+            11
+          ]
+        }
+      ],
+      "subtitles": [
+        {
+          "text": "鹤城钟表厂　手动上弦"
+        }
+      ]
+    },
+    {
+      "key": "e8m14",
+      "size": "中景",
+      "durationMs": 3200,
+      "angle": "插头上方斜俯",
+      "move": "沿线跟摇",
+      "start": "江万春手里还攥着插头",
+      "action": "几束光逆着线走，一路越过铜座",
+      "end": "线头钻进熄灭的捐赠灯牌",
+      "scene": "e8s1",
+      "sources": [
+        "e8b11"
+      ],
+      "audio": [
+        {
+          "use": "e8b12",
+          "span": [
+            11,
+            26
+          ]
+        }
+      ],
+      "continuity": {
+        "in": {
+          "灯": "厅灯与灯牌皆灭"
+        },
+        "out": {
+          "灯": "厅灯与灯牌皆灭"
+        }
+      }
+    },
+    {
+      "key": "e8m15",
+      "size": "特写",
+      "durationMs": 2300,
+      "angle": "章口侧拍",
+      "move": "推近",
+      "start": "时间压在暗铜色上",
+      "action": "章口咬出一张崭新的白票",
+      "end": "票吐到一半停住，纸面空白",
+      "scene": "e8s1",
+      "subtitles": [
+        {
+          "use": "e8b13"
+        }
+      ],
+      "sources": [
+        "e8b14"
+      ],
+      "audio": [
+        {
+          "text": "滚轴短响"
+        }
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "白票": "半截悬在章口"
+        }
+      }
+    },
+    {
+      "key": "e8m16",
+      "size": "面部特写",
+      "durationMs": 2600,
+      "angle": "江右侧平拍",
+      "move": "跟移",
+      "start": "江万春鬓边亮起一点金色",
+      "action": "一缕金砂突然抽离黑发，他丢下插头捂住鬓角",
+      "end": "金光从指缝中挤出来",
+      "scene": "e8s1",
+      "sources": [
+        "e8b14"
+      ]
+    },
+    {
+      "key": "e8m17",
+      "size": "特写",
+      "durationMs": 2800,
+      "angle": "柜前侧拍",
+      "move": "追随",
+      "start": "指缝喷出一道金砂",
+      "action": "金砂从右往左掠过票边，直钻母亲左手",
+      "end": "发皱的指背一点点舒展开",
+      "scene": "e8s1",
+      "sources": [
+        "e8b14"
+      ],
+      "continuity": {
+        "in": {
+          "左手": "何秀兰贴印板"
+        },
+        "out": {
+          "左手": "何秀兰贴印板"
+        }
+      }
+    },
+    {
+      "key": "e8m18",
+      "size": "中景",
+      "durationMs": 3500,
+      "angle": "台下低仰",
+      "move": "跟升",
+      "start": "何秀兰还弓着背",
+      "action": "金色亮纹沿手臂往上爬，她肩背渐渐展开",
+      "end": "她的脸升到与葵葵齐高",
+      "scene": "e8s1",
+      "sources": [
+        "e8b15"
+      ]
+    },
+    {
+      "key": "e8m19",
+      "size": "双人近景",
+      "durationMs": 2800,
+      "angle": "柜前侧逆光",
+      "move": "移焦",
+      "start": "母亲左眉上方还剩一根白发",
+      "action": "发梢转黑，焦点穿过她肩头",
+      "end": "江万春满头霜白，朝轮椅伸手",
+      "scene": "e8s1",
+      "sources": [
+        "e8b15"
+      ]
+    },
+    {
+      "key": "e8m20",
+      "size": "中景",
+      "durationMs": 2000,
+      "angle": "轮椅扶手齐平",
+      "move": "跟落",
+      "start": "枯瘦五指擦过扶手",
+      "action": "江万春抓空，整个人跌坐在地",
+      "end": "扶手远在他头顶",
+      "scene": "e8s1",
+      "sources": [
+        "e8b15"
+      ],
+      "audio": [
+        {
+          "text": "闷响，回流声止"
+        }
+      ]
+    },
+    {
+      "key": "e8m21",
+      "size": "近景",
+      "durationMs": 2600,
+      "angle": "葵葵眼高平视",
+      "move": "固定",
+      "start": "年轻的母亲笑着伸出右手",
+      "action": "她用清亮的嗓音唤女儿过来",
+      "end": "葵葵刚笑开就扑向她",
+      "scene": "e8s1",
+      "audio": [
+        {
+          "use": "e8b16"
+        }
+      ],
+      "sources": [
+        "e8b17"
+      ],
+      "continuity": {
+        "in": {
+          "左手": "何秀兰贴印板"
+        },
+        "out": {
+          "左手": "何秀兰贴印板"
+        }
+      }
+    },
+    {
+      "key": "e8m22",
+      "size": "双人近景",
+      "durationMs": 2300,
+      "angle": "侧面平视",
+      "move": "急停",
+      "start": "葵葵张开双臂",
+      "action": "喇叭再次响起，两条手臂僵在半途",
+      "end": "母女一起望向章口的半截票",
+      "scene": "e8s1",
+      "sources": [
+        "e8b17"
+      ],
+      "audio": [
+        {
+          "use": "e8b18"
+        }
+      ],
+      "continuity": {
+        "in": {
+          "白票": "半截悬在章口"
+        },
+        "out": {
+          "白票": "半截悬在章口"
+        }
+      }
+    },
+    {
+      "key": "e8m23",
+      "size": "大特写",
+      "durationMs": 1900,
+      "angle": "江眼高侧拍",
+      "move": "拉焦",
+      "start": "江万春眼珠往右一转",
+      "action": "焦点顺着视线越过桌沿，掠到奶油上的一抹红",
+      "end": "百元钞一角粘在蛋糕上",
+      "scene": "e8s1",
+      "sources": [
+        "e8b19"
+      ]
+    },
+    {
+      "key": "e8m24",
+      "size": "近景",
+      "durationMs": 2400,
+      "angle": "蛋糕旁俯拍",
+      "move": "快推",
+      "start": "百元钞虚在右前景",
+      "action": "江万春扬起胳膊冲保安喊",
+      "end": "手指越过蛋糕直指地面",
+      "scene": "e8s1",
+      "sources": [
+        "e8b19"
+      ],
+      "audio": [
+        {
+          "use": "e8b20"
+        }
+      ],
+      "continuity": {
+        "in": {},
+        "out": {
+          "钱": "最后一张粘在蛋糕"
+        }
+      }
+    }
+  ],
+  "records": [
+    {
+      "path": "workspace/storyboard/08-断电.md",
+      "text": "# 断电 · 接戏\n\n先灭厅灯，再灭捐赠牌。断电前铜座底字藏在暗里，断电后光源限宾客手机和金砂。领班把空箱推进桌下，只见手进去，不见钱回来。新白票悬在章口，印板左掌始终贴紧。金砂从江的鬓角向画左回流，直至母亲站直、江已跌坐才催退款。蛋糕在右侧前排，最后一张钱等江先看见再让观众认清。",
+      "sources": [
+        "e8b1",
+        "e8b4",
+        "e8b8",
+        "e8b11",
+        "e8b14",
+        "e8b17",
+        "e8b19"
+      ],
+      "outputs": [
+        "e8m2",
+        "e8m5",
+        "e8m9",
+        "e8m14",
+        "e8m15",
+        "e8m17",
+        "e8m21",
+        "e8m22",
+        "e8m24"
+      ],
+      "uses": [
+        {
+          "target": "workspace/adaptation/十集改编.md",
+          "version": 1,
+          "textSha": "888d7953e11572fd90bd27e03810733299291c5afcb5e0bddb0f793c6e599e78"
+        },
+        {
+          "target": "workspace/adaptation/旧物和人情.md",
+          "version": 1,
+          "textSha": "2b9642ddcbd2014ba84edffc3dbca409ee9969f1972dc216a9fe1a6bf28fb9ed"
+        },
+        {
+          "target": "workspace/adaptation/票据和时限.md",
+          "version": 1,
+          "textSha": "d4a1b0c02efc89edc9e196954801ba1aea016e79fb482ccb2e04870d36b74876"
+        }
+      ]
+    }
+  ]
+}

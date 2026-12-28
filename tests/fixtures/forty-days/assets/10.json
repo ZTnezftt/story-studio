@@ -1,0 +1,334 @@
+{
+  "requestId": "forty-assets-v2-10",
+  "elements": [
+    {
+      "key": "owner",
+      "name": "面馆房东",
+      "description": "出席寿宴的房东，坐在宴会厅最里桌。",
+      "kind": "character",
+      "aliases": [
+        "房东"
+      ],
+      "references": [],
+      "evidence": [
+        "p16",
+        "p82",
+        "e10m7"
+      ]
+    },
+    {
+      "key": "shop",
+      "name": "何家面馆",
+      "description": "鹤城老街面馆，暖灯，左边案板，右边木门朝向长街，门旁固定木框。",
+      "kind": "location",
+      "aliases": [
+        "面馆"
+      ],
+      "references": [
+        {
+          "asset": "plaque",
+          "role": "招牌",
+          "note": "挂在门旁固定框上，开门时不跟随转动。"
+        }
+      ],
+      "evidence": [
+        "e10s2",
+        "e10m10",
+        "e10m14",
+        "e10m18"
+      ]
+    },
+    {
+      "key": "plaque",
+      "name": "面馆木牌",
+      "description": "正面今日售罄，背面留白供手写，悬在门框旁，可翻转。",
+      "kind": "prop",
+      "aliases": [
+        "木牌"
+      ],
+      "references": [],
+      "evidence": [
+        "p88",
+        "e10m18",
+        "e10m21",
+        "e10m22"
+      ]
+    }
+  ],
+  "shots": {
+    "e10m1": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "phone",
+        "k",
+        "young"
+      ],
+      "screen": [
+        "white",
+        "open",
+        "young"
+      ],
+      "detail": "从白底票视频退出后回直播，机位从柜转向母亲。厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m2": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "boss",
+        "box",
+        "young",
+        "phone"
+      ],
+      "screen": [
+        "young",
+        "boss"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m3": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "young",
+        "boss",
+        "box"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m4": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "young",
+        "phone"
+      ],
+      "screen": [
+        "box",
+        "young"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m5": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "young",
+        "box"
+      ],
+      "sound": [
+        "knock"
+      ],
+      "detail": "直播示范，左指落在首集同一处。厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m6": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "k",
+        "young",
+        "phone"
+      ],
+      "voice": [
+        "k"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m7": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "owner",
+        "noodle"
+      ],
+      "voice": [
+        "owner"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m8": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "owner",
+        "noodle"
+      ],
+      "voice": [
+        "owner"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m9": {
+      "setting": [
+        "feast"
+      ],
+      "visible": [
+        "young",
+        "k"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "厅灯恢复，捐赠灯牌仍灭。"
+    },
+    "e10m10": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "young",
+        "k"
+      ]
+    },
+    "e10m11": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "young",
+        "k"
+      ],
+      "voice": [
+        "young"
+      ],
+      "detail": "葵葵虎口同一处水泡，反光变成黑发。"
+    },
+    "e10m12": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "young",
+        "k"
+      ],
+      "sound": [
+        "knock"
+      ],
+      "detail": "木门音色轻薄，停顿沿用箱盖的暗号。"
+    },
+    "e10m13": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "k",
+        "young"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e10m14": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "k"
+      ]
+    },
+    "e10m15": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "ticket",
+        "child",
+        "dad"
+      ]
+    },
+    "e10m16": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "child",
+        "dad",
+        "queue"
+      ]
+    },
+    "e10m17": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "child",
+        "dad",
+        "ticket"
+      ],
+      "voice": [
+        "child"
+      ]
+    },
+    "e10m18": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "plaque"
+      ],
+      "detail": "正面今日售罄。"
+    },
+    "e10m19": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "child",
+        "k"
+      ],
+      "voice": [
+        "child"
+      ]
+    },
+    "e10m20": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "k",
+        "child"
+      ],
+      "voice": [
+        "k"
+      ]
+    },
+    "e10m21": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "plaque",
+        "k"
+      ],
+      "detail": "翻到背面，先写前三字。"
+    },
+    "e10m22": {
+      "setting": [
+        "shop"
+      ],
+      "visible": [
+        "plaque",
+        "k",
+        "child"
+      ],
+      "detail": "落完早字，今天还早定格，保留白发。"
+    }
+  }
+}

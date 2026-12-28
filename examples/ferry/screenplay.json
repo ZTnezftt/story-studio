@@ -1,0 +1,79 @@
+{
+  "format": "screenplay/1",
+  "title": "零号渡口",
+  "episodes": [
+    {
+      "key": "e1",
+      "title": "迟到的包裹",
+      "scenes": [
+        {
+          "key": "s1",
+          "location": "声音修复工作室",
+          "time": "傍晚",
+          "setting": "内景",
+          "cast": [
+            "唐禾",
+            "林澈",
+            "父亲（录音）"
+          ],
+          "blocks": [
+            {
+              "key": "b1",
+              "kind": "action",
+              "text": "林澈将一只旧纸盒放上修复台。唐禾翻过纸盒，拂去邮戳上的灰。"
+            },
+            {
+              "key": "b2",
+              "kind": "subtitle",
+              "text": "父亲失踪十二年后"
+            },
+            {
+              "key": "b3",
+              "kind": "action",
+              "text": "寄件人栏只有一个手写的“0”，右上角没封口。唐禾沿着那道缺口摸了一下。"
+            },
+            {
+              "key": "b4",
+              "kind": "dialogue",
+              "speaker": "林澈",
+              "text": "明早就拆渡口，你还找他吗？"
+            },
+            {
+              "key": "b5",
+              "kind": "action",
+              "text": "唐禾拆开纸盒，取出一盘边角泛着水渍的磁带。"
+            },
+            {
+              "key": "b6",
+              "kind": "dialogue",
+              "speaker": "唐禾",
+              "text": "我想知道他最后说了什么。"
+            },
+            {
+              "key": "b7",
+              "kind": "action",
+              "text": "她把磁带送进卡座，按下播放键。"
+            },
+            {
+              "key": "b8",
+              "kind": "sound",
+              "text": "沙沙的雨声从扬声器里传来。"
+            },
+            {
+              "key": "b9",
+              "kind": "dialogue",
+              "speaker": "父亲",
+              "delivery": "录音",
+              "text": "小穗。"
+            },
+            {
+              "key": "b10",
+              "kind": "action",
+              "text": "唐禾猛地抬头，伸向停止键的手悬在半空。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

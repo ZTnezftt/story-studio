@@ -1,0 +1,523 @@
+package docdb
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Op is one element of a batch. All IfMatch values refer to the files as
+// originally read. Every mutation of a file present before the batch needs
+// its own IfMatch. Operations within the batch see previous operations.
+type Op struct {
+	Op              string            `json:"op"`
+	ID              string            `json:"id,omitempty"`
+	Path            string            `json:"path,omitempty"`
+	Parent          string            `json:"parent,omitempty"`
+	Collection      string            `json:"collection,omitempty"`
+	Before          string            `json:"before,omitempty"`
+	Value           Doc               `json:"value,omitempty"`
+	Set             Doc               `json:"$set,omitempty"`
+	Unset           []string          `json:"$unset,omitempty"`
+	Target          string            `json:"target,omitempty"`
+	Kind            string            `json:"kind,omitempty"`
+	IfMatch         string            `json:"ifMatch,omitempty"`
+	TargetIfMatch   string            `json:"targetIfMatch,omitempty"`
+	TargetRevisions map[string]string `json:"targetRevisions,omitempty"`
+}
+type Receipt struct {
+	PathCount    int      `json:"pathCount"`
+	HasMore      bool     `json:"hasMore"`
+	Truncated    bool     `json:"truncated,omitempty"`
+	ReceiptToken string   `json:"receiptToken,omitempty"`
+	Next         string   `json:"next,omitempty"`
+	Saved        bool     `json:"saved"`
+	IndexReady   bool     `json:"indexReady"`
+	Paths        []string `json:"paths"`
+	Warning      string   `json:"warning,omitempty"`
+}
+
+// FileRevision returns the read version for a collection file, including
+// documents that currently contain no objects, such as an empty array.
+func (d *DB) FileRevision(path string) (string, error) {
+	idx, err := d.snapshot()
+	if err != nil {
+		return "", err
+	}
+	if !validPath(path) || len(idx.cfg.collections(path)) == 0 {
+		return "", fmt.Errorf("expected a managed collection path")
+	}
+	if _, exists := idx.files[path]; !exists {
+		return "", ErrNotFound
+	}
+	return idx.revision(path), nil
+}
+
+func (d *DB) Save(ops ...Op) (Receipt, error) {
+	return d.SaveInSession("", ops...)
+}
+
+// SaveInSession holds the project lock from session validation through completion.
+func (d *DB) SaveInSession(session string, ops ...Op) (Receipt, error) {
+	w, e := d.acquireWriter(session)
+	if e != nil {
+		return Receipt{}, e
+	}
+	defer w.Close()
+	return w.Save(ops...)
+}
+func (w *Writer) Save(ops ...Op) (Receipt, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.lock == nil {
+		return Receipt{}, errors.New("writer already closed")
+	}
+	d := w.db
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.view == nil {
+		return Receipt{}, ErrUnavailable
+	}
+	if len(ops) == 0 {
+		return Receipt{}, errors.New("empty batch")
+	}
+	raw, e := json.Marshal(ops)
+	if e != nil {
+		return Receipt{}, e
+	}
+	var batch []Op
+	if e = Decode(raw, &batch); e != nil {
+		return Receipt{}, e
+	}
+	idx := d.view
+	next := maps.Clone(idx.files)
+	for j, op := range batch {
+		if e = applyOp(idx, d.view.files, next, op); e != nil {
+			return Receipt{}, fmt.Errorf("operation %d: %w", j+1, e)
+		}
+		// Consecutive root-file creations have no ID lookup dependency.
+		// The next map still catches a repeated path in the same batch.
+		if op.Op == "create" && j+1 < len(batch) && batch[j+1].Op == "create" {
+			continue
+		}
+		// Published index snapshots are immutable, even during simulation.
+		idx, e = build(maps.Clone(next), idx)
+		if e != nil {
+			return Receipt{}, e
+		}
+	}
+	return d.saveLocked(idx)
+}
+func (d *DB) saveLocked(next *index) (Receipt, error) {
+	receipt, err := d.writeLocked(next)
+	if err == nil && receipt.Saved {
+		d.boundReceipt(&receipt)
+	}
+	return receipt, err
+}
+func (d *DB) writeLocked(next *index) (Receipt, error) {
+	if d.view == nil {
+		return Receipt{}, ErrUnavailable
+	}
+	old := d.view.files
+	paths := fileChanges(old, next.files)
+	for _, p := range paths {
+		if next.bad[p] {
+			for _, diag := range next.diagnostics {
+				if diag.Path == p {
+					return Receipt{}, fmt.Errorf("%s %s %s: %s", p, diag.ID, diag.Field, diag.Reason)
+				}
+			}
+		}
+		if p == configName || !next.cfg.managed(p) {
+			return Receipt{}, fmt.Errorf("unmanaged or reserved path %s", p)
+		}
+	}
+	for _, diag := range next.diagnostics {
+		if diag.Code == "duplicate_id" || diag.Code == "missing_parent" || diag.Code == "invalid_schema" || diag.Code == "validation" {
+			if !slices.Contains(d.view.diagnostics, diag) {
+				return Receipt{}, fmt.Errorf("%s %s: %s", diag.Path, diag.ID, diag.Reason)
+			}
+		}
+	}
+	disk, e := scan(d.dir)
+	if e != nil {
+		return Receipt{}, e
+	}
+	if changed := fileChanges(old, disk); len(changed) > 0 {
+		return Receipt{}, fmt.Errorf("%w: %s; refresh and review before retrying", ErrConflict, changed[0])
+	}
+	if len(paths) == 0 {
+		return Receipt{Saved: true, IndexReady: true, Paths: []string{}}, nil
+	}
+	if e = d.persist(old, next.files, paths); e != nil {
+		if errors.Is(e, ErrPending) {
+			d.view = nil
+			d.stamps = nil
+		}
+		return Receipt{}, e
+	}
+	result := Receipt{Saved: true, Paths: paths}
+	d.view = nil
+	d.stamps = nil
+	if e = d.inject("after-save"); e == nil {
+		disk, e = scan(d.dir)
+		if e == nil {
+			d.view, e = build(disk, next)
+			if e == nil && d.view.fingerprint != next.fingerprint {
+				result.Warning = "external changes detected after saving; re-read the affected objects"
+			}
+		}
+	}
+	if e != nil {
+		result.Warning = "saved; refresh required: " + e.Error()
+		return result, nil
+	}
+	result.IndexReady = true
+	return result, nil
+}
+func (i *index) require(id string) (*record, error) {
+	r := i.objects[id]
+	if r == nil {
+		return nil, fmt.Errorf("%w: unknown or ambiguous ID %q", ErrNotFound, id)
+	}
+	if i.bad[r.file] {
+		return nil, fmt.Errorf("repair %s before editing", r.file)
+	}
+	return r, nil
+}
+func applyOp(i *index, base, next files, op Op) error {
+	if (op.Set != nil || op.Unset != nil) && op.Op != "update" ||
+		op.Value != nil && op.Op != "create" && op.Op != "insert" ||
+		op.Before != "" && op.Op != "move" && op.Op != "insert" ||
+		op.Parent != "" && op.Op != "insert" ||
+		(op.Target != "" || op.Kind != "" || op.TargetIfMatch != "" || op.TargetRevisions != nil) && op.Op != "pin" ||
+		op.ID != "" && (op.Op == "insert" || op.Op == "create") {
+		return fmt.Errorf("incompatible fields for %q", op.Op)
+	}
+	p := op.Path
+	var r *record
+	var c Collection
+	var e error
+	switch op.Op {
+	case "create", "insert":
+		if p == "" && op.Parent != "" {
+			par, e := i.require(op.Parent)
+			if e != nil {
+				return e
+			}
+			p = par.file
+		}
+		if !validPath(p) || len(i.cfg.collections(p)) == 0 || p == configName {
+			return fmt.Errorf("unmanaged or unsafe path %q", p)
+		}
+		if op.Collection != "" {
+			c, exists := i.cfg.Collections[op.Collection]
+			if !exists || !glob(c.Files, p) || !matches(op.Value, c.Match) {
+				return fmt.Errorf("no matching collection %q", op.Collection)
+			}
+		}
+		if op.Value == nil {
+			return errors.New("value required")
+		}
+		if i.bad[p] {
+			return fmt.Errorf("repair %s before editing", p)
+		}
+	case "update", "pin", "move", "delete":
+		r, e = i.require(op.ID)
+		if e != nil {
+			return e
+		}
+		if p != "" && p != r.file {
+			return ErrConflict
+		}
+		p = r.file
+		c = i.cfg.Collections[r.col]
+		if op.Collection != "" && op.Collection != r.col {
+			return ErrConflict
+		}
+	default:
+		return fmt.Errorf("unknown operation %q", op.Op)
+	}
+	// Even a new process that just opened the latest disk state must check
+	// the caller's *original* read. Earlier edits in this batch never change
+	// the revision we expect. New files have no previous bytes to protect.
+	if _, existed := base[p]; existed && op.IfMatch == "" {
+		return fmt.Errorf("%w: %s requires ifMatch from the original read of %s", ErrConflict, op.Op, p)
+	}
+	if op.IfMatch != "" && op.IfMatch != base.revision(p) {
+		return fmt.Errorf("%w: %s", ErrConflict, p)
+	}
+	b := next[p]
+	switch op.Op {
+	case "create":
+		if _, ok := next[p]; ok {
+			return fmt.Errorf("%w: file %s exists", ErrConflict, p)
+		}
+		col := i.cfg.Collections[i.cfg.collections(p)[0]]
+		if col.Format == "markdown" {
+			b, e = markdown(op.Value)
+		} else {
+			b = pretty(op.Value)
+		}
+	case "insert":
+		b, e = insert(i, p, op)
+	case "update", "pin":
+		if op.Op == "pin" {
+			refs, e := pin(i, base, next, r, op)
+			if e != nil {
+				return e
+			}
+			op.Set = Doc{c.RefsField: refs}
+		}
+		b, e = update(b, r, c, op)
+	case "move", "delete":
+		if len(r.loc) == 0 {
+			if op.Op == "move" {
+				return errors.New("a root object has no sibling array")
+			}
+			delete(next, p)
+			return nil
+		}
+		b, e = moveOrDelete(i, r, op)
+	}
+	if e != nil {
+		return e
+	}
+	next[p] = b
+	return nil
+}
+
+func update(b []byte, r *record, c Collection, op Op) ([]byte, error) {
+	fields := append(keys(op.Set), op.Unset...)
+	slices.Sort(fields)
+	if len(fields) == 0 {
+		return nil, errors.New("update needs $set or $unset")
+	}
+	if c.Format == "markdown" {
+		b = encoded(r.data)
+	}
+	for j, key := range fields {
+		parts := strings.Split(key, ".")
+		for _, s := range parts {
+			if !validField(s) {
+				return nil, fmt.Errorf("invalid field %q", key)
+			}
+		}
+		if j > 0 && (fields[j-1] == key || strings.HasPrefix(key, fields[j-1]+".")) {
+			return nil, fmt.Errorf("overlapping patch %q", key)
+		}
+		top := parts[0]
+		if top == c.IDField || slices.Contains(c.Inherit, top) || top == c.ParentField {
+			return nil, fmt.Errorf("protected field %q", key)
+		}
+		if _, matchField := c.Match[top]; matchField {
+			return nil, fmt.Errorf("cannot change collection discriminator %q", key)
+		}
+		if !same(r.original[top], r.data[top]) {
+			return nil, fmt.Errorf("%q contains a mapped child collection; edit children by ID", key)
+		}
+		v, set := op.Set[key]
+		var e error
+		b, e = patch(b, append(slices.Clone(r.loc), parts...), v, !set)
+		if e != nil {
+			return nil, e
+		}
+	}
+	if c.Format == "markdown" {
+		n, e := parse(b, false)
+		if e != nil {
+			return nil, e
+		}
+		return markdown(n.v.(Doc))
+	}
+	return b, nil
+}
+
+// PinOp binds a pin to the exact reader used to inspect the source and
+// its targets. Carry the returned Op across calls, including after reopening.
+func (r *Reader) PinOp(id, target, kind string) (Op, error) {
+	src, err := r.object(id)
+	if err != nil {
+		return Op{}, err
+	}
+	op := Op{Op: "pin", ID: id, Target: target, Kind: kind, IfMatch: r.i.revision(src.file)}
+	revisions := make(map[string]string)
+	for _, l := range r.i.out[id] {
+		if target != "" && l.To != target || kind != "" && l.Kind != kind {
+			continue
+		}
+		t, err := r.object(l.To)
+		if err != nil {
+			return Op{}, err
+		}
+		revisions[t.id] = r.i.revision(t.file)
+	}
+	if len(revisions) == 0 {
+		return Op{}, ErrNotFound
+	}
+	if target != "" {
+		op.TargetIfMatch = revisions[target]
+	} else {
+		op.TargetRevisions = revisions
+	}
+	return op, nil
+}
+
+func pin(i *index, base, next files, r *record, op Op) ([]any, error) {
+	if op.IfMatch == "" || (op.TargetIfMatch == "" && len(op.TargetRevisions) == 0) {
+		return nil, fmt.Errorf("%w: pin requires ifMatch and targetIfMatch (or targetRevisions) from the original reads", ErrConflict)
+	}
+	if op.TargetIfMatch != "" && (op.Target == "" || op.TargetRevisions != nil) {
+		return nil, errors.New("targetIfMatch requires one explicit target and excludes targetRevisions")
+	}
+	target, kind := op.Target, op.Kind
+	seen := map[string]bool{}
+	field := i.cfg.Collections[r.col].RefsField
+	a, ok := clone(r.data[field]).([]any)
+	if !ok {
+		return nil, errors.New("object has no references")
+	}
+	count := 0
+	for j, l := range r.links {
+		if target != "" && l.To != target || kind != "" && kind != l.Kind {
+			continue
+		}
+		t, e := i.require(l.To)
+		if e != nil {
+			return nil, fmt.Errorf("%w: target %s unavailable: %v", ErrConflict, l.To, e)
+		}
+		expected := op.TargetIfMatch
+		if op.TargetRevisions != nil {
+			expected = op.TargetRevisions[l.To]
+		}
+		if expected == "" || expected != base.revision(t.file) {
+			return nil, fmt.Errorf("%w: pin target %s changed or has no revision", ErrConflict, l.To)
+		}
+		seen[l.To] = true
+		if i.cfg.Collections[t.col].Scope != i.cfg.Collections[r.col].Scope && i.cfg.Collections[r.col].Scope == "public" {
+			return nil, errors.New("cannot pin restricted content into a public object")
+		}
+		b := pretty(i.capture(t))
+		hash := digest(b)
+		next[snapshotDir+hash+".json"] = b
+		a[j].(Doc)["basis"] = hash
+		count++
+	}
+	if count == 0 || op.TargetRevisions != nil && len(seen) != len(op.TargetRevisions) {
+		return nil, fmt.Errorf("%w: pin targets no longer match the supplied revisions", ErrConflict)
+	}
+	return a, nil
+}
+func insert(i *index, p string, op Op) ([]byte, error) {
+	c, ok := i.cfg.Collections[op.Collection]
+	if !ok || !glob(c.Files, p) || !matches(op.Value, c.Match) {
+		return nil, errors.New("insert needs a matching collection, path/parent and value")
+	}
+	parts, _ := selector(c.Path)
+	if len(parts) == 0 || parts[len(parts)-1] != "[*]" {
+		return nil, errors.New("insert requires an array collection")
+	}
+	a := slices.Clone(parts[:len(parts)-1])
+	if op.Parent != "" {
+		parent, e := i.require(op.Parent)
+		if e != nil {
+			return nil, e
+		}
+		if parent.file != p || len(parent.loc) > len(a) {
+			return nil, errors.New("inconsistent parent path")
+		}
+		for j, s := range parent.loc {
+			if a[j] != "[*]" && a[j] != s {
+				return nil, errors.New("inconsistent parent")
+			}
+			a[j] = s
+		}
+	}
+	if slices.Contains(a, "[*]") {
+		return nil, errors.New("specify the immediate parent ID")
+	}
+	root, e := parse(i.files[p], true)
+	if e != nil {
+		return nil, e
+	}
+	array := root.get(a)
+	if array == nil {
+		if op.Before != "" {
+			return nil, ErrNotFound
+		}
+		return patch(i.files[p], a, []any{op.Value}, false)
+	}
+	if _, ok := array.v.([]any); !ok {
+		return nil, errors.New("invalid array collection")
+	}
+	j := len(array.members)
+	if op.Before != "" {
+		peer, e := i.require(op.Before)
+		if e != nil {
+			return nil, e
+		}
+		if peer.file != p || peer.col != op.Collection || len(peer.loc) != len(a)+1 || !slices.Equal(peer.loc[:len(a)], a) {
+			return nil, errors.New("before must identify a member of this array")
+		}
+		j = peer.order
+	}
+	return array.insertRaw(i.files[p], j, encoded(op.Value)), nil
+}
+func moveOrDelete(i *index, r *record, op Op) ([]byte, error) {
+	b := i.files[r.file]
+	root, e := parse(b, true)
+	if e != nil {
+		return nil, e
+	}
+	a := r.loc[:len(r.loc)-1]
+	arr := root.get(a)
+	if arr == nil {
+		return nil, ErrNotFound
+	}
+	if _, ok := arr.v.([]any); !ok {
+		return nil, errors.New("expected an array item")
+	}
+	pos, e := strconv.Atoi(r.loc[len(a)])
+	if e != nil || pos < 0 || pos >= len(arr.members) {
+		return nil, ErrNotFound
+	}
+	if op.Op == "delete" {
+		return arr.remove(b, pos), nil
+	}
+	to := len(arr.members)
+	if op.Before != "" {
+		peer, e := i.require(op.Before)
+		if e != nil {
+			return nil, e
+		}
+		if peer.file != r.file || peer.col != r.col || len(peer.loc) != len(a)+1 || !slices.Equal(a, peer.loc[:len(a)]) {
+			return nil, errors.New("move only supports array siblings")
+		}
+		to = peer.order
+	}
+	if to > pos {
+		to--
+	}
+	if to == pos {
+		return b, nil
+	}
+	// Permute existing byte spans while retaining all separators and indentation.
+	src := slices.Clone(arr.members)
+	entry := src[pos]
+	src = slices.Delete(src, pos, pos+1)
+	src = slices.Insert(src, to, entry)
+	out := make([]byte, 0, len(b))
+	last := 0
+	for j, m := range arr.members {
+		n := src[j].n
+		out = append(out, b[last:m.n.start]...)
+		out = append(out, b[n.start:n.end]...)
+		last = m.n.end
+	}
+	return append(out, b[last:]...), nil
+}

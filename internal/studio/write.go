@@ -1,0 +1,333 @@
+package studio
+
+import (
+	"path"
+	"strings"
+)
+
+func (s *session) write(op string, r M) M {
+	switch op {
+	case "release":
+		return s.export(r, true)
+	case "adopt", "reject":
+		cid := need(r, "candidate")
+		state := s.proposalState(cid, s.at)
+		request := as[M](s.log.proposals[cid].Proposal.Request)
+		ensure(state == "open", "proposal already resolved")
+		result := M{"candidate": cid}
+		if op == "adopt" {
+			ensure(r["confirm"] == true, "adoption requires explicit confirm")
+			if _, ok := request["edits"]; ok {
+				result = s.edit(request, true, false)
+			} else {
+				result = s.create(request)
+			}
+			result["candidate"] = cid
+		}
+		s.change(cid, "creative", op, 0, 0)
+		return result
+	case "import":
+		return s.create(r)
+	}
+	mode := str(r, "mode")
+	if r["records"] != nil || r["sourceBasis"] != nil {
+		ensure(r["product"] != nil && (mode == "" || mode == "create" || mode == "candidate"), "records require a product")
+	}
+	_, edits := r["edits"]
+	if edits {
+		ensure(r["product"] == nil && r["novelText"] == nil, "edits and product are exclusive")
+	}
+	switch mode {
+	case "rebind":
+		ensure(!edits && r["product"] == nil, "cannot combine rebind and content edits")
+		return s.rebind(r)
+	case "candidate":
+		// Validate a candidate against its recorded inputs without changing the adopted view.
+
+		var plan M
+		if edits {
+			plan = s.edit(r, false, true)
+		} else {
+			copy := as[M](r)
+			copy["inputPolicy"] = "pinned"
+			plan = s.create(copy)
+		}
+		s.staged = map[string]*Object{}
+		s.event.Changes = nil
+		s.event.Originals = nil
+		s.n = 0
+		if str(r, "op") == "preview" || str(r, "op") == "validate" {
+			delete(plan, "keys")
+			delete(plan, "id")
+			s.n = 1
+			return M{"mode": "candidate", "proposed": plan}
+		}
+		cid := id()
+		s.event.Proposal = &proposal{ID: cid, Request: as[M](r)}
+		s.change(cid, "creative", "candidate", 0, 0)
+		return M{"candidate": cid}
+	case "edit":
+		ensure(edits, "missing edits")
+		return s.edit(r, false, false)
+	case "create", "":
+		ensure(!edits, "set mode edit")
+		return s.create(r)
+	default:
+		fail("INVALID_REQUEST", "unsupported mode")
+	}
+	return nil
+}
+func isDoc(kind string) bool { return kind == "note" || kind == "comment" }
+func notePath(target string) bool {
+	return (strings.HasPrefix(target, "workspace/") || strings.HasPrefix(target, "comments/")) && path.Clean(target) == target &&
+		(strings.HasSuffix(target, ".md") || strings.HasSuffix(target, ".json")) && !strings.Contains(target, "\\")
+}
+func (s *session) canEdit(o *Object) bool {
+	if !o.Protected {
+		return true
+	}
+	if !strings.HasPrefix(s.actor, "human/") {
+		return false
+	}
+	for j := o.Version - 1; j >= 0; j-- {
+		rev := s.log.versions[o.ID][j]
+		event := s.log.events[rev.seq]
+		if strings.HasPrefix(event.Actor, "human/") {
+			return event.Actor == s.actor
+		}
+		if event.Op == "sync" {
+			// The agent acknowledged external work without claiming its authorship.
+			return s.actor == "human/files"
+		}
+	}
+	return false
+}
+
+func (s *session) edit(r M, adopt, trial bool) M {
+	edits := as[[]M](r["edits"])
+	ensure(len(edits) > 0, "empty edits")
+	if r["basis"] != nil {
+		policy := str(r, "inputPolicy")
+		ensure(policy == "" || policy == "current" || policy == "pinned", "inputPolicy")
+		s.basisIndex(as[*Basis](r["basis"]), !trial && policy != "pinned")
+	}
+	// An implicit reference inside a batch follows the result of that edit,
+	// regardless of the order of the entries. Explicit versions stay pinned.
+	planned := map[string]int{}
+	for _, edit := range edits {
+		planned[need(edit, "target")] = integer(edit, "base") + 1
+	}
+	seen := map[string]bool{}
+	var written []M
+	for _, edit := range edits {
+		target := need(edit, "target")
+		ensure(!seen[target], "duplicate target")
+		seen[target] = true
+		_, hasBase := edit["base"]
+		ensure(hasBase && edit["base"] != nil, "missing base")
+		base := integer(edit, "base")
+		ensure(base >= 0, "invalid base")
+		obj := s.find(target, s.at, 0)
+		if obj == nil {
+			kind, _ := typedID(target)
+			if (!notePath(target) && kind == "") || base != 0 {
+				fail("NOT_FOUND", target)
+			}
+			obj = &Object{ID: target, Root: target, Kind: "note", Fields: M{}}
+			if kind != "" {
+				obj.Kind = kind
+			}
+			if strings.HasPrefix(target, "comments/") {
+				obj.Kind = "comment"
+			}
+		}
+		if obj.Version != base {
+			if trial && base > 0 {
+				obj = s.find(target, s.at, base)
+				if obj == nil {
+					fail("NOT_FOUND", target)
+				}
+			} else {
+				fail("VERSION_CONFLICT", target, M{"expected": base, "actual": obj.Version})
+			}
+		}
+		if trial && isDoc(obj.Kind) {
+			fail("INVALID_REQUEST", "keep internal notes out of creative proposals")
+		}
+		if !trial && !adopt && !s.canEdit(obj) {
+			fail("PROTECTED", "use a candidate and explicit adoption", target)
+		}
+		digest := obj.Hash()
+		if base > 0 && (edit["baseHash"] != nil || str(r, "op") == "submit" && !adopt) && str(edit, "baseHash") != digest {
+			if edit["baseHash"] == nil {
+				fail("BASE_REQUIRED", "supply baseHash from read or catalog", target)
+			}
+			fail("VERSION_CONFLICT", "object content differs at this version", target)
+		}
+		before := as[M](obj.Fields)
+		oldOrder, oldRefs := obj.Children, obj.Refs
+		set := as[M](edit["set"])
+		ensure(len(set) > 0 || edit["refs"] != nil || edit["order"] != nil, "empty edit")
+		if p, ok := set["blocks"]; ok && obj.Kind == "scene" {
+			ensure(edit["order"] == nil, "cannot reorder and insert together")
+			s.insertBlocks(obj, p)
+			delete(set, "blocks")
+		}
+		for k, v := range set {
+			ensure(k != "key" && k != "format" && k != shape[obj.Kind], "use a dedicated operation for key, format or membership")
+			if v == nil {
+				delete(obj.Fields, k)
+			} else {
+				obj.Fields[k] = v
+			}
+		}
+		if v, ok := edit["order"]; ok {
+			ensure(shape[obj.Kind] != "", "not an ordered container")
+			ids := as[[]string](v)
+			ensure(len(ids) == len(obj.Children) && len(ids) > 0, "order must be a permutation")
+			exists := map[string]bool{}
+			for _, cid := range obj.Children {
+				exists[cid] = true
+			}
+			for _, cid := range ids {
+				ensure(exists[cid], "unknown or duplicate child")
+				delete(exists, cid)
+			}
+			obj.Children = ids
+		}
+		if v, ok := edit["refs"]; ok {
+			ensure(obj.Kind != "shot" && obj.Basis == nil, "product links are bound to their input")
+			obj.Refs = nil
+			for _, l := range as[[]M](v) {
+				linkTarget := need(l, "target")
+				if next, ok := planned[linkTarget]; ok && l["version"] == nil {
+					if obj.space() == "creative" && strings.HasPrefix(linkTarget, "workspace/") {
+						fail("INVALID_REFERENCE", "private reference")
+					}
+					obj.link(need(l, "kind"), &Object{ID: linkTarget, Version: next}, s.seq)
+					continue
+				}
+				t := s.find(linkTarget, s.at, integer(l, "version"))
+				if l["version"] == nil && s.dirty(linkTarget) {
+					fail("INPUT_CHANGED", "pending file edit: "+linkTarget)
+				}
+				if t == nil || obj.space() == "creative" && t.space() == "internal" {
+					fail("INVALID_REFERENCE", "missing or private reference")
+				}
+				obj.link(need(l, "kind"), t, t.Commit)
+			}
+		}
+		if obj.Kind == "shot" {
+			normalizeShot(obj.Fields, before, set)
+		}
+		s.validateEdit(obj)
+		if trial {
+			obj.Version++
+		} else {
+			s.save(obj, "edit")
+		}
+		item := M{"id": target, "version": obj.Version, "protected": obj.Protected}
+		if obj.Kind == "shot" && visualText(before) != visualText(obj.Fields) {
+			old, _ := before["extra"].(M)
+			cur, _ := obj.Fields["extra"].(M)
+			if old["continuity"] != nil && enc(old["continuity"]) == enc(cur["continuity"]) {
+				item["warning"] = "画面已改，接戏记录未变，请核对是否沿用。"
+			}
+		}
+		if str(r, "op") == "preview" {
+			item["baseHash"] = digest
+			item["before"] = before
+			after := as[M](obj.Fields)
+			if enc(oldOrder) != enc(obj.Children) {
+				before["order"] = oldOrder
+				after["order"] = obj.Children
+			}
+			if enc(oldRefs) != enc(obj.Refs) {
+				before["refs"] = oldRefs
+				after["refs"] = obj.Refs
+			}
+			item["after"] = after
+		}
+		written = append(written, item)
+	}
+	return M{"written": written}
+}
+
+// rebind switches one board to an explicitly selected revision of the same episode.
+// Keep the fields, object IDs and history. Only version links that actually changed.
+func (s *session) rebind(r M) M {
+	board := s.get(need(r, "target"), s.at)
+	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
+	baseAt := integer(r, "baseAt")
+	ensure(baseAt > 0 && baseAt <= s.at, "baseAt must be the board read position")
+	b := as[*Basis](r["basis"])
+	if b == nil || b.Target != board.Basis.Target {
+		fail("INVALID_REFERENCE", "select the same episode")
+	}
+	idx := s.basisIndex(b, true)
+	changed := []string{}
+	if board.Commit > baseAt {
+		fail("VERSION_CONFLICT", board.ID)
+	}
+	if str(r, "op") == "submit" {
+		ensure(r["confirm"] == true, "confirm the change in input")
+	}
+	for _, cid := range board.Children {
+		o := s.get(cid, s.at)
+		if o.Commit > baseAt {
+			fail("VERSION_CONFLICT", cid)
+		}
+		prior := o.Refs
+		o.shotLinks(idx, b.At)
+		ensure(len(prior) == len(o.Refs), "reference set mismatch")
+		update := false
+		for i, v := range o.Refs {
+			if prior[i].Target != v.Target || prior[i].Kind != v.Kind {
+				fail("INVALID_REFERENCE", "relinking a different entity requires editing the shot")
+			}
+			if prior[i].Version != v.Version {
+				update = true
+			}
+		}
+		if update {
+			if !s.canEdit(o) {
+				fail("PROTECTED", "cannot rebind protected shot", o.ID)
+			}
+			changed = append(changed, o.ID)
+			s.save(o, "rebind")
+		}
+	}
+	if !s.canEdit(board) {
+		fail("PROTECTED", "cannot rebind protected board", board.ID)
+	}
+	board.Refs = nil
+	board.Basis = b
+	board.link("basis", s.get(b.Target, b.At), b.At)
+	s.save(board, "rebind")
+	return M{"id": board.ID, "version": board.Version, "updatedShots": changed}
+}
+
+func (s *session) validateEdit(obj *Object) {
+	// A raw external edit may belong to a person even when a later Agent
+	// performs the sync. Keep the actual operator on the event.
+	if !isDoc(obj.Kind) && (strings.HasPrefix(s.actor, "human/") || len(s.inputs) > 0) {
+		obj.Protected = true
+	}
+	if obj.Kind == "asset" || obj.Kind == "type" {
+		s.validateTyped(obj)
+	} else if isDoc(obj.Kind) {
+		need(obj.Fields, "text")
+		for key := range obj.Fields {
+			ensure(key == "text", "note fields use text")
+		}
+		if strings.HasSuffix(obj.ID, ".json") {
+			asJSON(str(obj.Fields, "text"))
+		}
+	} else {
+		validate(obj.Kind, s.assemble(obj, s.seq, nil))
+		if obj.Kind == "shot" {
+			root := s.get(obj.Root, s.at)
+			obj.shotLinks(s.basisIndex(root.Basis, false), root.Basis.At)
+		}
+	}
+}

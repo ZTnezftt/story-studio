@@ -1,0 +1,10 @@
+{
+  "episode": 4,
+  "blocks": [
+    {
+      "id": "e4b16",
+      "text": "葵葵按进铝牌，柜门弹开。",
+      "refs": [{"kind": "adapted_from", "target": "p38"}]
+    }
+  ]
+}

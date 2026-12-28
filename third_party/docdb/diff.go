@@ -594,7 +594,8 @@ func (d *DB) traceHistory(id string, subtree bool, visit func(Version, string, O
 	if id == "" {
 		return nil, errors.New("specify an ID")
 	}
-	s, err := (repository{dir: d.dir}).state()
+	g := repository{dir: d.dir}
+	s, err := g.formalState()
 	if err != nil {
 		return nil, err
 	}
@@ -603,21 +604,19 @@ func (d *DB) traceHistory(id string, subtree bool, visit func(Version, string, O
 		return nil, err
 	}
 	from := "empty"
-	g := repository{dir: d.dir}
-	var previous historyTree
-	for _, v := range s.versions {
-		f, e := g.readTreeNext(v.Commit, prior.files, d.options, &previous)
-		if e != nil {
-			return nil, e
-		}
+	err = g.walkTrees(s.versions, d.options, func(v Version, f fileSet) error {
 		next, e := buildIndex(f, prior, nil)
 		if e != nil {
-			return nil, e
+			return e
 		}
 		visitObjectChanges(prior, next, DiffOptions{ID: id, Subtree: subtree}, func(row ObjectChange, x, y *record) {
 			visit(v, from, row, x, y)
 		})
 		from, prior = v.Name, next
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return s.versions, nil
 }

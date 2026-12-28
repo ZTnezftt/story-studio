@@ -529,16 +529,17 @@ func TestHistoryTreeAttachmentTransitions(t *testing.T) {
 	}
 	g := repository{dir: db.dir}
 	for _, options := range []OpenOptions{{}, {StreamAttachmentsAt: 1}} {
-		var last historyTree
-		for _, v := range versions {
-			f, err := g.readTreeNext(v.Commit, last.content.files, options, &last)
-			if err != nil {
-				t.Fatal(v.Name, err)
-			}
+		var seen []Version
+		err := g.walkTrees(versions, options, func(v Version, f fileSet) error {
+			seen = append(seen, v)
 			want, err := g.readTree(v.Commit, nil, options)
 			if err != nil || !sameFiles(f.files, want.files) || !maps.Equal(f.streamed, want.streamed) {
 				t.Fatalf("incorrect shared tree at %s: %v", v.Name, err)
 			}
+			return nil
+		})
+		if err != nil || !slices.Equal(seen, versions) {
+			t.Fatalf("incomplete history: %v %v", seen, err)
 		}
 	}
 	events, err := db.History("clip")

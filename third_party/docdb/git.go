@@ -151,19 +151,16 @@ func InitInSession(dir, session string) error {
 	}
 	return writeSync(r, ".git/info/exclude", []byte("/.docdb/*\n!/.docdb/snapshots/\n"), 0644)
 }
-func (g repository) state() (GitState, error) {
+
+// Historical reads only need the ordered formal refs. The branch, Git
+// index and native operations are still checked by state for every review.
+func (g repository) formalState() (GitState, error) {
 	var s GitState
 	ok, e := gitDir(g.dir)
 	if e != nil || !ok {
 		return s, e
 	}
 	s.Repository = true
-	if s.Head, e = optional(g.line("rev-parse", "--verify", "-q", "HEAD")); e != nil {
-		return s, e
-	}
-	if s.Branch, e = optional(g.line("symbolic-ref", "-q", "HEAD")); e != nil {
-		return s, e
-	}
 	lines, e := g.line("for-each-ref", "--sort=version:refname", "--format=%(refname) %(objectname)", tagPrefix+"*")
 	if e != nil {
 		return s, e
@@ -180,6 +177,20 @@ func (g repository) state() (GitState, error) {
 		s.Base = id
 		s.Version = "v" + v
 		s.versions = append(s.versions, Version{s.Version, id})
+	}
+	return s, nil
+}
+
+func (g repository) state() (GitState, error) {
+	s, e := g.formalState()
+	if e != nil || !s.Repository {
+		return s, e
+	}
+	if s.Head, e = optional(g.line("rev-parse", "--verify", "-q", "HEAD")); e != nil {
+		return s, e
+	}
+	if s.Branch, e = optional(g.line("symbolic-ref", "-q", "HEAD")); e != nil {
+		return s, e
 	}
 	s.External = s.Head != s.Base || s.Branch != "refs/heads/main"
 	for _, p := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "BISECT_START"} {
@@ -222,28 +233,31 @@ func (g repository) at(id string) (files, error) {
 }
 
 func (g repository) readTree(id string, prior files, opts OpenOptions) (fileSet, error) {
-	return g.readTreeNext(id, prior, opts, nil)
-}
-
-// A history walk can share immutable blobs from the immediately preceding
-// formal tree. Never populate this from the worktree or share it across walks.
-type historyTree struct {
-	ids     map[string]string
-	content fileSet
-}
-
-// Consume one verified blob at a time. Read the historical configuration
-// first so each tree selects its own documents, schemas and attachments.
-func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previous *historyTree) (fileSet, error) {
-	out := fileSet{files: files{}}
 	if id == "" {
-		return out, nil
+		return fileSet{files: files{}}, nil
 	}
-	raw, e := g.run(nil, "ls-tree", "-rz", "--full-tree", id)
-	if e != nil {
-		return fileSet{}, e
+	step, err := g.listTree(id)
+	if err != nil {
+		return fileSet{}, err
 	}
-	var paths, oids []string
+	return g.readTrees([]treeStep{step}, fileSet{files: prior}, opts, nil)
+}
+
+type treeBlob struct{ path, oid string }
+
+type treeStep struct {
+	full    bool
+	blobs   []treeBlob
+	removed []string
+}
+
+func (g repository) listTree(id string) (treeStep, error) {
+	raw, err := g.run(nil, "ls-tree", "-rz", "--full-tree", id)
+	if err != nil {
+		return treeStep{}, err
+	}
+	step := treeStep{full: true}
+	configIndex := -1
 	for _, line := range bytes.Split(raw, []byte{0}) {
 		if len(line) == 0 {
 			continue
@@ -251,41 +265,33 @@ func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previ
 		meta, name, ok := strings.Cut(string(line), "\t")
 		m := strings.Fields(meta)
 		if !ok || len(m) != 3 || m[1] != "blob" || !validManagedPath(name) || m[0] != "100644" && m[0] != "100755" {
-			return fileSet{}, fmt.Errorf("unsupported Git tree entry %q", name)
+			return treeStep{}, fmt.Errorf("unsupported Git tree entry %q", name)
 		}
-		paths = append(paths, name)
-		oids = append(oids, m[2])
-	}
-	k := slices.Index(paths, configName)
-	if k < 0 {
-		return fileSet{}, errors.New("missing historical project configuration")
-	}
-	paths[0], paths[k] = paths[k], paths[0]
-	oids[0], oids[k] = oids[k], oids[0]
-	var ids map[string]string
-	if previous != nil {
-		ids = make(map[string]string, len(paths))
-		// A config change may turn the same blob from media into a
-		// document or schema. In that case read the entire tree afresh.
-		sameConfig := previous.ids[configName] == oids[0]
-		n := 0
-		for j, p := range paths {
-			oid := oids[j]
-			ids[p] = oid
-			if j != 0 && sameConfig && previous.ids[p] == oid {
-				if a, ok := previous.content.streamed[p]; ok {
-					out.deferFile(p, a)
-				} else {
-					out.files[p] = previous.content.files[p]
-				}
-				continue
-			}
-			paths[n], oids[n] = p, oid
-			n++
+		if name == configName {
+			configIndex = len(step.blobs)
 		}
-		paths, oids = paths[:n], oids[:n]
+		step.blobs = append(step.blobs, treeBlob{name, m[2]})
 	}
-	cmd := g.command([]byte(strings.Join(oids, "\n")+"\n"), "cat-file", "--batch")
+	if configIndex < 0 {
+		return treeStep{}, errors.New("missing historical project configuration")
+	}
+	// The configuration determines which subsequent blobs may be streamed.
+	step.blobs[0], step.blobs[configIndex] = step.blobs[configIndex], step.blobs[0]
+	return step, nil
+}
+
+// Feed one bounded group of object IDs through a single cat-file process.
+// Consume and validate the output one tree at a time. Never buffer the blobs
+// for an entire history, including when a caller stops on a malformed tree.
+func (g repository) readTrees(steps []treeStep, prior fileSet, opts OpenOptions, visit func(int, fileSet) error) (fileSet, error) {
+	var requests bytes.Buffer
+	for _, step := range steps {
+		for _, entry := range step.blobs {
+			requests.WriteString(entry.oid)
+			requests.WriteByte('\n')
+		}
+	}
+	cmd := g.command(requests.Bytes(), "cat-file", "--batch")
 	pipe, e := cmd.StdoutPipe()
 	if e != nil {
 		return fileSet{}, e
@@ -302,12 +308,56 @@ func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previ
 		}
 	}()
 	r := bufio.NewReaderSize(pipe, 64<<10)
+	for j, step := range steps {
+		prior, e = g.readStep(r, step, prior, opts)
+		if e != nil {
+			return fileSet{}, e
+		}
+		if visit != nil {
+			if err := visit(j, prior); err != nil {
+				return fileSet{}, err
+			}
+		}
+	}
+	if _, e := r.ReadByte(); e != io.EOF {
+		return fileSet{}, errors.New("unexpected trailing Git output")
+	}
+	done = true
+	if e = cmd.Wait(); e != nil {
+		return fileSet{}, fmt.Errorf("git cat-file: %w", e)
+	}
+	return prior, nil
+}
+
+func (g repository) readStep(r *bufio.Reader, step treeStep, prior fileSet, opts OpenOptions) (fileSet, error) {
+	var out fileSet
+	if step.full {
+		out.files = make(files, len(step.blobs))
+	} else if len(step.removed) == 0 && len(step.blobs) == 0 {
+		return prior, nil
+	} else {
+		out = prior.fork()
+		for _, p := range step.removed {
+			delete(out.files, p)
+			delete(out.streamed, p)
+		}
+	}
 	var buf []byte
 	var cfg Config
-	for j, p := range paths {
+	if !step.full && (opts.StreamAttachmentsAt > 0 || len(opts.ExcludeAttachments) != 0) {
+		var err error
+		if cfg, err = config(prior.files[configName]); err != nil {
+			return fileSet{}, err
+		}
+	}
+	for _, entry := range step.blobs {
+		p := entry.path
+		// An updated attachment may cross the streaming threshold in
+		// either direction. Discard the old representation on this fork.
+		delete(out.streamed, p)
 		head, e := r.ReadString('\n')
 		fields := strings.Fields(head)
-		if e != nil || len(fields) != 3 || fields[0] != oids[j] || fields[1] != "blob" {
+		if e != nil || len(fields) != 3 || fields[0] != entry.oid || fields[1] != "blob" {
 			return fileSet{}, errors.New("unexpected Git object")
 		}
 		size, e := strconv.ParseInt(fields[2], 10, 64)
@@ -316,20 +366,19 @@ func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previ
 		}
 		switch {
 		case opts.excluded(cfg, p):
-			// Consume the blob without retaining its bytes or advertising
-			// it for reuse on the next step of a history walk.
+			// Keep the stream aligned without retaining excluded bytes.
+			delete(out.files, p)
 			if _, err := io.CopyN(io.Discard, r, size); err != nil {
 				return fileSet{}, errors.New("truncated Git object")
 			}
-			delete(ids, p)
 		case opts.StreamAttachmentsAt > 0 && size >= opts.StreamAttachmentsAt && cfg.pureAttachment(p):
 			sum, n, err := streamDigest(io.LimitReader(r, size))
 			if err != nil || n != size {
 				return fileSet{}, errors.New("truncated Git object")
 			}
-			out.deferFile(p, attachment{sum: sum, size: n, dir: g.dir, oid: oids[j]})
+			out.deferFile(p, attachment{sum: sum, size: n, dir: g.dir, oid: entry.oid})
 		case size >= int64(len(fileBuffer{})):
-			out.files[p], e = readContent(r, size, prior[p])
+			out.files[p], e = readContent(r, size, prior.files[p])
 			if e != nil {
 				return fileSet{}, errors.New("truncated Git object")
 			}
@@ -341,7 +390,7 @@ func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previ
 			if _, e = io.ReadFull(r, b); e != nil {
 				return fileSet{}, errors.New("truncated Git object")
 			}
-			if old, ok := prior[p]; ok && old != nil && bytes.Equal(old, b) {
+			if old, ok := prior.files[p]; ok && old != nil && bytes.Equal(old, b) {
 				out.files[p] = old
 			} else {
 				out.files[p] = bytes.Clone(b)
@@ -357,16 +406,6 @@ func (g repository) readTreeNext(id string, prior files, opts OpenOptions, previ
 				opts = OpenOptions{}
 			}
 		}
-	}
-	if _, e := r.ReadByte(); e != io.EOF {
-		return fileSet{}, errors.New("unexpected trailing Git output")
-	}
-	done = true
-	if e = cmd.Wait(); e != nil {
-		return fileSet{}, fmt.Errorf("git cat-file: %w", e)
-	}
-	if previous != nil {
-		*previous = historyTree{ids, out}
 	}
 	return out, nil
 }
@@ -631,7 +670,7 @@ func (g repository) tree(f files) (string, error) {
 }
 
 func (d *DB) Versions() ([]Version, error) {
-	s, e := (repository{dir: d.dir}).state()
+	s, e := (repository{dir: d.dir}).formalState()
 	if e != nil {
 		return nil, e
 	}
@@ -661,7 +700,7 @@ func (d *DB) atSharing(s GitState, name string, prior *index) (*index, error) {
 
 // At constructs a reader using the historical configuration and schemas.
 func (d *DB) At(version string, scopes ...string) (*Reader, error) {
-	s, e := (repository{dir: d.dir}).state()
+	s, e := (repository{dir: d.dir}).formalState()
 	if e != nil {
 		return nil, e
 	}
@@ -675,7 +714,7 @@ func (d *DB) At(version string, scopes ...string) (*Reader, error) {
 // WorktreeAt returns a trusted, read-only view for host policy evaluation.
 // It has no owning DB and can never serve as a base for a write.
 func (d *DB) WorktreeAt(version string) (*Worktree, error) {
-	s, err := (repository{dir: d.dir}).state()
+	s, err := (repository{dir: d.dir}).formalState()
 	if err != nil {
 		return nil, err
 	}
@@ -686,7 +725,7 @@ func (d *DB) WorktreeAt(version string) (*Worktree, error) {
 	return &Worktree{i: i}, nil
 }
 func (d *DB) AdminAt(version string) (*Reader, error) {
-	s, e := (repository{dir: d.dir}).state()
+	s, e := (repository{dir: d.dir}).formalState()
 	if e != nil {
 		return nil, e
 	}

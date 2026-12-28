@@ -161,7 +161,11 @@ func (s fileSet) read(p string) ([]byte, error) {
 // Fork both tables, even when the original has no remaining deferred
 // files. Adding a historical blob to a preview must never mutate the base.
 func (i *index) fork() fileSet {
-	return fileSet{maps.Clone(i.files), maps.Clone(i.streamed)}
+	return i.contents().fork()
+}
+
+func (s fileSet) fork() fileSet {
+	return fileSet{maps.Clone(s.files), maps.Clone(s.streamed)}
 }
 
 func (s fileSet) replace(p string, b []byte) {

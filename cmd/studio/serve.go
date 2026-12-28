@@ -37,11 +37,13 @@ func token() string {
 // Keep individual parameter lists so an HTTP caller cannot opt into an
 // internal workspace, run an arbitrary operation or override a read filter.
 var publicQueries = map[string][]string{
-	"catalog": {"target", "parent", "kind", "type", "at", "version", "offset", "limit"},
-	"history": {"target", "scope", "after", "at", "offset", "limit"},
-	"diff":    {"target", "from", "to", "at"},
-	"refs":    {"target", "version", "at", "offset", "limit"},
-	"schema":  {"format"},
+	"formal-versions": {"target", "at", "offset", "limit"},
+	"formal-diff":     {"target", "from", "to", "at", "offset", "limit"},
+	"catalog":         {"includeFormal", "formalVersion", "target", "parent", "kind", "type", "at", "version", "offset", "limit"},
+	"history":         {"formalVersion", "target", "scope", "after", "at", "offset", "limit"},
+	"diff":            {"target", "from", "to", "at"},
+	"refs":            {"formalVersion", "target", "version", "at", "offset", "limit"},
+	"schema":          {"format"},
 }
 
 func publicQuery(op string, q url.Values) (requestMap, error) {
@@ -57,11 +59,16 @@ func publicQuery(op string, q url.Values) (requestMap, error) {
 				return nil, fmt.Errorf("invalid public identifier")
 			}
 			r[k] = v
+		case "includeFormal":
+			if v != "true" && v != "false" {
+				return nil, fmt.Errorf("invalid flag")
+			}
+			r[k] = v == "true"
 		case "kind", "type", "scope", "format":
 			r[k] = v
 		default:
 			n, err := strconv.Atoi(v)
-			if err != nil || n < 0 || n == 0 && (k == "version" || k == "from" || k == "to" || k == "limit") {
+			if err != nil || n < 0 || n == 0 && (k == "formalVersion" || k == "version" || k == "from" || k == "to" || k == "limit") {
 				return nil, fmt.Errorf("invalid %s", k)
 			}
 			r[k] = n
@@ -80,6 +87,10 @@ func routes(s *studio.Store, secret, origin string) http.Handler {
 }
 
 func appRoutes(s *studio.Store, secret, origin, downloadKey string) http.Handler {
+	return editorRoutes(s, secret, origin, downloadKey, false)
+}
+
+func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFinalize bool) http.Handler {
 	type M = studio.M
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -134,6 +145,32 @@ func appRoutes(s *studio.Store, secret, origin, downloadKey string) http.Handler
 				bad(400, "invalid export options")
 				return
 			}
+		} else if kind == "finalize" && r.Method == "POST" && allowFinalize {
+			raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+			if err != nil {
+				bad(413, "body too large")
+				return
+			}
+			body, err := studio.Parse(raw)
+			if err != nil {
+				bad(400, "invalid JSON")
+				return
+			}
+			for k := range body {
+				switch k {
+				case "target", "base", "baseHash", "expectedFormalVersion", "previewId", "confirm", "reason", "requestId", "allowDraftDependencies":
+				default:
+					bad(400, "unexpected field")
+					return
+				}
+			}
+			target, _ := body["target"].(string)
+			if !studio.PublicID(target) {
+				bad(400, "invalid public identifier")
+				return
+			}
+			req = body
+			req["op"], req["actor"], req["session"] = "finalize", "human/ui", r.Header.Get("X-Studio-Session")
 		} else if kind == "lock" && r.Method == "GET" {
 			req = M{"op": "lock-status"}
 		} else if (kind == "lock" || kind == "renew" || kind == "unlock") && r.Method == "POST" {
@@ -176,13 +213,16 @@ func appRoutes(s *studio.Store, secret, origin, downloadKey string) http.Handler
 					req["as"] = q.Get("as")
 				}
 			}
-			if q.Has("version") {
-				v, err := strconv.Atoi(q.Get("version"))
+			for _, selector := range []string{"version", "formalVersion"} {
+				if !q.Has(selector) {
+					continue
+				}
+				v, err := strconv.Atoi(q.Get(selector))
 				if err != nil || v < 1 || id == "" {
 					bad(400, "version requires a single object and a positive integer")
 					return
 				}
-				req["version"] = v
+				req[selector] = v
 			}
 			for _, k := range []string{"limit", "offset", "after", "through", "at"} {
 				if q.Has(k) {
@@ -250,13 +290,13 @@ func appRoutes(s *studio.Store, secret, origin, downloadKey string) http.Handler
 				switch f.Code {
 				case "PROJECT_LOCKED":
 					code = 423
-				case "SESSION_REQUIRED", "SESSION_INVALID", "OWNER_MISMATCH":
+				case "APPROVAL_REQUIRED", "SESSION_REQUIRED", "SESSION_INVALID", "OWNER_MISMATCH":
 					code = 403
 				case "BASE_REQUIRED":
 					code = 428
 				case "NOT_FOUND":
 					code = 404
-				case "PROTECTED", "VERSION_CONFLICT", "REQUEST_REUSED", "INPUT_CHANGED", "FILE_CONFLICT", "STALE_INDEX":
+				case "PREVIEW_CHANGED", "DRAFT_DEPENDENCY", "PROTECTED", "VERSION_CONFLICT", "REQUEST_REUSED", "INPUT_CHANGED", "FILE_CONFLICT", "STALE_INDEX":
 					code = 409
 				}
 			}
@@ -277,7 +317,7 @@ func appRoutes(s *studio.Store, secret, origin, downloadKey string) http.Handler
 				reply["data"] = M{"hash": o.Hash(), "id": id, "type": parts[2], "version": o.Version, "commit": o.Commit, "data": o.Fields["data"], "refs": o.Refs}
 			}
 		}
-		if kind == "changes" {
+		if kind == "changes" || kind == "formal-versions" {
 			for _, entry := range reply["data"].(M)["items"].([]M) {
 				delete(entry, "reason")
 				delete(entry, "requestId")
@@ -344,6 +384,6 @@ func serve(s *studio.Store, opts studio.M) error {
 			}
 		}()
 	}
-	srv := &http.Server{Handler: appRoutes(s, secret, os.Getenv("STUDIO_ORIGIN"), downloadKey), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := &http.Server{Handler: editorRoutes(s, secret, os.Getenv("STUDIO_ORIGIN"), downloadKey, opts["allowFinalize"] == true), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	return srv.Serve(ln)
 }

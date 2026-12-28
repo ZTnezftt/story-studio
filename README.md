@@ -17,6 +17,18 @@ bin/studio "$P" check
 
 查看磁盘改动用 `live`，查已保存稿用 `read`，查当时的取材用 `evidence`。`graph` 的两个方向分别回答谁用了它、它用了谁。`impact` 只报告直接依据不同的使用者。同步、审查、备份和异常恢复见[存储与版本约定](design/headless/storage.md)。
 
+## 给单个对象定稿
+
+资产、小说、章节、段落、剧本、单集、场次、内容块、分镜稿与单镜头都能独立编号。容器定稿固定当时的全部子项和顺序。定稿不会替其他对象加版，也不会创建项目快照。开发期只支持当前 Headless 格式 5。旧格式作品保留原样，请另建空目录开始新作品。
+
+```sh
+bin/studio "$P" catalog '{"includeFormal":true}'
+bin/studio "$P" formal-versions '{"target":"对象ID"}'
+bin/studio "$P" finalize '{"target":"对象ID"}'
+```
+
+最后一条只预览。确认、分组、恢复、权限与 HTTP 用法见[对象正式版本](design/headless/formal-versions.md)。
+
 ## 在临时目录复现十集流程
 
 用固定草稿重放小说、剧本、分镜与全局资产，给下面的查询示例准备一份十集测试作品。命令只向新建的临时目录写入。运行后保留当前 Shell 的 `P` 变量。
@@ -129,7 +141,8 @@ bin/studio "$P" init '{"title":"新作"}'
 | 需求 | 操作与参数 |
 | --- | --- |
 | 交接与锁 | brief 提供最近变更、待同步文件和未决候选。lock-status 查询，lock 领取，renew 续期，unlock 释放 |
-| 恢复与同步 | restore 按 version 或 at 选取旧内容。sync 处理外部文件。两者都先预览，确认要带 previewId |
+| 定稿 | finalize 预览和确认。formal-versions 列出正式版本及工作稿。formal-diff 比较两个正式版或与工作稿比较 |
+| 恢复与同步 | restore 按 formalVersion、version 或 at 选取旧内容。sync 处理外部文件。两者都先预览，确认要带 previewId |
 | 公开数据和历史 | catalog 按 parent 有序读取子项，或按 target 选版。history 加 scope=tree 可查整集或整份分镜的修改。跨页复用 data.at 和 nextOffset |
 | 目录和对象 | overview / list，支持 workspace、limit、offset。按 target 读子项。read 带 target 和可选 at（项目提交号）或 version（对象版本）。传 as 返回完整产物和 basis |
 | 查修改 | changes 按 after 和 workspace 增量查询，可按 actor 或 target 精确筛选。下一页使用 data.next。diff 给出 target 的 from / to 两个版本 |

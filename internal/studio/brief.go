@@ -4,7 +4,12 @@ import "story.studio/headless/third_party/docdb"
 
 func eventRow(e *event, n int) M {
 	c := e.Changes[n]
-	return M{"commit": e.Seq, "item": n + 1, "id": c.ID, "workspace": c.Space, "action": c.Action, "before": c.Before, "after": c.After, "actor": e.Actor, "time": e.Time}
+	row := M{"commit": e.Seq, "item": n + 1, "id": c.ID, "workspace": c.Space, "action": c.Action, "before": c.Before, "after": c.After, "actor": e.Actor, "time": e.Time}
+	if f := e.Finalization; f != nil {
+		row["formalVersion"] = f.Number
+		row["revision"] = f.Revision
+	}
+	return row
 }
 func (s *session) impactCount() int {
 	p, err := s.reader.Find(docdb.Query{Filter: M{"$refsChanged": true}, CountOnly: true})

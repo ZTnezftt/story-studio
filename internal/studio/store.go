@@ -47,7 +47,7 @@ func (s *Store) Close() {
 }
 
 type session struct {
-	legacyConfig                   bool
+	pendingFormal                  map[string]bool
 	root                           *os.Root
 	db                             *docdb.DB
 	view                           *docdb.Worktree
@@ -180,6 +180,12 @@ func (st *Store) init(title string) {
 	_, e = st.db.SaveFilesInSession(info.SessionToken, view, docdb.FileBatch{Files: map[string]docdb.FileWrite{pointer: {IfMatch: "absent", Data: pretty(header)}}})
 	must(e)
 }
+func requireStudioConfig(raw []byte) {
+	if !bytes.Equal(raw, pretty(config())) {
+		fail("UNSUPPORTED_CONFIG", "unexpected StoryStudio collection config; use a new project directory")
+	}
+}
+
 func (st *Store) session(root *os.Root, key string) *session {
 	var err error
 	if st.db == nil {
@@ -192,9 +198,6 @@ func (st *Store) session(root *os.Root, key string) *session {
 	must(err)
 	s := &session{db: st.db, root: root, view: view, reader: view.Admin(), token: key}
 	fp := view.Fingerprint()
-	if cfg, err := view.Read("docdb.json"); err == nil && bytes.Equal(cfg, pretty(legacyConfig())) {
-		s.legacyConfig = true
-	}
 	if st.cacheLog != nil && st.cacheFP == fp {
 		// The fingerprint covers docdb.json bytes, so a hit also proves
 		// the config is the one already validated for this cache.
@@ -204,9 +207,7 @@ func (st *Store) session(root *os.Root, key string) *session {
 	} else {
 		cfg, err := view.Read("docdb.json")
 		must(err)
-		if !bytes.Equal(cfg, pretty(config())) && !s.legacyConfig {
-			fail("UNSUPPORTED_CONFIG", "unexpected StoryStudio collection config; restore docdb.json")
-		}
+		requireStudioConfig(cfg)
 		s.actual = view.Revisions()
 		s.load()
 		st.cacheFP, st.cacheLog, st.cacheActual, st.cacheUID, st.cacheName, st.cacheHead, st.cacheSeq = fp, s.log, s.actual, s.uid, s.title, s.head, s.seq
@@ -232,6 +233,14 @@ func (st *Store) Run(r M) (result M) {
 	key := str(r, "session")
 	delete(r, "session")
 	op := need(r, "op")
+	if _, ok := r["formalVersion"]; ok {
+		switch op {
+		case "read", "checkout", "catalog", "history", "restore", "refs", "export", "release":
+			ensure(integer(r, "formalVersion") > 0 && r["at"] == nil && r["version"] == nil, "choose only formalVersion, version or at")
+		default:
+			fail("INVALID_REQUEST", "formalVersion unsupported for "+op)
+		}
+	}
 	if op == "schema" {
 		return M{"api": 1, "ok": true, "data": schemaDoc(need(r, "format"))}
 	}
@@ -253,6 +262,12 @@ func (st *Store) Run(r M) (result M) {
 	defer root.Close()
 	if op == "recover" {
 		ensure(r["confirm"] == true, "recovery requires confirm")
+		// Recovery can write before opening a view. Reject foreign formats first.
+		// An interrupted init may still be installing its first project head.
+		requireStudioConfig(disk(root, "docdb.json"))
+		if head := disk(root, pointer); head != nil {
+			parseProjectHead(head)
+		}
 		must(docdb.RecoverInSession(st.dir, key))
 		st.db = nil
 		s := st.session(root, key)
@@ -267,7 +282,7 @@ func (st *Store) Run(r M) (result M) {
 			s.authorize(r, key, op != "snapshot")
 		}
 		return reply(s.at, s.manage(op, r))
-	case "import", "submit", "adopt", "reject", "release", "preview", "validate", "sync", "restore":
+	case "import", "submit", "adopt", "reject", "release", "preview", "validate", "sync", "restore", "finalize":
 		return s.transact(op, r)
 	default:
 		data := s.query(op, r)
@@ -278,7 +293,7 @@ func (st *Store) Run(r M) (result M) {
 	}
 }
 func (s *session) transact(op string, r M) M {
-	dry := op == "preview" || op == "validate" || (op == "sync" || op == "restore") && r["confirm"] != true
+	dry := op == "preview" || op == "validate" || (op == "sync" || op == "restore" || op == "finalize") && r["confirm"] != true
 	if dry {
 		s.actor = "agent/preview"
 		if str(r, "actor") != "" {
@@ -306,6 +321,11 @@ func (s *session) transact(op string, r M) M {
 	s.seq++
 	var data M
 	switch op {
+	case "finalize":
+		data = s.finalize(r, dry)
+		if !dry && s.n == 0 {
+			return reply(s.at, data)
+		}
 	case "restore":
 		data = s.restoreVersion(r, dry)
 	case "sync":
@@ -324,7 +344,7 @@ func (s *session) transact(op string, r M) M {
 	}
 	if dry {
 		out := M{"preview": true, "changes": s.n, "plan": data}
-		if op == "sync" || op == "restore" {
+		if op == "sync" || op == "restore" || op == "finalize" {
 			out["previewId"] = data["previewId"]
 			delete(data, "previewId")
 		}

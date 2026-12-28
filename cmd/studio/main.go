@@ -17,6 +17,10 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR lock '{"actor":"agent/editor","ttl":900}'    --raw prints STUDIO_SESSION only
   studio DIR lock-status | renew | unlock
   studio DIR brief                 review recent activity, pending files and open proposals
+  studio DIR finalize '{"target":"ID"}'   preview current object or entire subtree
+  studio DIR formal-versions '{"target":"ID"}'    grouped approvals and draft
+  studio DIR formal-diff '{"target":"ID","from":1,"to":2}'    omit to for saved draft
+  studio DIR read '{"target":"ID","formalVersion":1}'   pinned approval, not a Git snapshot
   studio DIR restore '{"target":"ID","version":1}'   preview; confirm with previewId and requestId
   studio DIR init '{"title":"零号渡口"}'
   studio DIR overview '{"workspace":"both"}'
@@ -61,7 +65,9 @@ import validate preview submit proposal adopt reject export release released bac
 
 Content writes require an active session and requestId. Existing edits require
 base and baseHash (from read data.hash). Importing a product file generates requestId.
-Confirmation requires confirm=true and the exact previewId for sync or restore.
+Confirmation requires confirm=true and the exact previewId for sync, restore and finalize.
+For finalize send base, baseHash, expectedFormalVersion from plan plus reason.
+Approval requires human/* or agent/manager. See design/headless/formal-versions.md.
 Use the logical workspace/ path for notes. Keep the DocDB metadata header intact.
 See README.md for authoring, backups, and .agents/skills/story-project for handoff.
 `

@@ -90,6 +90,14 @@ func (s *session) catalog(r M, at, limit int) M {
 		}
 		row := M{"id": o.ID, "root": o.Root, "parent": o.Parent, "kind": o.Kind, "type": t, "key": o.Key,
 			"version": o.Version, "commit": o.Commit, "hash": o.Hash(), "protected": o.Protected, "childCount": len(o.Children), "data": data, "refs": refs}
+		if r["includeFormal"] == true && formalScope(o.Kind) != "" {
+			summaryAt := at
+			// Include the approval itself when reading that named version.
+			if r["formalVersion"] != nil && target != "" {
+				summaryAt = at + 1
+			}
+			row["formal"] = s.formalSummary(o, summaryAt)
+		}
 		if parent != "" {
 			row["position"] = offset + i + 1
 		}

@@ -186,6 +186,10 @@ func (s *session) board(root *Object, at int, format string) (string, int) {
 }
 
 func (s *session) export(r M, freeze bool) M {
+	if r["formalVersion"] != nil {
+		ensure(str(r, "format") != "zip", "choose a single supported object format")
+		s.formalSelector(r, "export")
+	}
 	at := readAt(r, s.at)
 	f := str(r, "format")
 	if !freeze && (f == "zip" || f == "" && r["target"] == nil) {
@@ -220,6 +224,9 @@ func (s *session) export(r M, freeze bool) M {
 		text = s.script(o, at)
 	}
 	notes := s.collectNoteRefs([]*Object{o}, at, false)
+	if r["formalVersion"] != nil {
+		pinnedNotesOnly(notes)
+	}
 	if f == "md" {
 		text = appendNoteRefs(text, notes)
 	}
@@ -237,6 +244,9 @@ func (s *session) export(r M, freeze bool) M {
 		ensure(r["confirm"] == true, "release requires confirm")
 		key := id()
 		manifest := M{"project": s.uid, "target": o.ID, "at": at, "format": f, "basis": o.Basis}
+		if r["formalVersion"] != nil {
+			manifest["formalVersion"] = r["formalVersion"]
+		}
 		s.event.Release = &released{ID: key, Content: text, Manifest: manifest}
 		s.change(key, "creative", "release", 0, 0)
 		return M{"id": key, "manifest": manifest}

@@ -17,7 +17,7 @@ import (
 // no second editable copy of a work, nor a separate mutable database index.
 // A formal DocDB version may include many headless saves.
 const pointer = "studio/meta/project.json"
-const dbVersion = 4
+const dbVersion = 5
 const engine = "docdb/0.5.0"
 
 type projectHead struct {
@@ -49,20 +49,21 @@ type released struct {
 	Manifest M      `json:"manifest"`
 }
 type event struct {
-	Parent    string            `json:"parent"`
-	Seq       int               `json:"seq"`
-	Actor     string            `json:"actor"`
-	Op        string            `json:"op"`
-	Time      string            `json:"time"`
-	RequestID string            `json:"requestId"`
-	Digest    string            `json:"digest"`
-	Receipt   M                 `json:"receipt"`
-	Reason    string            `json:"reason,omitempty"`
-	Changes   []change          `json:"changes"`
-	Files     []fileState       `json:"files"`
-	Originals map[string]string `json:"originals,omitempty"`
-	Proposal  *proposal         `json:"proposal,omitempty"`
-	Release   *released         `json:"release,omitempty"`
+	Finalization *finalization     `json:"finalization,omitempty"`
+	Parent       string            `json:"parent"`
+	Seq          int               `json:"seq"`
+	Actor        string            `json:"actor"`
+	Op           string            `json:"op"`
+	Time         string            `json:"time"`
+	RequestID    string            `json:"requestId"`
+	Digest       string            `json:"digest"`
+	Receipt      M                 `json:"receipt"`
+	Reason       string            `json:"reason,omitempty"`
+	Changes      []change          `json:"changes"`
+	Files        []fileState       `json:"files"`
+	Originals    map[string]string `json:"originals,omitempty"`
+	Proposal     *proposal         `json:"proposal,omitempty"`
+	Release      *released         `json:"release,omitempty"`
 }
 type revision struct {
 	seq int
@@ -71,6 +72,7 @@ type revision struct {
 
 // ledger is derived from the immutable event chain, never written as an index.
 type ledger struct {
+	formals     map[string][]*event
 	events      []*event
 	byRequest   map[string]*event
 	versions    map[string][]revision
@@ -83,15 +85,20 @@ type ledger struct {
 }
 
 func newLedger() *ledger {
-	return &ledger{events: []*event{nil}, byRequest: map[string]*event{}, versions: map[string][]revision{},
+	return &ledger{formals: map[string][]*event{}, events: []*event{nil}, byRequest: map[string]*event{}, versions: map[string][]revision{},
 		paths: map[string]fileState{}, proposals: map[string]*event{}, resolutions: map[string]*event{},
 		releases: map[string]*released{}, originals: map[string]string{}}
 }
 func (l *ledger) add(e *event) {
 	checkArchive(e.Seq == len(l.events) && e.RequestID != "" && l.byRequest[e.RequestID] == nil, "bad event sequence or duplicate receipt")
+	checkArchive((e.Finalization != nil) == (e.Op == "finalize"), "inconsistent finalization event")
+	if e.Finalization != nil {
+		l.addFormal(e)
+	}
 	l.events = append(l.events, e)
 	l.byRequest[e.RequestID] = e
 	for _, c := range e.Changes {
+		checkArchive((c.Action == "finalize") == (e.Finalization != nil), "invalid formal change")
 		if c.After > 0 {
 			list := l.versions[c.ID]
 			checkArchive(c.Before == len(list) && c.After == len(list)+1 && validDigest(c.Evidence) && c.Path != "" && c.ID != "", "invalid object revision")
@@ -167,10 +174,21 @@ func evidencePath(h string) string {
 }
 func pretty(v any) []byte { b, e := json.MarshalIndent(v, "", "  "); must(e); return append(b, '\n') }
 
-func (s *session) load() {
+func parseProjectHead(raw []byte) projectHead {
 	var h projectHead
+	checkArchive(json.Unmarshal(raw, &h) == nil && h.Format > 0, "missing or invalid project metadata")
+	if h.Format != dbVersion {
+		fail("UNSUPPORTED_FORMAT", fmt.Sprintf("project format %d is unsupported; this build requires %d. Use a new project directory", h.Format, dbVersion))
+	}
+	checkArchive(h.UID != "" && h.Title != "" && h.Seq >= 0, "invalid project metadata")
+	return h
+}
+
+func (s *session) load() {
 	rawHead, readErr := s.view.Read(pointer)
-	checkArchive(readErr == nil && json.Unmarshal(rawHead, &h) == nil && h.Format == dbVersion && h.UID != "" && h.Title != "" && h.Seq >= 0 && h.Seq <= len(s.actual), "missing or invalid project metadata")
+	checkArchive(readErr == nil, "missing project metadata")
+	h := parseProjectHead(rawHead)
+	checkArchive(h.Seq <= len(s.actual), "invalid project sequence")
 	s.uid, s.title, s.head, s.at, s.seq = h.UID, h.Title, h.Head, h.Seq, h.Seq
 	s.log = newLedger()
 	chain := make([]*event, h.Seq)

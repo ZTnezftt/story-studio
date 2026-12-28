@@ -189,35 +189,3 @@ func TestNoteRefInSameBatchAndOnBasisRoot(t *testing.T) {
 	}
 	call(t, s, "check", nil)
 }
-
-func TestLegacyConfigMigratesOnFirstWrite(t *testing.T) {
-	s := project(t)
-	seedAssets(t, s)
-	// Simulate a pre-feature project on disk.
-	putFile(t, s, "docdb.json", string(pretty(legacyConfig())))
-	s.Close()
-	s = Open(s.dir)
-	t.Cleanup(s.Close)
-	// Reads work and do not migrate.
-	call(t, s, "status", nil)
-	raw, _ := os.ReadFile(filepath.Join(s.dir, "docdb.json"))
-	if strings.Contains(string(raw), "exposeOnRef") {
-		t.Fatal("read migrated config")
-	}
-	// First real write migrates, and note refs work in that same write.
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": personaNote, "base": 0, "set": M{"text": "# 人设\n"}},
-		{"target": heroAsset, "base": 0,
-			"set":  M{"data": M{"name": "杜十娘", "age": "十九", "traits": []string{"外柔内刚"}}},
-			"refs": []M{{"kind": "persona", "target": personaNote}}},
-	}})
-	raw, _ = os.ReadFile(filepath.Join(s.dir, "docdb.json"))
-	if !strings.Contains(string(raw), "exposeOnRef") {
-		t.Fatal("write did not migrate config")
-	}
-	graph := call(t, s, "graph", M{"target": heroAsset, "direction": "outgoing"})
-	if len(as[[]M](graph["items"])) != 1 {
-		t.Fatal(graph)
-	}
-	call(t, s, "check", nil)
-}

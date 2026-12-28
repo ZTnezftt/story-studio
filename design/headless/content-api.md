@@ -1,5 +1,7 @@
 # StoryStudio 创作数据接口
 
+[对象正式版本](formal-versions.md) 介绍独立定稿、历史分组、正式版对比及可选的 HTTP 审批入口。
+
 当前版本提供 CLI 和本机 HTTP 两种读取方式。两者在同一项目、同一提交号下返回相同的创作数据。将来前端可以按类型显示内容。节点位置、外观和选择状态由前端另行设计。
 
 导出页面、只读下载凭据、`GET /v1/export?preview=1` 与按版本下载 ZIP 见[作品导出](delivery.md)。镜头的 data 可能是新版 start、action、end，也可能是旧版 visual，两种形式都能展示。

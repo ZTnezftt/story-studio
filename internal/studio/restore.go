@@ -21,6 +21,10 @@ func checkPreview(r M, actual string) {
 // or reparent members, change other products or bypass hand-edit protection.
 func (s *session) restoreVersion(r M, dry bool) M {
 	target := need(r, "target")
+	if r["formalVersion"] != nil {
+		ensure(r["field"] == nil, "restore a formal version as a whole")
+		s.formalSelector(r, "restore")
+	}
 	scope := str(r, "scope")
 	if scope == "" {
 		scope = "object"
@@ -126,7 +130,7 @@ func (s *session) restoreVersion(r M, dry bool) M {
 		revisions = append(revisions, revision{current, old})
 	}
 	collect(oldRoot)
-	digest := s.previewKey("restore", []any{target, scope, version, at, field, revisions})
+	digest := s.previewKey("restore", []any{target, scope, version, at, field, r["formalVersion"], revisions})
 	if !dry {
 		checkPreview(r, digest)
 	}
@@ -149,6 +153,12 @@ func (s *session) restoreVersion(r M, dry bool) M {
 		items = append(items, item)
 	}
 	result := M{"target": target, "at": at, "scope": scope, "written": items}
+	if r["formalVersion"] != nil {
+		result["formalVersion"] = r["formalVersion"]
+		if oldRoot.Kind == "episode" && enc(s.episodeContext(oldRoot, at)) != enc(s.episodeContext(oldRoot, s.at)) {
+			result["preservedParentContext"] = true
+		}
+	}
 	if dry {
 		result["previewId"] = digest
 	}

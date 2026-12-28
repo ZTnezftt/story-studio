@@ -75,24 +75,3 @@ func TestHistoricalApprovalIsLocalToVersion(t *testing.T) {
 	}
 	bad(t, s, "NOT_FOUND", "live", M{"target": secretNote, "version": "v1"})
 }
-
-func TestLegacyConfigPreviewAndRetry(t *testing.T) {
-	s := project(t)
-	seedAssets(t, s)
-	first := edit(personaNote, 0, "text", "original")
-	call(t, s, "submit", first)
-	raw := string(pretty(legacyConfig()))
-	putFile(t, s, "docdb.json", raw)
-	next := edit(personaNote, 1, "text", "replacement")
-	call(t, s, "preview", next)
-	call(t, s, "submit", first)
-	cfg, err := os.ReadFile(filepath.Join(s.dir, "docdb.json"))
-	if err != nil || string(cfg) != raw || read(t, s, personaNote).Version != 1 {
-		t.Fatal("preview or retry migrated the project", err)
-	}
-	call(t, s, "submit", next)
-	cfg, err = os.ReadFile(filepath.Join(s.dir, "docdb.json"))
-	if err != nil || string(cfg) != string(pretty(config())) || read(t, s, personaNote).Version != 2 {
-		t.Fatal("expected one migration with the actual edit", err)
-	}
-}

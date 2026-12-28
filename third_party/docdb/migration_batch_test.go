@@ -11,12 +11,8 @@ import (
 // Config sorts before the business record. Recovery must accept either side
 // of the exact upgrade, but never silently overwrite a third version.
 func TestConfigChangeJournal(t *testing.T) {
-	for _, name := range []string{"before-intent", "after-intent", "after-file-1", "after-file-2", "legacy"} {
+	for _, name := range []string{"before-intent", "after-intent", "after-file-1", "after-file-2"} {
 		t.Run(name, func(t *testing.T) {
-			stage := name
-			if name == "legacy" {
-				stage = "after-file-1"
-			}
 			dir := t.TempDir()
 			configPath := filepath.Join(dir, configName)
 			old := []byte(`{"version":1,"collections":{"notes":{"scope":"internal","files":"workspace/*.md"}},"attachments":["studio/**"]}`)
@@ -44,7 +40,7 @@ func TestConfigChangeJournal(t *testing.T) {
 			batch := FileBatch{ConfigChange: &ConfigChange{IfMatch: digest(old), Collection: "notes", Operation: EnableRefExposure}, Files: map[string]FileWrite{"studio/head": {IfMatch: "absent", Data: []byte("ok")}}}
 			stop := errors.New("interrupted")
 			db.fault = func(at string) error {
-				if at == stage {
+				if at == name {
 					return stop
 				}
 				return nil
@@ -54,7 +50,7 @@ func TestConfigChangeJournal(t *testing.T) {
 				t.Fatal(err)
 			}
 			db.fault = nil
-			if stage == "before-intent" {
+			if name == "before-intent" {
 				raw, e := os.ReadFile(configPath)
 				if e != nil || !bytes.Equal(raw, old) || errors.Is(err, ErrPending) {
 					t.Fatal(e, err)
@@ -75,23 +71,10 @@ func TestConfigChangeJournal(t *testing.T) {
 				path := filepath.Join(dir, journalName)
 				raw, e := os.ReadFile(path)
 				var j intent
-				if e != nil || Decode(raw, &j) != nil || j.Change == nil || *j.Change != *batch.ConfigChange || j.LegacyExposure != "" {
+				if e != nil || Decode(raw, &j) != nil || j.Change == nil || *j.Change != *batch.ConfigChange {
 					t.Fatal("invalid intent", e)
 				}
-				if name == "legacy" {
-					j.LegacyExposure = "notes"
-					if err = os.WriteFile(path, encoded(j), 0600); err != nil {
-						t.Fatal(err)
-					}
-					if err = RecoverInSession(dir, token); err == nil {
-						t.Fatal("mixed journal accepted")
-					}
-					j.Change = nil
-					if err = os.WriteFile(path, encoded(j), 0600); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if stage == "after-file-1" {
+				if name == "after-file-1" {
 					upgraded, e := os.ReadFile(configPath)
 					if e != nil || bytes.Equal(upgraded, old) {
 						t.Fatal("expected migrated config", e)
@@ -132,9 +115,6 @@ func TestConfigChangeRestrictedJSON(t *testing.T) {
 		if _, err := bad.apply(raw); err == nil {
 			t.Fatal(bad)
 		}
-	}
-	if _, err := legacyExposure(raw, "parts"); err == nil {
-		t.Fatal("legacy operation broadened")
 	}
 	next, err := good.apply(raw)
 	var cfg Config

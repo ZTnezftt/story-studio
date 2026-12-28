@@ -215,9 +215,6 @@ func (s *session) publish() docdb.Receipt {
 	sort.Slice(s.event.Files, func(i, j int) bool { return s.event.Files[i].Path < s.event.Files[j].Path })
 	s.encodeEvent()
 	batch := docdb.FileBatch{Files: s.writes, Evidence: evidence}
-	if s.legacyConfig {
-		batch.ConfigChange = &docdb.ConfigChange{IfMatch: s.actual["docdb.json"], Collection: "notes", Operation: docdb.EnableRefExposure}
-	}
 	receipt, err := s.db.SaveFilesInSession(s.token, s.view, batch)
 	if err != nil {
 		if isConflict(err) {
@@ -418,15 +415,4 @@ func (s *session) syncFiles(r M) M {
 		result["plan"] = s.edit(M{"op": r["op"], "edits": edits}, false, false)
 	}
 	return result
-}
-
-// legacyConfig is the pre-note-reference collection config. Existing
-// projects carry it on disk; it is accepted for reads and migrated to
-// config() in the first successful publication.
-func legacyConfig() docdb.Config {
-	c := config()
-	notes := c.Collections["notes"]
-	notes.ExposeOnRef = false
-	c.Collections["notes"] = notes
-	return c
 }

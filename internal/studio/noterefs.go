@@ -68,6 +68,17 @@ func (s *session) collectNoteRefs(roots []*Object, at int, includeAssets bool) [
 	return rows
 }
 
+// A formal read exposes only what this version cited. Even metadata from
+// newer internal drafts must not drift into the historical response.
+func pinnedNotesOnly(rows []M) {
+	for _, row := range rows {
+		delete(row, "pending")
+		delete(row, "currentVersion")
+		delete(row, "currentHash")
+		delete(row, "stale")
+	}
+}
+
 func noteRefWarnings(rows []M) []string {
 	warnings := []string{}
 	for _, row := range rows {

@@ -205,3 +205,47 @@ func TestImpactPagesAndIncomingIDs(t *testing.T) {
 		t.Fatal("accepted changes lost their old evidence or remained pending", all)
 	}
 }
+
+func TestCurrentFormatOnly(t *testing.T) {
+	for _, name := range []string{"previous", "unknown", "config"} {
+		t.Run(name, func(t *testing.T) {
+			s := project(t)
+			if v := integer(rawOK(t, s, M{"op": "brief"}), "dbVersion"); v != 5 {
+				t.Fatalf("new project created with format %d", v)
+			}
+			seedAssets(t, s)
+			data := func(path string) string {
+				t.Helper()
+				b, err := os.ReadFile(filepath.Join(s.dir, path))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(b)
+			}
+			code := "UNSUPPORTED_FORMAT"
+			if name == "config" {
+				code = "UNSUPPORTED_CONFIG"
+				cfg := config()
+				notes := cfg.Collections["notes"]
+				notes.ExposeOnRef = false
+				cfg.Collections["notes"] = notes
+				putFile(t, s, "docdb.json", string(pretty(cfg)))
+			} else {
+				var h projectHead
+				decode(data(pointer), &h)
+				h.Format = dbVersion - 1
+				if name == "unknown" {
+					h.Format = dbVersion + 1
+				}
+				putFile(t, s, pointer, string(pretty(h)))
+			}
+			head, cfg := data(pointer), data("docdb.json")
+			for _, op := range []string{"brief", "check", "lock", "submit", "finalize", "recover"} {
+				rawFail(t, s, code, M{"op": op, "confirm": true, "target": characterID, "actor": "human/test"})
+			}
+			if data(pointer) != head || data("docdb.json") != cfg {
+				t.Fatal("unsupported project rewritten")
+			}
+		})
+	}
+}

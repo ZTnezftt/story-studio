@@ -7,22 +7,6 @@ import (
 	"testing"
 )
 
-func TestReviewFailedMigration(t *testing.T) {
-	s := project(t)
-	seedAssets(t, s)
-	orig := string(pretty(legacyConfig()))
-	putFile(t, s, "docdb.json", orig)
-	putFile(t, s, "docdb.json.migrate", "keep")
-	out := exercise(s, request("submit", M{"mode": "invalid"}))
-	raw, _ := os.ReadFile(filepath.Join(s.dir, "docdb.json"))
-	tmp, _ := os.ReadFile(filepath.Join(s.dir, "docdb.json.migrate"))
-	if str(as[M](out["error"]), "code") != "INVALID_REQUEST" {
-		t.Fatal(out)
-	}
-	if string(raw) != orig || string(tmp) != "keep" {
-		t.Fatalf("config changed=%v, preexisting migrate file preserved=%v", string(raw) != orig, string(tmp) == "keep")
-	}
-}
 func TestReviewBasis(t *testing.T) {
 	s := project(t)
 	seedNoteRefs(t, s)

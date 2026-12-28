@@ -248,12 +248,19 @@ func (s *session) verify() M {
 		}
 	}
 	checkArchive(len(s.log.order) == st.Objects && refs == st.References, "unexpected objects or references")
+	formalCount := 0
+	for _, events := range s.log.formals {
+		for _, e := range events {
+			s.verifyFormal(e)
+			formalCount++
+		}
+	}
 	snapshots := 0
 	for p := range s.actual {
 		if strings.HasPrefix(p, ".docdb/snapshots/") {
 			snapshots++
 		}
 	}
-	return M{"storage": engine, "verified": true, "project": s.uid, "head": s.head, "saves": s.at, "objects": st.Objects, "objectVersions": versions,
+	return M{"storage": engine, "verified": true, "formalVersions": formalCount, "project": s.uid, "head": s.head, "saves": s.at, "objects": st.Objects, "objectVersions": versions,
 		"references": st.References, "snapshots": snapshots, "changedReferences": s.impactCount(), "files": len(s.actual), "diagnostics": []any{}}
 }

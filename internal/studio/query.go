@@ -30,8 +30,15 @@ func (s *session) query(op string, r M) M {
 		limit = 40
 	}
 	ensure(limit > 0 && limit <= 1000, "limit 1..1000")
+	if r["formalVersion"] != nil && op != "export" {
+		s.formalSelector(r, op)
+	}
 	at := readAt(r, s.at)
 	switch op {
+	case "formal-versions":
+		return s.formalVersions(r, at, limit)
+	case "formal-diff":
+		return s.formalDiff(r, at, limit)
 	case "brief":
 		ensure(at == s.at, "brief is current only")
 		return s.brief(limit)
@@ -124,7 +131,16 @@ func (s *session) query(op string, r M) M {
 			at = o.Commit
 		}
 		out := M{"object": o, "hash": o.Hash()}
+		if r["formalVersion"] != nil {
+			out["formalVersion"], out["at"] = r["formalVersion"], at
+			if shape[o.Kind] != "" {
+				out["tree"] = s.assemble(o, at, nil)
+			}
+		}
 		if rows := s.noteRefRows(o, at); len(rows) > 0 {
+			if r["formalVersion"] != nil {
+				pinnedNotesOnly(rows)
+			}
 			out["referencedNotes"] = rows
 		}
 		if name := str(r, "as"); name != "" || op == "checkout" && !isDoc(o.Kind) {

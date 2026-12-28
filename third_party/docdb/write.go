@@ -136,7 +136,7 @@ func (d *DB) writeLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
 				}
 			}
 		}
-		if (p == configName && upgrade == nil) || !next.cfg.managed(p) {
+		if (p == configName && upgrade == nil) || !next.cfg.managed(p) || d.options.excluded(next.cfg, p) {
 			return Receipt{}, fmt.Errorf("unmanaged or reserved path %s", p)
 		}
 	}
@@ -147,7 +147,7 @@ func (d *DB) writeLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
 			}
 		}
 	}
-	disk, e := scan(d.dir)
+	disk, e := d.scan()
 	if e != nil {
 		return Receipt{}, e
 	}
@@ -170,7 +170,7 @@ func (d *DB) writeLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
 	d.stamps = nil
 	d.names = nil
 	if e = d.inject("after-save"); e == nil {
-		disk, e = scan(d.dir)
+		disk, e = d.scan()
 		if e == nil {
 			d.view, e = build(disk, next)
 			if e == nil && d.view.fingerprint != next.fingerprint {

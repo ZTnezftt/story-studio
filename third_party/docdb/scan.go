@@ -54,7 +54,7 @@ func stampedRead(r *os.Root, p string) ([]byte, fileStamp, error) {
 // names caches NUL-terminated base names by path so the fstatat reuse
 // check does not allocate a C string per file per refresh. It is
 // returned pruned to the current path set.
-func scanFiles(dir string, prior *index, stamps map[string]fileStamp, names map[string][]byte, requested string, track bool) (files, map[string]fileStamp, map[string][]byte, ScanStats, error) {
+func (options OpenOptions) scanFiles(dir string, prior *index, stamps map[string]fileStamp, names map[string][]byte, requested string, track bool) (files, map[string]fileStamp, map[string][]byte, ScanStats, error) {
 	var stats ScanStats
 	root, e := os.OpenRoot(dir)
 	if e != nil {
@@ -65,7 +65,7 @@ func scanFiles(dir string, prior *index, stamps map[string]fileStamp, names map[
 	if e != nil {
 		return nil, nil, nil, stats, e
 	}
-	all, paths, dirs, e := inventory(root)
+	all, paths, dirs, e := options.inventory(root)
 	if e != nil {
 		return nil, nil, nil, stats, e
 	}

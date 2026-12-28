@@ -67,7 +67,7 @@ func (d *DB) FullStatus() (Status, error) {
 	if s.Git, e = g.state(); e != nil {
 		return s, e
 	}
-	b, e := g.atSharing(s.Git.Base, r.i.files)
+	b, e := g.atSharing(s.Git.Base, r.i.files, d.options)
 	if e != nil {
 		return s, e
 	}
@@ -420,7 +420,7 @@ func (d *DB) checkDiffReview(o *DiffOptions, s GitState, work *index) error {
 	}
 	// An embedded caller may still hold the reviewed view after an external
 	// edit. Check disk without replacing that caller's snapshot on failure.
-	disk, err := scan(d.dir)
+	disk, err := d.scan()
 	if err != nil {
 		return err
 	}

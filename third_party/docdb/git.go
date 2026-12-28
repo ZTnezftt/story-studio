@@ -216,11 +216,11 @@ func (s GitState) resolve(name string) (string, error) {
 	}
 	return "", fmt.Errorf("%w: unknown formal version %q", ErrNotFound, name)
 }
-func (g repository) at(id string) (files, error) { return g.atSharing(id, nil) }
+func (g repository) at(id string) (files, error) { return g.atSharing(id, nil, OpenOptions{}) }
 
 // Consume Git blobs one at a time. Reuse a current buffer only after an
 // actual byte comparison, including for empty files; never trust the index.
-func (g repository) atSharing(id string, prior files) (files, error) {
+func (g repository) atSharing(id string, prior files, options OpenOptions) (files, error) {
 	out := files{}
 	if id == "" {
 		return out, nil
@@ -299,6 +299,16 @@ func (g repository) atSharing(id string, prior files) (files, error) {
 	if _, ok := out[configName]; !ok {
 		return nil, errors.New("missing historical project configuration")
 	}
+	if len(options.ExcludeAttachments) > 0 {
+		// A historical collection can have a different configuration.
+		if cfg, err := config(out[configName]); err == nil {
+			for _, p := range options.ExcludeAttachments {
+				if options.excluded(cfg, p) {
+					delete(out, p)
+				}
+			}
+		}
+	}
 	return out, nil
 }
 
@@ -372,7 +382,7 @@ func (d *DB) Review() (Review, error) {
 	if e != nil {
 		return Review{}, e
 	}
-	base, e := g.atSharing(s.Base, d.view.files)
+	base, e := g.atSharing(s.Base, d.view.files, d.options)
 	if e != nil {
 		return Review{}, e
 	}
@@ -439,7 +449,7 @@ func (w *Writer) Commit(token, message string) (CommitResult, error) {
 	if e != nil {
 		return result, e
 	}
-	base, e := g.atSharing(s.Base, d.view.files)
+	base, e := g.atSharing(s.Base, d.view.files, d.options)
 	if e != nil {
 		return result, e
 	}
@@ -491,7 +501,7 @@ func (w *Writer) Commit(token, message string) (CommitResult, error) {
 	if e = d.inject("before-publish"); e != nil {
 		return result, e
 	}
-	fresh, e := scan(d.dir)
+	fresh, e := d.scan()
 	if e != nil {
 		return result, e
 	}
@@ -586,7 +596,7 @@ func (d *DB) atSharing(s GitState, name string, prior *index) (*index, error) {
 	if prior != nil {
 		baseline = prior.files
 	}
-	f, e := (repository{dir: d.dir}).atSharing(id, baseline)
+	f, e := (repository{dir: d.dir}).atSharing(id, baseline, d.options)
 	if e != nil {
 		return nil, e
 	}

@@ -144,6 +144,15 @@ func errorReply(v any) M {
 	return M{"api": 1, "ok": false, "error": f}
 }
 
+func (st *Store) openDB() (*docdb.DB, error) {
+	// Keep Finder metadata outside the managed view (including diff, backup
+	// and review) without weakening the ledger's exact record count.
+	return docdb.OpenWithOptions(st.dir, docdb.OpenOptions{
+
+		ExcludeAttachments: []string{"studio/meta/.DS_Store", "studio/meta/events/.DS_Store"},
+	})
+}
+
 func (st *Store) init(title string) {
 	must(os.MkdirAll(st.dir, 0755))
 	entries, e := os.ReadDir(st.dir)
@@ -172,7 +181,7 @@ func (st *Store) init(title string) {
 	info, e := docdb.AcquireSession(st.dir, docdb.SessionOptions{TTLSeconds: 30})
 	must(e)
 	defer func() { _ = docdb.ReleaseSession(st.dir, info.SessionToken) }()
-	st.db, e = docdb.Open(st.dir)
+	st.db, e = st.openDB()
 	must(e)
 	view, e := st.db.Worktree()
 	must(e)
@@ -189,7 +198,7 @@ func requireStudioConfig(raw []byte) {
 func (st *Store) session(root *os.Root, key string) *session {
 	var err error
 	if st.db == nil {
-		st.db, err = docdb.Open(st.dir)
+		st.db, err = st.openDB()
 	} else {
 		err = st.db.RefreshCached()
 	}

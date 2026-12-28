@@ -612,6 +612,10 @@ func (dirs dirRoots) resolve(p string) (*dirHandle, string) {
 }
 
 func inventory(r *os.Root) (files, []string, dirRoots, error) {
+	return OpenOptions{}.inventory(r)
+}
+
+func (options OpenOptions) inventory(r *os.Root) (files, []string, dirRoots, error) {
 	raw, e := plainRead(r, configName)
 	if errors.Is(e, os.ErrNotExist) {
 		return nil, nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
@@ -711,7 +715,9 @@ func inventory(r *os.Root) (files, []string, dirRoots, error) {
 			if !d.Type().IsRegular() {
 				return fmt.Errorf("managed path must be a regular file: %s", p)
 			}
-			paths = append(paths, p)
+			if !options.excluded(c, p) {
+				paths = append(paths, p)
+			}
 		}
 		return nil
 	}
@@ -742,14 +748,15 @@ func endScan(r *os.Root, start string) error {
 	}
 	return nil
 }
-func scan(dir string) (files, error) {
-	f, _, _, _, err := scanFiles(dir, nil, nil, nil, "", false)
+func (d *DB) scan() (files, error) {
+	f, _, _, _, err := d.options.scanFiles(d.dir, nil, nil, nil, "", false)
 	return f, err
 }
 
 // A DB owns an immutable in-memory view. Refresh swaps it out in one step.
 // A Reader remains bound to its original snapshot across later refreshes.
 type DB struct {
+	options  OpenOptions
 	dir      string
 	mu       sync.RWMutex
 	view     *index
@@ -759,12 +766,16 @@ type DB struct {
 	fault    func(string) error // same-package tests inject failures at durability boundaries
 }
 
-func Open(dir string) (*DB, error) {
+func Open(dir string) (*DB, error) { return OpenWithOptions(dir, OpenOptions{}) }
+
+// OpenWithOptions opens a writable database with the requested attachment policy.
+func OpenWithOptions(dir string, options OpenOptions) (*DB, error) {
 	dir, e := directory(dir)
 	if e != nil {
 		return nil, e
 	}
-	d := &DB{dir: dir}
+	options.ExcludeAttachments = slices.Clone(options.ExcludeAttachments)
+	d := &DB{dir: dir, options: options}
 	if e = d.Refresh(); e != nil {
 		return nil, e
 	}
@@ -792,7 +803,7 @@ func (d *DB) reloadPath(full bool, requested string) error {
 		stamps = nil
 		names = nil
 	}
-	f, next, nextNames, stats, e := scanFiles(d.dir, prior, stamps, names, requested, true)
+	f, next, nextNames, stats, e := d.options.scanFiles(d.dir, prior, stamps, names, requested, true)
 	if e != nil {
 		return e
 	}
@@ -827,7 +838,7 @@ func (d *DB) RefreshPath(p string) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.view != nil && !d.view.cfg.managed(p) {
+	if d.view != nil && (!d.view.cfg.managed(p) || d.options.excluded(d.view.cfg, p)) {
 		return fmt.Errorf("unmanaged path %s", p)
 	}
 	return d.reloadPath(false, p)

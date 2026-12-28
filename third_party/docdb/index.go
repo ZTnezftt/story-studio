@@ -130,12 +130,23 @@ func (i *index) compile() {
 func build(f files, prior *index) (*index, error) {
 	return buildIndex(f, prior, nil)
 }
+
 func buildIndex(f files, prior *index, load *readBatch) (*index, error) {
-	var fp string
-	if load == nil {
-		fp = f.hash()
+	// An unchanged file set reuses the whole prior index: no rehash, no
+	// reparse, no graph rebuild. sameFiles is exact (pointer identity
+	// first, bytes.Equal otherwise), so external edits, deletes and
+	// renames all fall through to a full build. Scoped and read-only
+	// indexes hold trimmed file sets and never qualify.
+	if load == nil && prior != nil && !prior.scoped && prior.readDir == "" &&
+		prior.parsed != nil && prior.groups != nil && prior.snapshots != nil &&
+		prior.fingerprint != "" && sameFiles(f, prior.files) {
+		return prior, nil
 	}
-	i := &index{files: f, fingerprint: fp, objects: map[string]*record{}, parsed: map[string]*parsedFile{}, groups: map[string][]*record{}, out: map[string][]Link{}, in: map[string][]*Link{}, bad: map[string]bool{}, snapshots: map[string]snapshotMeta{}, schemas: map[string]*jsonschema.Schema{}}
+	sorted := keys(f)
+	i := &index{files: f, objects: map[string]*record{}, parsed: map[string]*parsedFile{}, groups: map[string][]*record{}, out: map[string][]Link{}, in: map[string][]*Link{}, bad: map[string]bool{}, snapshots: map[string]snapshotMeta{}, schemas: map[string]*jsonschema.Schema{}}
+	if load == nil {
+		i.revisions, i.fingerprint = f.digests(sorted, prior)
+	}
 	if len(f) == 0 {
 		return i, nil
 	}
@@ -144,7 +155,7 @@ func buildIndex(f files, prior *index, load *readBatch) (*index, error) {
 		return nil, e
 	}
 	if prior != nil {
-		if load == nil && prior.fingerprint == i.fingerprint {
+		if load == nil && prior.fingerprint == i.fingerprint && prior.parsed != nil && !prior.scoped && prior.readDir == "" {
 			return prior, nil
 		}
 		if !bytes.Equal(f[configName], prior.files[configName]) {
@@ -177,7 +188,7 @@ func buildIndex(f files, prior *index, load *readBatch) (*index, error) {
 		}
 	}
 	var names, evidence []string
-	for _, p := range keys(f) {
+	for _, p := range sorted {
 		if p == configName {
 			continue
 		}
@@ -218,8 +229,12 @@ func buildIndex(f files, prior *index, load *readBatch) (*index, error) {
 			counts[id]++
 		}
 	}
-	for _, p := range keys(i.parsed) {
-		for _, r := range i.parsed[p].records {
+	for j, pf := range parts {
+		if pf == nil {
+			continue
+		}
+		p := names[j]
+		for _, r := range pf.records {
 			if counts[r.id] > 1 {
 				i.diagnose(Diagnostic{"duplicate_id", p, r.id, pointer(r.loc), "ID is ambiguous"})
 				continue

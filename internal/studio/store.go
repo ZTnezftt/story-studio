@@ -23,12 +23,32 @@ type Store struct {
 	dir string
 	mu  sync.Mutex
 	db  *docdb.DB
+	// Cached ledger replay, valid only for the exact revision set it was
+	// built from. Any file change changes the fingerprint and forces reload.
+	cacheFP  string
+	cacheLog *ledger
+	// cacheActual is the Revisions map for cacheFP. Sessions only read
+	// actual, never mutate it, so it can be shared across requests.
+	cacheActual map[string]string
+	cacheUID    string
+	cacheName   string
+	cacheHead   string
+	cacheSeq    int
 }
 
 func Open(dir string) *Store { return &Store{dir: dir} }
-func (s *Store) Close()      { s.mu.Lock(); defer s.mu.Unlock(); s.db = nil }
+func (s *Store) Close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.db = nil
+	s.cacheFP = ""
+	s.cacheLog = nil
+	s.cacheActual = nil
+}
 
 type session struct {
+	store                          *Store
+	legacyConfig                   bool
 	root                           *os.Root
 	db                             *docdb.DB
 	view                           *docdb.Worktree
@@ -171,13 +191,27 @@ func (st *Store) session(root *os.Root, key string) *session {
 	must(err)
 	view, err := st.db.Worktree()
 	must(err)
-	cfg, err := view.Read("docdb.json")
-	must(err)
-	if !bytes.Equal(cfg, pretty(config())) {
-		fail("UNSUPPORTED_CONFIG", "unexpected StoryStudio collection config; restore docdb.json")
+	s := &session{store: st, db: st.db, root: root, view: view, reader: view.Admin(), token: key}
+	fp := view.Fingerprint()
+	if cfg, err := view.Read("docdb.json"); err == nil && bytes.Equal(cfg, pretty(legacyConfig())) {
+		s.legacyConfig = true
 	}
-	s := &session{db: st.db, root: root, view: view, reader: view.Admin(), token: key, actual: view.Revisions()}
-	s.load()
+	if st.cacheLog != nil && st.cacheFP == fp {
+		// The fingerprint covers docdb.json bytes, so a hit also proves
+		// the config is the one already validated for this cache.
+		s.actual = st.cacheActual
+		s.log, s.uid, s.title, s.head, s.at, s.seq = st.cacheLog, st.cacheUID, st.cacheName, st.cacheHead, st.cacheSeq, st.cacheSeq
+		s.reset()
+	} else {
+		cfg, err := view.Read("docdb.json")
+		must(err)
+		if !bytes.Equal(cfg, pretty(config())) && !s.legacyConfig {
+			fail("UNSUPPORTED_CONFIG", "unexpected StoryStudio collection config; restore docdb.json")
+		}
+		s.actual = view.Revisions()
+		s.load()
+		st.cacheFP, st.cacheLog, st.cacheActual, st.cacheUID, st.cacheName, st.cacheHead, st.cacheSeq = fp, s.log, s.actual, s.uid, s.title, s.head, s.seq
+	}
 	return s
 }
 func reply(seq int, data M) M { return M{"api": 1, "ok": true, "commit": seq, "data": data} }
@@ -258,6 +292,9 @@ func (s *session) transact(op string, r M) M {
 		}
 	} else {
 		s.authorize(r, s.token, false)
+		if s.legacyConfig {
+			s.migrateConfig()
+		}
 		s.actor = need(r, "actor")
 		rid := need(r, "requestId")
 		digest := sum([]byte(enc(r)))
@@ -318,4 +355,21 @@ func Parse(b []byte) (M, error) {
 		err = errors.New("expected object")
 	}
 	return r, err
+}
+
+// migrateConfig upgrades a pre-note-reference docdb.json in place. It runs
+// only inside an authorized real write, never on reads or previews, and
+// rebuilds the session view so the same transaction already sees the new
+// collection rules. The ledger and object files are untouched.
+func (s *session) migrateConfig() {
+	st := s.store
+	tmp := filepath.Join(st.dir, "docdb.json.migrate")
+	must(os.WriteFile(tmp, pretty(config()), 0644))
+	must(os.Rename(tmp, filepath.Join(st.dir, "docdb.json")))
+	st.cacheFP, st.cacheLog, st.cacheActual = "", nil, nil
+	must(st.db.Refresh())
+	view, err := st.db.Worktree()
+	must(err)
+	s.view, s.reader, s.actual, s.legacyConfig = view, view.Admin(), view.Revisions(), false
+	s.load()
 }

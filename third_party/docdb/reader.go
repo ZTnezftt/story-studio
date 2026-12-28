@@ -15,10 +15,15 @@ import (
 )
 
 type Reader struct {
-	i          *index
-	err        error
-	all        bool
-	allowed    map[string]bool
+	i       *index
+	err     error
+	all     bool
+	allowed map[string]bool
+	// exposed holds restricted records made visible by an explicit
+	// reference from a record this reader can already see
+	// (Collection.ExposeOnRef). Direct references only: an exposed
+	// record does not expose its own restricted targets.
+	exposed    map[string]bool
 	once       sync.Once
 	stamp      string
 	incomplete bool
@@ -41,12 +46,27 @@ func reader(i *index, e error, all bool, scopes []string) *Reader {
 			r.allowed[s] = true
 		}
 	}
+	if e == nil && !all {
+		for _, x := range i.list {
+			if !r.allowed[i.cfg.Collections[x.col].Scope] {
+				continue
+			}
+			for _, l := range i.out[x.id] {
+				if t := i.objects[l.To]; t != nil && i.cfg.Collections[t.col].ExposeOnRef && !r.allowed[i.cfg.Collections[t.col].Scope] {
+					if r.exposed == nil {
+						r.exposed = map[string]bool{}
+					}
+					r.exposed[t.id] = true
+				}
+			}
+		}
+	}
 	if e == nil {
 		for _, d := range i.diagnostics {
 			if d.Code == "unstable_id" {
 				continue
 			}
-			if all || i.parsed[d.Path] != nil && r.allowed[i.parsed[d.Path].scope] {
+			if all || i.parsed[d.Path] != nil && (r.allowed[i.parsed[d.Path].scope] || r.exposedFile(d.Path)) {
 				r.incomplete = true
 				break
 			}
@@ -55,7 +75,18 @@ func reader(i *index, e error, all bool, scopes []string) *Reader {
 	return r
 }
 func (r *Reader) visible(x *record) bool {
-	return x != nil && (r.all || r.allowed[r.i.cfg.Collections[x.col].Scope])
+	return x != nil && (r.all || r.allowed[r.i.cfg.Collections[x.col].Scope] || r.exposed[x.id])
+}
+func (r *Reader) exposedFile(p string) bool {
+	if len(r.exposed) == 0 {
+		return false
+	}
+	for id := range r.exposed {
+		if x := r.i.objects[id]; x != nil && x.file == p {
+			return true
+		}
+	}
+	return false
 }
 func (r *Reader) object(id string) (*record, error) {
 	if r.err != nil {
@@ -84,7 +115,7 @@ func (r *Reader) token() string {
 		}
 		// Hidden files and their counts do not influence a public page cursor.
 		for _, p := range keys(r.i.parsed) {
-			if r.allowed[r.i.parsed[p].scope] {
+			if r.allowed[r.i.parsed[p].scope] || r.exposedFile(p) {
 				h.Write(encoded(p))
 				h.Write([]byte(r.i.revision(p)))
 			}
@@ -110,7 +141,7 @@ func (r *Reader) link(l Link) (Link, bool) {
 	if !r.visible(r.i.objects[l.From]) || !r.visible(r.i.objects[l.To]) {
 		return Link{}, false
 	}
-	if v, ok := r.i.snapshots[l.Basis]; ok && !r.allowed[v.Scope] {
+	if v, ok := r.i.snapshots[l.Basis]; ok && !r.allowed[v.Scope] && !r.exposed[l.To] {
 		l.Basis = ""
 		l.Status = "untracked"
 	}
@@ -220,7 +251,7 @@ func (r *Reader) Basis(from, to, kind string) (Doc, error) {
 	data := v.Data
 	if !r.all {
 		col, ok := r.i.cfg.Collections[v.Collection]
-		if !ok || !r.allowed[col.Scope] {
+		if !ok || !r.allowed[col.Scope] && !r.exposed[to] {
 			return nil, ErrNotFound
 		}
 		delete(data, col.RefsField)

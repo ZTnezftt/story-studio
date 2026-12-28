@@ -2,6 +2,7 @@ package docdb
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -30,7 +31,11 @@ func (v *Worktree) Diagnostics() []Diagnostic       { return slices.Clone(v.i.di
 func (v *Worktree) Revisions() map[string]string {
 	m := make(map[string]string, len(v.i.files))
 	for p, b := range v.i.files {
-		m[p] = digest(b)
+		if sum, ok := v.i.revisions[p]; ok {
+			m[p] = hex.EncodeToString(sum[:])
+		} else {
+			m[p] = digest(b)
+		}
 	}
 	return m
 }
@@ -216,7 +221,7 @@ func (d *DB) SaveFilesInSession(token string, v *Worktree, b FileBatch) (Receipt
 			}
 			meta := next.snapshots[l.Basis]
 			t := next.objects[l.To]
-			if meta.Target != l.To || t != nil && meta.Collection != t.col || next.cfg.Collections[src.col].Scope == "public" && meta.Scope != "public" {
+			if meta.Target != l.To || t != nil && meta.Collection != t.col || next.cfg.Collections[src.col].Scope == "public" && meta.Scope != "public" && !(t != nil && next.cfg.Collections[t.col].ExposeOnRef) {
 				return zero, fmt.Errorf("%s %s: incompatible basis for %s", src.file, id, l.To)
 			}
 		}

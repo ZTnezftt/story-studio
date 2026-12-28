@@ -82,7 +82,11 @@ func (s *session) catalog(r M, at, limit int) M {
 		}
 		refs := make([]M, 0, len(o.Refs))
 		for _, l := range o.Refs {
-			refs = append(refs, M{"target": l.Target, "kind": l.Kind, "version": l.Version, "at": l.At, "observedVersion": s.revision(l.Target, at, 0).After})
+			row := M{"target": l.Target, "kind": l.Kind, "version": l.Version, "at": l.At, "observedVersion": s.revision(l.Target, at, 0).After}
+			if pinned := s.find(l.Target, at, l.Version); pinned != nil {
+				row["hash"] = pinned.Hash()
+			}
+			refs = append(refs, row)
 		}
 		row := M{"id": o.ID, "root": o.Root, "parent": o.Parent, "kind": o.Kind, "type": t, "key": o.Key,
 			"version": o.Version, "commit": o.Commit, "hash": o.Hash(), "protected": o.Protected, "childCount": len(o.Children), "data": data, "refs": refs}

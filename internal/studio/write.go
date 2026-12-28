@@ -78,6 +78,13 @@ func (s *session) write(op string, r M) M {
 	return nil
 }
 func isDoc(kind string) bool { return kind == "note" || kind == "comment" }
+
+// isWorkspaceNote is the one internal target a creative object may cite:
+// a Markdown note under workspace/. Referencing it publishes exactly that
+// note; every other internal object stays private.
+func isWorkspaceNote(id string) bool {
+	return strings.HasPrefix(id, "workspace/") && strings.HasSuffix(id, ".md") && notePath(id)
+}
 func notePath(target string) bool {
 	return (strings.HasPrefix(target, "workspace/") || strings.HasPrefix(target, "comments/")) && path.Clean(target) == target &&
 		(strings.HasSuffix(target, ".md") || strings.HasSuffix(target, ".json")) && !strings.Contains(target, "\\")
@@ -118,6 +125,12 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		planned[need(edit, "target")] = integer(edit, "base") + 1
 	}
 	seen := map[string]bool{}
+	type hashPin struct {
+		target  string
+		version int
+		hash    string
+	}
+	var hashPins []hashPin
 	var written []M
 	for _, edit := range edits {
 		target := need(edit, "target")
@@ -164,6 +177,27 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			}
 			fail("VERSION_CONFLICT", "object content differs at this version", target)
 		}
+		if edit["refs"] == nil {
+			// A pinned note is an input like a basis: editing the citing
+			// object after the note moved on requires an explicit repin
+			// (supply refs) instead of silently riding the old version.
+			for _, l := range obj.Refs {
+				if !isWorkspaceNote(l.Target) {
+					continue
+				}
+				if _, inBatch := planned[l.Target]; inBatch {
+					continue
+				}
+				cur := s.find(l.Target, s.at, 0)
+				if s.dirty(l.Target) || cur == nil || cur.Version != l.Version {
+					actual := 0
+					if cur != nil {
+						actual = cur.Version
+					}
+					fail("INPUT_CHANGED", "referenced note changed: "+l.Target, M{"expected": l.Version, "actual": actual})
+				}
+			}
+		}
 		before := as[M](obj.Fields)
 		oldOrder, oldRefs := obj.Children, obj.Refs
 		set := as[M](edit["set"])
@@ -196,25 +230,51 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			obj.Children = ids
 		}
 		if v, ok := edit["refs"]; ok {
-			ensure(obj.Kind != "shot" && obj.Basis == nil, "product links are bound to their input")
+			ensure(obj.Kind != "shot", "shot links are bound to their input")
+			var basisLink *Link
+			if obj.Basis != nil {
+				// Product links stay bound to their input; a basis object
+				// may only gain or drop note references, basis is preserved.
+				for i, l := range oldRefs {
+					if l.Kind == "basis" {
+						basisLink = &oldRefs[i]
+					}
+				}
+				ensure(basisLink != nil, "product links are bound to their input")
+			}
 			obj.Refs = nil
+			if basisLink != nil {
+				obj.Refs = append(obj.Refs, *basisLink)
+			}
 			for _, l := range as[[]M](v) {
 				linkTarget := need(l, "target")
+				if basisLink != nil && linkTarget == basisLink.Target && str(l, "kind") == "basis" {
+					continue
+				}
+				if basisLink != nil && !isWorkspaceNote(linkTarget) {
+					fail("INVALID_REFERENCE", "product links are bound to their input; only note references may be added")
+				}
 				if next, ok := planned[linkTarget]; ok && l["version"] == nil {
-					if obj.space() == "creative" && strings.HasPrefix(linkTarget, "workspace/") {
+					if obj.space() == "creative" && strings.HasPrefix(linkTarget, "workspace/") && !isWorkspaceNote(linkTarget) {
 						fail("INVALID_REFERENCE", "private reference")
 					}
 					obj.link(need(l, "kind"), &Object{ID: linkTarget, Version: next}, s.seq)
+					if h := str(l, "hash"); h != "" {
+						hashPins = append(hashPins, hashPin{linkTarget, next, h})
+					}
 					continue
 				}
 				t := s.find(linkTarget, s.at, integer(l, "version"))
 				if l["version"] == nil && s.dirty(linkTarget) {
 					fail("INPUT_CHANGED", "pending file edit: "+linkTarget)
 				}
-				if t == nil || obj.space() == "creative" && t.space() == "internal" {
+				if t == nil || obj.space() == "creative" && t.space() == "internal" && !(isWorkspaceNote(t.ID) && t.Kind == "note") {
 					fail("INVALID_REFERENCE", "missing or private reference")
 				}
 				obj.link(need(l, "kind"), t, t.Commit)
+				if h := str(l, "hash"); h != "" {
+					hashPins = append(hashPins, hashPin{linkTarget, t.Version, h})
+				}
 			}
 		}
 		if obj.Kind == "shot" {
@@ -249,6 +309,15 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			item["after"] = after
 		}
 		written = append(written, item)
+	}
+	for _, pin := range hashPins {
+		t := s.staged[pin.target]
+		if t == nil || t.Version != pin.version {
+			t = s.find(pin.target, s.at, pin.version)
+		}
+		if t == nil || t.Hash() != pin.hash {
+			fail("INPUT_CHANGED", "referenced material has changed", pin.target)
+		}
 	}
 	return M{"written": written}
 }

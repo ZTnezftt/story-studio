@@ -184,6 +184,20 @@ func (s *session) delivery(r M, at int) M {
 	} else {
 		warnings = append(warnings, "剧本和分镜尚未入库。")
 	}
+	// Explicitly cited workspace notes travel with the delivery at their
+	// pinned version; unreferenced notes never enter the ZIP.
+	roots := []*Object{novel, script}
+	for _, choices := range boards {
+		for _, board := range choices {
+			roots = append(roots, board)
+		}
+	}
+	for _, row := range s.collectNoteRefs(roots, at, true) {
+		label := strings.TrimSuffix(strings.TrimPrefix(str(row, "path"), "workspace/"), ".md")
+		label = strings.ReplaceAll(label, "/", "-")
+		add("引用笔记-"+label, "md", str(row, "text"))
+		warnings = append(warnings, noteRefWarnings([]M{row})...)
+	}
 	out := M{"title": s.title, "at": at, "format": "zip", "files": names, "warnings": warnings, "episodes": count, "shots": table.shots, "durationMs": table.ms}
 	if r["preview"] == true {
 		return out

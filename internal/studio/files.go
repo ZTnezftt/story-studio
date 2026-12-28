@@ -79,6 +79,12 @@ func config() docdb.Config {
 			v.Files = folder + "/**/*.json"
 			c.Collections[name+"JSON"] = v
 			v.Files = folder + "/**/*.md"
+			if k == "note" {
+				// A workspace Markdown note stays private until a creative
+				// object explicitly references it; that reference publishes
+				// exactly that note (persona/world/style docs), nothing else.
+				v.ExposeOnRef = true
+			}
 		default:
 			v.Files = "creative/*/*.json"
 			v.Path = "$[*]"
@@ -408,4 +414,15 @@ func (s *session) syncFiles(r M) M {
 		result["plan"] = s.edit(M{"op": r["op"], "edits": edits}, false, false)
 	}
 	return result
+}
+
+// legacyConfig is the pre-note-reference collection config. Existing
+// projects carry it on disk; it is accepted for reads and migrated to
+// config() on the first real write (see Store.migrateConfig).
+func legacyConfig() docdb.Config {
+	c := config()
+	notes := c.Collections["notes"]
+	notes.ExposeOnRef = false
+	c.Collections["notes"] = notes
+	return c
 }

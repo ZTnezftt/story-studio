@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -50,55 +51,56 @@ func stampedRead(r *os.Root, p string) ([]byte, fileStamp, error) {
 	return b, stamp, nil
 }
 
-func scanFiles(dir string, prior *index, stamps map[string]fileStamp, requested string, track bool) (files, map[string]fileStamp, ScanStats, error) {
+// names caches NUL-terminated base names by path so the fstatat reuse
+// check does not allocate a C string per file per refresh. It is
+// returned pruned to the current path set.
+func scanFiles(dir string, prior *index, stamps map[string]fileStamp, names map[string][]byte, requested string, track bool) (files, map[string]fileStamp, map[string][]byte, ScanStats, error) {
 	var stats ScanStats
 	root, e := os.OpenRoot(dir)
 	if e != nil {
-		return nil, nil, stats, e
+		return nil, nil, nil, stats, e
 	}
 	defer root.Close()
 	start, e := beginScan(root)
 	if e != nil {
-		return nil, nil, stats, e
+		return nil, nil, nil, stats, e
 	}
-	all, paths, e := inventory(root)
+	all, paths, dirs, e := inventory(root)
 	if e != nil {
-		return nil, nil, stats, e
+		return nil, nil, nil, stats, e
 	}
+	defer dirs.close()
 	stats.Read = 1
 	stats.Bytes = int64(len(all[configName]))
-	fast := requested != "" && prior != nil && stamps != nil && bytes.Equal(all[configName], prior.files[configName])
-	schemas := map[string]bool{}
+	fast := prior != nil && stamps != nil && bytes.Equal(all[configName], prior.files[configName])
+	var schemas map[string]bool
 	if fast {
-		for _, c := range prior.cfg.Collections {
-			if c.Schema != "" {
-				schemas[c.Schema] = true
-			}
-		}
+		schemas = prior.cfg.compile().schemas
 	}
-	type item struct {
-		raw    []byte
-		stamp  fileStamp
-		reused bool
-		err    error
-	}
-	entries := make([]item, len(paths))
+	entries := scanItems(len(paths))
+	defer recycleScanItems(entries)
 	cutoff := time.Now().Add(-time.Millisecond).UnixNano()
-	parallel(len(paths), func(j int) {
+	parallelIO(len(paths), func(j int) {
 		p := paths[j]
 		cur := &entries[j]
+		sub, base := dirs.resolve(p)
+		name := names[p]
+		if track && name == nil {
+			name = append([]byte(base), 0)
+			cur.name = name
+		}
 		if fast && requested != p && !schemas[p] {
 			if old, ok := stamps[p]; ok && old.reliable() && old.ctime < cutoff {
-				if info, err := root.Lstat(p); err == nil && info.Mode().IsRegular() && stampOf(info) == old {
+				if stamp, regular, err := stampAt(int(sub.file.Fd()), base, name); err == nil && regular && stamp == old {
 					cur.raw, cur.stamp, cur.reused = prior.files[p], old, true
 					return
 				}
 			}
 		}
 		if track {
-			cur.raw, cur.stamp, cur.err = stampedRead(root, p)
+			cur.raw, cur.stamp, cur.err = stampedRead(sub.root, base)
 		} else {
-			cur.raw, cur.err = root.ReadFile(p)
+			cur.raw, cur.err = sub.root.ReadFile(base)
 		}
 		if prior != nil {
 			if old, ok := prior.files[p]; ok && bytes.Equal(old, cur.raw) {
@@ -106,28 +108,102 @@ func scanFiles(dir string, prior *index, stamps map[string]fileStamp, requested 
 			}
 		}
 	})
-	var next map[string]fileStamp
-	if track {
-		next = make(map[string]fileStamp, len(paths))
-	}
+	// An unchanged scan returns the prior file set and stamp table
+	// themselves instead of rebuilding identical maps. Content identity
+	// is exact: reused entries share the prior slice, and re-read entries
+	// only share it when bytes.Equal held in the scan above.
+	contentSame := fast && len(paths)+1 == len(prior.files)
+	stampsSame := track && stamps != nil && len(paths) == len(stamps)
 	for j, item := range entries {
 		if item.err != nil {
-			return nil, nil, stats, item.err
+			return nil, nil, nil, stats, item.err
 		}
 		p := paths[j]
-		all[p] = item.raw
-		if track {
-			next[p] = item.stamp
-		}
 		if item.reused {
 			stats.Reused++
 		} else {
 			stats.Read++
 			stats.Bytes += int64(len(item.raw))
 		}
+		if contentSame {
+			if old, ok := prior.files[p]; !ok || !sameSlice(old, item.raw) {
+				contentSame = false
+			}
+		}
+		if stampsSame && stamps[p] != item.stamp {
+			stampsSame = false
+		}
 	}
 	if e = endScan(root, start); e != nil {
-		return nil, nil, stats, e
+		return nil, nil, nil, stats, e
 	}
-	return all, next, stats, nil
+	nextNames := names
+	if track {
+		fresh := len(names) != len(paths)
+		if !fresh {
+			for _, item := range entries {
+				if item.name != nil {
+					fresh = true
+					break
+				}
+			}
+		}
+		if fresh {
+			nextNames = make(map[string][]byte, len(paths))
+			for j, item := range entries {
+				if item.name != nil {
+					nextNames[paths[j]] = item.name
+				} else if name, ok := names[paths[j]]; ok {
+					nextNames[paths[j]] = name
+				}
+			}
+		}
+	}
+	if contentSame {
+		if !track {
+			return prior.files, nil, nextNames, stats, nil
+		}
+		if stampsSame {
+			return prior.files, stamps, nextNames, stats, nil
+		}
+	}
+	var next map[string]fileStamp
+	if track {
+		next = make(map[string]fileStamp, len(paths))
+		for j, item := range entries {
+			next[paths[j]] = item.stamp
+		}
+	}
+	if contentSame {
+		return prior.files, next, nextNames, stats, nil
+	}
+	for j, item := range entries {
+		all[paths[j]] = item.raw
+	}
+	return all, next, nextNames, stats, nil
+}
+
+type scanItem struct {
+	raw    []byte
+	stamp  fileStamp
+	name   []byte
+	reused bool
+	err    error
+}
+
+var scanItemPool sync.Pool
+
+func scanItems(n int) []scanItem {
+	if v := scanItemPool.Get(); v != nil {
+		items := v.([]scanItem)
+		if cap(items) >= n {
+			return items[:n]
+		}
+	}
+	return make([]scanItem, n)
+}
+
+func recycleScanItems(items []scanItem) {
+	clear(items)
+	scanItemPool.Put(items[:cap(items)])
 }

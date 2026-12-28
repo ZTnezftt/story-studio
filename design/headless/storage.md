@@ -69,7 +69,7 @@ bin/studio "$P" impact '{"workspace":"both","collection":"blocks","limit":5}'
 python3 .agents/skills/asset-extraction/scripts/assets.py "$P" audit
 ```
 
-- 从 `project-diff` 的对象 ID 起查 `graph`。默认 `incoming` 追使用者，`outgoing` 寻找依据，`depth` 控制深度。要同时看内部笔记，用 `workspace:"both"`。当前对象的内容见 `live`，当时引用的内容用 `evidence` 指定使用者 `target` 和来源 `source`。
+- 从 `project-diff` 的对象 ID 起查 `graph`。默认 `incoming` 追使用者，`outgoing` 寻找依据，`depth` 控制深度。被公开对象明确引用的 workspace Markdown 笔记在默认 graph 中可见；要同时看全部内部笔记，用 `workspace:"both"`。当前对象的内容见 `live`，当时引用的内容用 `evidence` 指定使用者 `target` 和来源 `source`。
 - `impact` 仅列出直接取材已经不同的对象，`changedReferences` 按使用者去重，`changed` 展开具体边，`pendingTargets` 标出尚未确认的来源。多跳可达、直接取材变化和文本命中要分别看。有诊断或 `incomplete` 时先看缺失与解析错误。
 - 章名或未引用的段落也属于差异。检查整棵来源树时，待同步阶段用 `project-diff` 和 `subtree:true`，确认后可用剧本根的 `basis.target` 与 `basis.at` 调用 `history`，传 `scope:"tree"` 和 `after`，不要求上一次取材刚好落在 Git 版本点。
 - 只修改分镜可以反查剧本和小说。上游是否需要改、旧改编是否保留、是否需要新的资产派生都由人或 Agent 决定。

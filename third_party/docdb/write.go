@@ -158,12 +158,14 @@ func (d *DB) writeLocked(next *index) (Receipt, error) {
 		if errors.Is(e, ErrPending) {
 			d.view = nil
 			d.stamps = nil
+			d.names = nil
 		}
 		return Receipt{}, e
 	}
 	result := Receipt{Saved: true, Paths: paths}
 	d.view = nil
 	d.stamps = nil
+	d.names = nil
 	if e = d.inject("after-save"); e == nil {
 		disk, e = scan(d.dir)
 		if e == nil {
@@ -399,7 +401,7 @@ func pin(i *index, base, next files, r *record, op Op) ([]any, error) {
 			return nil, fmt.Errorf("%w: pin target %s changed or has no revision", ErrConflict, l.To)
 		}
 		seen[l.To] = true
-		if i.cfg.Collections[t.col].Scope != i.cfg.Collections[r.col].Scope && i.cfg.Collections[r.col].Scope == "public" {
+		if i.cfg.Collections[t.col].Scope != i.cfg.Collections[r.col].Scope && i.cfg.Collections[r.col].Scope == "public" && !i.cfg.Collections[t.col].ExposeOnRef {
 			return nil, errors.New("cannot pin restricted content into a public object")
 		}
 		b := pretty(i.capture(t))

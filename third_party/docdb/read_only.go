@@ -55,10 +55,11 @@ func (s *ReadStore) Refresh() error {
 	if e != nil {
 		return e
 	}
-	f, paths, e := inventory(root)
+	f, paths, dirs, e := inventory(root)
 	if e != nil {
 		return e
 	}
+	defer dirs.close()
 	cfg, e := config(f[configName])
 	if e != nil {
 		return e
@@ -72,13 +73,14 @@ func (s *ReadStore) Refresh() error {
 			continue
 		}
 		if b, exists := f[c.Schema]; exists && b == nil {
-			f[c.Schema], e = root.ReadFile(c.Schema)
+			sub, base := dirs.resolve(c.Schema)
+			f[c.Schema], e = sub.root.ReadFile(base)
 			if e != nil {
 				return e
 			}
 		}
 	}
-	load := &readBatch{dir: s.dir, root: root, revisions: make(map[string][32]byte, len(f))}
+	load := &readBatch{dir: s.dir, root: root, dirs: dirs, revisions: make(map[string][32]byte, len(f))}
 	load.revisions[configName] = sha256.Sum256(f[configName])
 	idx, e := buildIndex(f, prior, load)
 	if e != nil {
@@ -94,6 +96,7 @@ func (s *ReadStore) Refresh() error {
 type readBatch struct {
 	dir       string
 	root      *os.Root
+	dirs      dirRoots
 	mu        sync.Mutex
 	revisions map[string][32]byte
 	err       error
@@ -112,7 +115,8 @@ func (load *readBatch) read(f files, p string, prior *index) ([]byte, bool) {
 	}
 	var err error
 	if raw == nil {
-		raw, err = load.root.ReadFile(p)
+		sub, base := load.dirs.resolve(p)
+		raw, err = sub.root.ReadFile(base)
 	}
 	sum := sha256.Sum256(raw)
 	load.mu.Lock()
@@ -131,7 +135,8 @@ func (load *readBatch) read(f files, p string, prior *index) ([]byte, bool) {
 // Attachments affect the full view fingerprint, but search never needs
 // their contents. Hash them in a stream even if one is much larger than RAM.
 func (load *readBatch) hashOnly(p string) {
-	f, e := load.root.Open(p)
+	sub, base := load.dirs.resolve(p)
+	f, e := sub.root.Open(base)
 	h := sha256.New()
 	if e == nil {
 		_, e = io.Copy(h, f)

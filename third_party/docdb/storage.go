@@ -27,7 +27,83 @@ type Config struct {
 	Collections map[string]Collection `json:"collections"`
 	Attachments []string              `json:"attachments,omitempty"`
 	Synonyms    map[string][]string   `json:"synonyms,omitempty"`
+
+	compiled *compiledConfig
 }
+
+// compiledConfig indexes collection and attachment patterns by their
+// literal first segment so matching a path only tests patterns that can
+// possibly match it. Collections sharing one pattern are grouped and
+// matched once. Patterns whose first segment contains meta characters
+// stay in the wild list and are always tested.
+type compiledPattern struct {
+	pattern  string
+	segments []string
+	double   bool
+	names    []string
+}
+type compiledConfig struct {
+	byFirst    map[string][]*compiledPattern
+	wild       []*compiledPattern
+	attachBy   map[string][]*compiledPattern
+	attachWild []*compiledPattern
+	schemas    map[string]bool
+}
+
+func compilePattern(pattern string) *compiledPattern {
+	return &compiledPattern{pattern: pattern, segments: strings.Split(pattern, "/"), double: strings.Contains(pattern, "**")}
+}
+
+func (cc *compiledConfig) add(byFirst map[string][]*compiledPattern, wild *[]*compiledPattern, cp *compiledPattern) {
+	first := cp.segments[0]
+	if strings.ContainsAny(first, "*?[\\") {
+		*wild = append(*wild, cp)
+	} else {
+		byFirst[first] = append(byFirst[first], cp)
+	}
+}
+
+func (c Config) compile() *compiledConfig {
+	if c.compiled != nil {
+		return c.compiled
+	}
+	cc := &compiledConfig{
+		byFirst:  map[string][]*compiledPattern{},
+		attachBy: map[string][]*compiledPattern{},
+		schemas:  map[string]bool{},
+	}
+	grouped := map[string]*compiledPattern{}
+	for _, name := range keys(c.Collections) {
+		s := c.Collections[name]
+		if s.Schema != "" {
+			cc.schemas[s.Schema] = true
+		}
+		cp := grouped[s.Files]
+		if cp == nil {
+			cp = compilePattern(s.Files)
+			grouped[s.Files] = cp
+			cc.add(cc.byFirst, &cc.wild, cp)
+		}
+		cp.names = append(cp.names, name)
+	}
+	seen := map[string]bool{}
+	for _, pattern := range c.Attachments {
+		if seen[pattern] {
+			continue
+		}
+		seen[pattern] = true
+		cc.add(cc.attachBy, &cc.attachWild, compilePattern(pattern))
+	}
+	return cc
+}
+
+func firstSegment(p string) string {
+	if i := strings.IndexByte(p, '/'); i >= 0 {
+		return p[:i]
+	}
+	return p
+}
+
 type Collection struct {
 	Files       string   `json:"files"`
 	Path        string   `json:"path,omitempty"`
@@ -38,21 +114,54 @@ type Collection struct {
 	Inherit     []string `json:"inherit,omitempty"`
 	Schema      string   `json:"schema,omitempty"`
 	Scope       string   `json:"scope,omitempty"`
+	// ExposeOnRef makes a record in a restricted collection visible to a
+	// reader exactly when a record that reader can already see explicitly
+	// references it. Unreferenced records stay hidden. This is how a public
+	// object can cite a private note without publishing the whole collection.
+	ExposeOnRef bool `json:"exposeOnRef,omitempty"`
 	// Match selects records within a heterogeneous array using exact top-level fields.
 	Match Doc `json:"match,omitempty"`
 }
 
+// validPath is fs.ValidPath plus this project's extra rules (no
+// backslash, colon, NUL, tab or newline, no .git/.docdb segment),
+// checked in one pass because inventory tests every file name.
 func validPath(p string) bool {
-	if !fs.ValidPath(p) || p == "." || !utf8.ValidString(p) || strings.ContainsAny(p, "\\\x00\t\n\r:") {
+	if p == "" || p == "." || p[0] == '/' || p[len(p)-1] == '/' {
 		return false
 	}
-	for _, s := range strings.Split(p, "/") {
-		if strings.EqualFold(s, ".git") || strings.EqualFold(s, ".docdb") {
+	for rest := p; ; {
+		seg, tail, more := strings.Cut(rest, "/")
+		if !validSegment(seg) {
 			return false
 		}
+		if !more {
+			return true
+		}
+		rest = tail
 	}
-	return true
 }
+
+// validSegment checks one path segment with validPath's segment rules.
+func validSegment(seg string) bool {
+	if seg == "" || seg == "." || seg == ".." {
+		return false
+	}
+	if len(seg) == 4 && strings.EqualFold(seg, ".git") || len(seg) == 6 && strings.EqualFold(seg, ".docdb") {
+		return false
+	}
+	high := false
+	for i := 0; i < len(seg); i++ {
+		switch c := seg[i]; {
+		case c == '\\' || c == ':' || c == 0 || c == '\t' || c == '\n' || c == '\r':
+			return false
+		case c >= 0x80:
+			high = true
+		}
+	}
+	return !high || utf8.ValidString(seg)
+}
+
 func validManagedPath(p string) bool {
 	return validPath(p) || (strings.HasPrefix(p, snapshotDir) && validPath(strings.TrimPrefix(p, snapshotDir)) && !strings.Contains(strings.TrimPrefix(p, snapshotDir), "/") && strings.HasSuffix(p, ".json"))
 }
@@ -60,6 +169,51 @@ func validPattern(p string) bool {
 	_, e := path.Match(p, "")
 	return validPath(p) && e == nil && p != configName
 }
+func segmentMatch(pattern, seg string) bool {
+	if !strings.ContainsAny(pattern, "*?[\\") {
+		return pattern == seg
+	}
+	ok, _ := path.Match(pattern, seg)
+	return ok
+}
+
+// matchSegments matches pre-split pattern segments against a path.
+// ** matches zero or more whole directories. A character class could
+// match '/' itself in path.Match, so patterns containing '[' keep the
+// exact whole-string semantics through glob.
+func (cp *compiledPattern) match(s string) bool {
+	if strings.Contains(cp.pattern, "[") {
+		return glob(cp.pattern, s)
+	}
+	if !cp.double {
+		rest := s
+		for j, component := range cp.segments {
+			seg, tail, more := strings.Cut(rest, "/")
+			if more != (j < len(cp.segments)-1) || !segmentMatch(component, seg) {
+				return false
+			}
+			rest = tail
+		}
+		return true
+	}
+	b := strings.Split(s, "/")
+	ok := make([]bool, len(b)+1)
+	ok[0] = true
+	for _, component := range cp.segments {
+		if component == "**" {
+			for j := 1; j <= len(b); j++ {
+				ok[j] = ok[j] || ok[j-1]
+			}
+			continue
+		}
+		for j := len(b); j > 0; j-- {
+			ok[j] = ok[j-1] && segmentMatch(component, b[j-1])
+		}
+		ok[0] = false
+	}
+	return ok[len(b)]
+}
+
 func glob(p, s string) bool {
 	if !strings.Contains(p, "**") {
 		ok, _ := path.Match(p, s)
@@ -174,38 +328,71 @@ func config(b []byte) (Config, error) {
 			return c, errors.New("empty synonym")
 		}
 	}
+	c.compiled = c.compile()
 	return c, nil
 }
 func (c Config) collections(p string) []string {
-	var names []string
 	if p == configName || strings.HasPrefix(p, snapshotDir) {
 		return nil
 	}
-	for n, s := range c.Collections {
-		if glob(s.Files, p) {
-			names = append(names, n)
+	cc := c.compile()
+	var names []string
+	for _, cp := range cc.byFirst[firstSegment(p)] {
+		if cp.match(p) {
+			names = append(names, cp.names...)
+		}
+	}
+	for _, cp := range cc.wild {
+		if cp.match(p) {
+			names = append(names, cp.names...)
 		}
 	}
 	slices.Sort(names)
 	return names
 }
 func (c Config) attachment(p string) bool {
-	for _, pattern := range c.Attachments {
-		if glob(pattern, p) {
+	cc := c.compile()
+	for _, cp := range cc.attachBy[firstSegment(p)] {
+		if cp.match(p) {
+			return true
+		}
+	}
+	for _, cp := range cc.attachWild {
+		if cp.match(p) {
 			return true
 		}
 	}
 	return false
 }
 func (c Config) managed(p string) bool {
-	if !validManagedPath(p) {
-		return false
-	}
-	if p == configName || strings.HasPrefix(p, snapshotDir) {
+	if p == configName {
 		return true
 	}
-	for _, s := range c.Collections {
-		if p == s.Schema || glob(s.Files, p) {
+	if rest, ok := strings.CutPrefix(p, snapshotDir); ok {
+		// validPath(p) is always false here (.docdb segment); only the
+		// snapshot branch of validManagedPath can accept p.
+		return !strings.Contains(rest, "/") && strings.HasSuffix(rest, ".json") && validPath(rest)
+	}
+	if !validPath(p) {
+		return false
+	}
+	return c.managedChecked(p)
+}
+
+// managedChecked is managed for a path already known to satisfy
+// validPath and to be neither the config nor a snapshot.
+func (c Config) managedChecked(p string) bool {
+	cc := c.compile()
+	if cc.schemas[p] {
+		return true
+	}
+	for _, cp := range cc.byFirst[firstSegment(p)] {
+		if cp.match(p) {
+			return true
+		}
+	}
+	for _, cp := range cc.wild {
+		if cp.match(p) {
 			return true
 		}
 	}
@@ -223,6 +410,68 @@ func (f files) hash() string {
 		h.Write(sum[:])
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// sameSlice reports whether two byte slices share one backing array.
+// Scan reuses the prior slice for every unchanged file, so this is the
+// common case; equal contents in a fresh allocation still compare equal
+// through bytes.Equal in the callers that need exactness.
+func sameSlice(a, b []byte) bool {
+	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0])
+}
+
+// sameFiles reports whether two file sets hold identical bytes at
+// identical paths. Pointer equality is checked first so the unchanged
+// refresh path never memcmps file contents.
+func sameFiles(a, b files) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for p, x := range a {
+		y, ok := b[p]
+		if !ok || !sameSlice(x, y) && !bytes.Equal(x, y) {
+			return false
+		}
+	}
+	return true
+}
+
+// digests returns the per-file SHA-256 table and the view fingerprint
+// (identical to files.hash) for f in sorted path order. A digest is
+// reused from prior whenever the file bytes are unchanged, so a refresh
+// that touched one file hashes only that file instead of the project.
+func (f files) digests(sorted []string, prior *index) (map[string][32]byte, string) {
+	revisions := make(map[string][32]byte, len(f))
+	type job struct {
+		p string
+		b []byte
+	}
+	var jobs []job
+	for _, p := range sorted {
+		b := f[p]
+		if prior != nil {
+			if sum, ok := prior.revisions[p]; ok {
+				if old, exists := prior.files[p]; exists && (sameSlice(old, b) || bytes.Equal(old, b)) {
+					revisions[p] = sum
+					continue
+				}
+			}
+		}
+		jobs = append(jobs, job{p, b})
+	}
+	sums := make([][32]byte, len(jobs))
+	parallel(len(jobs), func(j int) { sums[j] = sha256.Sum256(jobs[j].b) })
+	for j, job := range jobs {
+		revisions[job.p] = sums[j]
+	}
+	h := sha256.New()
+	for _, p := range sorted {
+		h.Write([]byte(p))
+		h.Write([]byte{0})
+		sum := revisions[p]
+		h.Write(sum[:])
+	}
+	return revisions, hex.EncodeToString(h.Sum(nil))
 }
 func (f files) revision(p string) string {
 	if b, ok := f[p]; ok {
@@ -304,7 +553,16 @@ func pending(r *os.Root) error {
 
 // The order of completion never affects index order or diagnostics.
 func parallel(n int, fn func(int)) {
-	workers := min(runtime.GOMAXPROCS(0), 6)
+	parallelWorkers(n, min(runtime.GOMAXPROCS(0), 8), fn)
+}
+
+// parallelIO is for syscall-bound work (stat/read of thousands of
+// files), where more workers than cores still hide kernel latency.
+func parallelIO(n int, fn func(int)) {
+	parallelWorkers(n, min(runtime.GOMAXPROCS(0)*4, 32), fn)
+}
+
+func parallelWorkers(n, workers int, fn func(int)) {
 	if n < 32 || workers <= 1 {
 		for j := 0; j < n; j++ {
 			fn(j)
@@ -322,52 +580,127 @@ func parallel(n int, fn func(int)) {
 	wg.Wait()
 }
 
-func inventory(r *os.Root) (files, []string, error) {
+// dirRoots holds one open sub-root per visited directory. Stating or
+// reading a file through its parent sub-root is a single fstatat/openat
+// on the base name, instead of os.Root re-opening every path component
+// for each of thousands of files. The "" entry wraps the caller's root;
+// its sub-root is never closed here, only the directory handle is.
+type dirHandle struct {
+	root *os.Root
+	file *os.File // open directory handle; file.Fd() anchors fstatat
+}
+type dirRoots map[string]*dirHandle
+
+func (dirs dirRoots) close() {
+	for dir, h := range dirs {
+		h.file.Close()
+		if dir != "" {
+			h.root.Close()
+		}
+	}
+}
+
+// resolve returns the handle for p's directory and p's base name, or
+// the top handle and the full path when the directory was not visited.
+func (dirs dirRoots) resolve(p string) (*dirHandle, string) {
+	if i := strings.LastIndexByte(p, '/'); i >= 0 {
+		if h, ok := dirs[p[:i]]; ok {
+			return h, p[i+1:]
+		}
+	} else if h, ok := dirs[""]; ok {
+		return h, p
+	}
+	return dirs[""], p
+}
+
+func inventory(r *os.Root) (files, []string, dirRoots, error) {
 	raw, e := plainRead(r, configName)
 	if errors.Is(e, os.ErrNotExist) {
-		return nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
+		return nil, nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
 	}
 	if e != nil {
-		return nil, nil, e
+		return nil, nil, nil, e
 	}
 	c, e := config(raw)
 	if e != nil {
-		return nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
+		return nil, nil, nil, fmt.Errorf("%w: %w", ErrConfig, e)
 	}
 	all := files{configName: raw}
-	var paths []string
-	e = fs.WalkDir(r.FS(), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if p == "." || p == configName {
-			return nil
-		}
-		if d.IsDir() {
-			if strings.EqualFold(d.Name(), ".git") {
-				return fs.SkipDir
-			}
-			if p == ".docdb" || p == ".docdb/snapshots" {
-				return nil
-			}
-			if !validPath(p) {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !c.managed(p) {
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return fmt.Errorf("managed path must be a regular file: %s", p)
-		}
-		paths = append(paths, p)
-		return nil
-	})
+	top, e := r.Open(".")
 	if e != nil {
-		return nil, nil, e
+		return nil, nil, nil, e
 	}
-	return all, paths, nil
+	dirs := dirRoots{"": {root: r, file: top}}
+	var paths []string
+	var walk func(dir string, h *dirHandle) error
+	walk = func(dir string, h *dirHandle) error {
+		entries, e := h.file.ReadDir(-1)
+		if e != nil {
+			return e
+		}
+		slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+		for _, d := range entries {
+			name := d.Name()
+			if d.IsDir() {
+				if strings.EqualFold(name, ".git") {
+					continue
+				}
+				p := name
+				if dir != "" {
+					p = dir + "/" + name
+				}
+				if p != ".docdb" && p != ".docdb/snapshots" && !validPath(p) {
+					continue
+				}
+				child, e := h.root.OpenRoot(name)
+				if e != nil {
+					return e
+				}
+				cf, e := child.Open(".")
+				if e != nil {
+					child.Close()
+					return e
+				}
+				ch := &dirHandle{root: child, file: cf}
+				dirs[p] = ch
+				if e := walk(p, ch); e != nil {
+					return e
+				}
+				continue
+			}
+			if dir == ".docdb" {
+				continue
+			}
+			p := name
+			if dir != "" {
+				p = dir + "/" + name
+			}
+			if p == configName {
+				continue
+			}
+			var managed bool
+			if dir == ".docdb/snapshots" {
+				managed = strings.HasSuffix(name, ".json") && validSegment(name)
+			} else {
+				// The directory chain was validated during the walk, so
+				// the file segment alone decides validPath(p).
+				managed = validSegment(name) && c.managedChecked(p)
+			}
+			if !managed {
+				continue
+			}
+			if !d.Type().IsRegular() {
+				return fmt.Errorf("managed path must be a regular file: %s", p)
+			}
+			paths = append(paths, p)
+		}
+		return nil
+	}
+	if e := walk("", dirs[""]); e != nil {
+		dirs.close()
+		return nil, nil, nil, e
+	}
+	return all, paths, dirs, nil
 }
 
 // A reader must not silently span a managed transaction.
@@ -391,7 +724,7 @@ func endScan(r *os.Root, start string) error {
 	return nil
 }
 func scan(dir string) (files, error) {
-	f, _, _, err := scanFiles(dir, nil, nil, "", false)
+	f, _, _, _, err := scanFiles(dir, nil, nil, nil, "", false)
 	return f, err
 }
 
@@ -402,6 +735,7 @@ type DB struct {
 	mu       sync.RWMutex
 	view     *index
 	stamps   map[string]fileStamp
+	names    map[string][]byte // NUL-terminated base names for fstatat, keyed by path
 	lastScan ScanStats
 	fault    func(string) error // same-package tests inject failures at durability boundaries
 }
@@ -429,20 +763,24 @@ func (d *DB) reload(full bool) error { return d.reloadPath(full, "") }
 func (d *DB) reloadPath(full bool, requested string) error {
 	prior := d.view
 	stamps := d.stamps
+	names := d.names
 	d.view = nil
 	d.stamps = nil
+	d.names = nil
 	d.lastScan = ScanStats{}
 	if full {
 		prior = nil
 		stamps = nil
+		names = nil
 	}
-	f, next, stats, e := scanFiles(d.dir, prior, stamps, requested, true)
+	f, next, nextNames, stats, e := scanFiles(d.dir, prior, stamps, names, requested, true)
 	if e != nil {
 		return e
 	}
 	d.view, e = build(f, prior)
 	if e == nil {
 		d.stamps = next
+		d.names = nextNames
 		d.lastScan = stats
 	}
 	return e

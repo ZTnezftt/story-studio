@@ -274,6 +274,29 @@ func (s *session) create(r M) M {
 		}
 		lookup(idx, need(l, "owner"), "").link(need(l, "kind"), lookup(prior, need(l, "target"), ""), basis.At)
 	}
+	// noteRefs cite workspace Markdown notes (persona/world/style docs)
+	// from the new product, pinned by version and optional hash. Owner is
+	// a product key, or empty for the root.
+	for _, l := range as[[]M](r["noteRefs"]) {
+		owner := root
+		if k := str(l, "owner"); k != "" {
+			owner = lookup(idx, k, "")
+		}
+		ensure(owner.Kind != "shot", "shot links are bound to their input")
+		target := need(l, "target")
+		ensure(isWorkspaceNote(target), "noteRefs target workspace/*.md")
+		t := s.find(target, s.at, integer(l, "version"))
+		if t == nil || t.Kind != "note" {
+			fail("INVALID_REFERENCE", "missing note "+target)
+		}
+		if l["version"] == nil && s.dirty(target) {
+			fail("INPUT_CHANGED", "pending file edit: "+target)
+		}
+		if h := str(l, "hash"); h != "" && h != t.Hash() {
+			fail("INPUT_CHANGED", "referenced material has changed", target)
+		}
+		owner.link(need(l, "kind"), t, t.Commit)
+	}
 	keys := M{}
 	for _, o := range all {
 		if o.Kind == "shot" {

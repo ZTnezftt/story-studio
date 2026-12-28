@@ -196,10 +196,17 @@ func (s *session) export(r M, freeze bool) M {
 		f = "md"
 	}
 	ensure(f == "md" || f == "json" || (f == "csv" || f == "shotlist") && o.Kind == "storyboard" || f == "fountain" && (o.Kind == "episode" || o.Kind == "screenplay"), "expected md/json, script fountain or storyboard csv/shotlist")
-	ensure(o.Kind == "novel" || o.Kind == "screenplay" || o.Kind == "episode" || o.Kind == "storyboard", "only creative products can be exported")
+	ensure(o.Kind == "novel" || o.Kind == "screenplay" || o.Kind == "episode" || o.Kind == "storyboard" || o.Kind == "asset", "only creative products can be exported")
 	var text string
 	total := 0
-	if f == "json" {
+	if o.Kind == "asset" {
+		if f == "json" {
+			text = enc(publicRecord(o))
+		} else {
+			_, typ := typedID(o.ID)
+			text = fmt.Sprintf("# %s\n\n```json\n%s\n```\n", typ, pretty(o.Fields["data"]))
+		}
+	} else if f == "json" {
 		text = enc(s.product(o, at))
 	} else if f == "fountain" {
 		text = s.fountain(o, at)
@@ -212,7 +219,17 @@ func (s *session) export(r M, freeze bool) M {
 	} else {
 		text = s.script(o, at)
 	}
+	notes := s.collectNoteRefs([]*Object{o}, at, false)
+	if f == "md" {
+		text = appendNoteRefs(text, notes)
+	}
 	data := M{"content": text, "at": at, "format": f}
+	if len(notes) > 0 {
+		data["referencedNotes"] = notes
+		if warnings := noteRefWarnings(notes); len(warnings) > 0 {
+			data["warnings"] = warnings
+		}
+	}
 	if total > 0 {
 		data["durationMs"] = total
 	}

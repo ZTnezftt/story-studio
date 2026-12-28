@@ -124,6 +124,9 @@ func (s *session) query(op string, r M) M {
 			at = o.Commit
 		}
 		out := M{"object": o, "hash": o.Hash()}
+		if rows := s.noteRefRows(o, at); len(rows) > 0 {
+			out["referencedNotes"] = rows
+		}
 		if name := str(r, "as"); name != "" || op == "checkout" && !isDoc(o.Kind) {
 			p := s.product(o, at)
 			ensure(str(p, "format") != "" && (name == "" || name == str(p, "format")), "expected document root or episode and matching format")

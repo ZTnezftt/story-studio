@@ -23,7 +23,10 @@ type Reader struct {
 	// reference from a record this reader can already see
 	// (Collection.ExposeOnRef). Direct references only: an exposed
 	// record does not expose its own restricted targets.
-	exposed    map[string]bool
+	exposed map[string]bool
+	// An exposed target grants no authority over other pins to that target.
+	// Link values are immutable and include source, target, kind and digest.
+	approved   map[Link]bool
 	once       sync.Once
 	stamp      string
 	incomplete bool
@@ -37,6 +40,15 @@ func (d *DB) Reader(scopes ...string) *Reader {
 // Admin is intended for the trusted project owner, never for a public caller.
 func (d *DB) Admin() *Reader { i, e := d.snapshot(); return reader(i, e, true, nil) }
 func reader(i *index, e error, all bool, scopes []string) *Reader {
+	return approvedReader(i, e, all, scopes, nil)
+}
+
+// ReaderWithApprovedRefs only exposes targets of valid pins from host-approved
+// sources. An unconfirmed working file cannot publish private objects.
+func (v *Worktree) ReaderWithApprovedRefs(approve func(sourcePath string, link Link) bool, scopes ...string) *Reader {
+	return approvedReader(v.i, nil, false, scopes, approve)
+}
+func approvedReader(i *index, e error, all bool, scopes []string, approve func(string, Link) bool) *Reader {
 	r := &Reader{i: i, err: e, all: all, allowed: map[string]bool{}}
 	if len(scopes) == 0 {
 		scopes = []string{"public"}
@@ -46,17 +58,23 @@ func reader(i *index, e error, all bool, scopes []string) *Reader {
 			r.allowed[s] = true
 		}
 	}
-	if e == nil && !all {
+	if e == nil && !all && approve != nil {
 		for _, x := range i.list {
 			if !r.allowed[i.cfg.Collections[x.col].Scope] {
 				continue
 			}
 			for _, l := range i.out[x.id] {
 				if t := i.objects[l.To]; t != nil && i.cfg.Collections[t.col].ExposeOnRef && !r.allowed[i.cfg.Collections[t.col].Scope] {
+					meta, ok := i.snapshots[l.Basis]
+					if !ok || meta.Target != t.id || meta.Collection != t.col || meta.Scope != i.cfg.Collections[t.col].Scope || !approve(x.file, l) {
+						continue
+					}
 					if r.exposed == nil {
 						r.exposed = map[string]bool{}
+						r.approved = map[Link]bool{}
 					}
 					r.exposed[t.id] = true
+					r.approved[l] = true
 				}
 			}
 		}
@@ -124,8 +142,8 @@ func (r *Reader) token() string {
 			if r.visible(x) {
 				h.Write(encoded([]string{x.id, x.col, x.parent}))
 				for _, l := range r.i.out[x.id] {
-					if r.visible(r.i.objects[l.To]) {
-						h.Write(encoded(l))
+					if edge, ok := r.link(l); ok {
+						h.Write(encoded(edge))
 					}
 				}
 			}
@@ -141,7 +159,10 @@ func (r *Reader) link(l Link) (Link, bool) {
 	if !r.visible(r.i.objects[l.From]) || !r.visible(r.i.objects[l.To]) {
 		return Link{}, false
 	}
-	if v, ok := r.i.snapshots[l.Basis]; ok && !r.allowed[v.Scope] && !r.exposed[l.To] {
+	if r.exposed[l.To] && !r.approved[l] {
+		return Link{}, false
+	}
+	if v, ok := r.i.snapshots[l.Basis]; ok && !r.allowed[v.Scope] && !r.approved[l] {
 		l.Basis = ""
 		l.Status = "untracked"
 	}
@@ -251,7 +272,7 @@ func (r *Reader) Basis(from, to, kind string) (Doc, error) {
 	data := v.Data
 	if !r.all {
 		col, ok := r.i.cfg.Collections[v.Collection]
-		if !ok || !r.allowed[col.Scope] && !r.exposed[to] {
+		if !ok || (!r.allowed[col.Scope] || !r.allowed[v.Scope]) && !r.approved[*selected] {
 			return nil, ErrNotFound
 		}
 		delete(data, col.RefsField)

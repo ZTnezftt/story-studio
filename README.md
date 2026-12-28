@@ -160,7 +160,7 @@ bin/studio "$P" init '{"title":"新作"}'
 Go 1.26+、Git，测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
 
 ```sh
-(cd third_party/docdb && shasum -a 256 -c UPSTREAM.sha256)
+(cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
 go test ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio

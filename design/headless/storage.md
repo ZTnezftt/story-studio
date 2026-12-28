@@ -42,7 +42,31 @@ StoryStudio 在 Go 进程内调用 DocDB 0.5.0。每部作品有独立 Git 仓�
 
 ### 集成边界
 
-Headless 使用 DocDB 0.5.0 的公开 Go API。内嵌的 25 个上游源文件可通过 [UPSTREAM.sha256](../../third_party/docdb/UPSTREAM.sha256) 逐一核对。`bin/docdb` 是同版原生 CLI，可独立检查作品。
+Headless 的内嵌库基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/docdb/UPSTREAM.sha256) 保留上游基线，[EMBEDDED.sha256](../../third_party/docdb/EMBEDDED.sha256) 对应本分支 26 个生产源码文件。旧版 CLI 无法识别 `exposeOnRef`，需用同一套内嵌源码编译。可在仓库根目录设置 `DOCDB_SOURCE` 指向含 vendor 和 cmd/docdb 的独立 0.5.0 源码目录，按以下步骤构建，整个过程不改上游目录。
+
+```sh
+(
+  set -eu
+  root="$PWD"
+  tmp=$(mktemp -d)
+  cp -R "${DOCDB_SOURCE:?}/." "$tmp/"
+  (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
+  while read -r hash file; do
+    cp "third_party/docdb/$file" "$tmp/$file"
+  done < third_party/docdb/EMBEDDED.sha256
+  mkdir -p bin
+  cd "$tmp"
+  go build -mod=vendor -trimpath -ldflags="-s -w" -o "$root/bin/docdb" ./cmd/docdb
+)
+```
+
+Headless 识别旧配置，在首个成功业务批次内选择 notes 集合。失败的请求、预览和重复回执不迁移。DocDB 的 FileBatch.ConfigChange 只接受原配置摘要、目标集合和受限操作 EnableRefExposure。它只允许对非公开集合开启引用授权能力，不允许改路径、范围或替换整份配置。迁移、正文和项目头共用写锁及恢复日志。恢复时按原配置重算变更，遇到第三方改稿则停止。旧日志的 enableNoteReferences 仅供兼容读取，混合新旧操作会被拒绝。旧工具不能接手续写新版未完成的迁移日志。
+
+常驻 Store 使用 `RefreshCached`，按文件元数据复用未变内容。普通 `Refresh` 重新读全部字节，`Rebuild` 同时重建解析结果。扫描最多保留 32 组目录句柄，超出部分从项目根读取。
+
+当前工作稿的跨范围查询使用 `ReaderWithApprovedRefs`。只有引用文件与已确认记录一致，且引用目标、范围、集合及历史证据核对通过时，才允许公开这一跳笔记。引用文件有未确认修改时，其引用暂时不能授予公开可见性。已确认引用指向的笔记自身有改动时，仍可查看工作稿影响，导出按原来固定的版本。目标可见不代表其他来源、关系类型或历史摘要获批。受限读取、反查、遍历、计数及分页均按批准的引用过滤。
+
+普通 DocDB Reader、At 和 ScopedDiff 仅按指定范围读取，Git 提交本身不授予跨范围权限。Headless 通过只读 WorktreeAt 读取正式版本，按该版本的项目标识、事件和文件摘要重新核准引用。缺少项目头或标识不匹配时没有跨范围授权。管理员仍使用独立的全量入口。
 
 | 场景 | 使用的接口 |
 | --- | --- |

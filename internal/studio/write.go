@@ -185,9 +185,6 @@ func (s *session) edit(r M, adopt, trial bool) M {
 				if !isWorkspaceNote(l.Target) {
 					continue
 				}
-				if _, inBatch := planned[l.Target]; inBatch {
-					continue
-				}
 				cur := s.find(l.Target, s.at, 0)
 				if s.dirty(l.Target) || cur == nil || cur.Version != l.Version {
 					actual := 0
@@ -236,7 +233,8 @@ func (s *session) edit(r M, adopt, trial bool) M {
 				// Product links stay bound to their input; a basis object
 				// may only gain or drop note references, basis is preserved.
 				for i, l := range oldRefs {
-					if l.Kind == "basis" {
+					if l.Kind == "basis" && l.Target == obj.Basis.Target && l.At == obj.Basis.At {
+						ensure(basisLink == nil, "duplicate product basis")
 						basisLink = &oldRefs[i]
 					}
 				}
@@ -250,6 +248,9 @@ func (s *session) edit(r M, adopt, trial bool) M {
 				linkTarget := need(l, "target")
 				if basisLink != nil && linkTarget == basisLink.Target && str(l, "kind") == "basis" {
 					continue
+				}
+				if isWorkspaceNote(linkTarget) && str(l, "kind") == "basis" {
+					fail("INVALID_REFERENCE", "basis is reserved for product inputs")
 				}
 				if basisLink != nil && !isWorkspaceNote(linkTarget) {
 					fail("INVALID_REFERENCE", "product links are bound to their input; only note references may be added")

@@ -114,10 +114,8 @@ type Collection struct {
 	Inherit     []string `json:"inherit,omitempty"`
 	Schema      string   `json:"schema,omitempty"`
 	Scope       string   `json:"scope,omitempty"`
-	// ExposeOnRef makes a record in a restricted collection visible to a
-	// reader exactly when a record that reader can already see explicitly
-	// references it. Unreferenced records stay hidden. This is how a public
-	// object can cite a private note without publishing the whole collection.
+	// ExposeOnRef permits one-hop exposure via a validated historical pin
+	// or ReaderWithApprovedRefs. Untrusted worktree reads stay scope-only.
 	ExposeOnRef bool `json:"exposeOnRef,omitempty"`
 	// Match selects records within a heterogeneous array using exact top-level fields.
 	Match Doc `json:"match,omitempty"`
@@ -632,9 +630,24 @@ func inventory(r *os.Root) (files, []string, dirRoots, error) {
 	}
 	dirs := dirRoots{"": {root: r, file: top}}
 	var paths []string
+	// Retain at most 32 directory pairs. Overflow directories are enumerated
+	// and closed before descending, even on deep trees. Their files resolve
+	// relative to the project root, with no unbounded descriptor retention.
+	const maxCachedDirs = 32
 	var walk func(dir string, h *dirHandle) error
 	walk = func(dir string, h *dirHandle) error {
-		entries, e := h.file.ReadDir(-1)
+		var entries []fs.DirEntry
+		var e error
+		if h == nil {
+			f, err := r.Open(dir)
+			if err != nil {
+				return err
+			}
+			entries, e = f.ReadDir(-1)
+			f.Close()
+		} else {
+			entries, e = h.file.ReadDir(-1)
+		}
 		if e != nil {
 			return e
 		}
@@ -650,6 +663,12 @@ func inventory(r *os.Root) (files, []string, dirRoots, error) {
 					p = dir + "/" + name
 				}
 				if p != ".docdb" && p != ".docdb/snapshots" && !validPath(p) {
+					continue
+				}
+				if len(dirs) >= maxCachedDirs {
+					if err := walk(p, nil); err != nil {
+						return err
+					}
 					continue
 				}
 				child, e := h.root.OpenRoot(name)
@@ -791,6 +810,14 @@ func (d *DB) LastScan() ScanStats {
 	return d.lastScan
 }
 func (d *DB) Refresh() error { d.mu.Lock(); defer d.mu.Unlock(); return d.reload(false) }
+
+// RefreshCached reuses unchanged files using stamps. Refresh always reads
+// all bytes, while Rebuild additionally discards parsed records.
+func (d *DB) RefreshCached() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.reloadPath(false, configName)
+}
 func (d *DB) Rebuild() error { d.mu.Lock(); defer d.mu.Unlock(); return d.reload(true) }
 
 // RefreshPath also checks other files for moves, duplicates, and deleted targets.

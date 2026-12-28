@@ -106,9 +106,12 @@ type journalEntry struct {
 	Mode   uint32 `json:"mode"`
 }
 type intent struct {
-	ID      string         `json:"id"`
-	Config  string         `json:"config"`
-	Entries []journalEntry `json:"entries"`
+	Change *ConfigChange `json:"configChange,omitempty"`
+	// Decode only. Never emit the old operation in a new intent.
+	LegacyExposure string         `json:"enableNoteReferences,omitempty"`
+	ID             string         `json:"id"`
+	Config         string         `json:"config"`
+	Entries        []journalEntry `json:"entries"`
 }
 
 func (t intent) dir() string                    { return ".docdb/tx-" + t.ID }
@@ -186,7 +189,40 @@ func (t intent) validate(r *os.Root) error {
 	if e != nil {
 		return e
 	}
-	if digest(raw) != t.Config {
+	// The config may already have been replaced before an interruption.
+	// Re-derive the only permitted transition from the archived original.
+	expected := t.Config
+	if t.LegacyExposure != "" && t.Change != nil {
+		return errors.New("ambiguous configuration change")
+	}
+	migrating := t.LegacyExposure != "" || t.Change != nil
+	if migrating {
+		found := false
+		for j, x := range t.Entries {
+			if x.Path != configName {
+				continue
+			}
+			old, err := plainRead(r, t.part(j, "old"))
+			if err != nil {
+				return err
+			}
+			var next []byte
+			if t.Change != nil {
+				next, err = t.Change.apply(old)
+			} else {
+				next, err = legacyExposure(old, t.LegacyExposure)
+			}
+			if err != nil || digest(old) != t.Config || x.Before != t.Config || x.After != digest(next) {
+				return fmt.Errorf("%w: invalid config migration", ErrConflict)
+			}
+			expected = x.After
+			found = true
+		}
+		if !found {
+			return errors.New("missing migration entry")
+		}
+	}
+	if got := digest(raw); got != t.Config && got != expected {
 		return fmt.Errorf("%w: project config changed during recovery", ErrConflict)
 	}
 	cfg, e := config(raw)
@@ -195,7 +231,7 @@ func (t intent) validate(r *os.Root) error {
 	}
 	seen := map[string]bool{}
 	for j, x := range t.Entries {
-		if !cfg.managed(x.Path) || x.Path == configName || seen[x.Path] || x.Before == x.After || x.Mode > 0777 {
+		if !cfg.managed(x.Path) || (x.Path == configName && !migrating) || seen[x.Path] || x.Before == x.After || x.Mode > 0777 {
 			return fmt.Errorf("invalid recovery entry %q", x.Path)
 		}
 		seen[x.Path] = true
@@ -332,7 +368,7 @@ func (t intent) finish(r *os.Root, inject func(string) error) error {
 	_ = r.Remove(t.dir())
 	return nil
 }
-func (d *DB) persist(old, next files, paths []string) error {
+func (d *DB) persist(old, next files, paths []string, upgrade *ConfigChange) error {
 	r, e := os.OpenRoot(d.dir)
 	if e != nil {
 		return e
@@ -341,7 +377,7 @@ func (d *DB) persist(old, next files, paths []string) error {
 	if e = pending(r); e != nil {
 		return e
 	}
-	t := intent{ID: uniqueID(), Config: old.revision(configName)}
+	t := intent{ID: uniqueID(), Config: old.revision(configName), Change: upgrade}
 	if e = r.Mkdir(t.dir(), 0700); e != nil {
 		return e
 	}

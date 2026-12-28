@@ -72,7 +72,7 @@ func scanFiles(dir string, prior *index, stamps map[string]fileStamp, names map[
 	defer dirs.close()
 	stats.Read = 1
 	stats.Bytes = int64(len(all[configName]))
-	fast := prior != nil && stamps != nil && bytes.Equal(all[configName], prior.files[configName])
+	fast := requested != "" && prior != nil && stamps != nil && bytes.Equal(all[configName], prior.files[configName])
 	var schemas map[string]bool
 	if fast {
 		schemas = prior.cfg.compile().schemas
@@ -85,7 +85,9 @@ func scanFiles(dir string, prior *index, stamps map[string]fileStamp, names map[
 		cur := &entries[j]
 		sub, base := dirs.resolve(p)
 		name := names[p]
-		if track && name == nil {
+		// A directory may move across the cache boundary between scans.
+		// Never pass a cached basename to a root-relative stat (or vice versa).
+		if track && len(name) != len(base)+1 {
 			name = append([]byte(base), 0)
 			cur.name = name
 		}

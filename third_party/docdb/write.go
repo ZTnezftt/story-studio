@@ -113,13 +113,16 @@ func (w *Writer) Save(ops ...Op) (Receipt, error) {
 	return d.saveLocked(idx)
 }
 func (d *DB) saveLocked(next *index) (Receipt, error) {
-	receipt, err := d.writeLocked(next)
+	return d.saveBatchLocked(next, nil)
+}
+func (d *DB) saveBatchLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
+	receipt, err := d.writeLocked(next, upgrade)
 	if err == nil && receipt.Saved {
 		d.boundReceipt(&receipt)
 	}
 	return receipt, err
 }
-func (d *DB) writeLocked(next *index) (Receipt, error) {
+func (d *DB) writeLocked(next *index, upgrade *ConfigChange) (Receipt, error) {
 	if d.view == nil {
 		return Receipt{}, ErrUnavailable
 	}
@@ -133,7 +136,7 @@ func (d *DB) writeLocked(next *index) (Receipt, error) {
 				}
 			}
 		}
-		if p == configName || !next.cfg.managed(p) {
+		if (p == configName && upgrade == nil) || !next.cfg.managed(p) {
 			return Receipt{}, fmt.Errorf("unmanaged or reserved path %s", p)
 		}
 	}
@@ -154,7 +157,7 @@ func (d *DB) writeLocked(next *index) (Receipt, error) {
 	if len(paths) == 0 {
 		return Receipt{Saved: true, IndexReady: true, Paths: []string{}}, nil
 	}
-	if e = d.persist(old, next.files, paths); e != nil {
+	if e = d.persist(old, next.files, paths, upgrade); e != nil {
 		if errors.Is(e, ErrPending) {
 			d.view = nil
 			d.stamps = nil
@@ -352,6 +355,9 @@ func (r *Reader) PinOp(id, target, kind string) (Op, error) {
 	for _, l := range r.i.out[id] {
 		if target != "" && l.To != target || kind != "" && l.Kind != kind {
 			continue
+		}
+		if _, ok := r.link(l); !ok {
+			return Op{}, ErrNotFound
 		}
 		t, err := r.object(l.To)
 		if err != nil {

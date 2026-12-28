@@ -135,6 +135,8 @@ type FileWrite struct {
 type FileBatch struct {
 	Files    map[string]FileWrite
 	Evidence []PreparedEvidence
+	// ConfigChange is applied under the same lock, preconditions and journal.
+	ConfigChange *ConfigChange
 }
 
 func (c Config) writable(p string) bool {
@@ -168,6 +170,15 @@ func (d *DB) SaveFilesInSession(token string, v *Worktree, b FileBatch) (Receipt
 	}
 	defer root.Close()
 	f := maps.Clone(v.i.files)
+	var change *ConfigChange
+	if b.ConfigChange != nil {
+		spec := *b.ConfigChange
+		change = &spec
+		f[configName], err = spec.apply(f[configName])
+		if err != nil {
+			return zero, err
+		}
+	}
 	for _, p := range keys(b.Files) {
 		edit := b.Files[p]
 		if !v.i.cfg.writable(p) || edit.Data == nil {
@@ -226,7 +237,7 @@ func (d *DB) SaveFilesInSession(token string, v *Worktree, b FileBatch) (Receipt
 			}
 		}
 	}
-	return d.saveLocked(next)
+	return d.saveBatchLocked(next, change)
 }
 
 // IncomingIDs returns unique direct sources including a self-reference.
@@ -237,7 +248,7 @@ func (r *Reader) IncomingIDs(target string, opts PageOptions) (ListPage[string],
 	seen := map[string]bool{}
 	var ids []string
 	for _, l := range r.i.in[target] {
-		if !seen[l.From] && r.visible(r.i.objects[l.From]) {
+		if _, ok := r.link(*l); ok && !seen[l.From] {
 			seen[l.From] = true
 			ids = append(ids, l.From)
 		}

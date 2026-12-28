@@ -21,7 +21,7 @@ func (s *session) scoped(r M) *docdb.Reader {
 	ensure(space == "" || space == "creative" || space == "both" || space == "internal", "workspace")
 	v := str(r, "version")
 	if space == "both" {
-		if v == "" {
+		if v == "" || v == "work" {
 			return s.reader
 		}
 		reader, e := s.db.AdminAt(v)
@@ -32,12 +32,40 @@ func (s *session) scoped(r M) *docdb.Reader {
 	if space == "internal" {
 		scope = space
 	}
-	if v == "" {
-		return s.view.Reader(scope)
+	if v == "" || v == "work" {
+		return s.approvedReader(scope)
 	}
-	reader, e := s.db.At(v, scope)
-	must(e)
-	return reader
+	view, err := s.db.WorktreeAt(v)
+	must(err)
+	// Never apply today's permissions to yesterday's sources. Bare or foreign
+	// snapshots without a matching ledger carry no cross-scope grants.
+	if _, err := view.Read(pointer); err != nil {
+		return view.Reader(scope)
+	}
+	old := &session{view: view, actual: view.Revisions()}
+	old.load()
+	if old.uid != s.uid {
+		return view.Reader(scope)
+	}
+	return old.approvedReader(scope)
+}
+
+func (s *session) approvedReader(scope string) *docdb.Reader {
+	return s.view.ReaderWithApprovedRefs(func(path string, l docdb.Link) bool {
+		if !isWorkspaceNote(l.To) {
+			return false
+		}
+		source := s.revision(l.From, s.at, 0)
+		if source == nil || source.Space != "creative" || source.Path != path || s.actual[path] != s.log.paths[path].Now {
+			return false
+		}
+		for _, v := range s.log.versions[l.To] {
+			if v.Kind == "note" && v.Path == l.To && v.Evidence == l.Basis {
+				return true
+			}
+		}
+		return false
+	}, scope)
 }
 
 // Impact reports only directly stale edges. Use graph for reachability in

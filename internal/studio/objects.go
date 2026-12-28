@@ -285,6 +285,9 @@ func (s *session) create(r M) M {
 		ensure(owner.Kind != "shot", "shot links are bound to their input")
 		target := need(l, "target")
 		ensure(isWorkspaceNote(target), "noteRefs target workspace/*.md")
+		if str(l, "kind") == "basis" {
+			fail("INVALID_REFERENCE", "basis is reserved for product inputs")
+		}
 		t := s.find(target, s.at, integer(l, "version"))
 		if t == nil || t.Kind != "note" {
 			fail("INVALID_REFERENCE", "missing note "+target)

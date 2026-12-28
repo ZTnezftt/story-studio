@@ -605,6 +605,20 @@ func (d *DB) At(version string, scopes ...string) (*Reader, error) {
 	}
 	return reader(i, nil, false, scopes), nil
 }
+
+// WorktreeAt returns a trusted, read-only view for host policy evaluation.
+// It has no owning DB and can never serve as a base for a write.
+func (d *DB) WorktreeAt(version string) (*Worktree, error) {
+	s, err := (repository{dir: d.dir}).state()
+	if err != nil {
+		return nil, err
+	}
+	i, err := d.at(s, version)
+	if err != nil {
+		return nil, err
+	}
+	return &Worktree{i: i}, nil
+}
 func (d *DB) AdminAt(version string) (*Reader, error) {
 	s, e := (repository{dir: d.dir}).state()
 	if e != nil {

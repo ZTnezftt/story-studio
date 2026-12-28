@@ -47,7 +47,6 @@ func (s *Store) Close() {
 }
 
 type session struct {
-	store                          *Store
 	legacyConfig                   bool
 	root                           *os.Root
 	db                             *docdb.DB
@@ -186,12 +185,12 @@ func (st *Store) session(root *os.Root, key string) *session {
 	if st.db == nil {
 		st.db, err = docdb.Open(st.dir)
 	} else {
-		err = st.db.Refresh()
+		err = st.db.RefreshCached()
 	}
 	must(err)
 	view, err := st.db.Worktree()
 	must(err)
-	s := &session{store: st, db: st.db, root: root, view: view, reader: view.Admin(), token: key}
+	s := &session{db: st.db, root: root, view: view, reader: view.Admin(), token: key}
 	fp := view.Fingerprint()
 	if cfg, err := view.Read("docdb.json"); err == nil && bytes.Equal(cfg, pretty(legacyConfig())) {
 		s.legacyConfig = true
@@ -292,9 +291,6 @@ func (s *session) transact(op string, r M) M {
 		}
 	} else {
 		s.authorize(r, s.token, false)
-		if s.legacyConfig {
-			s.migrateConfig()
-		}
 		s.actor = need(r, "actor")
 		rid := need(r, "requestId")
 		digest := sum([]byte(enc(r)))
@@ -355,21 +351,4 @@ func Parse(b []byte) (M, error) {
 		err = errors.New("expected object")
 	}
 	return r, err
-}
-
-// migrateConfig upgrades a pre-note-reference docdb.json in place. It runs
-// only inside an authorized real write, never on reads or previews, and
-// rebuilds the session view so the same transaction already sees the new
-// collection rules. The ledger and object files are untouched.
-func (s *session) migrateConfig() {
-	st := s.store
-	tmp := filepath.Join(st.dir, "docdb.json.migrate")
-	must(os.WriteFile(tmp, pretty(config()), 0644))
-	must(os.Rename(tmp, filepath.Join(st.dir, "docdb.json")))
-	st.cacheFP, st.cacheLog, st.cacheActual = "", nil, nil
-	must(st.db.Refresh())
-	view, err := st.db.Worktree()
-	must(err)
-	s.view, s.reader, s.actual, s.legacyConfig = view, view.Admin(), view.Revisions(), false
-	s.load()
 }

@@ -30,7 +30,7 @@ func TestExternalChanges(t *testing.T) {
 		t.Helper()
 		// Ensure ctime/mtime move past the reuse cutoff.
 		time.Sleep(2 * time.Millisecond)
-		if e := d.Refresh(); e != nil {
+		if e := d.RefreshCached(); e != nil {
 			t.Fatalf("%s: %v", what, e)
 		}
 		if changed && d.view.fingerprint == fp {
@@ -89,7 +89,7 @@ func TestExternalChanges(t *testing.T) {
 		t.Fatal(e)
 	}
 	time.Sleep(2 * time.Millisecond)
-	if e := d.Refresh(); e == nil {
+	if e := d.RefreshCached(); e == nil {
 		t.Fatal("symlink managed file accepted")
 	}
 }

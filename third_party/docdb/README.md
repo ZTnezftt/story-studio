@@ -229,14 +229,16 @@ for _, hit := range page.Items {
 
 ## 在 StoryStudio 中验证
 
-当前目录包含上游库源码及查询样例。StoryStudio 使用根目录的 [Go 依赖](../../vendor/modules.txt) 构建。可在 StoryStudio 根目录验证源码摘要和宿主测试。
+当前目录包含内嵌库源码及查询样例。[独立 CLI](../../cmd/docdb/main.go) 与 [Studio](../../cmd/studio/main.go) 共用这份库和根目录的 [Go 依赖](../../vendor/modules.txt)。在 StoryStudio 根目录执行以下命令。
 
 ```sh
 (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
 go test -race ./...
 go vet ./...
+go build -trimpath -o bin/studio ./cmd/studio
+go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/docdb_integrity.py
-go test ./third_party/docdb -run '^$' -bench 'Benchmark(OpenMedia|RestoreMedia|HistoryMedia|PatchDocument|SmallSaveWithMedia|IndexedFind|GraphQueries|DiffDocuments)' -benchmem
+go test ./third_party/docdb -run '^$' -bench 'Benchmark(OpenMedia|RestoreMedia|HistoryMedia|PatchDocument|SmallSaveWithMedia|IndexedFind|GraphQueries|DiffDocuments|RefreshFileStamps|BatchEvidence)' -benchmem
 ```
 
 [管理 CLI](../../README.md) · [写入、Git、恢复与迁移约定](OPERATIONS.md)

@@ -44,23 +44,13 @@ StoryStudio 在 Go 进程内调用 DocDB 0.5.0。每部作品有独立 Git 仓�
 
 ### 集成边界
 
-Headless 的内嵌库基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/docdb/UPSTREAM.sha256) 保留上游基线，[EMBEDDED.sha256](../../third_party/docdb/EMBEDDED.sha256) 列出本分支参与构建的全部 Go 源码及其摘要。旧版 CLI 无法识别 `exposeOnRef`，需用同一套内嵌源码编译。可在仓库根目录设置 `DOCDB_SOURCE` 指向含 vendor 和 cmd/docdb 的独立 0.5.0 源码目录，按以下步骤构建，整个过程不改上游目录。
+[内嵌库](../../third_party/docdb/)和[独立 CLI 入口](../../cmd/docdb/main.go)基于 DocDB 0.5.0。[UPSTREAM.sha256](../../third_party/docdb/UPSTREAM.sha256) 保留上游库基线，[EMBEDDED.sha256](../../third_party/docdb/EMBEDDED.sha256) 列出本分支内嵌库的 Go 源码及其摘要。两个程序都直接引用同一份内嵌库和根目录的 vendor 依赖。在仓库根目录可以离线构建并核对两种客户端的写锁和恢复行为。
 
 ```sh
-(
-  set -eu
-  root="$PWD"
-  tmp=$(mktemp -d)
-  cp -R "${DOCDB_SOURCE:?}/." "$tmp/"
-  (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
-  while read -r hash file; do
-    cp "third_party/docdb/$file" "$tmp/$file"
-  done < third_party/docdb/EMBEDDED.sha256
-  cp -R third_party/docdb/examples/cabinet/. "$tmp/examples/cabinet/"
-  mkdir -p bin
-  cd "$tmp"
-  go build -mod=vendor -trimpath -ldflags="-s -w" -o "$root/bin/docdb" ./cmd/docdb
-)
+(cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
+go build -trimpath -o bin/studio ./cmd/studio
+go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
+python3 -B tests/docdb_integrity.py
 ```
 
 开发期只维护当前 Headless 格式 5。初始化直接写入当前项目头和集合配置，包括 notes 的引用授权设置。项目格式或配置不匹配时，Studio 拒绝打开、写入或恢复，不在原地迁移。DocDB 的通用 FileBatch.ConfigChange 仍可执行受限的集合配置变更。恢复日志只接受当前字段，未知字段会中止恢复并保留日志。

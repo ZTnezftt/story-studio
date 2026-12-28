@@ -164,6 +164,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 - [设计入口](design/headless/README.md) 和 [项目管理 Skill 设计](design/headless/project-skill.md)
 - [CLI 入口](cmd/studio/main.go) 和 [核心与测试](internal/studio/)
+- [DocDB 内嵌库](third_party/docdb/) 和 [DocDB 独立 CLI](cmd/docdb/main.go)。作品业务写入统一使用 `bin/studio`
 - [交换格式 Schema](internal/studio/schema/) 和 [测试样例](examples/fixture/)
 
 ## 当前边界
@@ -181,6 +182,7 @@ Go 1.26+、Git，测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提
 go test ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
+go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/agent_io.py
 python3 -B tests/agent_scale.py --batch
 python3 -B tests/agent_scale.py

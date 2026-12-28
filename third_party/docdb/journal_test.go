@@ -1,6 +1,7 @@
 package docdb
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -222,7 +223,7 @@ func TestRecoveryAfterReturningToOriginal(t *testing.T) {
 }
 
 func TestIndependentJournalCopies(t *testing.T) {
-	for _, which := range []string{"old", "new", "swap", "work"} {
+	for _, which := range []string{"old", "new", "swap", "work", "intent"} {
 		t.Run(which, func(t *testing.T) {
 			db := testWriteDB(t)
 			for _, id := range []string{"a", "b"} {
@@ -254,6 +255,9 @@ func TestIndependentJournalCopies(t *testing.T) {
 			}
 			second := tx.Entries[1]
 			path := func(name string) string {
+				if name == "intent" {
+					return filepath.Join(db.dir, tx.dir(), "intent")
+				}
 				if name == "work" {
 					return filepath.Join(db.dir, second.Path)
 				}
@@ -280,7 +284,10 @@ func TestIndependentJournalCopies(t *testing.T) {
 			if digest(read(filepath.Join(db.dir, first))) != digest(initial[first]) {
 				t.Fatal("first destination already replaced")
 			}
-			for k, want := range map[string]string{"old": second.Before, "new": second.After, "work": second.Before, "swap": second.After} {
+			if !bytes.Equal(read(filepath.Join(db.dir, journalName)), raw) {
+				t.Fatal("editing a recovery file changed the pending manifest")
+			}
+			for k, want := range map[string]string{"old": second.Before, "new": second.After, "work": second.Before, "swap": second.After, "intent": digest(raw)} {
 				if k == which {
 					want = digest([]byte("foreign"))
 				}
@@ -453,5 +460,104 @@ func TestJournalStagingError(t *testing.T) {
 		if err != nil || len(entries) != 1 || entries[0].Name() != only {
 			t.Fatalf("staging leaked to %s: %v %v", sub, entries, err)
 		}
+	}
+}
+
+func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
+	for _, stage := range []string{"after-intent", "after-install-sync", "recover"} {
+		t.Run(stage, func(t *testing.T) {
+			d := testWriteDB(t)
+			p := filepath.Join(d.dir, journalName)
+			var original, modified []byte
+			change := func() {
+				t.Helper()
+				var err error
+				original, err = os.ReadFile(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var tx intent
+				if err := Decode(original, &tx); err != nil || len(tx.Entries) != 2 {
+					t.Fatal(err, tx)
+				}
+				// Well-formed JSON and individually valid digests, but the
+				// last destination of the approved batch has disappeared.
+				tx.Entries = tx.Entries[:1]
+				modified = pretty(tx)
+				if err := os.WriteFile(p, modified, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			d.fault = func(at string) error {
+				if at == "after-intent" && stage == "recover" {
+					return errors.New("interrupted")
+				}
+				if at == stage {
+					change()
+				}
+				return nil
+			}
+			_, err := d.Save(
+				Op{Op: "create", Path: "docs/a", Value: Doc{"id": "a"}},
+				Op{Op: "create", Path: "docs/b", Value: Doc{"id": "b"}},
+			)
+			if stage == "recover" {
+				if !errors.Is(err, ErrPending) {
+					t.Fatal(err)
+				}
+				change()
+				err = Recover(d.dir)
+			}
+			if !errors.Is(err, ErrPending) || !errors.Is(err, ErrConflict) {
+				t.Fatalf("modified intent was accepted: %v", err)
+			}
+			if b, err := os.ReadFile(p); err != nil || !bytes.Equal(b, modified) {
+				t.Fatal("edited intent lost", err)
+			}
+			if _, err := Open(d.dir); !errors.Is(err, ErrPending) {
+				t.Fatal(err)
+			}
+			if stage != "after-install-sync" {
+				if _, err := os.Stat(filepath.Join(d.dir, "docs")); !os.IsNotExist(err) {
+					t.Fatal("installation started without an intact intent")
+				}
+			}
+			if err := os.WriteFile(p, original, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := Recover(d.dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Refresh(); err != nil || len(d.view.objects) != 2 {
+				t.Fatalf("original batch not recovered: %v", err)
+			}
+		})
+	}
+}
+
+func TestDamagedManifestBeforePublish(t *testing.T) {
+	for _, name := range []string{"intent", "publish"} {
+		t.Run(name, func(t *testing.T) {
+			d := testWriteDB(t)
+			d.fault = func(at string) error {
+				if at != "before-intent" {
+					return nil
+				}
+				files, err := filepath.Glob(filepath.Join(d.dir, ".docdb", "tx-*", name))
+				if err != nil || len(files) != 1 {
+					t.Fatal(err, files)
+				}
+				return os.WriteFile(files[0], []byte("damaged"), 0600)
+			}
+			_, err := d.Save(Op{Op: "create", Path: "docs/a", Value: Doc{"id": "a"}})
+			if !errors.Is(err, ErrConflict) || errors.Is(err, ErrPending) {
+				t.Fatalf("damaged manifest reached publication: %v", err)
+			}
+			for _, p := range []string{journalName, "docs"} {
+				if _, err := os.Stat(filepath.Join(d.dir, p)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(p, err)
+				}
+			}
+		})
 	}
 }

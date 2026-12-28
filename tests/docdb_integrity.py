@@ -46,12 +46,23 @@ def crash(p,tmp):
         if proc.poll() is None:
             proc.kill()
             proc.wait(timeout=10)
-    entries=read(intent)['entries']
+    original=intent.read_bytes()
+    manifest=json.loads(original)
+    entries=manifest['entries']
     partial=len(list(first.parent.glob('*.md')))
     assert 0<partial<count
     for op in ('brief','check','status','review'):
         p.request(op,error='RECOVERY_REQUIRED')
     Project(p.path).request('recover',confirm=True,error='PROJECT_LOCKED')
+    # A well-formed but shortened manifest must not publish a partial save.
+    archive=intent.parent/('tx-'+manifest['id'])/'intent'
+    assert not archive.samefile(intent) and archive.read_bytes()==original
+    dump(intent,dict(manifest,entries=entries[:-1]))
+    changed=intent.read_bytes()
+    p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
+    assert intent.read_bytes()==changed and archive.read_bytes()==original
+    assert len(list(first.parent.glob('*.md')))==partial
+    intent.write_bytes(original)
     # Simulate a second external change before recovery. It must survive.
     old=first.read_bytes()
     first.write_text('外部新稿，不能被恢复流程覆盖',encoding='utf8')
@@ -70,7 +81,7 @@ def crash(p,tmp):
     p.key=None
     assert not p.db('session','status')['active']
     return dict(batchFiles=len(entries),totalNotes=count,writtenWhenInterrupted=partial,blockedMixedReads=True,
-                deniedOtherSession=True,externalEditPreserved=True,verifiedAfterResume=verified['objects'],
+                deniedOtherSession=True,shortManifestBlocked=True,externalEditPreserved=True,verifiedAfterResume=verified['objects'],
                 savesAfterRetry=verified['saves'],receiptMatched=True)
 
 def run():

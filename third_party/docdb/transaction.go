@@ -559,8 +559,28 @@ func (t intent) syncInstalled(flush func(string) error) error {
 	return nil
 }
 
-func (t intent) finish(r *os.Root, inject func(string) error) error {
+// The retained intent and published record must be independent files.
+// Otherwise an in-place edit to pending.json also changes the only copy
+// that could reveal a missing entry or a different destination.
+func (t intent) stageManifest(r *os.Root, raw []byte) error {
+	archive := make(chan error, 1)
+	go func() { archive <- writeSync(r, t.dir()+"/intent", raw, 0600) }()
+	publish := writeSync(r, t.dir()+"/publish", raw, 0600)
+	return errors.Join(<-archive, publish)
+}
+
+func (t intent) checkManifest(r *os.Root, published, want string) error {
+	if err := expectFile(r, t.dir()+"/intent", want); err != nil {
+		return err
+	}
+	return expectFile(r, published, want)
+}
+
+func (t intent) finish(r *os.Root, want string, inject func(string) error) error {
 	if e := t.validate(r, false); e != nil {
+		return e
+	}
+	if e := t.checkManifest(r, journalName, want); e != nil {
 		return e
 	}
 	for j := range t.Entries {
@@ -582,6 +602,9 @@ func (t intent) finish(r *os.Root, inject func(string) error) error {
 	if e := t.validate(r, true); e != nil {
 		return e
 	}
+	if e := t.checkManifest(r, journalName, want); e != nil {
+		return e
+	}
 	// A scanner that started before this batch can detect crossing its boundary.
 	// Never promote a partial marker left behind by an interrupted attempt.
 	marker := t.dir() + "/epoch-" + uniqueID()
@@ -592,6 +615,9 @@ func (t intent) finish(r *os.Root, inject func(string) error) error {
 		return e
 	}
 	if e := syncDir(r, ".docdb"); e != nil {
+		return e
+	}
+	if e := expectFile(r, journalName, want); e != nil {
 		return e
 	}
 	if e := r.Remove(journalName); e != nil {
@@ -636,7 +662,9 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 	if e = t.checkNewPaths(r); e != nil {
 		return e
 	}
-	if e = writeSync(r, t.dir()+"/intent", pretty(t), 0600); e != nil {
+	raw := pretty(t)
+	want := digest(raw)
+	if e = t.stageManifest(r, raw); e != nil {
 		return e
 	}
 	if e = syncDir(r, t.dir()); e != nil {
@@ -648,7 +676,12 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 	if e = d.inject("before-intent"); e != nil {
 		return e
 	}
-	if e = r.Link(t.dir()+"/intent", journalName); e != nil {
+	if e = t.checkManifest(r, t.dir()+"/publish", want); e != nil {
+		return e
+	}
+	// Publish atomically without overwriting an unexpected pending file.
+	// Once renamed, an error flushing .docdb must leave the archive intact.
+	if e = renameFile(r, t.dir()+"/publish", journalName, false, false); e != nil {
 		return e
 	}
 	published = true
@@ -656,7 +689,7 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 		e = d.inject("after-intent")
 	}
 	if e == nil {
-		e = t.finish(r, d.inject)
+		e = t.finish(r, want, d.inject)
 	}
 	if e != nil {
 		return errors.Join(ErrPending, e)
@@ -693,7 +726,7 @@ func RecoverInSession(dir, session string) error {
 	if e = Decode(b, &t); e != nil {
 		return errors.Join(ErrPending, e)
 	}
-	if e = t.finish(r, func(string) error { return nil }); e != nil {
+	if e = t.finish(r, digest(b), func(string) error { return nil }); e != nil {
 		return errors.Join(ErrPending, e)
 	}
 	return nil

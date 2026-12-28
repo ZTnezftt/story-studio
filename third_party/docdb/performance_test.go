@@ -91,6 +91,38 @@ func BenchmarkSmallSaveWithMedia(b *testing.B) {
 	}
 }
 
+func BenchmarkRefreshFileStamps(b *testing.B) {
+	dir := b.TempDir()
+	cfg := []byte(`{"version":1,"collections":{"docs":{"files":"part-*.json"}}}`)
+	if err := os.WriteFile(filepath.Join(dir, configName), cfg, 0600); err != nil {
+		b.Fatal(err)
+	}
+	const count = 1000
+	for j := range count {
+		p := filepath.Join(dir, fmt.Sprintf("part-%04d.json", j))
+		if err := os.WriteFile(p, encoded(Doc{"id": fmt.Sprint(j)}), 0600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	d, err := Open(dir)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := d.RefreshCached(); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := d.RefreshCached(); err != nil {
+			b.Fatal(err)
+		}
+	}
+	stats := d.LastScan()
+	if stats.Read+stats.Reused != count+1 || len(d.view.objects) != count {
+		b.Fatal(stats)
+	}
+}
+
 func BenchmarkIndexedFind(b *testing.B) {
 	rows := make([]Doc, 10000)
 	for j := range rows {

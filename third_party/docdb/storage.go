@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
 )
 
 const configName = "docdb.json"
@@ -607,6 +609,47 @@ func (dirs dirRoots) resolve(p string) (*os.Root, string) {
 	return dirs[""], p
 }
 
+type inventoryEntry struct {
+	name  string
+	kind  uint32
+	stamp fileStamp
+	err   error
+}
+
+// Read names and obtain type and stamp from the same no-follow stat.
+// Each name is a single directory entry relative to this open handle.
+// Keep one descriptor per directory, independent of its entry count.
+func inventoryEntries(f *os.File) ([]inventoryEntry, error) {
+	names, err := f.Readdirnames(-1)
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(names)
+	fd := int(f.Fd())
+	entries := make([]inventoryEntry, len(names))
+	parallelWorkers(len(names), min(runtime.GOMAXPROCS(0), 4), func(j int) {
+		name := names[j]
+		var st unix.Stat_t
+		err := unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW)
+		for err == unix.EINTR {
+			err = unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW)
+		}
+		if err == unix.ENOENT {
+			return // disappeared between readdir and stat
+		}
+		if err != nil {
+			entries[j].err = &os.PathError{Op: "lstat", Path: name, Err: err}
+			return
+		}
+		entries[j] = inventoryEntry{
+			name: name, kind: uint32(st.Mode) & unix.S_IFMT,
+			stamp: fileStamp{uint64(st.Dev), uint64(st.Ino), st.Size, st.Mtim.Nano(), st.Ctim.Nano()},
+		}
+	})
+	runtime.KeepAlive(f)
+	return entries, nil
+}
+
 func inventory(r *os.Root, prior *index) (files, []scanItem, dirRoots, Config, error) {
 	raw, e := plainRead(r, configName)
 	if errors.Is(e, os.ErrNotExist) {
@@ -645,18 +688,20 @@ func inventory(r *os.Root, prior *index) (files, []scanItem, dirRoots, Config, e
 		if err != nil {
 			return err
 		}
-		// Readdir obtains lstat metadata for every entry. Use that same
-		// observation for both type checking and fast refresh, avoiding a
-		// second fstatat per file. Close before recursing, even on deep trees.
-		entries, err := f.Readdir(-1)
+		entries, err := inventoryEntries(f)
 		f.Close()
 		if err != nil {
 			return err
 		}
-		slices.SortFunc(entries, func(a, b os.FileInfo) int { return strings.Compare(a.Name(), b.Name()) })
 		for _, d := range entries {
-			name := d.Name()
-			if d.IsDir() {
+			if d.err != nil {
+				return d.err
+			}
+			name := d.name
+			if name == "" {
+				continue
+			}
+			if d.kind == unix.S_IFDIR {
 				if strings.EqualFold(name, ".git") {
 					continue
 				}
@@ -704,10 +749,10 @@ func inventory(r *os.Root, prior *index) (files, []scanItem, dirRoots, Config, e
 			if !managed {
 				continue
 			}
-			if !d.Mode().IsRegular() {
+			if d.kind != unix.S_IFREG {
 				return fmt.Errorf("managed path must be a regular file: %s", p)
 			}
-			items = append(items, scanItem{path: p, stamp: stampOf(d)})
+			items = append(items, scanItem{path: p, stamp: d.stamp})
 		}
 		return nil
 	}

@@ -1,11 +1,69 @@
 package docdb
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
+
+func TestInventoryEntriesUseOpenDirectory(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "docs")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for n := range 80 {
+		name := filepath.Join(dir, fmt.Sprintf("文档 %02d.json", n))
+		if err := os.WriteFile(name, []byte(fmt.Sprint(n)), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("文档 00.json", filepath.Join(dir, "link.json")); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	// A path-based stat would now observe the replacement directory.
+	moved := filepath.Join(parent, "moved")
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := inventoryEntries(f)
+	if err != nil || len(entries) != 82 {
+		t.Fatalf("got %d entries: %v", len(entries), err)
+	}
+	for j, entry := range entries {
+		if entry.err != nil || entry.name == "" || j > 0 && entry.name <= entries[j-1].name {
+			t.Fatalf("bad entry at %d: %+v", j, entry)
+		}
+		info, err := os.Lstat(filepath.Join(moved, entry.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		kind := uint32(unix.S_IFREG)
+		if info.Mode()&os.ModeSymlink != 0 {
+			kind = unix.S_IFLNK
+		} else if info.IsDir() {
+			kind = unix.S_IFDIR
+		}
+		if entry.kind != kind || entry.stamp != stampOf(info) {
+			t.Fatalf("incorrect metadata for %q: %+v vs %+v", entry.name, entry, stampOf(info))
+		}
+	}
+}
 
 func TestExternalChanges(t *testing.T) {
 	dir := t.TempDir()

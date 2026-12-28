@@ -169,6 +169,178 @@ func TestExistingFolderAlias(t *testing.T) {
 	}
 }
 
+// Lookup by path can still succeed after a case-only rename. Verify
+// against the exact spellings that a subsequent collection scan will see.
+func TestLatePathAlias(t *testing.T) {
+	probe := t.TempDir()
+	if err := os.Mkdir(filepath.Join(probe, "Docs"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(probe, "docs")); errors.Is(err, os.ErrNotExist) {
+		t.Skip("distinct directory names")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []string{"after-intent", "recover", "installed-parent", "installed-file"} {
+		t.Run(stage, func(t *testing.T) {
+			d := testWriteDB(t)
+			const target = "docs/part/file"
+			original, alias := filepath.Join(d.dir, "docs"), filepath.Join(d.dir, "Docs")
+			if stage == "installed-file" {
+				original, alias = filepath.Join(d.dir, target), filepath.Join(d.dir, "docs/part/FILE")
+			}
+			installed := stage == "installed-parent" || stage == "installed-file"
+			d.fault = func(at string) error {
+				switch {
+				case at == "after-intent" && stage == "recover":
+					return errors.New("interrupted")
+				case at == "after-intent" && stage == "after-intent":
+					return os.Mkdir(alias, 0700)
+				case at == "after-install-sync" && installed:
+					return os.Rename(original, alias)
+				}
+				return nil
+			}
+			res, err := d.Save(Op{Op: "create", Path: target, Value: Doc{"id": "a"}})
+			if stage == "recover" {
+				if !errors.Is(err, ErrPending) {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(alias, 0700); err != nil {
+					t.Fatal(err)
+				}
+				err = Recover(d.dir)
+			}
+			if res.Saved || !errors.Is(err, ErrPending) || !errors.Is(err, ErrConflict) {
+				t.Fatalf("late alias accepted: saved=%t err=%v", res.Saved, err)
+			}
+			if _, err := Open(d.dir); !errors.Is(err, ErrPending) {
+				t.Fatalf("journal not retained: %v", err)
+			}
+			if !installed {
+				if _, err := os.Stat(filepath.Join(alias, "part")); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("installed into an alias", err)
+				}
+			}
+			if err := os.Rename(alias, original); err != nil {
+				t.Fatal(err)
+			}
+			if err := Recover(d.dir); err != nil {
+				t.Fatal(err)
+			}
+			reopened, err := Open(d.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := reopened.Reader().Get("a"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestInterruptedDeleteDoesNotEraseAlias(t *testing.T) {
+	d := testWriteDB(t)
+	const filename = "docs/file"
+	original := filepath.Join(d.dir, filename)
+	renamed := filepath.Join(d.dir, "docs/FILE")
+	if _, err := d.Save(Op{Op: "create", Path: filename, Value: Doc{"id": "keep"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(renamed); errors.Is(err, os.ErrNotExist) {
+		t.Skip("distinct filenames")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.fault = func(at string) error {
+		if at == "after-intent" {
+			return os.Rename(original, renamed)
+		}
+		return nil
+	}
+	_, err = d.Save(Op{Op: "delete", ID: "keep", IfMatch: digest(raw)})
+	if !errors.Is(err, ErrPending) || !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	if err = Recover(d.dir); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(renamed); err != nil || !bytes.Equal(got, raw) {
+		t.Fatal("external file lost", err)
+	}
+	if err = os.Rename(renamed, original); err != nil {
+		t.Fatal(err)
+	}
+	if err = Recover(d.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(original); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("expected completed deletion", err)
+	}
+}
+
+func TestInstallNamesAcrossDirectoryChunks(t *testing.T) {
+	r, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.MkdirAll("a/b", 0700); err != nil {
+		t.Fatal(err)
+	}
+	names := installNames{}
+	for j := range 520 {
+		p := fmt.Sprintf("a/b/%04d", j)
+		if err := r.WriteFile(p, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		names.require(p)
+	}
+	if len(names) != 3 || !names["."]["a"] || !names["a"]["b"] || len(names["a/b"]) != 520 {
+		t.Fatal("missing directory or leaf names")
+	}
+	if err := names.check(r, map[string]bool{"a/new/pending": true}); err != nil {
+		t.Fatal(err)
+	}
+	names = installNames{}
+	names.require("a/b/OTHER")
+	if err := names.check(r, nil); !errors.Is(err, ErrConflict) {
+		t.Fatal("accepted missing name", err)
+	}
+}
+
+func TestPathCollisionBeforeCopies(t *testing.T) {
+	d := testWriteDB(t)
+	r, err := os.OpenRoot(d.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	for _, paths := range [][]string{{"docs/a", "docs/a/b"}, {"docs/a/b", "docs/a"}} {
+		tx := intent{ID: uniqueID(), Entries: make([]journalEntry, len(paths))}
+		if err := r.MkdirAll(tx.dir(), 0700); err != nil {
+			t.Fatal(err)
+		}
+		next := &index{files: files{"docs/a": []byte("one"), "docs/a/b": []byte("two")}}
+		if _, err := tx.stage(r, paths, d.view, next); !errors.Is(err, ErrConflict) {
+			t.Fatalf("path conflict missed: %v", err)
+		}
+		entries, err := os.ReadDir(filepath.Join(d.dir, tx.dir()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.Name() != "names" {
+				t.Fatalf("journal file %q written before path checks", e.Name())
+			}
+		}
+	}
+}
+
 func TestRecoveryAfterReturningToOriginal(t *testing.T) {
 	for _, op := range []string{"update", "delete"} {
 		t.Run(op, func(t *testing.T) {

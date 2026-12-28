@@ -211,6 +211,9 @@ func (t intent) stage(r *os.Root, paths []string, old, next *index) (string, err
 		return "", err
 	}
 
+	if err := t.checkNewPaths(r); err != nil {
+		return "", err
+	}
 	writes := make([]func() error, 0, 2*len(paths)+2)
 	for j, x := range t.Entries {
 		if x.Before != "absent" {
@@ -339,12 +342,11 @@ func expectFile(r *os.Root, p, expected string) error {
 
 // Probe new names on the project's filesystem before publishing a batch.
 // Two distinct strings can alias via case folding or Unicode normalization.
-// A file can also collide with another entry's parent directory. Hard links
-// exercise the actual filesystem rules without copying any payload.
+// A file can also collide with another entry's parent directory. Empty
+// exclusive probes check these names before preparing any durable copies.
 func (t intent) checkNewPaths(r *os.Root) error {
 	tree := t.dir() + "/names"
 	dirs := map[string]bool{}
-	existing := map[string]map[string]bool{}
 	var ensureDir func(string) error
 	ensureDir = func(dir string) error {
 		if dirs[dir] {
@@ -355,27 +357,6 @@ func (t intent) checkNewPaths(r *os.Root) error {
 			if err := ensureDir(parent); err != nil {
 				return err
 			}
-			// An existing "Docs" may answer to "docs" but disappear on
-			// the next case-sensitive collection scan. Match actual names.
-			if _, err := r.Lstat(dir); err == nil {
-				if existing[parent] == nil {
-					entries, err := fs.ReadDir(r.FS(), parent)
-					if err != nil {
-						return err
-					}
-					existing[parent] = map[string]bool{}
-					for _, entry := range entries {
-						if entry.IsDir() {
-							existing[parent][entry.Name()] = true
-						}
-					}
-				}
-				if !existing[parent][path.Base(dir)] {
-					return fmt.Errorf("directory spelling differs from disk: %s", dir)
-				}
-			} else if !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
 		}
 		if err := r.Mkdir(path.Join(tree, dir), 0700); err != nil {
 			return err
@@ -383,15 +364,19 @@ func (t intent) checkNewPaths(r *os.Root) error {
 		dirs[dir] = true
 		return nil
 	}
-	for j, x := range t.Entries {
+	for _, x := range t.Entries {
 		if x.Before != "absent" {
 			continue
 		}
 		if err := ensureDir(path.Dir(x.Path)); err != nil {
 			return fmt.Errorf("%w: cannot stage parent for %s: %w", ErrConflict, x.Path, err)
 		}
-		if err := r.Link(t.part(j, "new"), path.Join(tree, x.Path)); err != nil {
+		f, err := r.OpenFile(path.Join(tree, x.Path), os.O_CREATE|os.O_EXCL|os.O_WRONLY|unix.O_NOFOLLOW, 0600)
+		if err != nil {
 			return fmt.Errorf("%w: cannot stage %s: %w", ErrConflict, x.Path, err)
+		}
+		if err := f.Close(); err != nil {
+			return err
 		}
 	}
 	if len(dirs) != 0 {
@@ -511,7 +496,81 @@ func (t intent) verifyCopies(r *os.Root) error {
 	return nil
 }
 
+// A case-folding or normalizing filesystem may resolve a different name
+// to the expected bytes. Collection scans use actual directory entries.
+// Check each affected directory once per verification pass, including
+// during recovery and after the final rename.
+type installNames map[string]map[string]bool
+
+func (names installNames) require(p string) {
+	for p != "." {
+		dir, name := path.Dir(p), path.Base(p)
+		if names[dir] != nil {
+			names[dir][name] = true
+			return // the ancestors of this directory were already added
+		}
+		names[dir] = map[string]bool{name: true}
+		p = dir
+	}
+}
+
+func (names installNames) check(r *os.Root, parents map[string]bool) error {
+	// A create may need directories that do not exist yet. Match the
+	// nearest existing parent and all of its ancestors exactly.
+	for _, dir := range keys(parents) {
+		for dir != "." && names[dir] == nil {
+			info, err := r.Lstat(dir)
+			if errors.Is(err, os.ErrNotExist) {
+				dir = path.Dir(dir)
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if !info.IsDir() {
+				return fmt.Errorf("%w: expected directory %s", ErrConflict, dir)
+			}
+			names.require(dir)
+			break
+		}
+	}
+	for _, dir := range keys(names) {
+		if err := checkDirectoryNames(r, dir, names[dir]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Consume matching names in bounded chunks. A single edit need not
+// retain every entry in a large directory.
+func checkDirectoryNames(r *os.Root, dir string, want map[string]bool) error {
+	f, err := r.OpenFile(dir, os.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	for len(want) != 0 {
+		entries, err := f.Readdirnames(256)
+		for _, entry := range entries {
+			delete(want, entry)
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if len(want) != 0 {
+		return fmt.Errorf("%w: path spelling differs from disk: %s", ErrConflict, path.Join(dir, keys(want)[0]))
+	}
+	return nil
+}
+
 func (t intent) verifyInstallation(r *os.Root, installed bool) error {
+	names := installNames{}
+	parents := map[string]bool{}
 	for j, x := range t.Entries {
 		got, e := diskRevision(r, x.Path)
 		if e != nil {
@@ -519,6 +578,11 @@ func (t intent) verifyInstallation(r *os.Root, installed bool) error {
 		}
 		if got != x.After && (installed || got != x.Before) {
 			return fmt.Errorf("%w: %s has third-party edits; keep journal and both versions", ErrConflict, x.Path)
+		}
+		if got != "absent" {
+			names.require(x.Path)
+		} else if x.After != "absent" {
+			parents[path.Dir(x.Path)] = true
 		}
 		displaced, e := diskRevision(r, t.part(j, "swap"))
 		if e != nil {
@@ -528,8 +592,9 @@ func (t intent) verifyInstallation(r *os.Root, installed bool) error {
 			return fmt.Errorf("%w: displaced external version kept at %s", ErrConflict, t.part(j, "swap"))
 		}
 	}
-	return nil
+	return names.check(r, parents)
 }
+
 func (t intent) applyOne(r *os.Root, j int) error {
 	x := t.Entries[j]
 	p := x.Path
@@ -729,9 +794,6 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 	t.Entries = make([]journalEntry, len(paths))
 	want, e := t.stage(r, paths, old, next)
 	if e != nil {
-		return e
-	}
-	if e = t.checkNewPaths(r); e != nil {
 		return e
 	}
 	if e = syncDir(r, t.dir()); e != nil {

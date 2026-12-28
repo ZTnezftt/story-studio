@@ -130,6 +130,13 @@ func TestHistoryTagAndIndexChanges(t *testing.T) {
 	if _, err := d.HistoryPage("item", PageOptions{Limit: 1, Cursor: p.Next}); !errors.Is(err, ErrInvalidCursor) {
 		t.Fatalf("previous cursor accepted: %v", err)
 	}
+	if err := os.WriteFile(filepath.Join(d.dir, "新名字.json"), encoded(Doc{"id": "item", "n": 5}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	review, err := d.Review()
+	if err != nil || review.Token == "" {
+		t.Fatal(review, err)
+	}
 	// Historical reads do not depend on a usable native staging area.
 	if err := os.WriteFile(filepath.Join(d.dir, ".git", "index"), []byte("incomplete"), 0600); err != nil {
 		t.Fatal(err)
@@ -141,6 +148,35 @@ func TestHistoryTagAndIndexChanges(t *testing.T) {
 	if _, err := d.At("v2"); err != nil {
 		t.Fatal(err)
 	}
+	archive, err := OpenHistory(d.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair := DiffOptions{From: "v1", To: "v2", ID: "item"}
+	if delta, err := archive.Diff(pair); err != nil || delta.ObjectCount != 1 {
+		t.Errorf("historical diff used Git index: %v %v", delta, err)
+	}
+	if delta, err := archive.ScopedDiff(pair, "public"); err != nil || delta.ObjectCount != 1 || !delta.Scoped {
+		t.Errorf("scoped historical diff: %v %v", delta, err)
+	}
+	if fields, err := archive.DiffFields(pair); err != nil || fields.Total != 1 {
+		t.Errorf("historical fields: %v %v", fields, err)
+	}
+	if raw, err := archive.RawDiff("a file.json", "v1", "v2"); err != nil || raw["before"] == nil || raw["after"] == nil {
+		t.Errorf("historical bytes: %v %v", raw, err)
+	}
+	if raw, err := archive.RawConfig("v1", "base"); err != nil || raw["before"] == nil || raw["to"] != "v4" {
+		t.Errorf("historical configuration: %v %v", raw, err)
+	}
+	if _, err := archive.Diff(DiffOptions{}); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("history-only handle read worktree: %v", err)
+	}
+	if delta, err := d.Diff(DiffOptions{}); err != nil || delta.ObjectCount != 1 {
+		t.Errorf("worktree comparison: %v %v", delta, err)
+	}
+	if _, err := d.Diff(DiffOptions{ReviewToken: review.Token}); err == nil || errors.Is(err, ErrConflict) {
+		t.Errorf("review diff skipped native index validation: %v", err)
+	}
 	if _, err := d.Review(); err == nil {
 		t.Fatal("review ignored broken Git index")
 	}
@@ -149,6 +185,13 @@ func TestHistoryTagAndIndexChanges(t *testing.T) {
 	}
 	if _, err := d.History("item"); err == nil || !strings.Contains(err.Error(), "formal tag sequence") {
 		t.Fatalf("missing tag was not reported: %v", err)
+	}
+	// Invalid page bounds must be rejected before starting any Git walk.
+	if _, err := d.HistoryPage("item", PageOptions{Limit: -1}); err == nil || !strings.Contains(err.Error(), "limit") {
+		t.Fatalf("history read before checking limit: %v", err)
+	}
+	if _, err := d.VersionsPage(PageOptions{MaxBytes: 1}); err == nil || !strings.Contains(err.Error(), "maxBytes") {
+		t.Fatalf("versions read before checking budget: %v", err)
 	}
 }
 

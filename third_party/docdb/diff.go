@@ -501,7 +501,14 @@ func (d *DB) endpoints(o *DiffOptions) (*index, *index, error) {
 	if o.To == "" {
 		o.To = "work"
 	}
-	s, e := (repository{dir: d.dir}).state()
+	// A comparison reads formal refs and, for "work", the loaded view.
+	// Only a review token also asserts the native branch and staging state.
+	g := repository{dir: d.dir}
+	state := g.formalState
+	if o.ReviewToken != "" {
+		state = g.state
+	}
+	s, e := state()
 	if e != nil {
 		return nil, nil, e
 	}

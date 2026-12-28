@@ -213,6 +213,9 @@ func statusPage(s Status, opts PageOptions) (Status, error) {
 	return p, nil
 }
 func (d *DB) VersionsPage(opts PageOptions) (ListPage[Version], error) {
+	if _, _, err := opts.bounds(DefaultPageSize); err != nil {
+		return ListPage[Version]{}, err
+	}
 	items, err := d.Versions()
 	if err != nil {
 		return ListPage[Version]{}, err
@@ -220,6 +223,9 @@ func (d *DB) VersionsPage(opts PageOptions) (ListPage[Version], error) {
 	return listPage(items, opts, []any{"versions", items})
 }
 func (d *DB) HistoryPage(id string, opts PageOptions) (ListPage[HistoryItem], error) {
+	if _, _, err := opts.bounds(DefaultPageSize); err != nil {
+		return ListPage[HistoryItem]{}, err
+	}
 	items, err := d.History(id)
 	if err != nil {
 		return ListPage[HistoryItem]{}, err

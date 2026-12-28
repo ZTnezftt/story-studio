@@ -55,7 +55,7 @@ func (d *DB) configAt(s GitState, name string) (files, error) {
 }
 
 func (d *DB) configPair(from, to string) (files, files, string, string, error) {
-	s, e := (repository{dir: d.dir}).state()
+	s, e := (repository{dir: d.dir}).formalState()
 	if e != nil {
 		return nil, nil, "", "", e
 	}

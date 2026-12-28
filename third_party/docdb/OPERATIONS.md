@@ -187,6 +187,7 @@ for {
 
 - `status` 分开列出 `changes` 和 `git.staged`。默认工作区路径、暂存路径、诊断和集合统计各最多 40 项，合计受字节预算限制。总数看 `changeCount`、`git.stagedCount`、`diagnosticCount` 和 `collectionCount`。`status full` 显式展开。`check` 遇到不完整结果时退出码非零。无稳定头部的 Markdown 会提供警告。
 - `diff` 默认比较最后一个正式标签和磁盘，首次提交前以空目录为基准。`from`、`to` 支持 `base`、`work`、`empty`、`v1` 等正式版本名或完整正式提交 ID。`id`、`subtree`、`path`、`collection` 限制范围。`limit` 分别约束文件和对象列表，使用 `next` 继续。
+- 普通差异查询直接比较指定版本或已读取的工作稿。即使本机 Git 暂存区损坏，正式标签和对象完整时仍可用 `history`、`diff`、`diff-fields` 和 `raw` 核对历史。`review`、带 `reviewToken` 的差异查询和正式提交仍需检查暂存区、分支和工作稿。
 - 在管理视图下文件按原始字节比较，对象按稳定 ID 匹配。语义变化拆分为 `added`、`deleted`、`moved`、`modified`、`reordered`、`references`。只改格式不报正文变化，同级重排按共同成员的相对次序判断。坏文件使用 `rawOnly` 降级。`raw` 显式输出两端的 UTF-8 全文，纯附件只显示摘要与长度。配置、Schema、集合文件和取材快照即使匹配附件通配符，仍可查看原文。
 - `review` 冻结本轮受管文件清单、内容摘要、Git 基准及分支。按对象浏览仅影响显示范围，正式提交仍覆盖整个受管项目。上层有权确认保留旧改编。结构错误、既有暂存、分支偏离、Git 合并或变基进行中时，暂停正式提交。悬空引用和缺失依据由业务方决定能否放行。
 - `commit` 用独立临时 Git 索引构造候选树，逐文件与审查结果核对，再检查工作区和 Git 状态，条件更新 `main` 与正式标签。Git 版本仅保留受管普通文件的字节，使用普通文件模式，无执行位语义。提交身份固定为本机占位身份 `DocDB <docdb@local.invalid>`。创建工作区时只使用独立仓库，不能直接作为已有业务代码仓库的子路径提交。

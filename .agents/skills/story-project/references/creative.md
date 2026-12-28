@@ -31,6 +31,7 @@
 PACK=.agents/skills/story-project/scripts/prepare.py
 SKILL=novel-to-screenplay
 bin/studio "$P" checkout '{"target":"小说根ID"}' > "$T/book.json"
+# 仅在需要向外部创作方提供结构化选区时执行
 python3 "$PACK" "$T/book.json" --skill "$SKILL" --excerpt --chapters 1 > "$T/selected.json"
 ```
 
@@ -56,17 +57,7 @@ python3 "$PACK" "$T/book.json" --skill "$SKILL" --excerpt --chapters 1 > "$T/sel
 - 新写分镜每集独立交回，核对场次、引用和计划时长后按授权提交。单集做到一半需要暂停时，同样保存内部片段，保留来源、声音切分位置和必要接戏状态。已有正式提交或候选的内容无需再抄一份。
 - 草稿用内部 edit，随新稿提交的 records 只接收新建的 Markdown。把多集初稿逐集 create 会产生多部独立剧本。整稿完成后按顺序汇总，检查短名、取材和集间衔接，按原委托提交一部剧本或候选。改已有正文仍走局部修订。
 
-新建内部剧本草稿时，让准备脚本从原小说检出和本次单集对象组装请求。下面假定第一集规划在第 2 至 3 行，选区是第 1 章。按真实范围替换，行号不明确时省略 planLines。01.json 只放一个含 key、title、scenes 的 episode 对象，保留各块 from。每步核对成功再继续。
-
-```sh
-bin/studio "$P" episode-context '{"number":1,"planLines":[2,3]}'
-python3 "$PACK" "$T/book.json" "$T/01.json" "$T/save-01.json" --draft-request 1 --request-id draft-01 --chapters 1
-bin/studio "$P" preview "@$T/save-01.json" --compact
-bin/studio "$P" submit "@$T/save-01.json" --compact
-bin/studio "$P" read '{"target":"workspace/drafts/剧本/01.json"}' --compact --full-out "$T/read-01.json"
-```
-
-草稿请求仅新建，已有草稿仍须按其 base 和 baseHash 修订。精简预览中 verifiedTextChars 表示已核对的新增正文长度。提交后核对回读的目标、版本、data.episode 和原请求，保留完整回执供恢复。再检查前后衔接并更新必要的规划。不要将正文自动复盘简化为长度检查。
+按同一小说检出连续写新稿时，使用[逐集改编与复盘](episodes.md)。context 提供本集选区和规划，save 新建、核对并回读。审阅通过再继续。assemble 可从库内逐集稿准备整稿包，随后按下节独立审查和提交。
 
 **恢复。** 用 handoff、overview 和 changes 查看两个工作区，按需通过 refs 找到相关笔记。用不带精简参数的 read 取回草稿，从 `data.object.fields.text` 解析 JSON。依据保存的 target 与 at 重新 checkout，核对 snapshot，再与当前版本、人工修改和依赖笔记比较。依据变化先读差异，判断哪些内容要修订。保留原依据，不能直接换成新凭据。
 

@@ -130,6 +130,8 @@ bin/studio "$P" init '{"title":"新作"}'
 
 Agent 可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
+逐集改编时，管理方可用 [episode.py](.agents/skills/story-project/scripts/episode.py) 的 `context` 读取本集规划和原文选区，用 `save` 保存新草稿并核对完整回读。复盘后再写下一集。修订时用 `read --keys` 定位。整稿由 `assemble` 从已保存的草稿汇总并预览，采用仍需单独提交。参见[逐集操作与恢复](.agents/skills/story-project/references/episodes.md)。
+
 ```sh
 T=$(mktemp -d)
 bin/studio "$P" handoff
@@ -182,6 +184,8 @@ go build -trimpath -o bin/studio ./cmd/studio
 python3 -B tests/agent_io.py
 python3 -B tests/agent_scale.py --batch
 python3 -B tests/agent_scale.py
+python3 -B tests/agent_workflow_edges.py
+python3 -B tests/agent_workflow.py
 python3 tests/creative.py
 python3 tests/asset_extraction.py
 python3 tests/management.py

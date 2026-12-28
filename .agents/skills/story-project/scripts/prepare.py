@@ -230,14 +230,19 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None):
     return result, report
 
 
-def draft_request(checkout, episode, number, request_id, chapters, paragraphs, skill):
-    """Prepare one new internal draft. Never infer an overwrite or a new basis."""
-    require(number > 0 and request_id and request_id.strip(), "请提供正集号和 --request-id")
-    require(skill in (None, "novel-to-screenplay"), "逐集草稿只接受剧本")
+def validate_episode(episode):
+    """Reject missing or unrecognized creative fields before storing or displaying a draft."""
+    def attributes(obj, *optional):
+        require(isinstance(obj.get("extra", {}), dict), "extra 必须是对象")
+        for field in optional:
+            if field in obj:
+                text(obj, field)
+
     require(isinstance(episode, dict) and set(episode) <= {"key", "title", "summary", "scenes", "extra"},
             "只接受单个 episode 对象")
     require(isinstance(episode.get("scenes"), list) and episode["scenes"], "单集草稿缺少场次")
     text(episode, "title")
+    attributes(episode, "summary")
     # This request saves a JSON note, so normal product validation will
     # only run when the episodes are assembled. Catch missing dialogue
     # and accidental storyboard fields before the next episode starts.
@@ -246,6 +251,7 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, s
                 "请只提供剧本场次")
         for field in ("location", "time", "setting"):
             text(scene, field)
+        attributes(scene)
         require(isinstance(scene.get("cast"), list) and all(isinstance(v, str) and v.strip() for v in scene["cast"]),
                 "场次 cast 需要演员名数组")
         require(isinstance(scene.get("blocks"), list) and scene["blocks"], "场次缺少内容块")
@@ -254,8 +260,19 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, s
                                                              "tone", "extra", "from"}, "请只提供剧本内容块")
             require(text(block, "kind") in {*CHANNELS, "action", "transition"}, "未知剧本内容块类型")
             text(block, "text")
+            attributes(block, "speaker", "delivery", "tone")
+            origins = block.get("from", [])
+            require(isinstance(origins, list) and all(isinstance(k, str) and k.strip() for k in origins),
+                    "from 需要段落短名数组")
             if block["kind"] == "dialogue":
                 text(block, "speaker")
+
+
+def draft_request(checkout, episode, number, request_id, chapters, paragraphs, skill):
+    """Prepare one new internal draft. Never infer an overwrite or a new basis."""
+    require(type(number) is int and number > 0 and request_id and request_id.strip(), "请提供正集号和 --request-id")
+    require(skill in (None, "novel-to-screenplay"), "逐集草稿只接受剧本")
+    validate_episode(episode)
     source = checkout["data"]
     basis, root = source["basis"], source["object"]
     require(root["id"] == basis["target"] and root["kind"] == "novel", "请提供原始小说检出回执")

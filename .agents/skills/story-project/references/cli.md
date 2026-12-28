@@ -80,6 +80,8 @@ bin/studio "$P" submit "@$T/request.json" --compact --full-out "$T/receipt.json"
 
 ## 三、写内部记忆
 
+需要依赖其他已读对象时，直接 edit 可带顶层 `"requires":[{"target":"workspace/分集规划.md","version":1,"hash":"原始 read 的 data.hash"}]`。预览和提交都会检查每项的版本、哈希与待同步状态。这个条件只约束本次写入。要保留依据另用 refs，随整稿提交的记录用 uses。[逐集流程](episodes.md)会自动填写这些检查条件。
+
 先 read 获得 data.object.version 与 data.hash，第一次创建用 base=0。set.text 是**整篇替换**。保留其他人添加的内容。下面只是一次接手时的示例，请使用真实的进度和版本。
 
 ```json

@@ -104,3 +104,68 @@ func TestRecordPendingDiskEdit(t *testing.T) {
 		t.Fatal("published an incomplete batch")
 	}
 }
+
+func TestRecordCannotUseExternallyEditedDraft(t *testing.T) {
+	s := project(t)
+	const id = "workspace/drafts/剧本/01.json"
+	call(t, s, "submit", edit(id, 0, "text", `{"title":"original"}`))
+	draft := read(t, s, id)
+	pkg := M{"product": fixture(t, "screenplay"), "records": []M{{
+		"path": "workspace/assembled.md", "text": "read draft",
+		"uses": []M{{"target": id, "version": draft.Version, "hash": draft.Hash()}},
+	}}}
+	call(t, s, "preview", pkg)
+	file := filepath.Join(s.dir, id)
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(raw), "original", "manual", 1)
+	if changed == string(raw) {
+		t.Fatal("missing draft text")
+	}
+	if err := os.WriteFile(file, []byte(changed), 0644); err != nil {
+		t.Fatal(err)
+	}
+	bad(t, s, "INPUT_CHANGED", "submit", pkg)
+	bad(t, s, "NOT_FOUND", "read", M{"target": "workspace/assembled.md"})
+}
+
+func TestEditChecksReadDependenciesAgainAtSubmit(t *testing.T) {
+	s := project(t)
+	const plan, out = "workspace/plan.md", "workspace/out.md"
+	call(t, s, "submit", edit(plan, 0, "text", "first"))
+	req := func(pin M) M {
+		r := edit(out, 0, "text", "draft")
+		r["requires"] = []M{pin}
+		return r
+	}
+	pin := M{"target": plan, "version": 1, "hash": read(t, s, plan).Hash()}
+	call(t, s, "preview", req(pin))
+	call(t, s, "submit", edit(plan, 1, "text", "new"))
+	bad(t, s, "INPUT_CHANGED", "submit", req(pin))
+	pin["version"] = 2
+	bad(t, s, "INPUT_CHANGED", "preview", req(pin))
+	pin["hash"] = read(t, s, plan).Hash()
+	candidate := req(pin)
+	candidate["mode"] = "candidate"
+	bad(t, s, "INVALID_REQUEST", "submit", candidate)
+	file := filepath.Join(s.dir, plan)
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, "preview", req(pin))
+	if err := os.WriteFile(file, append(raw, '\n'), 0644); err != nil {
+		t.Fatal(err)
+	}
+	bad(t, s, "INPUT_CHANGED", "submit", req(pin))
+	bad(t, s, "NOT_FOUND", "read", M{"target": out})
+	if err := os.WriteFile(file, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, "submit", req(pin))
+	if len(read(t, s, out).Refs) != 0 {
+		t.Fatal("read preconditions turned into published references")
+	}
+}

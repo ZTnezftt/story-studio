@@ -2,6 +2,16 @@ package studio
 
 import "strings"
 
+// A pending disk change is invisible to the saved object's version and hash.
+// Check all three against the same view as the write.
+func (s *session) checkedMaterial(pin M) *Object {
+	obj := s.get(need(pin, "target"), s.at)
+	if s.dirty(obj.ID) || obj.Version != integer(pin, "version") || obj.Hash() != need(pin, "hash") {
+		fail("INPUT_CHANGED", "referenced material has changed", obj.ID)
+	}
+	return obj
+}
+
 // A product can carry private notes. Local source/output keys are resolved
 // inside the same transaction as the product, never via preview-time IDs.
 // Only append new documents here. Revisions to existing notes use edit.
@@ -36,10 +46,7 @@ func (s *session) attachRecords(r M, root *Object, input, output map[string]*Obj
 		}
 		// Claims about prior work must point to the actual version read.
 		for _, u := range as[[]M](record["uses"]) {
-			obj := s.get(need(u, "target"), s.at)
-			if obj.Version != integer(u, "version") || obj.Hash() != need(u, "hash") {
-				fail("INPUT_CHANGED", "referenced material has changed", obj.ID)
-			}
+			obj := s.checkedMaterial(u)
 			note.link("uses", obj, s.at)
 		}
 		s.save(note, "create")

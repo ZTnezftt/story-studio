@@ -6,6 +6,17 @@ import (
 )
 
 func (s *session) write(op string, r M) M {
+	// An internal edit can depend on several other reads, e.g. the plan
+	// and preceding episode. Recheck them during submit as well as preview.
+	// Unlike refs, these preconditions must never publish private links.
+	if r["requires"] != nil {
+		ensure(op == "submit" && str(r, "mode") == "edit", "requires is only for direct edits")
+		pins := as[[]M](r["requires"])
+		ensure(len(pins) > 0, "requires must contain read versions and hashes")
+		for _, pin := range pins {
+			s.checkedMaterial(pin)
+		}
+	}
 	switch op {
 	case "release":
 		return s.export(r, true)

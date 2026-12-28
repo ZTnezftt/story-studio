@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"sync"
 
 	"golang.org/x/sys/unix"
@@ -154,6 +155,62 @@ func (t intent) stageNew(r *os.Root, j int, x journalEntry, next *index) error {
 	})
 }
 
+func (t intent) stageOne(r *os.Root, j int, p string, old, next *index) error {
+	x := journalEntry{p, old.revision(p), next.revision(p), 0644}
+	if err := expectFile(r, p, x.Before); err != nil {
+		return err
+	}
+	if x.Before != "absent" {
+		info, err := r.Lstat(p)
+		if err != nil {
+			return err
+		}
+		x.Mode = uint32(info.Mode().Perm())
+		if err := writeSyncFrom(r, t.part(j, "old"), 0600, func(w io.Writer) error {
+			return old.writeContent(p, w)
+		}); err != nil {
+			return err
+		}
+	}
+	if x.After != "absent" {
+		if err := t.stageNew(r, j, x, next); err != nil {
+			return err
+		}
+	}
+	t.Entries[j] = x
+	return nil
+}
+
+// Only unpublished, disjoint journal slots are written concurrently. Keep
+// the manifest and the first reported failure in path order. Always join
+// all workers before validating, publishing or removing the scratch tree.
+func (t intent) stage(r *os.Root, paths []string, old, next *index) error {
+	const maxWorkers = 16
+	workers := min(len(paths), maxWorkers)
+	if len(paths) == 1 {
+		return t.stageOne(r, 0, paths[0], old, next)
+	}
+	errs := make([]error, len(paths))
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			for j := w; j < len(paths); j += workers {
+				if err := t.stageOne(r, j, paths[j], old, next); err != nil {
+					errs[j] = err
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Install copies must be independent of the retained journal bytes.
 func copySync(r *os.Root, src, dst, expected string, mode fs.FileMode) error {
 	if err := checkComponents(r, src); err != nil {
@@ -184,6 +241,13 @@ func syncDir(r *os.Root, p string) error {
 	return f.Sync()
 }
 func moveFile(r *os.Root, src, dst string, swap bool) error {
+	return renameFile(r, src, dst, swap, true)
+}
+
+// Standalone moves and compensation must flush immediately. A published
+// transaction can instead flush all affected directories before it retires
+// its journal. Its .old and .new files never participate in these renames.
+func renameFile(r *os.Root, src, dst string, swap, syncNow bool) error {
 	if e := checkComponents(r, src); e != nil {
 		return e
 	}
@@ -200,7 +264,7 @@ func moveFile(r *os.Root, src, dst string, swap bool) error {
 		return e
 	}
 	defer b.Close()
-	if e = renameExclusive(int(a.Fd()), path.Base(src), int(b.Fd()), path.Base(dst), swap); e != nil {
+	if e = renameExclusive(int(a.Fd()), path.Base(src), int(b.Fd()), path.Base(dst), swap); e != nil || !syncNow {
 		return e
 	}
 	return errors.Join(a.Sync(), b.Sync())
@@ -435,7 +499,7 @@ func (t intent) applyOne(r *os.Root, j int) error {
 		return fmt.Errorf("%w: inconsistent swap slot %s", ErrConflict, slot)
 	}
 	if x.After == "absent" {
-		if e = moveFile(r, p, slot, false); e != nil {
+		if e = renameFile(r, p, slot, false, false); e != nil {
 			return e
 		}
 		if e = expectFile(r, slot, x.Before); e != nil {
@@ -450,7 +514,7 @@ func (t intent) applyOne(r *os.Root, j int) error {
 		return e
 	}
 	swap := x.Before != "absent"
-	if e = moveFile(r, slot, p, swap); e != nil {
+	if e = renameFile(r, slot, p, swap, false); e != nil {
 		return e
 	}
 	if swap {
@@ -465,6 +529,36 @@ func (t intent) applyOne(r *os.Root, j int) error {
 	}
 	return expectFile(r, p, x.After)
 }
+
+// Include entries already installed by a previous process. It may have
+// stopped anywhere between a rename and this barrier. Descendants go
+// first so the directory entries naming them are persisted last.
+func (t intent) syncInstalled(flush func(string) error) error {
+	// A directory is required unless it only occurs in deletion paths.
+	required := map[string]bool{t.dir(): true}
+	for _, x := range t.Entries {
+		for dir := path.Dir(x.Path); ; dir = path.Dir(dir) {
+			required[dir] = required[dir] || x.After != "absent"
+			if dir == "." || (x.Before != "absent" && x.After != "absent") {
+				break
+			}
+		}
+	}
+	_, root := required["."]
+	delete(required, ".")
+	for _, dir := range slices.Backward(keys(required)) {
+		// An empty parent may have been removed after a deletion.
+		// Its surviving ancestors still need to be flushed.
+		if err := flush(dir); err != nil && (required[dir] || !errors.Is(err, os.ErrNotExist)) {
+			return fmt.Errorf("sync directory %s: %w", dir, err)
+		}
+	}
+	if root {
+		return flush(".")
+	}
+	return nil
+}
+
 func (t intent) finish(r *os.Root, inject func(string) error) error {
 	if e := t.validate(r, false); e != nil {
 		return e
@@ -477,19 +571,11 @@ func (t intent) finish(r *os.Root, inject func(string) error) error {
 			return e
 		}
 	}
-	// moveFile syncs the two directories involved in each rename. Also
-	// persist any newly created ancestors before retiring the journal.
-	synced := make(map[string]bool)
-	for _, x := range t.Entries {
-		if x.Before != "absent" {
-			continue
-		}
-		for dir := path.Dir(x.Path); !synced[dir]; dir = path.Dir(dir) {
-			synced[dir] = true
-			if e := syncDir(r, dir); e != nil {
-				return e
-			}
-		}
+	if e := t.syncInstalled(func(dir string) error { return syncDir(r, dir) }); e != nil {
+		return e
+	}
+	if e := inject("after-install-sync"); e != nil {
+		return e
 	}
 	// One final pass verifies both the journal and the exact installed
 	// state. At this point a return to Before is no longer success.
@@ -543,29 +629,9 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 			_ = r.RemoveAll(t.dir())
 		}
 	}()
-	for j, p := range paths {
-		x := journalEntry{p, old.revision(p), next.revision(p), 0644}
-		if e = expectFile(r, p, x.Before); e != nil {
-			return e
-		}
-		if _, ok := old.files[p]; ok {
-			info, e := r.Lstat(p)
-			if e != nil {
-				return e
-			}
-			x.Mode = uint32(info.Mode().Perm())
-			if e = writeSyncFrom(r, t.part(j, "old"), 0600, func(w io.Writer) error {
-				return old.writeContent(p, w)
-			}); e != nil {
-				return e
-			}
-		}
-		if _, ok := next.files[p]; ok {
-			if e = t.stageNew(r, j, x, next); e != nil {
-				return e
-			}
-		}
-		t.Entries = append(t.Entries, x)
+	t.Entries = make([]journalEntry, len(paths))
+	if e = t.stage(r, paths, old, next); e != nil {
+		return e
 	}
 	if e = t.checkNewPaths(r); e != nil {
 		return e

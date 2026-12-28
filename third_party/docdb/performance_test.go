@@ -7,6 +7,60 @@ import (
 	"testing"
 )
 
+// Each iteration creates the same 100 objects. Only the number of
+// independently stored evidence files varies. Time the actual transaction,
+// not session setup or fixture generation.
+func BenchmarkBatchEvidence(b *testing.B) {
+	for _, n := range []int{0, 25, 100} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			objects := make([]Doc, 100)
+			for j := range objects {
+				objects[j] = Doc{"id": fmt.Sprint("doc", j), "text": "测试段落"}
+			}
+			body := encoded(objects)
+			b.ReportAllocs()
+			for b.Loop() {
+				b.StopTimer()
+				dir := b.TempDir()
+				cfg := []byte(`{"version":1,"collections":{"docs":{"files":"one.json","path":"$[*]"}}}`)
+				if err := os.WriteFile(filepath.Join(dir, configName), cfg, 0600); err != nil {
+					b.Fatal(err)
+				}
+				session, err := AcquireSession(dir, SessionOptions{})
+				if err != nil {
+					b.Fatal(err)
+				}
+				d, err := Open(dir)
+				if err != nil {
+					b.Fatal(err)
+				}
+				v, err := d.Worktree()
+				if err != nil {
+					b.Fatal(err)
+				}
+				batch := FileBatch{Files: map[string]FileWrite{"one.json": {IfMatch: "absent", Data: body}}}
+				for _, obj := range objects[:n] {
+					ev, err := v.PrepareEvidence(str(obj["id"]), "docs", obj)
+					if err != nil {
+						b.Fatal(err)
+					}
+					batch.Evidence = append(batch.Evidence, ev)
+				}
+				b.StartTimer()
+				receipt, err := d.SaveFilesInSession(session.SessionToken, v, batch)
+				b.StopTimer()
+				if err != nil || !receipt.IndexReady || receipt.PathCount != n+1 || receipt.Warning != "" {
+					b.Fatal(receipt, err)
+				}
+				if err := ReleaseSession(dir, session.SessionToken); err != nil {
+					b.Fatal(err)
+				}
+				b.StartTimer()
+			}
+		})
+	}
+}
+
 func BenchmarkSmallSaveWithMedia(b *testing.B) {
 	dir := b.TempDir()
 	for name, data := range map[string][]byte{

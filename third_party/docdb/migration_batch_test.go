@@ -11,7 +11,7 @@ import (
 // Config sorts before the business record. Recovery must accept either side
 // of the exact upgrade, but never silently overwrite a third version.
 func TestConfigChangeJournal(t *testing.T) {
-	for _, name := range []string{"before-intent", "after-intent", "after-file-1", "after-file-2"} {
+	for _, name := range []string{"before-intent", "after-intent", "after-file-1", "after-file-2", "after-install-sync"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			configPath := filepath.Join(dir, configName)

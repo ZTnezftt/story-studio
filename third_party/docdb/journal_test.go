@@ -2,8 +2,10 @@ package docdb
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -298,5 +300,158 @@ func TestIndependentJournalCopies(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestJournalDirectoryBarrier(t *testing.T) {
+	tx := intent{ID: "tx", Entries: []journalEntry{
+		{Path: "docs/one", Before: "old", After: "new"},
+		{Path: "docs/new/child", Before: "absent", After: "new"},
+		{Path: "docs/two", Before: "old", After: "absent"},
+		{Path: "gone/sub/file", Before: "old", After: "absent"},
+		{Path: "!first/file", Before: "absent", After: "new"},
+	}}
+	var order []string
+	err := tx.syncInstalled(func(dir string) error {
+		order = append(order, dir)
+		if dir == "gone/sub" {
+			return os.ErrNotExist // empty directory removed before recovery
+		}
+		return nil
+	})
+	want := []string{"gone/sub", "gone", "docs/new", "docs", tx.dir(), "!first", "."}
+	if err != nil || !slices.Equal(order, want) {
+		t.Fatalf("directory syncs = %v, want %v, err = %v", order, want, err)
+	}
+	for _, dir := range want {
+		cause := os.ErrPermission
+		if dir == "docs" || dir == tx.dir() {
+			cause = os.ErrNotExist
+		}
+		err := tx.syncInstalled(func(p string) error {
+			if p == dir {
+				return cause
+			}
+			return nil
+		})
+		if !errors.Is(err, cause) {
+			t.Fatalf("ignored sync failure for %q: %v", dir, err)
+		}
+	}
+}
+
+func TestJournalMixedBatchReplay(t *testing.T) {
+	for _, stage := range []string{"after-file-17", "after-install-sync"} {
+		t.Run(stage, func(t *testing.T) {
+			d := testWriteDB(t)
+			var initial, ops []Op
+			for j := range 20 {
+				id := fmt.Sprintf("id%02d", j)
+				initial = append(initial, Op{Op: "create", Path: "docs/" + id, Value: Doc{"id": id}})
+			}
+			if _, err := d.Save(initial...); err != nil {
+				t.Fatal(err)
+			}
+			before := d.view
+			for j, item := range initial {
+				id := str(item.Value["id"])
+				op := Op{Op: "delete", ID: id, IfMatch: before.revision(item.Path)}
+				if j%2 == 0 {
+					op.Op, op.Set = "update", Doc{"n": j}
+				}
+				ops = append(ops, op, Op{Op: "create", Path: "docs/new/" + id, Value: Doc{"id": "new-" + id}})
+			}
+			stop := errors.New("interrupted")
+			d.fault = func(at string) error {
+				if at == stage {
+					return stop
+				}
+				return nil
+			}
+			if _, err := d.Save(ops...); !errors.Is(err, stop) || !errors.Is(err, ErrPending) {
+				t.Fatal(err)
+			}
+			if _, err := Open(d.dir); !errors.Is(err, ErrPending) {
+				t.Fatalf("read interrupted batch: %v", err)
+			}
+			r, err := os.OpenRoot(d.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			raw, err := r.ReadFile(journalName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var tx intent
+			if err := Decode(raw, &tx); err != nil || len(tx.Entries) != len(ops) {
+				t.Fatalf("unexpected manifest: %v (%d entries)", err, len(tx.Entries))
+			}
+			for j, x := range tx.Entries {
+				if x.Before != before.revision(x.Path) || j > 0 && x.Path <= tx.Entries[j-1].Path {
+					t.Fatalf("unstable journal entry %d: %+v", j, x)
+				}
+				want := x.After
+				if stage == "after-file-17" && j >= 17 {
+					want = x.Before
+				}
+				if err := expectFile(r, x.Path, want); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := Recover(d.dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := Recover(d.dir); err != nil {
+				t.Fatal(err)
+			}
+			for _, x := range tx.Entries {
+				if err := expectFile(r, x.Path, x.After); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := d.Refresh(); err != nil || len(d.view.objects) != 30 {
+				t.Fatalf("reopen mixed batch: %v", err)
+			}
+		})
+	}
+}
+
+func TestJournalStagingError(t *testing.T) {
+	d := testWriteDB(t)
+	w, err := d.AcquireWriter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	next := d.view.fork()
+	for j := range 40 {
+		p := fmt.Sprintf("docs/%02d", j)
+		next.replace(p, encoded(Doc{"id": fmt.Sprint(j)}))
+	}
+	idx, err := buildIndex(next, d.view, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a foreign file appearing after the save preflight.
+	if err := os.Mkdir(filepath.Join(d.dir, "docs"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	collision := filepath.Join(d.dir, "docs", "11")
+	if err := os.WriteFile(collision, []byte("external"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = d.persist(d.view, idx, fileChanges(d.view.contents(), next), nil)
+	if !errors.Is(err, ErrConflict) || errors.Is(err, ErrPending) {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if raw, err := os.ReadFile(collision); err != nil || string(raw) != "external" {
+		t.Fatalf("foreign file lost: %q %v", raw, err)
+	}
+	for sub, only := range map[string]string{"docs": "11", ".docdb": filepath.Base(lockName)} {
+		entries, err := os.ReadDir(filepath.Join(d.dir, sub))
+		if err != nil || len(entries) != 1 || entries[0].Name() != only {
+			t.Fatalf("staging leaked to %s: %v %v", sub, entries, err)
+		}
 	}
 }

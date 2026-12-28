@@ -62,6 +62,12 @@ def crash(p,tmp):
     p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
     assert intent.read_bytes()==changed and archive.read_bytes()==original
     assert len(list(first.parent.glob('*.md')))==partial
+    # Even two matching manifests cannot omit a staged file.
+    archive.write_bytes(changed)
+    p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
+    assert intent.read_bytes()==archive.read_bytes()==changed
+    assert len(list(first.parent.glob('*.md')))==partial
+    archive.write_bytes(original)
     intent.write_bytes(original)
     # Simulate a second external change before recovery. It must survive.
     old=first.read_bytes()
@@ -81,7 +87,8 @@ def crash(p,tmp):
     p.key=None
     assert not p.db('session','status')['active']
     return dict(batchFiles=len(entries),totalNotes=count,writtenWhenInterrupted=partial,blockedMixedReads=True,
-                deniedOtherSession=True,shortManifestBlocked=True,externalEditPreserved=True,verifiedAfterResume=verified['objects'],
+                deniedOtherSession=True,shortManifestBlocked=True,unlistedCopiesBlocked=True,
+                externalEditPreserved=True,verifiedAfterResume=verified['objects'],
                 savesAfterRetry=verified['saves'],receiptMatched=True)
 
 def run():

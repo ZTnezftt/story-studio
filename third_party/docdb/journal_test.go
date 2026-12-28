@@ -508,10 +508,11 @@ func TestJournalStagingJoinsWritersOnError(t *testing.T) {
 }
 
 func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
-	for _, stage := range []string{"after-intent", "after-install-sync", "recover"} {
+	for _, stage := range []string{"after-intent", "after-install-sync", "recover", "recover-matching-copies"} {
 		t.Run(stage, func(t *testing.T) {
 			d := testWriteDB(t)
 			p := filepath.Join(d.dir, journalName)
+			recovering := stage == "recover" || stage == "recover-matching-copies"
 			var original, modified []byte
 			change := func() {
 				t.Helper()
@@ -524,6 +525,16 @@ func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
 				if err := Decode(original, &tx); err != nil || len(tx.Entries) != 2 {
 					t.Fatal(err, tx)
 				}
+				if stage == "recover-matching-copies" {
+					// Simulate two names for a single, initially intact manifest.
+					archive := filepath.Join(d.dir, tx.dir(), "intent")
+					if err := os.Remove(archive); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Link(p, archive); err != nil {
+						t.Fatal(err)
+					}
+				}
 				// Well-formed JSON and individually valid digests, but the
 				// last destination of the approved batch has disappeared.
 				tx.Entries = tx.Entries[:1]
@@ -533,7 +544,7 @@ func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
 				}
 			}
 			d.fault = func(at string) error {
-				if at == "after-intent" && stage == "recover" {
+				if at == "after-intent" && recovering {
 					return errors.New("interrupted")
 				}
 				if at == stage {
@@ -545,7 +556,7 @@ func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
 				Op{Op: "create", Path: "docs/a", Value: Doc{"id": "a"}},
 				Op{Op: "create", Path: "docs/b", Value: Doc{"id": "b"}},
 			)
-			if stage == "recover" {
+			if recovering {
 				if !errors.Is(err, ErrPending) {
 					t.Fatal(err)
 				}
@@ -576,6 +587,38 @@ func TestChangedIntentCannotPublishPartialBatch(t *testing.T) {
 				t.Fatalf("original batch not recovered: %v", err)
 			}
 		})
+	}
+}
+
+func TestRecoveryUnlistedSlots(t *testing.T) {
+	r, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	tx := intent{ID: uniqueID(), Entries: make([]journalEntry, 1)}
+	if err := r.MkdirAll(tx.dir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Scratch names left by a previous recovery are not numbered slots.
+	for _, name := range []string{"intent", "00000.new", "00001.swap-duplicate-x", "00002.swap-tmp", "notes.old"} {
+		if err := r.WriteFile(tx.dir()+"/"+name, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.checkJournalSlots(r); err != nil {
+		t.Fatal(err)
+	}
+	for _, slot := range []string{tx.part(1, "old"), tx.part(33, "new"), tx.part(100000, "swap")} {
+		if err := r.WriteFile(slot, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.checkJournalSlots(r); !errors.Is(err, ErrConflict) {
+			t.Fatalf("unlisted slot %q accepted: %v", slot, err)
+		}
+		if err := r.Remove(slot); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

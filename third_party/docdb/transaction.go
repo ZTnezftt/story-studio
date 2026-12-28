@@ -10,6 +10,8 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"golang.org/x/sys/unix"
@@ -398,9 +400,54 @@ func (t intent) checkNewPaths(r *os.Root) error {
 	return nil
 }
 
-func (t intent) validate(r *os.Root, installed bool) error {
-	if b, e := hex.DecodeString(t.ID); e != nil || len(b) != 16 || len(t.Entries) == 0 {
+func (t intent) checkHeader() error {
+	if len(t.ID) != 32 || len(t.Entries) == 0 {
 		return errors.New("invalid recovery record")
+	}
+	if _, err := hex.DecodeString(t.ID); err != nil {
+		return errors.New("invalid recovery record")
+	}
+	return nil
+}
+
+// Recovery reconstructs the batch from disk. Two matching manifests can
+// still omit a suffix of the transaction. Check the reverse direction too:
+// every numbered backup or install slot must have a manifest entry.
+func (t intent) checkJournalSlots(r *os.Root) error {
+	if err := t.checkHeader(); err != nil {
+		return err
+	}
+	if err := checkComponents(r, t.dir()+"/intent"); err != nil {
+		return err
+	}
+	dir, err := r.Open(t.dir())
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	for {
+		names, err := dir.Readdirnames(256)
+		for _, name := range names {
+			stem, kind, ok := strings.Cut(name, ".")
+			if !ok || (kind != "old" && kind != "new" && kind != "swap") {
+				continue
+			}
+			if j, e := strconv.Atoi(stem); e == nil && j >= len(t.Entries) && name == path.Base(t.part(j, kind)) {
+				return fmt.Errorf("%w: unlisted recovery file %s/%s", ErrConflict, t.dir(), name)
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (t intent) validate(r *os.Root, installed bool) error {
+	if err := t.checkHeader(); err != nil {
+		return err
 	}
 	raw, e := plainRead(r, configName)
 	if e != nil {
@@ -744,6 +791,9 @@ func RecoverInSession(dir, session string) error {
 	}
 	var t intent
 	if e = Decode(b, &t); e != nil {
+		return errors.Join(ErrPending, e)
+	}
+	if e = t.checkJournalSlots(r); e != nil {
 		return errors.Join(ErrPending, e)
 	}
 	if e = t.finish(r, digest(b), func(string) error { return nil }); e != nil {

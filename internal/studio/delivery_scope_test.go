@@ -92,7 +92,7 @@ func TestDeliveryReportsOnlySelectedPendingWork(t *testing.T) {
 			report = v
 		}
 	}
-	if !strings.Contains(report, "第 1 集") || !strings.Contains(report, "原依据") || strings.Contains(report, a.board) || strings.Contains(report, "workspace/") || len(pre["files"].([]any)) != len(files) {
+	if !strings.Contains(report, "第 1 集") || !strings.Contains(report, "原依据") || strings.Contains(report, "保存号") || strings.Contains(report, a.board) || strings.Contains(report, "workspace/") || len(pre["files"].([]any)) != len(files) {
 		t.Fatal(report)
 	}
 	if strings.Contains(enc(delivered(t, s, M{"target": sa})), "核对清单.txt") {

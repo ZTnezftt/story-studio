@@ -94,9 +94,12 @@ bin/studio "$P" lock-status
 | --- | --- |
 | unused | 新剧本多出的内容块没有引用 |
 | lostReference | 原来有引用的块仍在新版中，但新分镜没有再使用 |
-| gap / overlap | 原来逐字恰好覆盖一次的声音或字幕出现缺口或重叠，span 按 Unicode 字符从 0 计，右端不含 |
+| missingCue | 应在声音或字幕栏出现的内容只挂了画面来源，channel 给出正确栏位 |
+| gap / overlap | 包括新增块在内的声音或字幕出现新的缺口或重叠，span 按 Unicode 字符从 0 计，右端不含 |
 
-覆盖变化是提醒，允许有意省略或重播。它不校验句读、叙事顺序、反应镜和接戏。旧版已有的部分覆盖也要自行核对。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
+覆盖变化是提醒，允许有意省略或重播。`coverageChanges` 只报与原分镜相比新增的差异。交付时查 ZIP 预览或单份分镜导出的 `coverageIssues`，包括分步编辑和历史遗留问题。按 episode、shots、key 和 span 复核，集号和镜号从 1 起。全未使用的块没有镜号。另行核对句读、叙事顺序、反应镜和接戏。
+
+有意省略或重播可在预览请求中填写 `reason`。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
 
 ## 恢复版本
 

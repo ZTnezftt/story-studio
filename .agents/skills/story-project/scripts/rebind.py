@@ -47,10 +47,14 @@ def main():
     for key in ("project", "episode", "board", "shots", "out"):
         parser.add_argument(key, type=Path)
     parser.add_argument("--request-id", required=True)
+    parser.add_argument("--reason", help="记录有意省略、重复或改动的审阅理由")
     a = parser.parse_args()
     path = output_path(a.project, a.out)
     with studio(a.project) as call:
         req = request(call, load(a.episode), load(a.board), load(a.shots), a.request_id)
+        if a.reason is not None:
+            require(a.reason.strip(), "请填写非空审阅理由")
+            req["reason"] = a.reason.strip()
         preview = call("preview", **req)["data"]
     write_new(path, req)
     print(encode(preview))

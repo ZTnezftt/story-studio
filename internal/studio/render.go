@@ -236,7 +236,11 @@ func (s *session) export(r M, freeze bool) M {
 	if o.Kind == "storyboard" && o.Basis != nil {
 		ep := s.get(o.Basis.Target, at)
 		warnings = append(warnings, s.scriptWarnings(ep, at, current)...)
-		warnings = append(warnings, s.boardWarnings(o, at, position(s.get(ep.Parent, at), ep.ID), current)...)
+		alerts, issues := s.boardReview(o, at, position(s.get(ep.Parent, at), ep.ID), current)
+		warnings = append(warnings, alerts...)
+		if len(issues) > 0 {
+			data["coverageIssues"] = issues
+		}
 	}
 	if len(notes) > 0 {
 		data["referencedNotes"] = notes

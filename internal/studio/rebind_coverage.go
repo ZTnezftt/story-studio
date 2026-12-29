@@ -7,10 +7,27 @@ import (
 )
 
 type blockCoverage struct {
-	used   bool
-	length int
+	channel string
+	shots   []int
+	length  int
 	// Changes in the number of active cues at each Unicode offset.
 	delta map[int]int
+}
+
+func (b *blockCoverage) mark(shot int) {
+	if n := len(b.shots); n == 0 || b.shots[n-1] != shot {
+		b.shots = append(b.shots, shot)
+	}
+}
+
+func cueChannel(kind string) string {
+	switch kind {
+	case "subtitle":
+		return "subtitles"
+	case "dialogue", "sound", "narration":
+		return "audio"
+	}
+	return ""
 }
 
 // Measure the shots at their own read position against the pinned episode,
@@ -19,13 +36,13 @@ func (s *session) boardCoverage(board *Object, at int, basis *Basis) map[string]
 	blocks := map[string]*blockCoverage{}
 	for key, obj := range s.basisIndex(basis, false) {
 		if obj.Kind == "block" {
-			blocks[key] = &blockCoverage{length: utf8.RuneCountInString(str(obj.Fields, "text"))}
+			blocks[key] = &blockCoverage{channel: cueChannel(str(obj.Fields, "kind")), length: utf8.RuneCountInString(str(obj.Fields, "text"))}
 		}
 	}
-	for _, id := range board.Children {
+	for i, id := range board.Children {
 		fields := s.get(id, at).Fields
 		for _, key := range as[[]string](fields["sources"]) {
-			blocks[key].used = true
+			blocks[key].mark(i + 1)
 		}
 		for _, channel := range []string{"audio", "subtitles"} {
 			for _, cue := range as[[]M](fields[channel]) {
@@ -34,7 +51,7 @@ func (s *session) boardCoverage(board *Object, at int, basis *Basis) map[string]
 					continue
 				}
 				b := blocks[key]
-				b.used = true
+				b.mark(i + 1)
 				if b.delta == nil {
 					b.delta = map[int]int{}
 				}
@@ -76,20 +93,62 @@ func (b *blockCoverage) cueIssues(key string) []M {
 	return issues
 }
 
+// Referencing a dialogue block as a visual source does not render any sound.
+func (b *blockCoverage) issues(key string) []M {
+	switch {
+	case len(b.shots) == 0:
+		return []M{{"key": key, "issue": "unused"}}
+	case b.channel == "":
+		return nil
+	case b.delta == nil:
+		return []M{{"key": key, "issue": "missingCue", "channel": b.channel}}
+	default:
+		return b.cueIssues(key)
+	}
+}
+
 func (s *session) coverageChanges(board *Object, oldBasis *Basis) []M {
 	before := s.boardCoverage(s.get(board.ID, s.at), s.at, oldBasis)
 	after := s.boardCoverage(board, s.seq, board.Basis)
 	changes := []M{}
 	for _, key := range slices.Sorted(maps.Keys(after)) {
 		old, cur := before[key], after[key]
-		switch {
-		case old == nil && !cur.used:
-			changes = append(changes, M{"key": key, "issue": "unused"})
-		case old != nil && old.used && !cur.used:
+		if old != nil && len(old.shots) > 0 && len(cur.shots) == 0 {
 			changes = append(changes, M{"key": key, "issue": "lostReference"})
-		case old != nil && old.delta != nil && len(old.cueIssues(key)) == 0:
-			changes = append(changes, cur.cueIssues(key)...)
+			continue
+		}
+		issues := cur.issues(key)
+		if len(issues) == 0 {
+			continue
+		}
+		previous := map[string]bool{}
+		if old != nil {
+			for _, issue := range old.issues(key) {
+				previous[enc(issue)] = true
+			}
+		}
+		for _, issue := range issues {
+			if !previous[enc(issue)] {
+				changes = append(changes, issue)
+			}
 		}
 	}
 	return changes
+}
+
+// Delivery checks the final cut, even if a gap was introduced by a separate edit.
+func (s *session) deliveryCoverage(board *Object, at, episode int) []M {
+	blocks := s.boardCoverage(board, at, board.Basis)
+	var rows []M
+	for _, key := range slices.Sorted(maps.Keys(blocks)) {
+		b := blocks[key]
+		for _, issue := range b.issues(key) {
+			issue["episode"] = episode
+			if len(b.shots) > 0 {
+				issue["shots"] = b.shots
+			}
+			rows = append(rows, issue)
+		}
+	}
+	return rows
 }

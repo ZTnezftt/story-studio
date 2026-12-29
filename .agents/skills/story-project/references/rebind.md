@@ -25,6 +25,8 @@ python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json"
 
 工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots、coverageChanges 与接戏提醒。越界先修正新版 span 再联合预览，不能先在旧依据下临时合句、删引用或分多次覆盖。增删镜头、换序和受保护手改需另行处理。
 
+新增块只放到画面来源时，核对 missingCue 提示的声音或字幕栏。按 gap 和 overlap 给出的 Unicode 区间检查新增对白与跨镜切点。保留创作上有意的省略或重播时可传 `--reason '审阅理由'`。提交后查导出预览的 coverageIssues，它包含沿用的缺口和分步改镜留下的问题。
+
 确认在授权范围内且审查通过后，只给该请求增加顶层 confirm=true，另存 confirmed.json，再执行下列命令。失败先查 receipt，原请求重试保持请求号。无须自动签发正式版本。
 
 ```sh

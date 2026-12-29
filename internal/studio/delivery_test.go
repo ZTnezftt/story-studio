@@ -104,8 +104,14 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	call(t, s, "submit", edit(keys["b1"].(string), 1, "text", "新对白。"))
 	call(t, s, "submit", edit("workspace/private.md", 0, "text", "笔记内容"))
 	preview := call(t, s, "export", M{"preview": true})
-	if preview["content"] != nil || integer(preview, "shots") != 2 || integer(preview, "episodes") != 2 || len(as[[]string](preview["warnings"])) != 2 {
+	warnings := strings.Join(as[[]string](preview["warnings"]), "\n")
+	if preview["content"] != nil || integer(preview, "shots") != 2 || integer(preview, "episodes") != 2 ||
+		!strings.Contains(warnings, "分镜仍按原依据呈现") || !strings.Contains(warnings, "未单独标明起落幅") || strings.Count(warnings, "覆盖需要核对") != 2 {
 		t.Fatal(preview)
+	}
+	want := []M{{"episode": 1, "issue": "gap", "key": "b1", "shots": []int{1}, "span": []int{2, 4}}, {"episode": 2, "issue": "unused", "key": "b2"}}
+	if enc(preview["coverageIssues"]) != enc(want) {
+		t.Fatal(preview["coverageIssues"])
 	}
 	files := delivered(t, s, M{})
 	if len(files) != 3 || files["01-小说原文.txt"] != raw || strings.Contains(enc(files), "笔记内容") {

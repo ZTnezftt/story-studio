@@ -139,6 +139,7 @@ func (s *session) delivery(r M, at int) M {
 	picks := map[string]string{}
 	roots := []*Object{novel, script}
 	var names, contents []string
+	var issues []M
 	warnings := []string{}
 	add := func(label, ext, text string) {
 		names = append(names, fmt.Sprintf("%02d-%s.%s", len(names)+1, label, ext))
@@ -167,7 +168,9 @@ func (s *session) delivery(r M, at int) M {
 			}
 			picks[epID] = board.ID
 			roots = append(roots, board)
-			warnings = append(warnings, s.boardWarnings(board, at, i+1, true)...)
+			alerts, coverage := s.boardReview(board, at, i+1, true)
+			warnings = append(warnings, alerts...)
+			issues = append(issues, coverage...)
 			s.addShots(table, board, at, i+1)
 		}
 		if table.shots > 0 {
@@ -185,7 +188,12 @@ func (s *session) delivery(r M, at int) M {
 		if len(warnings) == 0 {
 			text += "没有待核对提示。\n"
 		} else {
-			text += strings.Join(warnings, "\n") + "\n"
+			// Only the first sentence is for recipients. Follow-up details
+			// such as the two internal save positions stay in the receipt.
+			for _, warning := range warnings {
+				summary, _, _ := strings.Cut(warning, "。")
+				text += summary + "。\n"
+			}
 		}
 		add("核对清单", "txt", text)
 	}
@@ -200,6 +208,9 @@ func (s *session) delivery(r M, at int) M {
 		warnings = append(warnings, noteRefWarnings([]M{row})...)
 	}
 	out := M{"title": s.title, "at": at, "format": "zip", "files": names, "warnings": warnings, "episodes": count, "shots": table.shots, "durationMs": table.ms}
+	if len(issues) > 0 {
+		out["coverageIssues"] = issues
+	}
 	if script != nil {
 		out["target"] = script.ID
 		out["screenplayTitle"] = script.Fields["title"]

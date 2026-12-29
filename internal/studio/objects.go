@@ -185,7 +185,7 @@ func (o *Object) shotLinks(idx map[string]*Object, at int) {
 			}
 			t := lookup(idx, k, "block")
 			kind := str(t.Fields, "kind")
-			if (field == "subtitles" && kind != "subtitle") || (field == "audio" && kind != "dialogue" && kind != "sound" && kind != "narration") {
+			if field != cueChannel(kind) {
 				fail("INVALID_REFERENCE", "invalid cue type "+k)
 			}
 			if span := as[[]int](cue["span"]); span != nil {

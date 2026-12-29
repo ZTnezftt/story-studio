@@ -78,7 +78,7 @@ func (s *session) scriptWarnings(o *Object, at int, current bool) []string {
 	return nil
 }
 
-func (s *session) boardWarnings(board *Object, at, number int, current bool) []string {
+func (s *session) boardReview(board *Object, at, number int, current bool) ([]string, []M) {
 	var warnings []string
 	if current && at == s.at && s.formalPending(board) {
 		warnings = append(warnings, fmt.Sprintf("第 %d 集分镜有未同步的外部修改，仍导出已保存稿。", number))
@@ -95,5 +95,9 @@ func (s *session) boardWarnings(board *Object, at, number int, current bool) []s
 			warnings = append(warnings, fmt.Sprintf("第 %d 集剧本已改动，分镜仍按原依据呈现。分镜依据保存号 %d，本次导出保存号 %d。", number, b.At, at))
 		}
 	}
-	return warnings
+	issues := s.deliveryCoverage(board, at, number)
+	if len(issues) > 0 {
+		warnings = append(warnings, fmt.Sprintf("第 %d 集有 %d 处画面、声音或字幕覆盖需要核对。", number, len(issues)))
+	}
+	return warnings, issues
 }

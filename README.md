@@ -90,7 +90,7 @@ bin/studio "$P" asset audit --summary
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
 - [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 规划机位、切点和镜长，逐句核对声音与字幕。
-- [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 先确定全片的渲染方式、造型、光影与材质表现，再设计三类设定卡。角色包含外貌、气质、声音和造型，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
+- [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
 创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。

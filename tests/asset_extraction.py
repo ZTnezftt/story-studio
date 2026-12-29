@@ -94,7 +94,7 @@ def design_before_storyboard():
     lock('agent/test')
     spec=dict(requestId='art-1',style={'description':'   '})
     plan_batch(spec,'非空文字')
-    spec['style']=dict(description='三维卡通渲染，面部用两档明暗分出转折，发束和衣褶以色块概括。',prompt='无关')
+    spec['style']=dict(description='三维卡通渲染，亮暗分成两档，投影连成整块。',prompt='无关')
     plan_batch(spec,'未知字段')
     del spec['style']['prompt']
     req=plan_batch(spec)
@@ -110,7 +110,7 @@ def design_before_storyboard():
     studio('import',product=novel,requestId='novel')
     evidence=[studio('catalog',kind='paragraph')['items'][0]['id']]
     youth=dict(key='youth',kind='character',name='青年',evidence=evidence,
-               description='短下巴，肩头微微内收。\n\n【声音】中音偏亮，句尾收得短。')
+               description='瘦高，肩头往里扣。圆脸，短下巴，浓眉的尾梢往下垂。\n\n【声音】音调偏高，嗓子细亮，一紧张就结巴，开头的字要重复两三遍。')
     keys=dict(key='keys',kind='prop',name='钥匙',evidence=evidence,description='一大一小两把铜钥匙。')
     outfit=dict(key='blue',kind='character',name='青年·蓝外套',base='youth',evidence=evidence,
                 description='湖蓝色运动外套，白色滚边。',reason='固定袖口和钥匙位置。',
@@ -225,7 +225,7 @@ def run():
     plan('读取位置变化',False)
     assert not plan()['edits']
     before=helper('shot',1,1,'--expand','recorded')
-    revised=dict(requestId='art-2',style=dict(description='写实三维渲染，明暗连续过渡，粗糙水泥的反光比塑料散得更开。'))
+    revised=dict(requestId='art-2',style=dict(description='写实三维渲染，明暗连续过渡，表面越粗糙，高光越分散。'))
     plan_batch(revised,'baseHash')
     revised['style']['baseHash']=style['hash']
     change=plan_batch(revised)

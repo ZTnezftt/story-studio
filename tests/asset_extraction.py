@@ -67,7 +67,24 @@ def run():
         return helper('plan',path,error=error)
     assert helper('shot',1,1)['linked'] is False
     lock('agent/test')
+    for value in (None,[],['room','room']):
+        if value is None:
+            del spec['shots']['m1']['setting']
+        else:
+            spec['shots']['m1']['setting']=value
+        plan('第 1 集第 1 镜 m1 的 setting')
+    spec['shots']['m1']['setting']=['room']
+    for value in ('','   ',42):
+        spec['shots']['m1']['detail']=value
+        plan('m1 的 detail')
+    del spec['shots']['m1']['detail']
+    for aliases in (['A','A'], [' '], '名称'):
+        cards[1]['aliases']=aliases
+        plan('box 的 aliases')
+    cards[1]['aliases']=['箱子']
     spec['shots']['m1']['visible']=['unknown']
+    plan('资产不存在')
+    spec['shots']['m1']['visible']=['room']
     plan('类型不匹配')
     spec['shots']['m1']['visible']=['box']
     cards[1]['base']='opened'
@@ -95,6 +112,14 @@ def run():
     plan('读取位置变化',False)
     assert not plan()['edits']
     assert helper('uses','箱子')['count']==2 and helper('uses','box','--exact')['count']==1
+    for ep in (0,-1):
+        helper('uses','box','--episode',ep,error='正整数')
+        helper('shot',ep,1,error='正整数')
+    helper('uses','box','--episode',99,error='没有第 99 集')
+    helper('shot',1,99,error='1 到 8')
+    helper('shot',1,1,'--board','missing',error='--board')
+    assert helper('uses','box','--episode',1,'--role','screen')['count']==0
+    assert helper('find','BOX')[0]['key']=='box'
     assert helper('show','box')['variants'][0]['key']=='opened'
     assert helper('audit')['coverage'][0]['missing']==list(range(3,9))
     assert helper('shot',1,1)['shotId']==shots[0]['id']
@@ -113,7 +138,16 @@ def run():
           baseHash=box['hash'],set=dict(data=dict(box['data'],description='人工修订')))]))
     unlock()
     lock('agent/next')
-    assert len(helper('audit')['changes'])==2
+    audit=helper('audit')
+    assert len(audit['changes'])==2
+    assert audit['directBindingShotCount']==audit['reviewShotCount']==1
+    assert audit['totalReviewShotCount']==2 and audit['sourceChangedShotCount']==0
+    assert {x['key']:x['reasons'] for x in audit['reviewShots']}=={'m1':['binding'],'m2':['dependency']}
+    located=studio('impact',collection='assets',locate=True)['items']
+    places=[x['location'] for x in located if 'location' in x]
+    assert len(places)==1 and places[0]['shotNumber']==2 and places[0]['shot']==shots[0]['id']
+    groups=studio('impact',groupBy='episode',collection='assets')['items']
+    assert len(groups)==1 and groups[0]['assets']==groups[0]['shotCount']==1
     assert helper('shot',1,2)['assets'][1]['current']==2
     assert helper('shot',1,2)['assets'][1]['used']==1
     assert all(s['review'] for s in helper('uses','箱子')['groups'][0]['shots'])
@@ -137,6 +171,7 @@ def run():
     assert related['count']==3
     assert len(related['groups'][0]['shots'][-1]['via']['night'])==3
     assert helper('audit')['review']==['equipped','night','opened']
+    assert helper('audit')['totalReviewShotCount']==3
     assert not helper('audit')['unused']
     live=helper('shot',1,3,'--expand','current')['expansion']['nodes']
     frozen=helper('shot',1,3,'--expand','recorded')['expansion']['nodes']
@@ -175,6 +210,28 @@ def run():
     write(plan())
     assert not helper('audit')['issues']
     assert 'room' in helper('show','box')['referencedBy']
+    # The scene changes all three assigned shots. A binding, a dependency
+    # and a scene issue on the same shot still count once.
+    scene_id=next(r['target'] for r in shots[0]['refs'] if r['kind']=='scene')
+    scene=studio('read',target=scene_id)
+    write(dict(requestId='change-scene',mode='edit',edits=[dict(target=scene_id,
+          base=scene['object']['version'],baseHash=scene['hash'],set={'location':'另一个地点'})]))
+    audit=helper('audit')
+    assert audit['sourceChangedShotCount']==audit['totalReviewShotCount']==3
+    assert any(len(row['reasons'])>1 for row in audit['reviewShots'])
+    basis=studio('checkout',target=info['episode'])['basis']
+    board=studio('checkout',target=b)['product']
+    write(dict(mode='create',requestId='another-board',basis=basis,product=board))
+    helper('shot',1,1,error='多份独立分镜')
+    assert helper('shot',1,1,'--board',b)['board']==b
+    script=json.loads((ROOT/'examples/fixture/screenplay.json').read_text())
+    ep=script['episodes'][0]
+    other=dict(ep,key='e2',scenes=[dict(ep['scenes'][0],key='s2',
+               blocks=[dict(key='extra',kind='action',text='动作。')])])
+    script['episodes'].append(other)
+    write(dict(mode='create',requestId='episode-without-board',product=script))
+    helper('shot',2,1,error='尚无分镜')
+    assert helper('uses','box','--episode',2)['count']==0
     unlock()
     print('OK: asset v2, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 

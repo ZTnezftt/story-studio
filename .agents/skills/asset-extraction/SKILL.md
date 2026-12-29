@@ -22,12 +22,14 @@ python3 "$A" "$P" uses 手电筒 --related
 python3 "$A" "$P" audit
 ```
 
-- audit 把已确认的 review 与未同步的 pendingReview 分开。pendingEdges 列出工作稿变化涉及的直接资产关系。两个 ShotCount 只统计选用了待核资产的镜头，各自去重，不能相加当作返工量。先查诊断及 pendingFiles，必要时用管理 CLI 的 impact、graph 与 evidence 核对。未同步期间不生成写入计划。
-- find 用短名、名称和别名找候选，重名要核对 show 的证据。resolve 一次展开所需的上游文字和每项用途。传 --version N 回看当时依据。why 短名读取内部派生依据，保留在工作区。
-- shot 按当前集序、镜序从 1 查询，多稿传 --board。--expand recorded 读选用时绑定的各版，current 看当前组合。未登记不等于没有出场。
+- audit 的 directBindingShotCount 统计直接绑定过期，reviewShotCount 统计所选卡片或其依赖待核，sourceChangedShotCount 统计已登记镜头的上游变化。三者会重叠，按 totalReviewShotCount 看去重镜数，reviewShots 给出集、分镜、镜号及原因。未同步修改另看 pendingReview、pendingReviewShotCount 和 pendingEdges。先查诊断及 pendingFiles，必要时用管理 CLI 的 impact、graph 与 evidence 核对。未同步期间不生成写入计划。
+- find 用短名、名称和别名找候选，忽略大小写。精确查询按原名或短名匹配，重名要核对 show 的证据。空结果先看 edition，指定 --edition v1 只查 v1。resolve 一次展开所需的上游文字和每项用途。传 --version N 回看当时依据。why 短名读取内部派生依据，保留在工作区。
+- shot 按当前集序、镜序从 1 查询，多稿传 --board。uses 的 --episode 也须为已有的正集号。已有单集没有匹配使用记录时返回 0。--expand recorded 读选用时绑定的各版，current 看当前组合。未登记不等于没有出场。
 - uses 默认含所有后代，--exact 仅直接选择该卡，--related 另含经组合关联的镜头，via 说明路径。只有直接登记的用途能证明选入画面或声音。查询到此结束。
 
 ## 获准提取时
+
+每条镜头选用必须在 setting 数组填一张主空间 location 卡。只有声音的镜头也填画面所处的主空间，另用 sound 或 voice 标记声源。若空间仍不明确，保留为未登记并记录待核依据。plan 只准备请求，仍须用 Studio 的 preview 核验格式、引用和修订。
 
 1. 由管理方独占写入。先核对 brief、changes、boards、audit，按[登记约定](../../../design/headless/asset-extraction.md)区分 V1/V2。检出正式分镜，回看其依据版本的剧本、原著和双区笔记。对照上下镜和后续复现，避免提前揭露身份。有冲突先保留原稿，记录疑点。
 2. **基础优先**。人物素体保留跨造型身份特征，场景保留空间结构，道具保留可辨识的外观。名称相同的不同物件可以分开。常规专属服装直接写在人物造型里。比如先在橱窗出现、后穿上身且要认出同一件的衣物，可以独立建为道具。

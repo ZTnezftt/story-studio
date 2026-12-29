@@ -79,4 +79,14 @@ review 只提示存在版本差异。复核时区分旧版依据、现行组合�
 
 ## 外部改动
 
-当前资产卡和镜头选用保留已确认的版本。审查时使用 `audit` 的 `pendingEdges` 查尚未同步的直接来源，`pendingReview` 与 `pendingReviewShotCount` 记录这些资产沿派生和组合关系可达的范围。`review` 与 `reviewShotCount` 对应已确认的业务保存。两个范围可能重叠。要核对某个镜头是否直接使用了改变的剧本块，另查 `impact` 的 `shots` 集合。对缺失或损坏的外部文件，先核对 `status` 的诊断和待处理文件。
+`audit` 的 `reviewShots` 按分镜和镜号列出已登记镜头的待核原因，`uses` 返回的单镜也带 `reasons`。已保存稿有三类统计。
+
+| 原因 | 计数 | 核查内容 |
+| --- | --- | --- |
+| binding | directBindingShotCount | 使用记录绑定的镜头或元素版号已过期 |
+| dependency | reviewShotCount | 选中的卡片或其上游派生、组合、取材关系有变化 |
+| source | sourceChangedShotCount | 镜头指向的场次、画面、声音或字幕依据有变化 |
+
+同一镜可有多种原因，`totalReviewShotCount` 按镜头去重。未登记的镜头看 `coverage.missing`。外部待同步的直接来源看 `pendingEdges`，沿派生和组合关系可达的范围看 `pendingReview` 与 `pendingReviewShotCount`。已保存和待同步的范围可能重叠。另查 `impact {"locate":true}`、`status` 和待处理文件。
+
+已登记的每镜只有一个主空间。只听到门外声音时，画面仍位于室内，`setting` 填室内 location 卡，另用 `sound` 或 `voice` 登记声源。缺少依据时先留待确认。`plan` 检查登记规则并构造请求，项目格式和写入前提仍由 `preview` 与 `submit` 校验。`find` 不区分大小写。`uses --episode` 从 1 开始，已有集未使用返回 0，缺集会报错。查询空结果先核对顶层 `edition`。

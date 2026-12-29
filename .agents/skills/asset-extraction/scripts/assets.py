@@ -26,6 +26,24 @@ def changed(obj):
     return [r for r in obj['refs'] if r['version'] != r['observedVersion']]
 
 
+def review_reasons(shot, assignment, graph):
+    reasons = []
+    if changed(assignment):
+        reasons.append('binding')
+    if any(r['target'] in graph.review for r in elements(assignment)):
+        reasons.append('dependency')
+    if changed(shot):
+        reasons.append('source')
+    return reasons
+
+
+def positive_number(value):
+    n = int(value)
+    if n <= 0:
+        raise argparse.ArgumentTypeError('请使用从 1 开始的正整数')
+    return n
+
+
 def signature(links):
     return sorted((r['kind'], r['target'], r.get('version', 0)) for r in links)
 
@@ -90,7 +108,9 @@ class Library:
             offset = page['nextOffset']
 
     def one(self, target):
-        return next(self.rows(target=target))
+        row = next(self.rows(target=target),None)
+        need(row is not None, f'找不到来源 {target}，请用 catalog 核对对象 ID')
+        return row
 
     def boards(self):
         if self._boards is None:
@@ -98,6 +118,7 @@ class Library:
             for root in self.rows(kind='screenplay'):
                 for no, ep in enumerate(self.rows(parent=root['id']), 1):
                     pos[ep['id']] = (root['id'],no,ep)
+            self._episodes = {no for _,no,_ in pos.values()}
             self._boards = {}
             self._board_rows = {o['id']:o for o in self.rows(kind='storyboard')}
             for b in self._board_rows.values():
@@ -109,14 +130,25 @@ class Library:
         return self._boards
 
     def shots(self, board):
-        need(board in self.boards(), '找不到分镜根 '+board)
+        need(isinstance(board,str) and board in self.boards(), f'找不到分镜根 {board}，请用 boards 核对 board')
         if board not in self._shots:
             self._shots[board] = list(self.rows(parent=board))
         return self._shots[board]
 
+    def episode_boards(self, ep):
+        rows = self.boards()
+        need(ep > 0, '集号应为正整数')
+        need(ep in self._episodes, f'没有第 {ep} 集，请用 catalog 核对剧本集序')
+        return [b for b,t in rows.items() if t['episode']==ep]
+
     def locate(self, ep, board):
-        found = [b for b,t in self.boards().items() if t['episode']==ep and (not board or board==b)]
-        need(len(found)==1, '没有匹配的单集或存在多稿。先用 boards，再指定 --board。')
+        found = self.episode_boards(ep)
+        need(found, f'第 {ep} 集已有剧本，尚无分镜。请先用 boards 核对已登记的稿件')
+        choices = '、'.join(found)
+        if board is not None:
+            need(board in found, f'第 {ep} 集没有指定的 --board，请选择 {choices}')
+            return board
+        need(len(found)==1, f'第 {ep} 集有多份独立分镜，请用 --board 指定 {choices}')
         return found[0]
 
     def resolve(self, term):
@@ -125,7 +157,9 @@ class Library:
         if SLUG.fullmatch(term) and asset(term,self.el) in self.cards:
             return asset(term,self.el)
         found = [k for k,c in self.cards.items() if term in [c['data']['name'], *c['data']['aliases']]]
-        need(len(found)==1, '名称没有唯一匹配。用 find 检索后指定短名。')
+        edition = 'v1' if self.legacy else 'v2'
+        need(found, f'{edition} 资产不存在或名称未精确匹配，请用 find 检索 {term} 后指定短名')
+        need(len(found)==1, f'{edition} 资产重名，请用 find 检索后指定短名')
         return found[0]
 
     def find(self, text, kind):
@@ -171,7 +205,7 @@ class Library:
     def shot(self, ep, index, board, expand=None):
         bid = self.locate(ep, board)
         shots = self.shots(bid)
-        need(1<=index<=len(shots), '镜号超出本集范围')
+        need(1<=index<=len(shots), f'第 {ep} 集镜号 {index} 超出范围，请指定 1 到 {len(shots)}')
         shot = shots[index-1]
         key = usage(shot['id'],self.use)
         selected = any(o['id']==key and o['kind']=='of_shot' for o in self.users(shot['id']))
@@ -185,6 +219,7 @@ class Library:
                           usedShotVersion=refs(row,'of_shot')[0]['version'],
                           changes=changed(row),detail=row['data'].get('detail',''))
             for r in elements(row):
+                need(r['target'] in self.cards, f'第 {ep} 集第 {index} 镜的资产缺失，请核对 {r["target"]}')
                 card = self.cards[r['target']]
                 result['assets'].append(dict(role=r['kind'],key=short(card['id']),
                     name=card['data']['name'],used=r['version'],current=card['version'],
@@ -199,15 +234,19 @@ class Library:
 
     def uses(self, term, role, ep, exact, compact=False, related=False):
         key = self.resolve(term)
+        selected = set(self.episode_boards(ep)) if ep is not None else None
         paths = {key:[]} if exact else self.graph.consumers(key, related)
         found = defaultdict(dict)
         for item in self.rows(type=self.use):
             bid = item['data']['boardId']
-            if ep and self.boards()[bid]['episode']!=ep:
+            need(bid in self.boards(), f'{item["id"]} 的 boardId 无匹配分镜，请用 boards 核对')
+            if selected is not None and bid not in selected:
                 continue
             used = [r for r in elements(item) if r['target'] in paths and (not role or role==r['kind'])]
             if used:
-                sid = refs(item,'of_shot')[0]['target']
+                bindings = refs(item,'of_shot')
+                need(len(bindings)==1, f'{item["id"]} 应有一条 of_shot，请核对镜头绑定')
+                sid = bindings[0]['target']
                 found[bid][sid] = (used,item)
         groups = []
         for b,by_id in found.items():
@@ -215,8 +254,8 @@ class Library:
             for i,s in enumerate(self.shots(b),1):
                 if s['id'] in by_id:
                     used,o = by_id[s['id']]
-                    review = bool(changed(o) or changed(s) or any(r['target'] in self.graph.review for r in used))
-                    shot_list.append(dict(no=i,key=s['key'],id=s['id'],review=review,
+                    reasons = review_reasons(s,o,self.graph)
+                    shot_list.append(dict(no=i,key=s['key'],id=s['id'],review=bool(reasons),reasons=reasons,
                         roles=[r['kind']+':'+short(r['target']) for r in used]))
                     if related:
                         shot_list[-1]['via'] = {short(r['target']):paths[r['target']] for r in used}
@@ -229,6 +268,7 @@ class Library:
 
     def audit(self):
         issues, changes, coverage, used = [], [], [], set()
+        review_shots = []
         assignments = list(self.rows(type=self.use))
         links = {o['id']:o for o in assignments}
         def seen(obj):
@@ -247,6 +287,10 @@ class Library:
                 if not o:
                     missing.append(i)
                     continue
+                reasons = review_reasons(s,o,self.graph)
+                if reasons:
+                    review_shots.append(dict(episode=info['episode'],board=b,no=i,key=s['key'],
+                                             id=s['id'],reasons=reasons))
                 seen(o)
                 ids = [r['target'] for r in refs(o,'of_shot')]
                 if ids!=[s['id']] or o['data']['boardId']!=b:
@@ -285,11 +329,15 @@ class Library:
         pending_review = set()
         for card in pending_cards:
             pending_review.update(self.graph.consumers(card,include_components=True))
-        def shot_count(cards):
-            return sum(any(r['target'] in cards for r in elements(o)) for o in assignments)
+        counts = Counter(reason for row in review_shots for reason in row['reasons'])
+        pending_shots = {r['target'] for o in assignments
+                         if any(e['target'] in pending_review for e in elements(o))
+                         for r in refs(o,'of_shot')}
         return dict(pendingReview=sorted(short(k) for k in pending_review),
-                    pendingReviewShotCount=shot_count(pending_review),pendingEdges=pending_edges,
-                    reviewShotCount=shot_count(self.graph.review),
+                    pendingReviewShotCount=len(pending_shots),pendingEdges=pending_edges,
+                    directBindingShotCount=counts['binding'],reviewShotCount=counts['dependency'],
+                    sourceChangedShotCount=counts['source'],totalReviewShotCount=len(review_shots),
+                    reviewShots=review_shots,
                     roots=len(roots),kinds=dict(Counter(c['data']['kind'] for c in roots)),
                     variants=len(self.cards)-len(roots),coverage=coverage,
                     roles=dict(roles),selections=sum(roles.values()),
@@ -300,27 +348,33 @@ class Library:
                     unused=sorted(short(k) for k in set(self.cards)-used),changes=changes)
 
 
-def check_roles(links,cards):
-    need(all(r['kind'] in ROLES for r in links),'错误的用途')
-    need(sum(r['kind']=='setting' for r in links)==1,'每镜需要一个拍摄空间')
+def check_roles(links,cards,where='镜头'):
+    need(all(r['kind'] in ROLES for r in links),where+' 的用途无法识别')
+    count = sum(r['kind']=='setting' for r in links)
+    need(count==1, f'{where} 的 setting 需要 1 个主拍摄空间，收到 {count} 个。请指定一张 location 卡')
     allowed = dict(setting={'location'},sound={'sound'},voice={'character','sound'},
                    visible={'character','prop','costume'},screen={'character','prop','costume','effect','location'},
                    effect={'effect'})
     for r in links:
         role,k = r['kind'],r['target']
-        need(k in cards and cards[k]['data']['kind'] in allowed.get(role,KINDS),
-             '角色或资产类型不匹配 '+role+' '+k)
+        need(k in cards, f'{where} 的 {role} 资产不存在，请用 find 核对短名 {short(k)}')
+        need(cards[k]['data']['kind'] in allowed[role],
+             f'{where} 的 {role} 资产类型不匹配，{short(k)} 应为 {"、".join(sorted(allowed[role]))}')
 
 
-def allowed_keys(data, keys):
-    need(isinstance(data,dict),'需要 JSON 对象')
-    need(not set(data)-set(keys), '未知字段 '+str(set(data)-set(keys)))
+def allowed_keys(data, keys, required=(), where='计划'):
+    need(isinstance(data,dict),where+' 需要 JSON 对象')
+    missing = sorted(set(required)-set(data))
+    need(not missing, where+' 缺少字段 '+'、'.join(missing))
+    unknown = sorted(set(data)-set(keys))
+    need(not unknown, where+' 有未知字段 '+'、'.join(unknown))
 
 
 def plan(lib, spec):
     """Compile the agent's explicit decisions to an ordinary transaction. No inference."""
     need(not lib.legacy, '旧版保留只读。新提取请在干净副本操作，或显式指定 --edition v2 新建独立目录。')
-    allowed_keys(spec, {'project','at','requestId','board','elements','shots'})
+    allowed_keys(spec, {'project','at','requestId','board','elements','shots'},
+                 required=('project','at','requestId'))
     need(spec['project']==lib.head['project'] and spec['at']==lib.at,'项目或读取位置变化，请重读再判断')
     need(not lib.head.get('pendingFiles'),'先核对未同步文件')
     need(isinstance(spec['requestId'],str) and spec['requestId'].strip(),'缺 requestId')
@@ -341,15 +395,21 @@ def plan(lib, spec):
     need(isinstance(rows,list),'elements 应为数组')
     staged = dict(lib.cards)
     requested = {}
-    for row in rows:
-        allowed_keys(row,{'key','kind','name','description','aliases','base','references','reason','evidence','baseHash'})
+    for i,row in enumerate(rows,1):
+        allowed_keys(row,{'key','kind','name','description','aliases','base','references','reason','evidence','baseHash'},
+                     required=('key','kind','name','description','evidence'),where=f'第 {i} 张元素卡')
         key = asset(row['key'])
         need(key not in requested,'重复元素 '+key)
         requested[key] = row
         data = {k:row[k] for k in ('kind','name','description')}
         data['aliases'] = row.get('aliases',[])
-        need(data['kind'] in KINDS and data['name'].strip() and data['description'].strip(),'核对元素数据 '+key)
-        need(isinstance(row['evidence'],list) and row['evidence'],'需要明确来源 '+key)
+        need(data['kind'] in KINDS, f'{short(key)} 的 kind 应为 {"、".join(KINDS)}')
+        for name in ('name','description'):
+            need(isinstance(data[name],str) and data[name].strip(), f'{short(key)} 的 {name} 需要非空文字')
+        aliases = data['aliases']
+        need(isinstance(aliases,list) and all(isinstance(a,str) and a.strip() for a in aliases)
+             and len(aliases)==len(set(aliases)), f'{short(key)} 的 aliases 应为不重复的非空文字数组')
+        need(isinstance(row['evidence'],list) and row['evidence'],f'{short(key)} 的 evidence 需要明确来源')
         if 'base' in row:
             data['base'] = row['base']
         data['references'] = row.get('references',[])
@@ -392,7 +452,7 @@ def plan(lib, spec):
         for r in new['refs']:
             bind(r)
         for target in row['evidence']:
-            need(isinstance(target,str) and re.fullmatch('[a-f0-9]{24}',target),'来源需用正式对象 ID')
+            need(isinstance(target,str) and re.fullmatch('[a-f0-9]{24}',target),f'{short(key)} 的 evidence 需用 catalog 返回的对象 ID')
             if target not in evidence:
                 evidence[target] = lib.one(target)
             source = evidence[target]
@@ -410,32 +470,40 @@ def plan(lib, spec):
     if 'shots' in spec or retyped:
         existing = {o['id']:o for o in lib.rows(type=USE)}
     if 'shots' in spec:
-        board = spec['board']
-        by_key = {s['key']:s for s in lib.shots(board)}
-        need(isinstance(spec['shots'],dict) and spec['shots'],'shots 应按镜头短名给出')
+        board = spec.get('board')
+        need(isinstance(board,str) and board, '填写 shots 时须提供 board，请用 boards 取得分镜 ID')
+        by_key = {s['key']:(no,s) for no,s in enumerate(lib.shots(board),1)}
+        episode = lib.boards()[board]['episode']
+        need(isinstance(spec['shots'],dict) and spec['shots'],f'第 {episode} 集的 shots 应至少包含一个镜头短名及其 setting')
         for skey,row in spec['shots'].items():
-            need(skey in by_key,'本分镜无此镜头 '+skey)
-            allowed_keys(row,{*ROLES,'detail','baseHash'})
-            shot = by_key[skey]
+            need(skey in by_key,f'第 {episode} 集的分镜 {board} 无镜头 {skey}，请用 shot 核对短名')
+            no,shot = by_key[skey]
+            where = f'第 {episode} 集第 {no} 镜 {skey}'
+            allowed_keys(row,{*ROLES,'detail','baseHash'},where=where)
             key = usage(shot['id'])
             links = []
             for role in ROLES:
                 values = row.get(role,[])
-                need(isinstance(values,list),'镜头用途应为数组 '+role)
+                need(isinstance(values,list),f'{where} 的 {role} 应为资产短名数组')
                 for value in values:
+                    need(isinstance(value,str) and SLUG.fullmatch(value),f'{where} 的 {role} 需要有效的资产短名')
                     r = dict(kind=role,target=asset(value))
                     bind(r)
                     links.append(r)
-            check_roles(links,staged)
+            check_roles(links,staged,where)
             links.insert(0,dict(kind='of_shot',target=shot['id'],version=shot['version']))
             data = dict(boardId=board)
             if 'detail' in row:
+                need(isinstance(row['detail'],str) and row['detail'].strip(),f'{where} 的 detail 需有文字，没有说明时请省略该字段')
                 data['detail']=row['detail']
-            put(key,dict(data=data,refs=links),existing.get(key),row.get('baseHash'))
+            try:
+                put(key,dict(data=data,refs=links),existing.get(key),row.get('baseHash'))
+            except ValueError as exc:
+                raise ValueError(f'{where} 的绑定无法更新，{exc}') from exc
     if retyped:
         for key, item in existing.items():
             if key not in changed_ids and any(r['target'] in retyped for r in elements(item)):
-                check_roles(elements(item), staged)
+                check_roles(elements(item), staged, key)
     need(requested or 'shots' in spec,'没有选定资产或镜头')
     need(lib.call('brief',limit=1)['through']==lib.at,'生成计划期间项目有变化')
     return dict(mode='edit',requestId=spec['requestId'],edits=edits)
@@ -463,10 +531,10 @@ def main():
     mode = u.add_mutually_exclusive_group()
     mode.add_argument('--exact',action='store_true')
     mode.add_argument('--related',action='store_true')
-    u.add_argument('--episode',type=int)
+    u.add_argument('--episode',type=positive_number)
     s = cmds.add_parser('shot')
-    s.add_argument('episode',type=int)
-    s.add_argument('number',type=int)
+    s.add_argument('episode',type=positive_number)
+    s.add_argument('number',type=positive_number)
     s.add_argument('--board')
     s.add_argument('--expand',choices=['current','recorded'])
     cmds.add_parser('plan').add_argument('file',type=Path)

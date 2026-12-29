@@ -6,7 +6,6 @@
 
 [Drama Skills 的调研、改编和拆镜](drama-skills.md) · [项目管理 Skill 的设计](project-skill.md) · [交给 Agent 的操作说明](../../.agents/skills/story-project/SKILL.md)
 
-[CLI 输入输出、Agent Token 消耗与回归验证](cli-agent-findings.md)
 
 一部作品可以从小说开始，也可以直接从剧本开始。人和 Agent 能查阅、修改、对比、交付同一份作品。换掉 Agent，关掉画布，甚至丢掉所有会话，项目里仍保留下一位接手者需要的内容。
 
@@ -51,4 +50,3 @@
 | 如何存版本、查引用、避免覆盖手改 | [DocDB 存储设计](storage.md) |
 | Agent 如何局部读写，失败怎样恢复 | [数据操作](operations.md) · [首版接口](api.md) |
 | 上下游哪些差异需要处理 | [协作与改稿](collaboration.md) |
-| 第一版做到什么程度 | [交付范围与验收](acceptance.md) |

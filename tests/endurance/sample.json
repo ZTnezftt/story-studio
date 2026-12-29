@@ -1,5 +1,0 @@
-{
-  "id": "local-01",
-  "check": {"objects":1411,"objectVersions":1411,"snapshots":1411,"references":395,"saves":2,"files":1492,"formalVersions":0},
-  "handoff": {"through":2,"pendingCount":0,"openCount":0,"changedReferences":0,"diagnosticCount":0,"incomplete":false,"recentTruncated":true}
-}

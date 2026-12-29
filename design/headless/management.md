@@ -14,7 +14,7 @@ bin/studio "$P" brief '{"limit":10}'
 bin/studio "$P" catalog '{"kind":"storyboard"}'
 ```
 
-`handoff` 一次汇总磁盘待确认文件、已保存内容、正式版本基线、引用变化和诊断，默认每组最多 3 条。传上次读完的 `after` 还会给出区间保存数与双区变更数。按 `expand` 展开相关命令。出现 `incomplete` 或截断标记时先核查详情。摘要含内部资料，不能直接交给公开前端，也不能当成已读进度或快照审查。详见[精简调用与完整回执](cli-agent-findings.md)。
+`handoff` 一次汇总磁盘待确认文件、已保存内容、正式版本基线、引用变化和诊断，默认每组最多 3 条。传上次读完的 `after` 还会给出区间保存数与双区变更数。按 `expand` 展开相关命令。出现 `incomplete` 或截断标记时先核查详情。摘要含内部资料，不能直接交给公开前端，也不能当成已读进度或快照审查。
 
 `brief` 返回项目、提交位置、锁持有者和过期时间、对象数量、最近修改、未处理候选及待确认文件。recent 和 open 默认各取 40 条，openCount 为全部未决数量。pendingFiles 表示待确认的外部文件，changedReferences 按直接使用者去重，diagnosticCount 汇总文档诊断。要完整补读，用 changes 的 workspace=both 和分页回执。
 

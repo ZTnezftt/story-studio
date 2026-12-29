@@ -93,9 +93,3 @@ formal-versions 与 formal-diff 翻页保留首次返回的 data.at。history �
 ## 存储与验证
 
 定稿事件记录业务时点、根修订及证据地址、成员数量、引用数量、按顺序计算的完整证据摘要和业务内容摘要。清单由事件链与不可变修订重建，不另存可漂移的正文副本。check、rebuild、backup 对正式版重建并校验。snapshot 只保留当前工作区，不增加对象正式编号。impact 继续反映工作文件的直接引用变化，本阶段不提供自动引用升级或正式版通知。
-
-```sh
-go test -count=1 ./...
-go test -race -run '^TestFormal' ./cmd/studio ./internal/studio
-python3 -B tests/formal_recovery.py
-```

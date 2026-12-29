@@ -1,8 +1,8 @@
 # StoryStudio
 
-## 测试分支交接
+## 本分支的默认任务
 
-在 `test/agent-endurance` 分支，下一位接班 Agent 的默认任务是连续测试 3 小时。读完本文件后立即读 [长测规则](tests/endurance/README.md)，按第一节开始或接续任务，无需再等用户给案例或逐轮批准。当前用户有更具体的任务、要求只订规则或明确暂停时，以用户指令为准。其他分支不自动启动。只在临时项目和冻结样本的独立副本上操作。每轮记录证据，最终按规则提交复盘给用户。
+在 `test/agent-endurance` 上接班时，先读完本文件，再读 [任务书](TASK.md)。若用户没有另行指定任务，从上次实际完成的位置继续。第一次接手就从创作开始，不用等用户补题材或逐集确认。用户要求暂停、只讨论或只改规则时不启动任务。其他分支不执行这份任务书。
 
 开发阶段发生破坏性变更时，直接采用新格式，无需为旧开发版维护兼容或迁移逻辑。保留原作品目录，不自动覆盖、转换或删除。当前格式内的修订历史、正式版本和恢复能力仍须完整保留。
 
@@ -14,4 +14,4 @@
 
 查询全局资产、查某镜要用的元素、反查出现位置或从分镜提取资产时，另读 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。只查不用领锁。提取只写资产、使用关系及必要笔记，不改小说、剧本或分镜。
 
-开发使用 Go 1.26+。作品目录使用 DocDB 0.5.0，先看 [存储约定](design/headless/storage.md)。正式版本由管理方审查后创建。旧 SQLite 作品保持原样，遇到 LEGACY_PROJECT 不在原地初始化。仅以 `bin/studio` 做业务写入。通过 `go test ./...` 和 `go vet ./...` 验证，`go build -trimpath -o bin/studio ./cmd/studio` 构建。本地试验使用新的临时项目目录。不要在用户的真实作品中运行测试。
+开发使用 Go 1.26+。作品目录使用 DocDB 0.5.0，先看 [存储约定](design/headless/storage.md)。正式版本由管理方审查后创建。旧 SQLite 作品保持原样，遇到 LEGACY_PROJECT 不在原地初始化。仅以 `bin/studio` 做业务写入。`go build -trimpath -o bin/studio ./cmd/studio` 构建。本地试验使用新的临时项目目录。不要在用户的真实作品中运行测试。

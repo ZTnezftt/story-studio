@@ -285,6 +285,9 @@ func (s *session) query(op string, r M) M {
 	case "export":
 		return s.export(r, false)
 	case "original", "receipt", "proposal", "released":
+		if op != "receipt" {
+			ensure(strings.TrimSpace(target) != "", "target is required for "+op+" (use the "+map[string]string{"original": "novel", "proposal": "candidate", "released": "release"}[op]+" ID)")
+		}
 		if op != "proposal" && op != "original" && at != s.at {
 			fail("INVALID_REQUEST", "historical at is unsupported for this operation")
 		}
@@ -298,16 +301,12 @@ func (s *session) query(op string, r M) M {
 				return M{"record": as[M](e.Receipt), "state": ""}
 			}
 		case "proposal":
-			state := s.proposalState(target, at)
-			request := as[M](s.log.proposals[target].Proposal.Request)
-			if space == "creative" {
-				delete(request, "records")
-			}
-			return M{"record": request, "state": state}
+			return s.reviewProposal(target, at, space)
 		case "released":
 			if e := s.log.releases[target]; e != nil {
 				return M{"content": e.Content, "manifest": as[M](e.Manifest)}
 			}
+			fail("NOT_FOUND", "unknown release ID, use the id returned by release", target)
 		}
 		fail("NOT_FOUND", target)
 	default:

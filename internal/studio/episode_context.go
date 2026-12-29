@@ -306,22 +306,9 @@ func (s *session) contextChanges(out M, related map[string]bool, after, limit in
 			total++
 			b := as[*Basis](p.Request["basis"])
 			edits := as[[]M](p.Request["edits"])
-			match := false
-			if len(edits) > 0 && edits[0]["key"] != nil {
-				// A whole-script checkout can be used to propose one line.
-				// Match its original targets even if the basis is now stale.
-				idx := s.basisIndex(b, false)
-				for _, ed := range edits {
-					if obj := idx[str(ed, "key")]; obj != nil && related[obj.ID] {
-						match = true
-						break
-					}
-				}
-			} else {
-				match = b != nil && related[b.Target]
-				for _, ed := range edits {
-					match = match || related[str(ed, "target")]
-				}
+			match := s.touches(p, related)
+			if !match && b != nil && (len(edits) == 0 || edits[0]["key"] == nil) {
+				match = related[b.Target]
 			}
 			if match {
 				candidates = append(candidates, M{"id": p.ID, "commit": n, "state": "open"})

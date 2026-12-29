@@ -85,7 +85,7 @@ func (s *session) manageLease(op string, r M, key string) M {
 		return l.info()
 	}
 	actor := need(r, "actor")
-	ensure(len(actor) <= 160 && !strings.ContainsAny(actor, "\r\n"), "invalid actor")
+	ensure(len(actor) <= 160 && strings.TrimSpace(actor) == actor && !strings.ContainsAny(actor, "\r\n"), "actor must be at most 160 bytes, without surrounding whitespace or line breaks")
 	info, err := docdb.AcquireSession(dir, opts)
 	must(err)
 	done := false

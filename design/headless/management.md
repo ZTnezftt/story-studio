@@ -43,6 +43,7 @@ bin/studio "$P" lock-status
 - lock 的 JSON 回执含 data.session。NDJSON 客户端可以给每次写请求传顶层 session。命令行推荐环境变量，避免凭据出现在参数或作品文件。不同进程若共享同一个凭据，系统会视为同一持有者。
 - 内容写入都需要有效凭据与 requestId。actor 默认取当前持有者，显式传入时必须一致。init 与 demo 用于全新项目。backup、track、rebuild 可以在空闲时单独运行，已有持有者时也需要其凭据。snapshot 始终需要写会话。读取无需锁。
 - 本机锁约束遵守本协议的调用方。actor 是本机声明的身份。持有项目文件写权限的用户、旧二进制或外部编辑器可以绕过 CLI。请统一使用新版客户端。
+- 新领锁的 actor 不能带首尾空白或换行，最多 160 字节。身份按完整标签区分，历史记录不会合并。人同步的手改由该人续改，Agent 代同步的外部手改归 `human/files`。先核实授权，不能自动借用或切换身份。
 
 ## 修改与接手
 
@@ -61,6 +62,8 @@ bin/studio "$P" lock-status
 把真实请求先交给 preview 再交给 submit。已有对象按 ID 编辑时，edit 和 candidate 都要提供 baseHash，新建对象使用 base=0。单次检出树内可用 `basisFile` 配合 `edits[].key`。系统从核验过的原始保存记录还原目标、版本和摘要。短名编辑不接受混合定位、重排和 pinned。遇到冲突时重读、比较和决定是否重新修改。不要给尚未核对的旧稿直接换上新摘要。同一 human/ 身份可以连续修订自己的手改，其他写入者需提候选并经明确采用。提交重试使用相同的请求号和内容。
 
 同一个项目换 Agent 时，从 handoff、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
+
+`proposal` 的 `target` 使用候选 ID。审阅时核对 `proposedBy`、`protectedTargets` 和相对查询保存点的 `conflicts`。冲突检查是提示，采用时还会核查基准、输入和外部文件。允许保留旧基准的候选。`adopt` 需要独立请求号、`candidate` 和 `confirm:true`，请用 `reason` 记录结论。处理后可查 `resolvedBy`、`resolvedAt`，管理方用 `workspace=both` 回看理由。受信任本机允许同一身份明确采用，项目另有复核要求时仍须遵循。
 
 ## 外部文件
 
@@ -100,6 +103,8 @@ bin/studio "$P" lock-status
 覆盖变化是提醒，允许有意省略或重播。`coverageChanges` 只报与原分镜相比新增的差异。交付时查 ZIP 预览或单份分镜导出的 `coverageIssues`，包括分步编辑和历史遗留问题。按 episode、shots、key 和 span 复核，集号和镜号从 1 起。全未使用的块没有镜号。另行核对句读、叙事顺序、反应镜和接戏。
 
 有意省略或重播可在预览请求中填写 `reason`。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
+
+涉及受保护的分镜根或镜头时，`PROTECTED` 的 `details.blockers` 会列出所有需要更新且当前身份无权直改的对象。确认授权后可用 `mode=rebind`、`asCandidate:true` 提交换版候选，不加 `confirm`。只保存候选，正文、引用和保护不变。明确采用时重新核查整板和新剧本，任一基准过期均不能部分换版。
 
 ## 恢复版本
 

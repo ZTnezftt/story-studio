@@ -42,6 +42,8 @@ type change struct {
 type proposal struct {
 	ID      string `json:"id"`
 	Request M      `json:"request"`
+	// A rebind can update references on shots that have no explicit edit.
+	UpdatedShots []string `json:"updatedShots,omitempty"`
 }
 type released struct {
 	ID       string `json:"id"`
@@ -320,7 +322,7 @@ func unpack(m M, entry *revision) *Object {
 func (s *session) proposalState(id string, at int) string {
 	p := s.log.proposals[id]
 	if p == nil || p.Seq > at {
-		fail("NOT_FOUND", id)
+		fail("NOT_FOUND", "unknown candidate ID at this save, use the candidate value returned by submit", id)
 	}
 	if e := s.log.resolutions[id]; e != nil && e.Seq <= at {
 		return e.Op

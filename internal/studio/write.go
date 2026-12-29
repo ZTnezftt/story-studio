@@ -28,7 +28,9 @@ func (s *session) write(op string, r M) M {
 		result := M{"candidate": cid}
 		if op == "adopt" {
 			ensure(r["confirm"] == true, "adoption requires explicit confirm")
-			if _, ok := request["edits"]; ok {
+			if str(request, "mode") == "rebind" {
+				result = s.rebind(request, true)
+			} else if _, ok := request["edits"]; ok {
 				result = s.edit(request, true, false)
 			} else {
 				result = s.create(request)
@@ -41,6 +43,9 @@ func (s *session) write(op string, r M) M {
 		return s.create(r)
 	}
 	mode := str(r, "mode")
+	if v, ok := r["asCandidate"]; ok {
+		ensure(mode == "rebind" && (v == true || v == false), "asCandidate must be a boolean for rebind")
+	}
 	if r["records"] != nil || r["sourceBasis"] != nil {
 		ensure(r["product"] != nil && (mode == "" || mode == "create" || mode == "candidate"), "records require a product")
 	}
@@ -51,7 +56,11 @@ func (s *session) write(op string, r M) M {
 	switch mode {
 	case "rebind":
 		ensure(r["product"] == nil && r["novelText"] == nil, "cannot combine rebind and product")
-		return s.rebind(r)
+		if r["asCandidate"] == true {
+			ensure(r["confirm"] == nil || r["confirm"] == false, "submit a rebind candidate without confirm, then explicitly adopt it")
+			return s.recordCandidate(r, s.rebind(r, true))
+		}
+		return s.rebind(r, false)
 	case "candidate":
 		// Validate a candidate against its recorded inputs without changing the adopted view.
 
@@ -63,20 +72,7 @@ func (s *session) write(op string, r M) M {
 			copy["inputPolicy"] = "pinned"
 			plan = s.create(copy)
 		}
-		s.staged = map[string]*Object{}
-		s.event.Changes = nil
-		s.event.Originals = nil
-		s.n = 0
-		if str(r, "op") == "preview" || str(r, "op") == "validate" {
-			delete(plan, "keys")
-			delete(plan, "id")
-			s.n = 1
-			return M{"mode": "candidate", "proposed": plan}
-		}
-		cid := id()
-		s.event.Proposal = &proposal{ID: cid, Request: as[M](r)}
-		s.change(cid, "creative", "candidate", 0, 0)
-		return M{"candidate": cid}
+		return s.recordCandidate(r, plan)
 	case "edit":
 		ensure(edits, "missing edits")
 		return s.edit(r, false, false)
@@ -107,18 +103,28 @@ func (s *session) canEdit(o *Object) bool {
 	if !strings.HasPrefix(s.actor, "human/") {
 		return false
 	}
+	owner, _ := s.protection(o)
+	return owner == s.actor
+}
+
+func (s *session) protection(o *Object) (owner, reason string) {
 	for j := o.Version - 1; j >= 0; j-- {
 		rev := s.log.versions[o.ID][j]
 		event := s.log.events[rev.seq]
 		if strings.HasPrefix(event.Actor, "human/") {
-			return event.Actor == s.actor
+			return event.Actor, "humanEdit"
 		}
 		if event.Op == "sync" {
 			// The agent acknowledged external work without claiming its authorship.
-			return s.actor == "human/files"
+			return "human/files", "externalFile"
 		}
 	}
-	return false
+	return "", "protected"
+}
+
+func (s *session) protectionRow(o *Object) M {
+	owner, reason := s.protection(o)
+	return M{"id": o.ID, "key": o.Key, "kind": o.Kind, "version": o.Version, "owner": owner, "reason": reason}
 }
 
 func (s *session) edit(r M, adopt, trial bool) M {
@@ -175,7 +181,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			fail("INVALID_REQUEST", "keep internal notes out of creative proposals")
 		}
 		if !trial && !adopt && !s.canEdit(obj) {
-			fail("PROTECTED", "use a candidate and explicit adoption", target)
+			fail("PROTECTED", "原作者可以续改手改内容。其他人请提交候选，审阅后明确采用。", s.protectionRow(obj))
 		}
 		digest := obj.Hash()
 		if base > 0 && (edit["baseHash"] != nil || str(r, "op") == "submit" && !adopt) && str(edit, "baseHash") != digest {
@@ -328,74 +334,6 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		}
 	}
 	return M{"written": written}
-}
-
-// rebind switches one board to an explicitly selected revision of the same episode.
-// Explicit shot edits and implicit link updates share one revision per shot.
-func (s *session) rebind(r M) M {
-	board := s.get(need(r, "target"), s.at)
-	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
-	baseAt := integer(r, "baseAt")
-	ensure(baseAt > 0 && baseAt <= s.at, "baseAt must be the board read position")
-	b := s.inputBasis(r["basis"], false)
-	if b == nil || b.Target != board.Basis.Target {
-		fail("INVALID_REFERENCE", "select the same episode")
-	}
-	idx := s.basisIndex(b, true)
-	changed := []string{}
-	if board.Commit > baseAt {
-		fail("VERSION_CONFLICT", board.ID)
-	}
-	if str(r, "op") == "submit" {
-		ensure(r["confirm"] == true, "confirm the change in input")
-	}
-	if !s.canEdit(board) {
-		fail("PROTECTED", "cannot rebind protected board", board.ID)
-	}
-	oldBasis := board.Basis
-	board.Basis = b
-	for i, link := range board.Refs {
-		if link.Kind == "basis" {
-			board.Refs[i] = Link{"basis", b.Target, s.get(b.Target, b.At).Version, b.At}
-		}
-	}
-	s.save(board, "rebind")
-	result := M{"id": board.ID, "version": board.Version}
-	if _, ok := r["edits"]; ok {
-		result["written"] = s.rebindEdits(board, r)
-	}
-	for _, cid := range board.Children {
-		o := s.get(cid, s.at)
-		if o.Commit > baseAt {
-			fail("VERSION_CONFLICT", cid)
-		}
-		if s.staged[cid] != nil {
-			changed = append(changed, cid)
-			continue
-		}
-		prior := o.Refs
-		o.shotLinks(idx, b.At)
-		ensure(len(prior) == len(o.Refs), "reference set mismatch")
-		update := false
-		for i, v := range o.Refs {
-			if prior[i].Target != v.Target || prior[i].Kind != v.Kind {
-				fail("INVALID_REFERENCE", "relinking a different entity requires editing the shot")
-			}
-			if prior[i].Version != v.Version {
-				update = true
-			}
-		}
-		if update {
-			if !s.canEdit(o) {
-				fail("PROTECTED", "cannot rebind protected shot", o.ID)
-			}
-			changed = append(changed, o.ID)
-			s.save(o, "rebind")
-		}
-	}
-	result["updatedShots"] = changed
-	result["coverageChanges"] = s.coverageChanges(board, oldBasis)
-	return result
 }
 
 func (s *session) validateEdit(obj *Object) {

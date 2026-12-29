@@ -160,20 +160,7 @@ func (s *session) formalCut(target string, at int, review bool) (finalization, [
 	if review {
 		// An open edit is a review hint, never part of the sealed content.
 		// Keep a deterministic order for the preview proof.
-		var pending []string
-		for id, event := range s.log.proposals {
-			if s.proposalState(id, at) != "open" {
-				continue
-			}
-			for _, edit := range as[[]M](event.Proposal.Request["edits"]) {
-				if seen[str(edit, "target")] {
-					pending = append(pending, id)
-					break
-				}
-			}
-		}
-		sort.Strings(pending)
-		for _, id := range pending {
+		for _, id := range s.openEdits(seen, at) {
 			warnings = append(warnings, M{"openCandidate": id})
 		}
 	}
@@ -192,7 +179,7 @@ func (s *session) verifyFormal(e *event) {
 func (s *session) selectFormal(target string, number int) *event {
 	list := s.log.formals[target]
 	if number < 1 || number > len(list) {
-		fail("NOT_FOUND", "unknown formal version")
+		fail("NOT_FOUND", "unknown formalVersion for this target. Check formal-versions on the object that was finalized", M{"target": target, "latestFormalVersion": len(list)})
 	}
 	e := list[number-1]
 	s.verifyFormal(e)

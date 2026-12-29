@@ -1,14 +1,16 @@
 package studio
 
-// A rebind's basis identifies the episode, not a shot key namespace.
-// Limit direct edits to existing members, then reuse the normal edit path
-// for revision guards, protection, normalization and preview details.
-func (s *session) rebindEdits(board *Object, r M) []M {
+// The basis identifies the episode, not the board's shot key namespace.
+func rebindEdits(board *Object, r M) ([]M, map[string]bool) {
 	members := make(map[string]bool, len(board.Children))
 	for _, cid := range board.Children {
 		members[cid] = true
 	}
+	explicit := map[string]bool{}
 	edits := as[[]M](r["edits"])
+	if _, ok := r["edits"]; ok {
+		ensure(len(edits) > 0, "empty edits")
+	}
 	for _, edit := range edits {
 		for field := range edit {
 			switch field {
@@ -21,6 +23,107 @@ func (s *session) rebindEdits(board *Object, r M) []M {
 		if !members[target] {
 			fail("INVALID_REFERENCE", "expected a shot of this storyboard", target)
 		}
+		ensure(!explicit[target], "duplicate target")
+		explicit[target] = true
 	}
-	return s.edit(M{"op": r["op"], "edits": edits}, false, false)["written"].([]M)
+	return edits, explicit
+}
+
+// A shot with an explicit edit must be validated against the new basis only
+// after applying its patch. The old span may no longer fit a shortened line.
+func rebindLinks(o *Object, idx map[string]*Object, at int) bool {
+	prior := o.Refs
+	o.shotLinks(idx, at)
+	ensure(len(prior) == len(o.Refs), "reference set mismatch")
+	update := false
+	for i, v := range o.Refs {
+		if prior[i].Target != v.Target || prior[i].Kind != v.Kind {
+			fail("INVALID_REFERENCE", "relinking a different entity requires editing the shot")
+		}
+		if prior[i].Version != v.Version {
+			update = true
+		}
+	}
+	return update
+}
+
+// Stage the board and update each affected shot once. A proposal uses the
+// same plan twice: first without publication, then under confirmed adoption.
+func (s *session) rebind(r M, proposal bool) M {
+	board := s.get(need(r, "target"), s.at)
+	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
+	baseAt := integer(r, "baseAt")
+	ensure(baseAt > 0 && baseAt <= s.at, "baseAt must be the board read position")
+	b := s.inputBasis(r["basis"], false)
+	if b == nil || b.Target != board.Basis.Target {
+		fail("INVALID_REFERENCE", "select the same episode")
+	}
+	idx := s.basisIndex(b, true)
+	if board.Commit > baseAt {
+		fail("VERSION_CONFLICT", board.ID)
+	}
+	if str(r, "op") == "submit" && !proposal {
+		ensure(r["confirm"] == true, "confirm the change in input")
+	}
+	edits, explicit := rebindEdits(board, r)
+	var protected, blockers []M
+	inspect := func(o *Object) {
+		if !o.Protected {
+			return
+		}
+		row := s.protectionRow(o)
+		protected = append(protected, row)
+		if !s.canEdit(o) {
+			blockers = append(blockers, row)
+		}
+	}
+	inspect(board)
+	changed := []string{}
+	var implicit []*Object
+	for _, cid := range board.Children {
+		o := s.get(cid, s.at)
+		if o.Commit > baseAt {
+			fail("VERSION_CONFLICT", cid)
+		}
+		if !explicit[cid] {
+			if !rebindLinks(o, idx, b.At) {
+				continue
+			}
+			implicit = append(implicit, o)
+		}
+		inspect(o)
+		changed = append(changed, cid)
+	}
+	if !proposal && len(blockers) > 0 {
+		fail("PROTECTED", "换版涉及受保护的手改，请核对全部受阻对象。", M{
+			"blockers": blockers, "options": []string{"由原作者处理自己的手改", "用 asCandidate=true 提交换版候选，经审阅后明确采用"},
+		})
+	}
+	oldBasis := board.Basis
+	board.Basis = b
+	for i, link := range board.Refs {
+		if link.Kind == "basis" {
+			board.Refs[i] = Link{"basis", b.Target, s.get(b.Target, b.At).Version, b.At}
+		}
+	}
+	s.save(board, "rebind")
+	result := M{"id": board.ID, "version": board.Version, "updatedShots": changed}
+	if len(protected) > 0 {
+		result["protectedTargets"] = protected
+	}
+	if len(edits) > 0 {
+		if proposal && str(r, "op") == "submit" {
+			for _, edit := range edits {
+				if edit["baseHash"] == nil {
+					fail("BASE_REQUIRED", "supply baseHash from read or catalog", edit["target"])
+				}
+			}
+		}
+		result["written"] = s.edit(M{"op": r["op"], "edits": edits}, proposal, false)["written"]
+	}
+	for _, shot := range implicit {
+		s.save(shot, "rebind")
+	}
+	result["coverageChanges"] = s.coverageChanges(board, oldBasis)
+	return result
 }

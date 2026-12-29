@@ -125,7 +125,7 @@ func (s *session) restoreVersion(r M, dry bool) M {
 			}
 		}
 		if !s.canEdit(current) {
-			fail("PROTECTED", "hand edit requires its human owner", current.ID)
+			fail("PROTECTED", "恢复受保护手改需要原作者处理。代同步的外部手改归 human/files，请先核对授权。", s.protectionRow(current))
 		}
 		revisions = append(revisions, revision{current, old})
 	}

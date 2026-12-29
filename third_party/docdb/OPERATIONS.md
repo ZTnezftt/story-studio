@@ -122,6 +122,8 @@ fmt.Println(receipt.Saved, receipt.IndexReady)
 
 `.docdb/pending.json` 和 `.docdb/tx-<批次 ID>/intent` 各自保存一份完整清单。发布前、安装前和整批安装后都要核对两份清单。恢复时还会检查事务目录，确保每个编号的 `.old`、`.new` 和 `.swap` 文件都有对应条目。即使两份清单同时少了最后一项，只要目录中还保留该项的副本，恢复就会在写入前停止并保留日志。
 
+StoryStudio 内嵌版增加只读 `InspectRecovery(dir)`，返回相对路径、冲突和安装数量，不输出文档内容。检查期间持有已有锁文件上的共享锁，不创建文件或续期。`RecoverWithReport(dir, session)` 在写锁下重新校验，返回重放结果。`RecoverInSession` 沿用原调用方式。空事务目录仅作提示，不自动删除。作品侧操作见[恢复流程](../../design/headless/storage.md#同步正式提交和恢复)。
+
 遇到清单冲突时，先复制整个项目保留现场，再结合原始请求和同批的文件副本核实。不要直接删除日志或用其中一份覆盖另一份。
 
 | 现象 | 做法 |

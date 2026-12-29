@@ -57,7 +57,8 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR versions | tree-history '{"target":"BOARD_ID"}'
   studio DIR check | rebuild       verify the DocDB archive or rebuild the in-memory view
   studio DIR backup '{"destination":"NEW_DIR"}'   verified, independent copy
-  studio DIR recover '{"confirm":true}'           resume a disrupted DocDB batch
+  studio DIR recover '{"preview":true}'           inspect pending files and conflicts without writing
+  studio DIR recover '{"confirm":true}'           recheck and resume a disrupted DocDB batch
   studio DIR serve '{"port":7357,"watch":true}'   loopback HTTP, prints URL and temporary token
   studio DIR catalog               public roots, or filter by kind, type, target or parent
   studio DIR catalog '{"parent":"BOARD_ID","limit":20}'    ordered shots, pinned with at

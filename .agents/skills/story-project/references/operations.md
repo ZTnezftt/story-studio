@@ -2,6 +2,8 @@
 
 ## 通用资产与磁盘变化
 
+遇到 `RECOVERY_REQUIRED`，先按[恢复流程](../../../../design/headless/storage.md#同步正式提交和恢复)用 `recover '{"preview":true}'` 只读检查。保全原件和外部稿，存在冲突时停止写入。取得授权后用原会话确认恢复，随后检查 `check` 和原始 `receipt`。不要清理事务目录。
+
 - 读双区 changes 的首个回执时，另查 pendingFiles。续读固定上界时可用 status 核对外部变化。未同步文件不能算作已提交，也不能用旧稿覆盖。只查看时保持只读。用户要求纳入修改时先 sync 预览，核对 before 和 after，保持 paths 一致，再带 confirm、previewId、requestId 提交。出现 PREVIEW_CHANGED 时重新预览。formatOnly 仅记录排版。用 live 读磁盘，read 读已保存稿，evidence 回看当时原文。用 graph 的 incoming 查使用者、outgoing 反查依据，区分直接变化与多跳可达。没有显式引用的章名和新增内容仍要查来源树差异。
 - 用 types 查看公开字段契约，assets 按类型读取正式数据。新的公开字段由人或 Agent 从资料中提取，复核后提交。不要把内部推测写成正式事实。内部文档可用 refs 指向资产，对外只发布确认过的 data。类型、资产和笔记可以一次提交。
 - 交还 Skill 产物时保留完整 basis（包括 snapshot）和已知 links。业务保存用 submit。正式版本先 review，带 reviewToken 逐页核对 project-diff，再查 impact，处理冲突或确认保留旧依据，最后用同一令牌与 confirm=true 执行 snapshot。用 backup 生成完整副本。命令示例见[文件和 API 指南](../../../../design/headless/asset-runtime.md)。

@@ -56,22 +56,36 @@ func kernelBusy(dir string) (bool, error) {
 		return false, e
 	}
 	defer r.Close()
-	if e = checkComponents(r, lockName); e != nil {
-		return false, e
-	}
-	f, e := r.Open(lockName)
-	if errors.Is(e, os.ErrNotExist) {
-		return false, nil
-	}
-	if e != nil {
-		return false, e
-	}
-	defer f.Close()
-	e = unix.Flock(int(f.Fd()), unix.LOCK_SH|unix.LOCK_NB)
-	if errors.Is(e, unix.EWOULDBLOCK) {
+	f, e := sharedLock(r)
+	if errors.Is(e, ErrBusy) {
 		return true, nil
 	}
+	if f != nil {
+		f.Close()
+	}
 	return false, e
+}
+
+// Inspection must not create .docdb or writer.lock in a pristine backup.
+func sharedLock(r *os.Root) (*os.File, error) {
+	if e := checkComponents(r, lockName); e != nil {
+		return nil, e
+	}
+	f, e := r.OpenFile(lockName, os.O_RDONLY|unix.O_NOFOLLOW, 0)
+	if errors.Is(e, os.ErrNotExist) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	if e = unix.Flock(int(f.Fd()), unix.LOCK_SH|unix.LOCK_NB); e != nil {
+		f.Close()
+		if errors.Is(e, unix.EWOULDBLOCK) {
+			return nil, ErrBusy
+		}
+		return nil, e
+	}
+	return f, nil
 }
 func (d *DB) AcquireWriter() (*Writer, error) {
 	return d.acquireWriter("")
@@ -430,7 +444,7 @@ func (t intent) checkJournalSlots(r *os.Root) error {
 	}
 }
 
-func (t intent) validate(r *os.Root, installed bool) error {
+func (t intent) validate(r *os.Root, installed bool, report *RecoveryReport) error {
 	if err := t.checkHeader(); err != nil {
 		return err
 	}
@@ -480,8 +494,14 @@ func (t intent) validate(r *os.Root, installed bool) error {
 	// Both checks finish before any write, even when either one fails.
 	copies := make(chan error, 1)
 	go func() { copies <- t.verifyCopies(r) }()
-	live := t.verifyInstallation(r, installed)
-	return errors.Join(<-copies, live)
+	live := t.verifyInstallation(r, installed, report)
+	if err := errors.Join(<-copies, live); err != nil {
+		return err
+	}
+	if report != nil && len(report.Conflicts) > 0 {
+		return fmt.Errorf("%w: %s (%d conflicting paths), keep journal and both versions", errRecoveryConflicts, report.Conflicts[0].Path, len(report.Conflicts))
+	}
+	return nil
 }
 
 func (t intent) verifyCopies(r *os.Root) error {
@@ -568,7 +588,7 @@ func checkDirectoryNames(r *os.Root, dir string, want map[string]bool) error {
 	return nil
 }
 
-func (t intent) verifyInstallation(r *os.Root, installed bool) error {
+func (t intent) verifyInstallation(r *os.Root, installed bool, report *RecoveryReport) error {
 	names := installNames{}
 	parents := map[string]bool{}
 	for j, x := range t.Entries {
@@ -576,7 +596,8 @@ func (t intent) verifyInstallation(r *os.Root, installed bool) error {
 		if e != nil {
 			return e
 		}
-		if got != x.After && (installed || got != x.Before) {
+		external := got != x.After && (installed || got != x.Before)
+		if external && report == nil {
 			return fmt.Errorf("%w: %s has third-party edits; keep journal and both versions", ErrConflict, x.Path)
 		}
 		if got != "absent" {
@@ -588,14 +609,29 @@ func (t intent) verifyInstallation(r *os.Root, installed bool) error {
 		if e != nil {
 			return e
 		}
-		if displaced != "absent" && displaced != x.Before && displaced != x.After {
+		foreign := displaced != "absent" && displaced != x.Before && displaced != x.After
+		if foreign && report == nil {
 			return fmt.Errorf("%w: displaced external version kept at %s", ErrConflict, t.part(j, "swap"))
+		}
+		if report != nil {
+			switch {
+			case external || foreign:
+				c := RecoveryConflict{Path: x.Path, External: external}
+				if foreign {
+					c.Displaced = t.part(j, "swap")
+				}
+				report.Conflicts = append(report.Conflicts, c)
+			case got == x.After:
+				report.AlreadyInstalled++
+			default:
+				report.RemainingCount++
+			}
 		}
 	}
 	return names.check(r, parents)
 }
 
-func (t intent) applyOne(r *os.Root, j int) error {
+func (t intent) applyOne(r *os.Root, j int, report *RecoveryReport) (err error) {
 	x := t.Entries[j]
 	p := x.Path
 	got, e := diskRevision(r, p)
@@ -607,6 +643,13 @@ func (t intent) applyOne(r *os.Root, j int) error {
 	}
 	if got != x.Before {
 		return fmt.Errorf("%w: %s", ErrConflict, p)
+	}
+	if report != nil {
+		defer func() {
+			if err == nil {
+				report.InstalledCount++
+			}
+		}()
 	}
 	slot := t.part(j, "swap")
 	prev, e := diskRevision(r, slot)
@@ -712,15 +755,15 @@ func (t intent) checkManifest(r *os.Root, published, want string) error {
 	return expectFile(r, published, want)
 }
 
-func (t intent) finish(r *os.Root, want string, inject func(string) error) error {
-	if e := t.validate(r, false); e != nil {
+func (t intent) finish(r *os.Root, want string, inject func(string) error, report *RecoveryReport) error {
+	if e := t.validate(r, false, report); e != nil {
 		return e
 	}
 	if e := t.checkManifest(r, journalName, want); e != nil {
 		return e
 	}
 	for j := range t.Entries {
-		if e := t.applyOne(r, j); e != nil {
+		if e := t.applyOne(r, j, report); e != nil {
 			return e
 		}
 		if e := inject(fmt.Sprintf("after-file-%d", j+1)); e != nil {
@@ -735,7 +778,7 @@ func (t intent) finish(r *os.Root, want string, inject func(string) error) error
 	}
 	// One final pass verifies both the journal and the exact installed
 	// state. At this point a return to Before is no longer success.
-	if e := t.validate(r, true); e != nil {
+	if e := t.validate(r, true, nil); e != nil {
 		return e
 	}
 	if e := t.checkManifest(r, journalName, want); e != nil {
@@ -799,7 +842,7 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 	if e = syncDir(r, t.dir()); e != nil {
 		return e
 	}
-	if e = t.validate(r, false); e != nil {
+	if e = t.validate(r, false, nil); e != nil {
 		return e
 	}
 	if e = d.inject("before-intent"); e != nil {
@@ -818,7 +861,7 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 		e = d.inject("after-intent")
 	}
 	if e == nil {
-		e = t.finish(r, want, d.inject)
+		e = t.finish(r, want, d.inject, nil)
 	}
 	if e != nil {
 		return errors.Join(ErrPending, e)
@@ -830,38 +873,8 @@ func (d *DB) persist(old, next *index, paths []string, upgrade *ConfigChange) er
 // old or new digest. Third-party content is never replaced during recovery.
 func Recover(dir string) error { return RecoverInSession(dir, "") }
 func RecoverInSession(dir, session string) error {
-	dir, e := directory(dir)
-	if e != nil {
-		return e
-	}
-	f, e := lockForWrite(dir, session)
-	if e != nil {
-		return e
-	}
-	defer f.Close()
-	r, e := os.OpenRoot(dir)
-	if e != nil {
-		return e
-	}
-	defer r.Close()
-	b, e := plainRead(r, journalName)
-	if errors.Is(e, os.ErrNotExist) {
-		return nil
-	}
-	if e != nil {
-		return e
-	}
-	var t intent
-	if e = Decode(b, &t); e != nil {
-		return errors.Join(ErrPending, e)
-	}
-	if e = t.checkJournalSlots(r); e != nil {
-		return errors.Join(ErrPending, e)
-	}
-	if e = t.finish(r, digest(b), func(string) error { return nil }); e != nil {
-		return errors.Join(ErrPending, e)
-	}
-	return nil
+	_, err := RecoverWithReport(dir, session)
+	return err
 }
 func epoch(r *os.Root) (string, error) {
 	b, e := plainRead(r, ".docdb/epoch")

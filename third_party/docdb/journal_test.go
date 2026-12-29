@@ -132,6 +132,11 @@ func TestRecoveryMissingOrForeignSwap(t *testing.T) {
 			if err := os.WriteFile(p, []byte("other"), 0600); err != nil {
 				t.Fatal(err)
 			}
+			report, err := InspectRecovery(d.dir)
+			if err != nil || report.State != "conflict" || len(report.Conflicts) != 1 ||
+				report.Conflicts[0].Displaced != tx.part(0, "swap") || report.Conflicts[0].External {
+				t.Fatal("missing displaced file warning", report, err)
+			}
 			if err := Recover(d.dir); !errors.Is(err, ErrPending) {
 				t.Fatal("did not stop on unrelated content", err)
 			}

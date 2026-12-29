@@ -99,4 +99,13 @@ python3 .agents/skills/asset-extraction/scripts/assets.py "$P" audit
 
 正式提交前运行 `review`，带其 `token` 作为 `reviewToken` 翻完 `project-diff` 每一页，查 `impact`、未决候选和必要的内部记录。确认该处理的修改已处理，有意沿用的旧依据可保留。最后才用同一 `reviewToken`、`message` 和 `confirm:true` 调用 `snapshot`。文件、基线或审查点变化后重新检查。Git 干净时仍可能有保留旧依据的记录。
 
-写入中断时用原会话运行 `recover '{"confirm":true}'`。无会话凭据时等待租约到期后再恢复。恢复只接续日志中可识别的前后状态。若有人另改过同一文件，先保全新内容，再核对日志和冲突。恢复后执行 `check` 并按 `requestId` 查 `receipt`。不要手删恢复日志、事件或证据。
+写入中断后先运行 `bin/studio "$P" recover '{"preview":true}'`。诊断只读，核对已发布清单、独立副本、备份、目标及交换文件。它不会打开半批作品，也不会推断业务保存号。事务清单或备份损坏时停止并保留现场。
+
+| state | 如何处理 |
+| --- | --- |
+| idle | 没有已发布的待恢复批次。`emptyTransactions` 仅列出发现的空事务目录，程序不会清理它们 |
+| conflict | `conflicts` 按清单顺序列出冲突路径。先在项目外完整保全现场和外部稿，再按授权人工核对。不要直接覆盖旧稿、删除日志、交换文件或证据 |
+| ready | 使用原会话运行 `bin/studio "$P" recover '{"confirm":true}'`。无会话凭据时等租约到期。确认时重新检查磁盘及写权限，发现冲突会停止并返回 `RECOVERY_REQUIRED` |
+| replayed | 已接续完成。执行 `check` 并按原 `requestId` 查 `receipt`。重试原请求不得另换请求号 |
+
+`entryCount` 包含正文、证据和元数据。`alreadyInstalled` 是开始时已就位的数量，`remainingCount` 不含冲突项。`installedCount` 只计本次实际安装。若中断发生在文件安装完毕之后，仍可能 `replayed=true` 且 `installedCount=0`。确认回执的 `recovered=true` 表示已能打开作品，是否重放以 `replayed` 为准。

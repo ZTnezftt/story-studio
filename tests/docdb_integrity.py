@@ -21,7 +21,7 @@ def claim_test(p):
     return dict(studioBlocksNative=True,nativeBlocksHuman=True,nativeBlocksAgent=True)
 
 def crash(p,tmp):
-    count=192
+    count=600
     ops=[dict(target='workspace/proof/%04d.md'%j,base=0,set=dict(text='fragment %04d'%j))for j in range(count)]
     req=dict(requestId='interrupt-test',mode='edit',edits=ops)
     arg=tmp/'args.json'
@@ -30,6 +30,10 @@ def crash(p,tmp):
     first=p.path/ops[0]['target']
     last=p.path/ops[-1]['target']
     p.key=p.call('lock',actor='agent/recovery',ttl=600)['session']
+    idle=p.call('recover',preview=True)
+    assert idle['state']=='idle' and not idle['replayed'] and idle['entryCount']==0
+    p.request('recover',preview=True,confirm=True,error='INVALID_REQUEST')
+    p.request('recover',preveiw=True,confirm=True,error='INVALID_REQUEST')
     proc=subprocess.Popen([STUDIO,p.path,'submit','@'+str(arg)],env=dict(ENV,STUDIO_SESSION=p.key),stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
         deadline=time.monotonic()+60
@@ -59,11 +63,13 @@ def crash(p,tmp):
     assert not archive.samefile(intent) and archive.read_bytes()==original
     dump(intent,dict(manifest,entries=entries[:-1]))
     changed=intent.read_bytes()
+    p.request('recover',preview=True,error='RECOVERY_REQUIRED')
     p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
     assert intent.read_bytes()==changed and archive.read_bytes()==original
     assert len(list(first.parent.glob('*.md')))==partial
     # Even two matching manifests cannot omit a staged file.
     archive.write_bytes(changed)
+    p.request('recover',preview=True,error='RECOVERY_REQUIRED')
     p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
     assert intent.read_bytes()==archive.read_bytes()==changed
     assert len(list(first.parent.glob('*.md')))==partial
@@ -72,14 +78,35 @@ def crash(p,tmp):
     # Simulate a second external change before recovery. It must survive.
     old=first.read_bytes()
     first.write_text('外部新稿，不能被恢复流程覆盖',encoding='utf8')
-    p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
+    last.write_text('另一份外部新稿',encoding='utf8')
+    def saved_bytes():
+        return {str(path.relative_to(p.path)):sha(path.read_bytes())
+                for path in p.path.rglob('*') if path.is_file()}
+    before=saved_bytes()
+    report=Project(p.path).call('recover',preview=True)
+    assert report['state']=='conflict' and report['pending'] and report['installedCount']==0
+    assert [item['path'] for item in report['conflicts']]==[ops[0]['target'],ops[-1]['target']]
+    assert report['entryCount']==len(entries)
+    err=p.request('recover',confirm=True,error='RECOVERY_REQUIRED')
+    assert err['error']['details']['conflicts']==report['conflicts']
+    p.request('submit',**req,error='RECOVERY_REQUIRED')
+    assert saved_bytes()==before
     assert first.read_text(encoding='utf8')=='外部新稿，不能被恢复流程覆盖' and intent.exists()
+    assert last.read_text(encoding='utf8')=='另一份外部新稿'
+    (tmp/'conflict-a.md').write_bytes(first.read_bytes())
+    last.rename(tmp/'conflict-b.md')
     first.write_bytes(old)
-    p.request('recover',confirm=True)
+    ready=p.call('recover',preview=True)
+    assert ready['state']=='ready' and not ready['conflicts'] and ready['remainingCount']==count-partial
+    assert ready['alreadyInstalled']+ready['remainingCount']==len(entries)
+    done=p.call('recover',confirm=True)
+    assert done['state']=='replayed' and done['replayed'] and not done['pending']
+    assert done['installedCount']==count-partial and done['remainingCount']==0
     assert not intent.exists()
     expected=p.request('submit',**req)
     assert expected['commit']==1 and p.call('receipt',requestId=req['requestId'])['record']==expected
-    assert p.call('recover',confirm=True)['recovered']
+    again=p.call('recover',confirm=True)
+    assert again['state']=='idle' and not again['replayed'] and again['installedCount']==0
     assert all((p.path/o['target']).read_text().endswith(o['set']['text'])for o in ops)
     verified=p.call('check')
     assert verified['saves']==1 and verified['objects']==verified['objectVersions']==count
@@ -88,7 +115,8 @@ def crash(p,tmp):
     assert not p.db('session','status')['active']
     return dict(batchFiles=len(entries),totalNotes=count,writtenWhenInterrupted=partial,blockedMixedReads=True,
                 deniedOtherSession=True,shortManifestBlocked=True,unlistedCopiesBlocked=True,
-                externalEditPreserved=True,verifiedAfterResume=verified['objects'],
+                externalEditPreserved=True,conflicts=len(report['conflicts']),previewReadOnly=True,
+                installedCount=done['installedCount'],repeat=again['state'],verifiedAfterResume=verified['objects'],
                 savesAfterRetry=verified['saves'],receiptMatched=True)
 
 def run():

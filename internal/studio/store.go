@@ -279,17 +279,39 @@ func (st *Store) Run(r M) (result M) {
 	must(err)
 	defer root.Close()
 	if op == "recover" {
-		ensure(r["confirm"] == true, "recovery requires confirm")
 		// Recovery can write before opening a view. Reject foreign formats first.
 		// An interrupted init may still be installing its first project head.
 		requireStudioConfig(disk(root, "docdb.json"))
 		if head := disk(root, pointer); head != nil {
 			parseProjectHead(head)
 		}
-		must(docdb.RecoverInSession(st.dir, key))
+		for k, v := range r {
+			switch k {
+			case "api", "op", "actor", "requestId":
+			case "preview", "confirm":
+				_, ok := v.(bool)
+				ensure(ok, k+" must be a boolean")
+			default:
+				fail("INVALID_REQUEST", "recover does not accept "+k+" (use preview or confirm)")
+			}
+		}
+		ensure((r["preview"] == true) != (r["confirm"] == true), "recover requires preview=true or confirm=true, choose one")
+		if r["preview"] == true {
+			report, err := docdb.InspectRecovery(st.dir)
+			must(err)
+			// The project head may itself be only partially installed.
+			return M{"api": 1, "ok": true, "data": as[M](report)}
+		}
+		report, err := docdb.RecoverWithReport(st.dir, key)
+		if err != nil && report.State == "conflict" {
+			fail("RECOVERY_REQUIRED", err.Error(), as[M](report))
+		}
+		must(err)
 		st.db = nil
 		s := st.session(root, key)
-		return reply(s.at, M{"recovered": true, "files": s.status()})
+		out := as[M](report)
+		out["recovered"], out["files"] = true, s.status()
+		return reply(s.at, out)
 	}
 	s := st.session(root, key)
 	switch op {

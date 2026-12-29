@@ -20,9 +20,19 @@ bin/studio 作品目录 serve '{"port":0}'
 | 02-剧本.fountain | 各集按剧本顺序合并，集间分页。中文人名用 @，场号按集、场顺序生成 |
 | 03-分镜.csv | 一行一镜。19 列 UTF-8 CSV，带 BOM。各集镜号从 1 开始，时间从 0 开始，使用该版分镜绑定的剧本原句 |
 
-缺少小说、剧本、某集分镜时只交已有作品，预览列出缺项。项目只有小说 JSON 时，按最初导入的章节和段落排版为「小说正文（结构化导入版）.txt」。多个独立剧本可在 ZIP 请求中传 `target` 指定剧本 ID，或在浏览器链接的 # 之前加 `?target=剧本ID`。同一集有多份独立分镜时会报告歧义，可指定分镜 ID 单独导出。
+缺少小说、剧本、某集分镜时只交已有作品，预览列出缺项。项目只有小说 JSON 时，按最初导入的章节和段落排版为「小说正文（结构化导入版）.txt」。
+
+下载页遇到多稿会列出选择。CLI 将待选剧本或单集分镜列在 `AMBIGUOUS` 的 `error.details` 中。用 `target` 指定剧本 ID，`boardByEpisode` 以单集 ID 对应分镜 ID。选择只对本次导出有效，不能跨集选稿。预览和实际交付用同一 `target`、`boardByEpisode` 和 `at`。仅收集选定作品树和全局资产明确引用的笔记，旧稿保留。
+
+当前剧本或分镜有外部修改待同步时，导出已保存的稿件，预览和回执给出提示。分镜的依据落后于剧本时也会提示。单对象或 ZIP 使用 `--raw` 时，提示写入标准错误，无需从正文剔除。`checklist:true` 可在 ZIP 中附核对清单，不含内部笔记路径或对象 ID。文件序号按实际交付顺序连续排列。
 
 ## 只用命令行
+
+预览仅适用于 ZIP。给 `target` 时请显式传 `format:"zip"`。单对象默认是 Markdown。下例中的 ID 要替换为预览中列出的真实值。
+
+```sh
+bin/studio 作品目录 export '{"format":"zip","preview":true,"target":"剧本ID","boardByEpisode":{"单集ID":"分镜ID"},"checklist":true}'
+```
 
 ```sh
 bin/studio 作品目录 export '{"preview":true}'

@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -31,11 +32,22 @@ func downloadQuery(raw string) (studio.M, error) {
 			return nil, fmt.Errorf("invalid query parameter")
 		}
 		switch k {
-		case "preview":
+		case "preview", "checklist":
 			if v[0] != "1" {
-				return nil, fmt.Errorf("expected preview=1")
+				return nil, fmt.Errorf("expected %s=1", k)
 			}
-			req["preview"] = true
+			req[k] = true
+		case "boardByEpisode":
+			var picks map[string]string
+			if json.Unmarshal([]byte(v[0]), &picks) != nil || picks == nil {
+				return nil, fmt.Errorf("expected episode to board mapping")
+			}
+			for ep, b := range picks {
+				if !oid.MatchString(ep) || !oid.MatchString(b) {
+					return nil, fmt.Errorf("expected episode and board IDs")
+				}
+			}
+			req[k] = picks
 		case "at":
 			n, e := strconv.Atoi(v[0])
 			if e != nil || n < 0 {

@@ -300,6 +300,12 @@ func main() {
 		}
 		if op == "export" && out["ok"] == true {
 			data := out["data"].(studio.M)
+			if raw {
+				warnings, _ := data["warnings"].([]string)
+				for _, warning := range warnings {
+					fmt.Fprintln(os.Stderr, warning)
+				}
+			}
 			if buf, ok := data["content"].([]byte); ok {
 				if raw {
 					if _, err := os.Stdout.Write(buf); err != nil {

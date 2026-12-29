@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -92,6 +93,7 @@ func (s *session) delivery(r M, at int) M {
 	}
 	var novel, script *Object
 	novels := map[string]*Object{}
+	var scripts []M
 	boards := map[string][]*Object{}
 	target := str(r, "target")
 	for _, id := range ids {
@@ -103,15 +105,16 @@ func (s *session) delivery(r M, at int) M {
 			if target != "" && target != id {
 				continue
 			}
-			if script != nil {
-				fail("AMBIGUOUS", "项目有多份剧本，请指定要导出的剧本。")
-			}
+			scripts = append(scripts, M{"id": o.ID, "title": o.Fields["title"], "episodes": len(o.Children)})
 			script = o
 		case "storyboard":
 			if o.Basis != nil {
 				boards[o.Basis.Target] = append(boards[o.Basis.Target], o)
 			}
 		}
+	}
+	if len(scripts) > 1 {
+		fail("AMBIGUOUS", "项目有多份剧本，请指定要导出的剧本。", M{"at": at, "scripts": scripts})
 	}
 	if target != "" && script == nil {
 		fail("NOT_FOUND", "找不到指定剧本。")
@@ -132,6 +135,9 @@ func (s *session) delivery(r M, at int) M {
 		fail("NO_CONTENT", "还没有可导出的小说或剧本。")
 	}
 
+	selected := selectBoards(script, boards, at, as[map[string]string](r["boardByEpisode"]))
+	picks := map[string]string{}
+	roots := []*Object{novel, script}
 	var names, contents []string
 	warnings := []string{}
 	add := func(label, ext, text string) {
@@ -151,28 +157,17 @@ func (s *session) delivery(r M, at int) M {
 	count := 0
 	if script != nil {
 		add("剧本", "fountain", s.fountain(script, at))
+		warnings = append(warnings, s.scriptWarnings(script, at, true)...)
 		count = len(script.Children)
 		for i, epID := range script.Children {
-			choices := boards[epID]
-			if len(choices) == 0 {
+			board := selected[epID]
+			if board == nil {
 				warnings = append(warnings, fmt.Sprintf("第 %d 集尚无分镜。", i+1))
 				continue
 			}
-			if len(choices) > 1 {
-				fail("AMBIGUOUS", fmt.Sprintf("第 %d 集存在多份独立分镜，无法自动确定采用稿。", i+1))
-			}
-			board := choices[0]
-			if board.Basis.At < at {
-				ep := s.get(epID, at)
-				old := board.Basis.Snapshot
-				if old == "" {
-					prev := s.get(epID, board.Basis.At)
-					old = s.fingerprint(prev, s.assemble(prev, board.Basis.At, nil), board.Basis.At)
-				}
-				if old != s.fingerprint(ep, s.assemble(ep, at, nil), at) {
-					warnings = append(warnings, fmt.Sprintf("第 %d 集剧本已改动，分镜仍按原依据呈现。", i+1))
-				}
-			}
+			picks[epID] = board.ID
+			roots = append(roots, board)
+			warnings = append(warnings, s.boardWarnings(board, at, i+1, true)...)
 			s.addShots(table, board, at, i+1)
 		}
 		if table.shots > 0 {
@@ -184,28 +179,39 @@ func (s *session) delivery(r M, at int) M {
 	} else {
 		warnings = append(warnings, "剧本和分镜尚未入库。")
 	}
-	// Explicitly cited workspace notes travel with the delivery at their
-	// pinned version; unreferenced notes never enter the ZIP.
-	roots := []*Object{novel, script}
-	for _, choices := range boards {
-		for _, board := range choices {
-			roots = append(roots, board)
+	// Keep note paths, object IDs and private review data out of this file.
+	if r["checklist"] == true {
+		text := fmt.Sprintf("交付核对清单\n%d 集，%d 镜\n", count, table.shots)
+		if len(warnings) == 0 {
+			text += "没有待核对提示。\n"
+		} else {
+			text += strings.Join(warnings, "\n") + "\n"
 		}
+		add("核对清单", "txt", text)
 	}
-	for _, row := range s.collectNoteRefs(roots, at, true) {
+	notes := s.collectNoteRefs(roots, at, true)
+	if at != s.at {
+		pinnedNotesOnly(notes)
+	}
+	for _, row := range notes {
 		label := strings.TrimSuffix(strings.TrimPrefix(str(row, "path"), "workspace/"), ".md")
 		label = strings.ReplaceAll(label, "/", "-")
 		add("引用笔记-"+label, "md", str(row, "text"))
 		warnings = append(warnings, noteRefWarnings([]M{row})...)
 	}
 	out := M{"title": s.title, "at": at, "format": "zip", "files": names, "warnings": warnings, "episodes": count, "shots": table.shots, "durationMs": table.ms}
+	if script != nil {
+		out["target"] = script.ID
+		out["screenplayTitle"] = script.Fields["title"]
+		out["boardByEpisode"] = picks
+	}
 	if r["preview"] == true {
 		return out
 	}
 	var buffer bytes.Buffer
 	z := zip.NewWriter(&buffer)
 	for i, name := range names {
-		w, err := z.Create(name)
+		w, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)})
 		must(err)
 		_, err = w.Write([]byte(contents[i]))
 		must(err)

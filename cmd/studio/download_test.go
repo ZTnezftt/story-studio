@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"story.studio/headless/internal/studio"
@@ -86,5 +87,42 @@ func TestPackageAndNovelFiles(t *testing.T) {
 	}
 	if _, err := prepare("import", string(arg)); err == nil {
 		t.Fatal("lossy import")
+	}
+}
+
+func TestDownloadChoiceParameters(t *testing.T) {
+	ep, b := strings.Repeat("a", 24), strings.Repeat("b", 24)
+	raw := "checklist=1&at=5&boardByEpisode=" + url.QueryEscape(`{"`+ep+`":"`+b+`"}`)
+	req, err := downloadQuery(raw)
+	if err != nil || req["checklist"] != true || req["boardByEpisode"].(map[string]string)[ep] != b {
+		t.Fatal(req, err)
+	}
+	for _, q := range []string{"checklist=no", "boardByEpisode=bad", "boardByEpisode=null", "boardByEpisode=%7B%22a%22:%22b%22%7D", raw + "&checklist=1"} {
+		if _, err := downloadQuery(q); err == nil {
+			t.Error(q)
+		}
+	}
+	s := studio.Open(t.TempDir())
+	defer s.Close()
+	if result := demo(s); result["ok"] != true {
+		t.Fatal(result)
+	}
+	request := func(q string) studio.M {
+		r := httptest.NewRequest("GET", "/v1/export?preview=1&"+q, nil)
+		r.Header.Set("Authorization", "Bearer download")
+		w := httptest.NewRecorder()
+		appRoutes(s, "editor", "", "download").ServeHTTP(w, r)
+		reply, err := studio.Parse(w.Body.Bytes())
+		if w.Code != 200 || err != nil {
+			t.Fatalf("%d %v", w.Code, err)
+		}
+		return reply["data"].(studio.M)
+	}
+	preview := request("checklist=1")
+	ids, _ := json.Marshal(preview["boardByEpisode"])
+	replay := request("checklist=1&target=" + preview["target"].(string) + "&at=4&boardByEpisode=" + url.QueryEscape(string(ids)))
+	files, _ := json.Marshal(replay["files"])
+	if !strings.Contains(string(files), "核对清单.txt") || len(replay["boardByEpisode"].(studio.M)) != 1 {
+		t.Fatal(replay)
 	}
 }

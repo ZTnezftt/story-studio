@@ -224,18 +224,26 @@ func (s *session) export(r M, freeze bool) M {
 		text = s.script(o, at)
 	}
 	notes := s.collectNoteRefs([]*Object{o}, at, false)
-	if r["formalVersion"] != nil {
+	if r["formalVersion"] != nil || at != s.at {
 		pinnedNotesOnly(notes)
 	}
 	if f == "md" {
 		text = appendNoteRefs(text, notes)
 	}
 	data := M{"content": text, "at": at, "format": f}
+	current := r["formalVersion"] == nil
+	warnings := s.scriptWarnings(o, at, current)
+	if o.Kind == "storyboard" && o.Basis != nil {
+		ep := s.get(o.Basis.Target, at)
+		warnings = append(warnings, s.scriptWarnings(ep, at, current)...)
+		warnings = append(warnings, s.boardWarnings(o, at, position(s.get(ep.Parent, at), ep.ID), current)...)
+	}
 	if len(notes) > 0 {
 		data["referencedNotes"] = notes
-		if warnings := noteRefWarnings(notes); len(warnings) > 0 {
-			data["warnings"] = warnings
-		}
+		warnings = append(warnings, noteRefWarnings(notes)...)
+	}
+	if len(warnings) > 0 {
+		data["warnings"] = warnings
 	}
 	if total > 0 {
 		data["durationMs"] = total

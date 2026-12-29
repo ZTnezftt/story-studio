@@ -23,14 +23,23 @@ button{justify-content:center;gap:8px;border:none;padding:13px 26px;background:#
 button[hidden]{display:none}button:hover{background:#143e2e}button:disabled{opacity:.55;cursor:wait}
 #status{margin:12px 0 0;font-size:14px;color:#33664c}
 #status:empty{display:none}
+#choices{display:grid;gap:12px;margin:16px 0}
+#choices[hidden],button[hidden]{display:none}
+select{display:block;margin-top:5px;width:100%;padding:9px;border:1px solid #b4c6bd;color:inherit;background:white;border-radius:8px;font:inherit}
+#choices label{min-width:0}
+#reset{background:transparent;color:#20553f;padding:6px;text-decoration:underline;font-size:14px}
+input{accent-color:#20553f}
 @media(max-width:460px){button{width:100%}}
 </style>
 <main>
 <header><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 3v18m4-12h5m-5 4h4"/></svg>Story Studio</header>
 <h1 id="title">导出作品</h1>
 <div id="meta">正在读取项目…</div>
+<form id="choices" hidden></form>
+<button type="button" id="reset" hidden>重新选稿</button>
 <ul id="list"></ul>
 <aside id="notice"></aside>
+<label><input id="checklist" type="checkbox"> 附交付核对清单</label>
 <footer><small id="summary"></small><button type="button" id="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出 ZIP</button></footer>
 <div id="status" role="status"></div>
 </main>
@@ -38,46 +47,118 @@ button[hidden]{display:none}button:hover{background:#143e2e}button:disabled{opac
 const el=id=>document.getElementById(id);
 const key=location.hash.slice(1);
 const headers={Authorization:'Bearer '+key};
-const target=new URLSearchParams(location.search).get('target');
+const initial=new URLSearchParams(location.search);
+const check=el('checklist'), form=el('choices'), save=el('save'), reset=el('reset');
+const selection={};
+for (const field of ['at','target','boardByEpisode']) {
+  if (initial.has(field)) selection[field]=initial.get(field);
+}
+check.checked=initial.get('checklist')==='1';
 async function request(options) {
   if (!key) throw Error('请使用本地服务提供的完整导出链接。');
-  if (target) options.target=target;
   const res=await fetch('/v1/export?'+new URLSearchParams(options),{headers,cache:'no-store'});
-  if(!res.ok)throw Error((await res.json()).error.message);
+  if (!res.ok) {
+    const {error}=await res.json();
+    throw Object.assign(new Error(error.message),{code:error.code,details:error.details});
+  }
   return res;
 }
+function choose(details) {
+  selection.at=String(details.at);
+  const fields=[];
+  function field(label,items) {
+    const box=document.createElement('label'), select=document.createElement('select');
+    box.textContent=label;
+    select.required=true;
+    select.add(new Option('请选择稿件',''));
+    for (const [name,id] of items) select.add(new Option(name,id));
+    box.appendChild(select);
+    form.appendChild(box);
+    return select;
+  }
+  if (details.scripts) {
+    fields.push(field('剧本',details.scripts.map(s=>[s.title+' · '+s.episodes+' 集 · '+s.id.slice(-8),s.id])));
+  } else {
+    selection.target=details.target;
+    for (const ep of details.episodes) {
+      const items=ep.boards.map(b=>[b.shots+' 镜 · 剧本依据 '+b.basisAt+' · '+b.id.slice(-8),b.id]);
+      fields.push([ep.episode,field('第 '+ep.number+' 集分镜',items)]);
+    }
+  }
+  const go=document.createElement('button');
+  go.textContent='预览所选稿件';
+  form.appendChild(go);
+  form.hidden=false;
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if (details.scripts) selection.target=fields[0].value;
+    else selection.boardByEpisode=JSON.stringify({...JSON.parse(selection.boardByEpisode||'{}'),
+      ...Object.fromEntries(fields.map(([ep,select])=>[ep,select.value]))});
+    load();
+  };
+}
+reset.onclick=()=>{
+  for (const k of Object.keys(selection)) delete selection[k];
+  load();
+};
+check.onchange=load;
 async function load() {
-  const {data}=await (await request({preview:'1'})).json();
-  el('title').textContent=data.title;
+  save.disabled=check.disabled=reset.disabled=true;
+  form.hidden=true;
+  form.replaceChildren();
+  el('list').replaceChildren();
+  el('meta').textContent='正在核对所选稿件…';
+  for (const k of ['summary','notice','status']) el(k).textContent='';
+  const opts={...selection};
+  if (check.checked) opts.checklist='1';
+  try {
+    const {data}=await (await request({...opts,preview:'1'})).json();
+    selection.at=String(data.at);
+    if (data.target) selection.target=data.target;
+    if (data.boardByEpisode) selection.boardByEpisode=JSON.stringify(data.boardByEpisode);
+    display(data,{...opts,...selection});
+  } catch(e) {
+    el('notice').textContent=e.message;
+    if (e.code==='AMBIGUOUS' && (e.details?.scripts || e.details?.episodes)) {
+      el('meta').textContent='选择本次交付的稿件，原稿将全部保留。';
+      choose(e.details);
+    } else el('meta').textContent='无法导出';
+  } finally {
+    reset.hidden=!selection.target && !selection.at && !selection.boardByEpisode;
+    reset.disabled=false;
+    check.disabled=!form.hidden;
+  }
+}
+function display(data,params) {
+  el('title').textContent=data.screenplayTitle||data.title;
   el('meta').textContent=[data.episodes+' 集',data.shots+' 镜','提交 '+data.at].join('　·　');
   for (const item of data.files) {
     const line=document.createElement('li');
     const dot=item.lastIndexOf('.');
-    for (const [tag,text] of [['i',item.slice(0,2)],['span',item.slice(3,dot)],['b',item.slice(dot+1).toUpperCase()]]) {
+    for (const [tag,text] of [['i',item.split('-',1)[0]],['span',item.slice(item.indexOf('-')+1,dot)],['b',item.slice(dot+1).toUpperCase()]]) {
       const part=document.createElement(tag); part.textContent=text; line.appendChild(part);
     }
     el('list').appendChild(line);
   }
   el('notice').textContent=(data.warnings||[]).join('\n');
-  el('summary').textContent=data.files.length+' 份文件，不含内部笔记';
-  const btn=el('save');
-  btn.disabled=false;
-  btn.onclick=async()=>{
-    btn.disabled=true;
+  el('summary').textContent=data.files.length+' 份文件，请核对引用笔记与稿件范围';
+  save.disabled=false;
+  save.onclick=async()=>{
+    save.disabled=check.disabled=reset.disabled=true;
     el('status').textContent='正在打包…';
     try{
-      const file=await (await request({at:String(data.at)})).blob();
+      const file=await (await request(params)).blob();
       const url=URL.createObjectURL(file);
       const a=document.createElement('a');
-      a.download=data.title.replace(/[\\/:*?"<>|]/g,'_')+'-作品.zip';
+      a.download=el('title').textContent.replace(/[\\/:*?"<>|]/g,'_')+'-作品.zip';
       a.href=url;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),30000);
       el('status').textContent='已请求下载，可在浏览器下载列表中查看。';
     }catch(e){el('status').textContent=e.message}
-    finally{btn.disabled=false}
+    finally{save.disabled=check.disabled=reset.disabled=false}
   };
 }
-load().catch(e=>{el('meta').textContent='无法导出'; el('notice').textContent=e.message; el('save').hidden=true;});
+load();
 </script>
 </html>

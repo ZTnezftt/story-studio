@@ -10,7 +10,7 @@ import (
 // Only top-level operation options are checked here. In particular, data,
 // creative fields and user-defined asset schemas have their own validators.
 var commandOptions = map[string][]string{
-	"export":  {"target", "format", "at", "formalVersion", "preview"},
+	"export":  {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode"},
 	"release": {"target", "format", "at", "formalVersion", "confirm", "reason"},
 	"impact":  {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly"},
 	"graph":   {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
@@ -42,9 +42,15 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly":
+		case "preview", "confirm", "scan", "countOnly", "checklist":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
+		case "boardByEpisode":
+			var ids map[string]string
+			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &ids) == nil && ids != nil, "boardByEpisode must map episode IDs to board IDs")
+			for ep, id := range ids {
+				ensure(ep != "" && id != "", "boardByEpisode requires nonempty IDs")
+			}
 		case "kinds":
 			var kinds []*string
 			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), "kinds must be an array of strings")
@@ -78,9 +84,9 @@ func checkOptions(op string, r M) {
 		if _, ok := r["format"]; ok {
 			need(r, "format")
 		}
-		if r["preview"] == true {
+		if r["preview"] == true || r["checklist"] != nil || r["boardByEpisode"] != nil {
 			ensure(r["format"] == "zip" || r["format"] == nil && r["target"] == nil,
-				"preview is for ZIP export. Specify format=zip to select a screenplay")
+				"preview, checklist and boardByEpisode require ZIP export. Specify format=zip to select a screenplay")
 		}
 	}
 }

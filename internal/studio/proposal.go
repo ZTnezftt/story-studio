@@ -98,25 +98,43 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 	}
 
 	protected, conflicts := []M{}, []M{}
-	checked := map[string]bool{}
-	compare := func(id string, expected int) {
-		if checked[id] {
+	// The edit base and input checkout can refer to different revisions of
+	// the same object. Check both, coalescing only identical expectations.
+	checked := map[proposalTarget]bool{}
+	hiddenConflict := false
+	compare := func(id string, expected int, private bool) {
+		key := proposalTarget{id, expected}
+		if checked[key] {
 			return
 		}
-		checked[id] = true
+		checked[key] = true
 		actual := 0
 		if rev := s.revision(id, at, 0); rev != nil {
 			actual = rev.After
 		}
 		pending := at == s.at && s.dirty(id)
 		if actual != expected || pending {
+			if space == "creative" && private {
+				hiddenConflict = true
+				return
+			}
 			conflicts = append(conflicts, M{"target": id, "expected": expected, "actual": actual, "pendingExternal": pending})
 		}
 	}
-	for _, t := range s.proposalTargets(p) {
-		compare(t.id, t.base)
+	edits := as[[]M](r["edits"])
+	for i, t := range s.proposalTargets(p) {
+		compare(t.id, t.base, false)
 		if o := s.find(t.id, at, 0); o != nil && o.Protected {
 			protected = append(protected, s.protectionRow(o))
+		}
+		if str(r, "mode") == "candidate" && t.base > 0 && edits[i]["refs"] == nil {
+			// As in edit, retaining existing note links requires that those
+			// pinned notes still be current when the proposal is adopted.
+			for _, link := range s.find(t.id, at, t.base).Refs {
+				if isWorkspaceNote(link.Target) {
+					compare(link.Target, link.Version, true)
+				}
+			}
 		}
 	}
 	// The entire original board must be current, even the untouched shots.
@@ -124,30 +142,32 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 		baseAt := integer(r, "baseAt")
 		board := s.get(str(r, "target"), baseAt)
 		for _, id := range board.Children {
-			compare(id, s.revision(id, baseAt, 0).After)
+			compare(id, s.revision(id, baseAt, 0).After, false)
 		}
 	}
-	if b := as[*Basis](r["basis"]); b != nil && str(r, "inputPolicy") != "pinned" {
+	if b := as[*Basis](r["basis"]); b != nil && (str(r, "mode") == "rebind" || str(r, "inputPolicy") != "pinned") {
 		root := s.get(b.Target, b.At)
-		compare(root.ID, root.Version)
+		compare(root.ID, root.Version, false)
 		idx := s.basisIndex(b, false)
 		for _, key := range slices.Sorted(maps.Keys(idx)) {
 			o := idx[key]
-			compare(o.ID, o.Version)
+			compare(o.ID, o.Version, false)
 		}
 		if root.Kind == "episode" {
 			parent := s.get(root.Parent, b.At)
-			edits := as[[]M](r["edits"])
 			if len(edits) > 0 && edits[0]["key"] != nil || parent.Fields["title"] != s.get(root.Parent, at).Fields["title"] || at == s.at && s.dirty(root.Parent) {
-				compare(parent.ID, parent.Version)
+				compare(parent.ID, parent.Version, false)
 			}
 		}
 	}
-	for _, record := range as[[]M](r["records"]) {
-		compare(str(record, "path"), 0)
+	for _, record := range as[[]M](p.Request["records"]) {
+		compare(str(record, "path"), 0, true)
 		for _, use := range as[[]M](record["uses"]) {
-			compare(str(use, "target"), integer(use, "version"))
+			compare(str(use, "target"), integer(use, "version"), true)
 		}
+	}
+	if hiddenConflict {
+		conflicts = append(conflicts, M{"internal": true})
 	}
 	out["protectedTargets"], out["conflicts"] = protected, conflicts
 	out["stale"] = len(conflicts) > 0

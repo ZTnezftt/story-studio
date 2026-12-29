@@ -50,7 +50,7 @@ bin/studio "$P" impact '{"groupBy":"episode"}'
 bin/studio "$P" impact '{"collection":"shots","locate":true}'
 ```
 
-`formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 的 version 省略或填 0 查所选保存点的对象，正数指定修订。定稿版本另用 formalVersion。
+`formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 的 version 省略或填 0 查所选保存点的现行对象及引用其各版的使用者，正数只查指定修订及其使用者。定稿版本另用 formalVersion。
 
 交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。即使只取了几行，也要用 `workspace=both` 的 changes 核对整份规划的修订。
 

@@ -67,6 +67,8 @@ bin/studio "$P" lock-status
 
 `proposal` 的 `target` 使用候选 ID。审阅时核对 `proposedBy`、`protectedTargets` 和相对查询保存点的 `conflicts`。冲突检查是提示，采用时还会核查基准、输入和外部文件。允许保留旧基准的候选。`adopt` 需要独立请求号、`candidate` 和 `confirm:true`，请用 `reason` 记录结论。处理后可查 `resolvedBy`、`resolvedAt`，管理方用 `workspace=both` 回看理由。受信任本机允许同一身份明确采用，项目另有复核要求时仍须遵循。
 
+审阅会分别核对目标修订与声明的检出依据。两者可能指向同一对象的不同修订。沿用的引用笔记或候选附带的内部记录发生冲突时，公开视图只提示 `internal:true`，管理方用 `workspace=both` 查详情。`stale:true` 表示发现待处理的冲突，最终以采用时的重新核对为准。
+
 编辑、换版和恢复预览分别用 `contentChanged` 表示字段或顺序变化，`referencesChanged` 表示引用或依据变化。两者均未变时 `metadataOnly` 为真。明确保存同值编辑仍会增加工作修订。恢复原文会保留中间修订，先前引用的版本仍可能过期。相同依据、成员、正文及引用不会重复生成正式版。
 
 ## 外部文件

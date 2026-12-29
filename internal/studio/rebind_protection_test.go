@@ -137,3 +137,47 @@ func TestReviewStaleCandidateAndGuardActor(t *testing.T) {
 		t.Fatal("resolution reason missing")
 	}
 }
+
+func TestProposalChecksTargetAndInputSeparately(t *testing.T) {
+	s := project(t)
+	a := seed(t, s, false)
+	basis := call(t, s, "checkout", M{"target": a.ep})["basis"]
+	call(t, s, "submit", edit(a.b9, 1, "text", "已修订的对白"))
+	// The explicit edit is up to date. Its independently declared input
+	// still describes the previous version of the very same block.
+	req := edit(a.b9, 2, "text", "提议的对白")
+	req["mode"], req["basis"] = "candidate", basis
+	id := call(t, s, "submit", req)["candidate"]
+	review := call(t, s, "proposal", M{"target": id})
+	rows := as[[]M](review["conflicts"])
+	if review["stale"] != true || len(rows) != 1 || rows[0]["target"] != a.b9 ||
+		integer(rows[0], "expected") != 1 || integer(rows[0], "actual") != 2 {
+		t.Fatal("omitted basis conflict", review["conflicts"])
+	}
+	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": id, "confirm": true})
+	req = edit(a.b9, 2, "text", "明确采用旧依据")
+	req["mode"], req["basis"], req["inputPolicy"] = "candidate", basis, "pinned"
+	pinned := call(t, s, "submit", req)["candidate"]
+	if call(t, s, "proposal", M{"target": pinned})["stale"] != false {
+		t.Fatal("pinned input treated as a conflict")
+	}
+	call(t, s, "adopt", M{"candidate": pinned, "confirm": true})
+}
+
+func TestProposalReviewsInheritedNoteWithoutExposingIt(t *testing.T) {
+	s := project(t)
+	seedNoteRefs(t, s)
+	change := edit(heroAsset, 1, "data", M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}})
+	change["mode"] = "candidate"
+	id := call(t, s, "submit", change)["candidate"]
+	call(t, s, "submit", edit(personaNote, 1, "text", "新的人物说明"))
+	review := call(t, s, "proposal", M{"target": id, "workspace": "both"})
+	if review["stale"] != true || !strings.Contains(enc(review["conflicts"]), personaNote) {
+		t.Fatal("omitted inherited note", review["conflicts"])
+	}
+	public := call(t, s, "proposal", M{"target": id})
+	if public["stale"] != true || strings.Contains(enc(public), "workspace/") || strings.Contains(enc(public), "新的人物说明") {
+		t.Fatal("exposed inherited note or hid a conflict", public)
+	}
+	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": id, "confirm": true})
+}

@@ -70,6 +70,14 @@ func TestCandidateDependentNote(t *testing.T) {
 		t.Fatal("proposal disclosure")
 	}
 	call(t, s, "submit", edit(earlier, 1, "text", "new"))
+	public := call(t, s, "proposal", M{"target": c})
+	if public["stale"] != true || strings.Contains(enc(public), "workspace/") || enc(public["conflicts"]) != enc([]M{{"internal": true}}) {
+		t.Fatal("unexpected public conflict", public["conflicts"])
+	}
+	both := call(t, s, "proposal", M{"target": c, "workspace": "both"})
+	if !strings.Contains(enc(both["conflicts"]), earlier) {
+		t.Fatal("missing dependency in manager review", both["conflicts"])
+	}
 	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": c, "confirm": true})
 	bad(t, s, "NOT_FOUND", "read", M{"target": path})
 	if state := call(t, s, "proposal", M{"target": c})["state"]; state != "open" {

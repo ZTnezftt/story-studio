@@ -144,6 +144,8 @@ func (s *session) restoreVersion(r M, dry bool) M {
 		if dry {
 			item["before"] = current
 			item["source"] = old
+			previewChanges(item, enc(current.Fields) != enc(old.Fields) || !slices.Equal(current.Children, old.Children),
+				enc(current.Basis) != enc(old.Basis) || !slices.Equal(current.Refs, old.Refs))
 			s.n++
 		} else {
 			old.Version = current.Version

@@ -94,6 +94,8 @@ formal-versions 与 formal-diff 翻页保留首次返回的 data.at。history �
 
 定稿事件记录业务时点、根修订及证据地址、成员数量、引用数量、按顺序计算的完整证据摘要和业务内容摘要。清单由事件链与不可变修订重建，不另存可漂移的正文副本。check、rebuild、backup 对正式版重建并校验。snapshot 只保留当前工作区，不增加对象正式编号。impact 继续反映工作文件的直接引用变化，本阶段不提供自动引用升级或正式版通知。
 
+项目快照须由管理方审查。`snapshot` 校验写会话、确认和项目审查令牌，令牌绑定项目差异，操作身份本身不证明已经取得管理方授权。单对象 `finalize` 继续校验批准角色。`formal-versions` 省略 `limit` 或传 0 时每页 40 条，按 `nextOffset` 续读。`formal-diff` 可交换起止编号，按给定方向列出变化。
+
 ```sh
 go test -count=1 ./...
 go test -race -run '^TestFormal' ./cmd/studio ./internal/studio

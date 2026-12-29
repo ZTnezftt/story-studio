@@ -124,6 +124,15 @@ func (s *session) rebind(r M, proposal bool) M {
 	for _, shot := range implicit {
 		s.save(shot, "rebind")
 	}
+	if str(r, "op") == "preview" {
+		content, refs := false, *oldBasis != *b || len(implicit) > 0
+		written, _ := result["written"].([]M)
+		for _, row := range written {
+			content = content || row["contentChanged"] == true
+			refs = refs || row["referencesChanged"] == true
+		}
+		previewChanges(result, content, refs)
+	}
 	result["coverageChanges"] = s.coverageChanges(board, oldBasis)
 	return result
 }

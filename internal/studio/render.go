@@ -224,14 +224,14 @@ func (s *session) export(r M, freeze bool) M {
 		text = s.script(o, at)
 	}
 	notes := s.collectNoteRefs([]*Object{o}, at, false)
-	if r["formalVersion"] != nil || at != s.at {
+	current := r["formalVersion"] == nil && at == s.at && (!freeze || r["at"] == nil || r["at"] == "current")
+	if !current {
 		pinnedNotesOnly(notes)
 	}
 	if f == "md" {
 		text = appendNoteRefs(text, notes)
 	}
 	data := M{"content": text, "at": at, "format": f}
-	current := r["formalVersion"] == nil
 	warnings := s.scriptWarnings(o, at, current)
 	if o.Kind == "storyboard" && o.Basis != nil {
 		ep := s.get(o.Basis.Target, at)
@@ -255,10 +255,7 @@ func (s *session) export(r M, freeze bool) M {
 	if freeze {
 		ensure(r["confirm"] == true, "release requires confirm")
 		key := id()
-		manifest := M{"project": s.uid, "target": o.ID, "at": at, "format": f, "basis": o.Basis}
-		if r["formalVersion"] != nil {
-			manifest["formalVersion"] = r["formalVersion"]
-		}
+		manifest := s.releaseManifest(o, r, at, f, warnings)
 		s.event.Release = &released{ID: key, Content: text, Manifest: manifest}
 		s.change(key, "creative", "release", 0, 0)
 		return M{"id": key, "manifest": manifest}

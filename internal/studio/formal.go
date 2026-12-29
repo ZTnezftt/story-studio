@@ -78,9 +78,18 @@ func formalContent(o *Object) []any {
 	return []any{o.ID, o.Kind, o.Key, o.Parent, o.Fields, o.Children, o.Refs, o.Basis}
 }
 
+type cutPurpose int
+
+const (
+	compareCut cutPurpose = iota
+	approveCut
+	releaseCut
+)
+
 // Walk ownership only. Refs are frozen at their own recorded versions, never
 // followed as ownership links or used to grant access to other private data.
-func (s *session) formalCut(target string, at int, review bool) (finalization, []M) {
+func (s *session) formalCut(target string, at int, purpose cutPurpose) (finalization, []M) {
+	review := purpose == approveCut
 	root := s.find(target, at, 0)
 	if root == nil || formalScope(root.Kind) == "" {
 		fail("NOT_FOUND", "unknown creative object")
@@ -141,9 +150,9 @@ func (s *session) formalCut(target string, at int, review bool) (finalization, [
 			if draft {
 				f.DraftDependencies++
 			}
-			if review && (draft || s.dirty(link.Target) || s.revision(link.Target, at, 0).After != link.Version) {
+			if purpose != compareCut && (draft || review && s.dirty(link.Target) || s.revision(link.Target, at, 0).After != link.Version) {
 				warning := M{"from": o.ID, "kind": link.Kind, "version": link.Version, "draftDependency": draft,
-					"pending": s.dirty(link.Target), "currentRevision": s.revision(link.Target, at, 0).After}
+					"pending": review && s.dirty(link.Target), "currentRevision": s.revision(link.Target, at, 0).After}
 				if dep.Space == "creative" {
 					warning["target"] = link.Target
 				}
@@ -157,7 +166,7 @@ func (s *session) formalCut(target string, at int, review bool) (finalization, [
 		}
 	}
 	visit(root)
-	if review {
+	if purpose != compareCut {
 		// An open edit is a review hint, never part of the sealed content.
 		// Keep a deterministic order for the preview proof.
 		for _, id := range s.openEdits(seen, at) {
@@ -171,7 +180,7 @@ func (s *session) formalCut(target string, at int, review bool) (finalization, [
 
 func (s *session) verifyFormal(e *event) {
 	f := e.Finalization
-	actual, _ := s.formalCut(f.Target, f.At, false)
+	actual, _ := s.formalCut(f.Target, f.At, compareCut)
 	actual.Number = f.Number
 	checkArchive(*f == actual, "formal version does not match its saved evidence")
 }
@@ -198,7 +207,7 @@ func (s *session) finalize(r M, dry bool) M {
 		fail("APPROVAL_REQUIRED", "a human or agent/manager must approve")
 	}
 	target := need(r, "target")
-	f, warnings := s.formalCut(target, s.at, true)
+	f, warnings := s.formalCut(target, s.at, approveCut)
 	list := s.log.formals[target]
 	f.Number = len(list) + 1
 	if (r["base"] != nil && integer(r, "base") != f.Revision) ||

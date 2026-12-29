@@ -28,6 +28,8 @@ bin/studio 作品目录 serve '{"port":0}'
 
 ZIP 预览、导出回执和单份分镜导出会用 `coverageIssues` 列出成稿仍有的遗漏、重复与通道问题。按 `episode`、`shots`、`key` 定位，`span` 以 Unicode 字符计，含左端、不含右端。换版时的 `coverageChanges` 只列本次新增的差异。两处都不改动原稿，有意省略或重播可在审阅理由中说明。
 
+`release` 只签发一个对象。清单 `manifest.source` 标明 `work` 工作稿、`historical` 指定保存点或 `formal` 指定正式版。`hasDraft` 表示所选内容尚未定稿，`openCandidateCount` 和 `staleReferenceCount` 分别统计所选范围在当时的未决编辑候选和仍用旧修订的引用。`warnings` 与文件一起冻结，候选内容不会自动写入。工作稿仍可送审。用 `released` 的 `target` 传签发回执里的 `id`，可回读原文件和清单。重试提交沿用原请求号、身份和参数。
+
 ## 只用命令行
 
 预览仅适用于 ZIP。给 `target` 时请显式传 `format:"zip"`。单对象默认是 Markdown。下例中的 ID 要替换为预览中列出的真实值。

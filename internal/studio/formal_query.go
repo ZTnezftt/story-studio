@@ -64,7 +64,7 @@ func (s *session) formalSummary(o *Object, at int) M {
 		row["formalRevision"] = last.Revision
 		row["formalAt"] = last.At
 		after, first = last.At, last.Revision+1
-		now, _ := s.formalCut(o.ID, at, false)
+		now, _ := s.formalCut(o.ID, at, compareCut)
 		changed = now.ContentHash != last.ContentHash
 		revised = now.ManifestHash != last.ManifestHash
 	}

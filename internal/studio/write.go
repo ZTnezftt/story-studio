@@ -312,6 +312,8 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			item["baseHash"] = digest
 			item["before"] = before
 			after := as[M](obj.Fields)
+			contentChanged := enc(before) != enc(after) || enc(oldOrder) != enc(obj.Children)
+			previewChanges(item, contentChanged, enc(oldRefs) != enc(obj.Refs))
 			if enc(oldOrder) != enc(obj.Children) {
 				before["order"] = oldOrder
 				after["order"] = obj.Children
@@ -334,6 +336,13 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		}
 	}
 	return M{"written": written}
+}
+
+// An unchanged edit still has a traceable revision if explicitly saved.
+func previewChanges(item M, content, references bool) {
+	item["contentChanged"] = content
+	item["referencesChanged"] = references
+	item["metadataOnly"] = !content && !references
 }
 
 func (s *session) validateEdit(obj *Object) {

@@ -8,6 +8,8 @@ bin/studio "$P" asset find 工牌
 bin/studio "$P" asset find 值班室
 ```
 
+首次建卡可用[整卡读写练习](practice.md#整卡读写练习)。已有卡片见[只改一行人设](asset-cards.md#只改一行人设)或[只换总体美术风格](asset-cards.md#只换总体美术风格)。
+
 ## 填写批次
 
 从同一份 `asset shot` 回执复制顶层 `project`、数字 `at` 和 `data.board`。`SHOT_ID` 取 `data.shotId`，`SHOT_KEY` 取 `data.key`。有待同步修改先停下核对。示例复用场景短名 `room`。替换实际值和新请求号后存为 `$T/batch.json`。

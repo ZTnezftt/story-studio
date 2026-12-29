@@ -65,6 +65,8 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 ## 设计和查询全局资产
 
+[整卡读取、人设修订和风格更换](design/headless/manual/asset-cards.md) · [临时项目实操](design/headless/manual/practice.md#整卡读写练习)
+
 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 设计总体美术风格和三类设定。用 `asset overview` 看总体风格和目录，`asset read` 一次读取整张设定卡。总体风格、人物信息、视觉设定和角色声音各用一段多行文本，按“中文标签：描述”组织。从分镜登记后还可以查选用、派生和组合关系。命令内置脚本，需 Python 3.9+ 标准库。P 为作品目录，名称、集号和镜号换成作品中的实际值。
 
 ```sh

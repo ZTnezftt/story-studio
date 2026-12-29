@@ -1,6 +1,6 @@
 # 全局制作资产与逐镜选用 · V3
 
-[提取 Skill](../../.agents/skills/asset-extraction/SKILL.md) · [项目管理](../../.agents/skills/story-project/SKILL.md) · [CLI 与 DocDB](asset-runtime.md)
+[提取 Skill](../../.agents/skills/asset-extraction/SKILL.md) · [项目管理](../../.agents/skills/story-project/SKILL.md) · [CLI 与 DocDB](asset-runtime.md) · [整卡操作手册](manual/asset-cards.md)
 
 全局资产先定一份**总体美术风格**，再分**角色、道具、场景**三类设计。风格只定义通用的渲染方式、线条、光影和质感。具体形貌、用料、陈设等写在各自的卡片上。分镜用于确认某一镜选了哪些设定、各自处于什么状态。参见[同场设计示例](#同场设计示例)。
 

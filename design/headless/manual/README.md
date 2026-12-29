@@ -8,6 +8,8 @@
 | [追溯原著](sources.md) | [改稿与写锁](save.md) | [交稿与候选](submit.md) |
 | [反查与漏登](assets.md) | [历史与恢复](restore.md) | [临时练习](practice.md) |
 
+**全局资产**　[读整张卡、改人设和换画风](asset-cards.md) · [登记一镜并核对回执](practice.md#整卡读写练习)
+
 在仓库根目录执行。`P` 指向作品，`T=$(mktemp -d)` 在作品外创建临时目录。替换示例的 ID、短名、版本和数字。
 
 - 默认 JSON。快速阅读加 `--format agent`，留存原始回执加 `--json-out "$T/新文件.json"`。先检查退出码，失败看 `error.code` 和 `message`。

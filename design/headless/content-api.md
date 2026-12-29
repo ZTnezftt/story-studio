@@ -2,9 +2,11 @@
 
 [对象正式版本](formal-versions.md) 介绍独立定稿、历史分组、正式版对比及可选的 HTTP 审批入口。
 
-当前版本提供 CLI 和本机 HTTP 两种读取方式。两者在同一项目、同一提交号下返回相同的创作数据。将来前端可以按类型显示内容。节点位置、外观和选择状态由前端另行设计。
+当前版本提供 CLI 和本机 HTTP 两种读取方式。两者在同一项目、同一提交号下读取同一份公开创作数据。本机 CLI 另有内部工作区权限。将来前端可以按类型显示内容。节点位置、外观和选择状态由前端另行设计。
 
 导出页面、只读下载凭据、`GET /v1/export?preview=1` 与按版本下载 ZIP 见[作品导出](delivery.md)。镜头的 data 可能是新版 start、action、end，也可能是旧版 visual，两种形式都能展示。
+
+[结构化查询和局部保存](language.md)支持 `POST /v1/query` 和 `POST /v1/save`。查询正文直接使用 `op`、`collection`、`where`、`select`、`groupBy`、`metrics` 等参数。完整目录、历史、导出和定稿仍有专用入口。
 
 ## 从一集分镜开始
 
@@ -24,6 +26,15 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 ## 接入本地客户端
 
 运行 `bin/studio "$P" serve '{"port":0}'`，读取首行的 address 和 token。address 已包含 /v1。若自行设置了 STUDIO_TOKEN，请用该值。请求带 `Authorization: Bearer <token>`。浏览器跨源访问时，启动前把 STUDIO_ORIGIN 设置为准确的来源。watch 默认关闭。serve 启动时不自动升级。详见[项目独占与写入约定](management.md)。
+
+下面两条 POST 请求使用 `Content-Type: application/json`。路径相对服务根目录，已有 `address` 时直接追加 `/query` 或 `/save`。
+
+| 路径 | 请求体 |
+| --- | --- |
+| `/v1/query` | `{"op":"find","collection":"shots","select":["key","durationMs"],"limit":20}` |
+| `/v1/save` | `{"op":"save","preview":true,"ops":[{"op":"update","id":"SHOT","ifMatch":"从 get 取得","set":{"durationMs":3500}}]}` |
+
+先查 `{"op":"get","id":"SHOT"}`，保留 `data.ifMatch`。编辑使用 `POST /v1/lock` 返回的 `data.session` 作为 `X-Studio-Session`。确认时移除 `preview`，增加唯一 `requestId`，沿用原始 `ops`。只改字段时省略 `refs`，含内部引用的列表只能从本机 CLI 维护。查询结果顶层 `at` 表示读取时点，`commit` 表示最新业务保存号。带 `data.next` 的响应使用 `cursor` 翻页。
 
 下表所有入口均为 GET。ID 取自接口，作为查询值时按 URL 参数编码。不要从文件名或展示文本推算 ID。
 
@@ -89,4 +100,4 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 - 引用的 version、at 记录使用时的版本与时点。observedVersion 是 data.at 所见的目标版本。目标自身版本相同也可能有下属内容变化。查一集从取材至今是否改过，可用 `history`，target 设为该集 ID，scope 为 tree，after 用引用的 at，at 用页面的 data.at。系统只提供修改事实。
 - `history` 的默认 scope 为 object。tree 返回各对象的具体版本记录，同一个提交可有多行。after 为开区间下界，at 为闭区间上界。候选和签发请查 changes。历史页面先取提交号，再用 catalog 读取具体内容。
 - 工作区外部改动未确认前，GET 仍给出最近一次确认保存的版本。CLI 用 status 或首次 `changes {"workspace":"both"}` 查看 pendingFiles。新入口仅提供读取，不创建画布、不提交修改、不执行 Git 提交。
-- 常见 HTTP 状态码包括 400 参数错误、401 缺失口令、404 未找到对象或版本、422 参数组合或范围无效。解析失败时检查 ok 和 error。写接口先 POST /v1/lock 并在写请求中传 X-Studio-Session，已有对象使用 version 和 hash 作为 base 与 baseHash，另带 requestId。
+- 常见 HTTP 状态码包括 400 参数错误、401 缺失口令、404 未找到对象或版本、422 参数组合或范围无效。解析失败时检查 ok 和 error。写接口先 POST /v1/lock 并在写请求中传 X-Studio-Session，`/v1/save` 编辑使用 `ifMatch`。单对象 PUT 或 PATCH 使用 version 和 hash 作为 base 与 baseHash。保存需另带 requestId。

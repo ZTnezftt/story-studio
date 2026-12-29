@@ -2,13 +2,12 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT/'bin/studio'
-SCRIPT = ROOT/'.agents/skills/asset-extraction/scripts/assets.py'
 env = {k:v for k,v in os.environ.items() if k not in ('STUDIO_SESSION','STUDIO_TOKEN')}
 
 
@@ -23,14 +22,47 @@ def studio(op, error=None, **data):
 
 
 def helper(*args, error=None):
-    p = subprocess.run([sys.executable,'-B',SCRIPT,project,*map(str,args)],env=env,
+    p = subprocess.run([CLI,project,'asset',*map(str,args)],env=env,
                        timeout=30,capture_output=True)
     if error:
-        assert p.returncode and error in p.stderr.decode(),p.stderr.decode()
+        assert p.returncode and not p.stdout and error in p.stderr.decode(),p.stderr.decode()
+        assert b'Traceback' not in p.stderr, p.stderr.decode()
         return
     assert p.returncode==0,p.stderr.decode()
     res = json.loads(p.stdout)
     return res if args[0]=='plan' else res['data']
+
+
+def check_entry_point():
+    # A standalone executable must not discover Python code in its cwd.
+    outside=project.parent/'工具 目录'
+    outside.mkdir()
+    cli=outside/CLI.name
+    shutil.copy2(CLI,cli)
+    (outside/'json.py').write_text("raise RuntimeError('unexpected local import')")
+    def call(*args, **extra):
+        return subprocess.run([cli,*args],cwd=outside,capture_output=True,timeout=30,
+                              env=dict(env,PYTHONPATH=str(outside),**extra))
+    index=call('help','asset')
+    assert not index.returncode and index.stdout==call(project,'asset').stdout
+    for action in ('overview','find','show','resolve','why','boards','shot','uses','audit','plan'):
+        assert action.encode() in index.stdout
+        detail=call('help','asset',action)
+        assert not detail.returncode and b'asset '+action.encode() in detail.stdout
+    usage=call('help','asset','uses').stdout
+    assert b'--related' in usage and usage==call(project,'asset','uses','--help').stdout
+    assert usage==call(project,'asset','--edition','v2','uses','--help').stdout
+    assert usage==call(project,'asset','uses','箱子','--related','-h').stdout
+    assert index.stdout==call(project,'asset','--edition=v2','--help').stdout
+    assert not project.exists()
+    missing=call(project,'asset','boards')
+    assert missing.returncode and b'NO_PROJECT' in missing.stderr and not project.exists()
+    unsupported=call(project,'asset','submit')
+    assert unsupported.returncode==2 and not unsupported.stdout and not project.exists()
+    assert call('help','asset',PATH=str(outside)).stdout==index.stdout
+    no_python=call(project,'asset','boards',PATH=str(outside))
+    assert no_python.returncode and b'Python 3.9+' in no_python.stderr
+    return call
 
 
 def lock(actor):
@@ -62,7 +94,7 @@ def design_before_storyboard():
     lock('agent/test')
     spec=dict(requestId='art-1',style={'description':'   '})
     plan_batch(spec,'非空文字')
-    spec['style']=dict(description='人物比例接近真人，室内明暗用大块冷灰区分。',prompt='无关')
+    spec['style']=dict(description='三维卡通渲染，面部用两档明暗分出转折，发束和衣褶以色块概括。',prompt='无关')
     plan_batch(spec,'未知字段')
     del spec['style']['prompt']
     req=plan_batch(spec)
@@ -102,8 +134,11 @@ def design_before_storyboard():
 
 
 def run():
+    outside=check_entry_point()
     info=json.loads(subprocess.check_output([CLI,project,'demo'],env=env))['data']
     b=info['board']
+    moved=outside(project,'asset','boards')
+    assert not moved.returncode and json.loads(moved.stdout)['data'][0]['board']==b
     shots=studio('catalog',parent=b)['items']
     def card(k,name,kind,**kw):
         return dict(key=k,name=name,kind=kind,description=name,evidence=[shots[0]['id']],**kw)
@@ -148,8 +183,16 @@ def run():
     cards[2]['references']=[dict(asset='none',role='内容物')]
     plan('缺少被引用资产')
     cards[2].pop('references')
-    spec['style']=dict(description='平涂动画，轮廓用细线，暗部保留物体固有色。')
+    spec['style']=dict(description='三维卡通渲染，外轮廓用细线，阴影用边缘清晰的色块。')
+    before_plan=studio('brief')['through']
     req=plan()
+    assert helper('plan','@'+str(project.parent/'draft.json'))==req
+    request_file=project.parent/'request.json'
+    report=outside(project,'asset','plan','@'+str(project.parent/'draft.json'),
+                   '--format','agent','--json-out',request_file)
+    assert not report.returncode and b'op="asset plan"' in report.stdout
+    assert json.loads(request_file.read_bytes())==req and request_file.stat().st_mode&0o777==0o600
+    assert studio('brief')['through']==before_plan and not helper('find')
     write(req)
     overview=helper('overview')
     style=overview['style']
@@ -157,6 +200,20 @@ def run():
     del spec['style']
     assert overview['location']==helper('find','--kind','location')
     assert {item['key'] for item in overview['prop']}=={'box','opened'}
+    assert studio('assets',type='element-v2')['items']
+    assert not helper('--edition','v1','find')
+    assert helper('--edition','v2','find','箱子')[0]['key']=='box'
+    assert helper('find','带空格的 "名称"')==[]
+    report=outside(project,'asset','find','箱子','--format','agent')
+    assert not report.returncode and b'op="asset find"' in report.stdout and b'box' in report.stdout
+    assert json.loads(outside(project,'asset','find','箱子','--format','json').stdout)['data']==helper('find','箱子')
+    for invalid in (request_file, project/'unsafe.json'):
+        assert outside(project,'asset','boards','--json-out',invalid).returncode
+    assert not (project/'unsafe.json').exists() and json.loads(request_file.read_bytes())==req
+    fail_file=project.parent/'invalid.json'
+    invalid=outside(project,'asset','uses','箱子','--rel','--json-out',fail_file,'--format','agent')
+    assert invalid.returncode==2 and b'<error code="INVALID_REQUEST"' in invalid.stdout
+    assert json.loads(fail_file.read_bytes())['ok'] is False
     assert 'reason' not in helper('show','opened')['data']
     assert not helper('why','box')['reasons']
     assert '保持工具箱开口位置' in helper('why','opened')['reasons'][0]['text']
@@ -168,19 +225,47 @@ def run():
     plan('读取位置变化',False)
     assert not plan()['edits']
     before=helper('shot',1,1,'--expand','recorded')
-    revised=dict(requestId='art-2',style=dict(description='用干笔擦出水泥的颗粒，人物轮廓仍用细线。'))
+    revised=dict(requestId='art-2',style=dict(description='写实三维渲染，明暗连续过渡，粗糙水泥的反光比塑料散得更开。'))
     plan_batch(revised,'baseHash')
     revised['style']['baseHash']=style['hash']
     change=plan_batch(revised)
     assert [e['target'] for e in change['edits']]==[style['id']]
     write(change)
-    assert helper('overview')['style']['version']==2
+    updated=helper('overview')
+    assert updated['style']['version']==2
+    assert updated['style']['data']==dict(description=revised['style']['description'])
+    assert all(updated[k]==overview[k] for k in ('character','prop','location'))
     assert studio('read',target=style['id'],version=1)['object']['fields']['data']==style['data']
     assert helper('shot',1,1,'--expand','recorded')==before
     assert not helper('audit')['totalReviewShotCount']
     revised['style']['description']='改回原稿。'
     plan_batch(revised,'baseHash')
     assert helper('uses','箱子')['count']==2 and helper('uses','box','--exact')['count']==1
+    # The public query counts direct assignments, with one row per shot.
+    # Inherited variants and components need the asset helper's traversal.
+    direct=helper('uses','box','--exact','--role','visible','--detail')
+    assert helper('uses','box')['groups']==[dict(episode=1,board=b,shots=[1,2])]
+    assert helper('uses','box','--count')=={'key':'box','count':2}
+    assert helper('uses','box','--exact','--count')=={'key':'box','count':1}
+    helper('uses','box','--exact','--related',error='--related')
+    helper('uses','box','--count','--detail',error='--detail')
+    helper('uses','box','--rel',error='--rel')
+    found=studio('find',collection='assets',select=['data.name','data.description'],
+        where={'type':'element-v2','data.kind':'prop','data.name':'工具箱'})
+    assert found['total']==1 and found['items'][0]['data']['name']=='工具箱'
+    box_id=found['items'][0]['id']
+    assert box_id==helper('show','box')['id']
+    link=dict(direction='out',kind='visible',to=box_id)
+    assignments=dict(collection='assets',where={'type':'shot-use-v2'},link=link)
+    counts=studio('aggregate',**assignments,groupBy=['data.boardId'],metrics={'shots':{'count':True}})
+    assert counts['items']==[{'group':{'data.boardId':b},'metrics':{'shots':direct['count']}}]
+    uses=studio('find',**assignments,select=['data.boardId'])
+    assert uses['total']==1 and uses['items'][0]['data']['boardId']==b
+    use_id=uses['items'][0]['id']
+    def locate(**point):
+        edge={'direction':'in','kind':'of_shot','from':use_id}
+        return studio('find',collection='shots',link=edge,select=['key','position'],**point)['items']
+    assert locate()==[{'id':direct['groups'][0]['shots'][0]['id'],'key':'m1','position':1}]
     for ep in (0,-1):
         helper('uses','box','--episode',ep,error='正整数')
         helper('shot',ep,1,error='正整数')
@@ -191,6 +276,9 @@ def run():
     assert helper('find','BOX')[0]['key']=='box'
     assert helper('show','box')['variants'][0]['key']=='opened'
     assert helper('audit')['coverage'][0]['missing']==list(range(3,9))
+    stats=helper('audit','--summary')
+    assert stats['boardCount']==1 and stats['missingShotCount']==6 and stats['issueCount']==0
+    assert 'coverage' not in stats and 'reviewShots' not in stats
     assert helper('shot',1,1)['shotId']==shots[0]['id']
     before=studio('catalog',target=b)['items'][0]
     order=[s['id']for s in shots]
@@ -199,6 +287,7 @@ def run():
           base=before['version'],baseHash=before['hash'])]))
     assert helper('shot',1,2)['shotId']==shots[0]['id']
     assert helper('uses','box','--exact','--summary')['groups'][0]['shots']==[2]
+    assert locate()[0]['position']==2 and locate(at=old)[0]['position']==1
     assert helper('shot',1,2)['assets'][1]['key']=='box'
     box=helper('show','box')
     unlock()
@@ -219,7 +308,10 @@ def run():
     assert len(groups)==1 and groups[0]['assets']==groups[0]['shotCount']==1
     assert helper('shot',1,2)['assets'][1]['current']==2
     assert helper('shot',1,2)['assets'][1]['used']==1
-    assert all(s['review'] for s in helper('uses','箱子')['groups'][0]['shots'])
+    source=studio('basis',**{'from':use_id,'to':box_id,'kind':'visible'})
+    assert source['reference']['status']=='changed' and source['data']['data']==box['data']
+    assert studio('get',id=box_id)['data']['description']=='人工修订'
+    assert all(s['review'] for s in helper('uses','箱子','--detail')['groups'][0]['shots'])
     plan('baseHash')
     studio('submit',error='PROTECTED',mode='edit',requestId='overwrite',edits=[
         dict(target=box['id'],base=2,baseHash=helper('show','box')['hash'],set=dict(data=box['data']))])
@@ -236,7 +328,7 @@ def run():
     assert helper('show','night')['depth']==2
     assert helper('show','opened')['referencedBy']==['equipped']
     assert helper('uses','box')['count']==2
-    related=helper('uses','box','--related')
+    related=helper('uses','box','--related','--detail')
     assert related['count']==3
     assert len(related['groups'][0]['shots'][-1]['via']['night'])==3
     assert helper('audit')['review']==['equipped','night','opened']
@@ -301,7 +393,19 @@ def run():
     write(dict(mode='create',requestId='episode-without-board',product=script))
     helper('shot',2,1,error='尚无分镜')
     assert helper('uses','box','--episode',2)['count']==0
+    # The same shot selects the base and a variant. One shot, two paths.
+    spec.clear()
+    spec.update(board=b,requestId='both',shots={'m4':dict(setting=['room'],visible=['box','opened'])})
+    write(plan())
     unlock()
+    before_read=studio('brief')['through']
+    summary=helper('uses','box','--related','--role','visible')
+    assert summary['groups']==[dict(episode=1,board=b,shots=[1,2,4])]
+    assert summary['count']==helper('uses','box','--related','--role','visible','--count')['count']==3
+    details=helper('uses','box','--related','--role','visible','--detail')
+    last=details['groups'][0]['shots'][-1]
+    assert last['no']==4 and last['via']=={'box':[],'opened':[dict(kind='variant_of',target='box')]}
+    assert studio('brief')['through']==before_read and not studio('lock-status')['locked']
     print('OK: global art style, asset v2, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 
 
@@ -309,5 +413,5 @@ if __name__=='__main__':
     with TemporaryDirectory() as tmp:
         project=Path(tmp)/'style'
         design_before_storyboard()
-        project=Path(tmp)/'project'
+        project=Path(tmp)/'临时 project'
         run()

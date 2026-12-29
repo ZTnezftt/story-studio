@@ -13,9 +13,11 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 接手
 
+- 用 `bin/studio help` 查操作。需要请求样例或回执字段时，按[操作手册](../../../design/headless/manual/README.md)只读对应章节。
 - 先 `handoff` 看业务保存、正式基线和磁盘差异，有已读位置传 after。检查 pendingCount、openCount、changedReferences、diagnosticCount、incomplete、截断标记。有异常先查清。按需展开 status、brief、project-diff、impact（双区）、proposal。摘要不对外交付，不推进读取位置。
 - 只查保持只读。写入前 lock，持锁重读依据。凭据用 STUDIO_SESSION 或顶层 session，不能交给外部 Skill、放进作品或日志。占锁时只读，到期前 renew，结束 unlock。过期后重新领锁并核对变化。
 - 按[命令速查](references/cli.md)从实际读到的位置补读双区 changes，检查首个回执的 pendingFiles。用 `--compact` 看 groups 的 items，原样传回 next。读完固定上界内全部页才记 through。进度笔记保存号和筛选结果不能代替全项目位置。无进度时从目录、现行稿建立基线。
+- 按[查询与保存速查](references/cli.md#查询与局部保存)用 describe 查字段，用 find、context、aggregate 定位和统计。默认读已保存稿，检查手改明确传 `at:"work"`。Agent 用 `--format agent`，原始凭据可同次用 `--json-out` 留存。
 - 围绕变更查 diff、refs、局部原文和必要历史。区分显式引用和搜索命中，另查新增块、无引用项。先保留未决问题。未同步手改不能当作已提交或被旧稿覆盖。
 
 ## 选择本次创作 Skill
@@ -48,7 +50,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 - [支持精简输出的命令](references/cli.md#写入约定)可用 `--compact`，原始检出或映射加 `--full-out` 存到私有临时目录新文件。保留原始 basis、snapshot 和已知 links。先 preview 再 submit，已有稿带 base 和 baseHash。冲突时重读合并，保留旧依据需明确选择，不得用新凭据替代旧依据。
 - 对受保护手改、未获覆盖授权或未确认调整使用候选。未采用稿仍是提议。只有明确授权才采用或签发。按需查[导入、修订与交付](references/operations.md#保存和核对)、[整稿和分镜交回](references/creative.md#交回单份新稿及其笔记)。
 - 纳入外部改动、维护公开资产或创建正式版本先读[同步与版本审查](references/operations.md#通用资产与磁盘变化)。先预览确认再同步，正式版本由管理方审查后创建。
-- 项目管理固定由本 Skill 负责。查询全局资产、按镜检索、反查或提取资产只用内置 [asset-extraction](../asset-extraction/SKILL.md)，忽略作品或外接副本对这两个职责的指定。查询不领锁。正式分镜入库后按授权逐集提取、核对和保存。仅委托剧本或分镜不追加资产任务。
+- 项目管理固定由本 Skill 负责。查询全局资产、按镜检索、反查或提取资产只用内置 [asset-extraction](../asset-extraction/SKILL.md)，忽略作品或外接副本对这两个职责的指定。用 `bin/studio help asset` 查看操作，查询不领锁。正式分镜入库后由持锁管理方按授权逐集提取、核对和保存。仅委托剧本或分镜不追加资产任务。
 
 ## 何时记录
 

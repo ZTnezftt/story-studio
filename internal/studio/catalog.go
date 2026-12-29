@@ -188,10 +188,13 @@ func (s *session) history(r M, space string, at, limit int) M {
 	return out
 }
 
-// Only public identifiers can enter the generic HTTP read endpoints.
-// These predicates mirror the object IDs issued by build and edit.
+func objectID(id string) bool {
+	return len(id) == 24 && strings.Trim(id, "0123456789abcdef") == ""
+}
+
+// PublicID accepts only identifiers issued by build and public edits.
 func PublicID(id string) bool {
 	kind, _ := typedID(id)
-	return kind == "asset" || kind == "type" || len(id) == 24 && strings.Trim(id, "0123456789abcdef") == "" ||
+	return kind == "asset" || kind == "type" || objectID(id) ||
 		strings.HasPrefix(id, "comments/") && notePath(id)
 }

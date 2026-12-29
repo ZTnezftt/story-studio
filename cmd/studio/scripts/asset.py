@@ -1,16 +1,178 @@
-"""Agent-side helpers. Read through studio and prepare edits, never write a project."""
-import argparse
+"""Bundled studio asset command. Only query saved data and prepare proposed edits."""
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
-import re
-import subprocess
-import sys
 
-from composition import (EL, USE, KINDS, SLUG, SCHEMAS, STYLE, STYLE_SCHEMA,
-                         Graph, asset, declared, dependencies, need, parent, refs, short)
+from graphlib import CycleError, TopologicalSorter
 
-ROOT = Path(__file__).resolve().parents[4]
+STYLE = 'art-style-v1'
+EL, USE = 'element-v2', 'shot-use-v2'
+KINDS = ('character', 'location', 'prop', 'effect', 'sound')
+SLUG = re.compile(r'[a-z][a-z0-9_-]{0,79}')
+STR = {'type': 'string', 'minLength': 1, 'pattern': r'\S'}
+KEY = {'type': 'string', 'pattern': '^' + SLUG.pattern + '$'}
+COMPONENT = {
+    'type': 'object', 'additionalProperties': False,
+    'properties': {'asset': KEY, 'role': STR, 'note': STR},
+    'required': ['asset', 'role'],
+}
+STYLE_SCHEMA = {
+    'type': 'object', 'additionalProperties': False,
+    'properties': {'description': STR}, 'required': ['description'],
+}
+SCHEMAS = {
+    EL: {
+        'type': 'object', 'additionalProperties': False,
+        'properties': {
+            'name': STR, 'kind': {'enum': list(KINDS)}, 'description': STR,
+            'aliases': {'type': 'array', 'items': STR, 'uniqueItems': True},
+            'base': KEY,
+            'references': {'type': 'array', 'items': COMPONENT, 'uniqueItems': True},
+        },
+        'required': ['name', 'kind', 'description', 'aliases', 'references'],
+    },
+    USE: {
+        'type': 'object', 'additionalProperties': False,
+        'properties': {'boardId': STR, 'detail': STR}, 'required': ['boardId'],
+    },
+}
+
+
+def need(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def asset(key, kind=EL):
+    need(isinstance(key, str) and SLUG.fullmatch(key), '无效的元素短名 ' + str(key))
+    return f'assets/{kind}/{key}.json'
+
+
+def short(path):
+    return Path(path).stem
+
+
+def refs(obj, role):
+    return [r for r in obj['refs'] if r['kind'] == role]
+
+
+def parent(obj):
+    return next((r['target'] for r in refs(obj, 'variant_of')), None)
+
+
+def dependencies(obj):
+    return [r for r in obj['refs'] if r['kind'] in ('variant_of', 'component')]
+
+
+def declared(data):
+    """Compile public short names into generic, versioned CLI links."""
+    links = []
+    if 'base' in data:
+        links.append(dict(kind='variant_of', target=asset(data['base'])))
+    seen, targets = set(), set()
+    need(isinstance(data.get('references'), list), 'references 必须是列表')
+    for item in data['references']:
+        need(isinstance(item, dict) and set(item) <= {'asset', 'role', 'note'},
+             '引用只接受 asset、role 和可选 note')
+        target = asset(item.get('asset'))
+        need(isinstance(item.get('role'), str) and item['role'].strip(), '缺少引用用途 ' + target)
+        if 'note' in item:
+            need(isinstance(item['note'], str) and item['note'].strip(), '引用说明为空 ' + target)
+        need(item['asset'] != data.get('base'), '组成引用与派生来源重复 ' + target)
+        # One resource may serve several purposes. Only one version link is needed.
+        identity = (target, item['role'], item.get('note'))
+        need(identity not in seen, '重复引用 ' + target)
+        seen.add(identity)
+        if target not in targets:
+            targets.add(target)
+            links.append(dict(kind='component', target=target))
+    return links
+
+
+def ordered(edges):
+    try:
+        return list(TopologicalSorter(edges).static_order())
+    except CycleError as err:
+        raise ValueError('循环依赖 ' + ' → '.join(map(str, err.args[1]))) from None
+
+
+class Graph:
+    """Index base and composition separately. A dependency does not imply visibility."""
+    def __init__(self, cards, legacy=False):
+        self.cards = cards
+        self.reverse = defaultdict(list)
+        edges = {}
+        for key, obj in cards.items():
+            data = obj['data']
+            if not legacy:
+                actual = [(r['kind'], r['target']) for r in dependencies(obj)]
+                expected = [(r['kind'], r['target']) for r in declared(data)]
+                need(sorted(actual) == sorted(expected), '资产正文和版本引用不一致 ' + key)
+            edges[key] = []
+            for link in dependencies(obj):
+                target = link['target']
+                need(target in cards, '缺少被引用资产 ' + target + ' ← ' + key)
+                if link['kind'] == 'variant_of':
+                    need(data['kind'] == cards[target]['data']['kind'], '派生须与来源同类 ' + key)
+                edges[key].append(target)
+                self.reverse[target].append((key, link['kind']))
+        self.order = ordered(edges)
+        self.depth = {}
+        self.review = set()
+        for key in self.order:
+            obj = cards[key]
+            base = parent(obj)
+            self.depth[key] = 1 + self.depth[base] if base else 0
+            if (any(r.get('version') != r.get('observedVersion') for r in obj['refs'])
+                    or self.review.intersection(edges[key])):
+                self.review.add(key)
+
+    def consumers(self, key, include_components=False, *, with_paths=False):
+        """Trace one shortest path per current consumer, including the queried card."""
+        queue = [key]
+        paths = {key: []}
+        for src in queue:
+            for child, kind in self.reverse[src]:
+                if child in paths or (kind == 'component' and not include_components):
+                    continue
+                paths[child] = [dict(kind=kind, target=short(src))] + paths[src] if with_paths else []
+                queue.append(child)
+        return paths
+
+    def expand(self, roots, history=None):
+        """Resolve either the live graph or the exact recorded versions, without mixing."""
+        pending, records, edges = list(roots), {}, {}
+        while pending:
+            key, version = pending.pop()
+            ident = (key, version)
+            if ident in records:
+                continue
+            obj = self.cards[key]
+            if version != obj['version']:
+                need(history is not None, '展开时版本不匹配 ' + key)
+                obj = history(key, version)
+            records[ident] = obj
+            edges[ident] = [(r['target'], r['version'] if history else self.cards[r['target']]['version'])
+                            for r in dependencies(obj)]
+            pending.extend(edges[ident])
+        nodes = []
+        for ident in ordered(edges):
+            key, version = ident
+            obj = records[ident]
+            data = obj['data']
+            resolved = {short(k): v for k, v in edges[ident]}
+            node = dict(key=short(key), version=version, name=data['name'],
+                        kind=data['kind'], description=data['description'])
+            if parent(obj):
+                p = short(parent(obj))
+                node['base'] = dict(asset=p, version=resolved[p])
+            if data.get('references'):
+                node['references'] = [dict(r, version=resolved[r['asset']]) for r in data['references']]
+            nodes.append(node)
+        return nodes
+
+
 STYLE_ID = asset('global', STYLE)
 ROLES = ('setting', 'visible', 'screen', 'voice', 'sound', 'effect')
 
@@ -38,20 +200,13 @@ def review_reasons(shot, assignment, graph):
     return reasons
 
 
-def positive_number(value):
-    n = int(value)
-    if n <= 0:
-        raise argparse.ArgumentTypeError('请使用从 1 开始的正整数')
-    return n
-
-
 def signature(links):
     return sorted((r['kind'], r['target'], r.get('version', 0)) for r in links)
 
 
 class Library:
-    def __init__(self, project, edition=None):
-        self.path = Path(project).resolve()
+    def __init__(self, call, edition=None):
+        self.call = call
         self.head = self.call('brief', limit=1)
         self.at = self.head['through']
         self.cards = {o['id']:o for o in self.rows(type=EL)} if edition != 'v1' else {}
@@ -63,7 +218,6 @@ class Library:
         self._graph = None
         self._history = {}
         self._boards = None
-        self._shots = {}
 
     @property
     def graph(self):
@@ -91,14 +245,6 @@ class Library:
         return dict(key=short(key), current=self.cards[key]['version'],
                     reasons=sorted(notes, key=lambda item: item['version']))
 
-    def call(self, op, **fields):
-        p = subprocess.run([ROOT/'bin/studio',self.path,op,json.dumps(fields)],capture_output=True)
-        if p.returncode:
-            raise ValueError((p.stdout or p.stderr).decode()[:800])
-        reply = json.loads(p.stdout)
-        need(reply['ok'], str(reply.get('error')))
-        return reply['data']
-
     def rows(self, **fields):
         offset = 0
         while True:
@@ -116,25 +262,23 @@ class Library:
     def boards(self):
         if self._boards is None:
             pos = {}
-            for root in self.rows(kind='screenplay'):
-                for no, ep in enumerate(self.rows(parent=root['id']), 1):
+            for root in self.rows(kind='screenplay', fields=['id']):
+                for no, ep in enumerate(self.rows(parent=root['id'], fields=['id', 'title']), 1):
                     pos[ep['id']] = (root['id'],no,ep)
             self._episodes = {no for _,no,_ in pos.values()}
             self._boards = {}
-            self._board_rows = {o['id']:o for o in self.rows(kind='storyboard')}
+            self._board_rows = {o['id']:o for o in self.rows(kind='storyboard', fields=['id', 'refs', 'childCount'])}
             for b in self._board_rows.values():
                 base = refs(b,'basis')
                 need(len(base)==1 and base[0]['target'] in pos,'缺少分镜依据 '+b['id'])
                 script,no,ep = pos[base[0]['target']]
-                self._boards[b['id']] = dict(episode=no,title=ep['data'].get('title',''),
+                self._boards[b['id']] = dict(episode=no,title=ep['title'],
                     episodeId=ep['id'],script=script,board=b['id'],shots=b['childCount'])
         return self._boards
 
-    def shots(self, board):
-        need(isinstance(board,str) and board in self.boards(), f'找不到分镜根 {board}，请用 boards 核对 board')
-        if board not in self._shots:
-            self._shots[board] = list(self.rows(parent=board))
-        return self._shots[board]
+    def shots(self, board, *fields):
+        need(isinstance(board,str) and board in self.boards(), f'找不到分镜根 {board}，请用 asset boards 核对 board')
+        return self.rows(parent=board, fields=['id', *fields])
 
     def episode_boards(self, ep):
         rows = self.boards()
@@ -144,7 +288,7 @@ class Library:
 
     def locate(self, ep, board):
         found = self.episode_boards(ep)
-        need(found, f'第 {ep} 集已有剧本，尚无分镜。请先用 boards 核对已登记的稿件')
+        need(found, f'第 {ep} 集已有剧本，尚无分镜。请先用 asset boards 核对已登记的稿件')
         choices = '、'.join(found)
         if board is not None:
             need(board in found, f'第 {ep} 集没有指定的 --board，请选择 {choices}')
@@ -159,8 +303,8 @@ class Library:
             return asset(term,self.el)
         found = [k for k,c in self.cards.items() if term in [c['data']['name'], *c['data']['aliases']]]
         edition = 'v1' if self.legacy else 'v2'
-        need(found, f'{edition} 资产不存在或名称未精确匹配，请用 find 检索 {term} 后指定短名')
-        need(len(found)==1, f'{edition} 资产重名，请用 find 检索后指定短名')
+        need(found, f'{edition} 资产不存在或名称未精确匹配，请用 asset find 检索 {term} 后指定短名')
+        need(len(found)==1, f'{edition} 资产重名，请用 asset find 检索后指定短名')
         return found[0]
 
     def style(self):
@@ -215,9 +359,9 @@ class Library:
 
     def shot(self, ep, index, board, expand=None):
         bid = self.locate(ep, board)
-        shots = self.shots(bid)
-        need(1<=index<=len(shots), f'第 {ep} 集镜号 {index} 超出范围，请指定 1 到 {len(shots)}')
-        shot = shots[index-1]
+        count = self.boards()[bid]['shots']
+        need(1<=index<=count, f'第 {ep} 集镜号 {index} 超出范围，请指定 1 到 {count}')
+        shot = self.call('catalog', at=self.at, parent=bid, offset=index-1, limit=1)['items'][0]
         key = usage(shot['id'],self.use)
         selected = any(o['id']==key and o['kind']=='of_shot' for o in self.users(shot['id']))
         row = self.one(key) if selected else None
@@ -243,14 +387,15 @@ class Library:
                 result['expansion'] = dict(mode=expand,nodes=self.graph.expand(roots,history))
         return result
 
-    def uses(self, term, role, ep, exact, compact=False, related=False):
+    def uses(self, term, role, ep, exact, related, view):
         key = self.resolve(term)
         selected = set(self.episode_boards(ep)) if ep is not None else None
-        paths = {key:[]} if exact else self.graph.consumers(key, related)
+        detail = view == 'detail'
+        paths = {key:[]} if exact else self.graph.consumers(key, related, with_paths=detail and related)
         found = defaultdict(dict)
-        for item in self.rows(type=self.use):
+        for item in self.rows(type=self.use, fields=['id', 'data', 'refs']):
             bid = item['data']['boardId']
-            need(bid in self.boards(), f'{item["id"]} 的 boardId 无匹配分镜，请用 boards 核对')
+            need(bid in self.boards(), f'{item["id"]} 的 boardId 无匹配分镜，请用 asset boards 核对')
             if selected is not None and bid not in selected:
                 continue
             used = [r for r in elements(item) if r['target'] in paths and (not role or role==r['kind'])]
@@ -258,12 +403,17 @@ class Library:
                 bindings = refs(item,'of_shot')
                 need(len(bindings)==1, f'{item["id"]} 应有一条 of_shot，请核对镜头绑定')
                 sid = bindings[0]['target']
-                found[bid][sid] = (used,item)
+                found[bid][sid] = (used,item) if detail else None
         groups = []
+        # Keep the board's saved order and reject dangling bindings even for counts.
+        fields = ('key', 'refs') if detail else ()
         for b,by_id in found.items():
             shot_list = []
-            for i,s in enumerate(self.shots(b),1):
+            for i,s in enumerate(self.shots(b, *fields),1):
                 if s['id'] in by_id:
+                    if not detail:
+                        shot_list.append(i)
+                        continue
                     used,o = by_id[s['id']]
                     reasons = review_reasons(s,o,self.graph)
                     shot_list.append(dict(no=i,key=s['key'],id=s['id'],review=bool(reasons),reasons=reasons,
@@ -271,16 +421,16 @@ class Library:
                     if related:
                         shot_list[-1]['via'] = {short(r['target']):paths[r['target']] for r in used}
             need(len(shot_list)==len(by_id),'关联镜头不在分镜中 '+b)
-            if compact:
-                shot_list = [s['no'] for s in shot_list]
             groups.append(dict(episode=self.boards()[b]['episode'],board=b,shots=shot_list))
-        return dict(key=short(key),count=sum(len(x['shots']) for x in groups),
-                    groups=sorted(groups,key=lambda x:x['episode']))
+        result = dict(key=short(key),count=sum(len(x['shots']) for x in groups))
+        if view != 'count':
+            result['groups'] = sorted(groups,key=lambda x:x['episode'])
+        return result
 
     def audit(self):
         issues, changes, coverage, used = [], [], [], set()
         review_shots = []
-        assignments = list(self.rows(type=self.use))
+        assignments = list(self.rows(type=self.use, fields=['id', 'data', 'refs']))
         links = {o['id']:o for o in assignments}
         def seen(obj):
             for r in changed(obj):
@@ -292,7 +442,7 @@ class Library:
         for b,info in self.boards().items():
             seen(self._board_rows[b])
             missing = []
-            for i,s in enumerate(self.shots(b),1):
+            for i,s in enumerate(self.shots(b, 'key', 'refs'),1):
                 seen(s)
                 o = links.pop(usage(s['id'],self.use),None)
                 if not o:
@@ -368,7 +518,7 @@ def check_roles(links,cards,where='镜头'):
                    effect={'effect'})
     for r in links:
         role,k = r['kind'],r['target']
-        need(k in cards, f'{where} 的 {role} 资产不存在，请用 find 核对短名 {short(k)}')
+        need(k in cards, f'{where} 的 {role} 资产不存在，请用 asset find 核对短名 {short(k)}')
         need(cards[k]['data']['kind'] in allowed[role],
              f'{where} 的 {role} 资产类型不匹配，{short(k)} 应为 {"、".join(sorted(allowed[role]))}')
 
@@ -494,12 +644,12 @@ def plan(lib, spec):
         existing = {o['id']:o for o in lib.rows(type=USE)}
     if 'shots' in spec:
         board = spec.get('board')
-        need(isinstance(board,str) and board, '填写 shots 时须提供 board，请用 boards 取得分镜 ID')
-        by_key = {s['key']:(no,s) for no,s in enumerate(lib.shots(board),1)}
+        need(isinstance(board,str) and board, '填写 shots 时须提供 board，请用 asset boards 取得分镜 ID')
+        by_key = {s['key']:(no,s) for no,s in enumerate(lib.shots(board, 'key', 'version'),1)}
         episode = lib.boards()[board]['episode']
         need(isinstance(spec['shots'],dict) and spec['shots'],f'第 {episode} 集的 shots 应至少包含一个镜头短名及其 setting')
         for skey,row in spec['shots'].items():
-            need(skey in by_key,f'第 {episode} 集的分镜 {board} 无镜头 {skey}，请用 shot 核对短名')
+            need(skey in by_key,f'第 {episode} 集的分镜 {board} 无镜头 {skey}，请用 asset shot 核对短名')
             no,shot = by_key[skey]
             where = f'第 {episode} 集第 {no} 镜 {skey}'
             allowed_keys(row,{*ROLES,'detail','baseHash'},where=where)
@@ -532,57 +682,44 @@ def plan(lib, spec):
     return dict(mode='edit',requestId=spec['requestId'],edits=edits)
 
 
-def main():
-    ap = argparse.ArgumentParser(description='StoryStudio 总体美术风格、设定卡和分镜关联。只读项目，plan 仅输出待核对的请求。')
-    ap.add_argument('project')
-    ap.add_argument('--edition',choices=['v1','v2'])
-    cmds = ap.add_subparsers(dest='cmd',required=True)
-    for op in ('overview','boards','audit'):
-        cmds.add_parser(op)
-    f = cmds.add_parser('find')
-    f.add_argument('text',nargs='?',default='')
-    f.add_argument('--kind',choices=KINDS+('costume',))
-    cmds.add_parser('show').add_argument('name')
-    cmds.add_parser('why',help='从内部工作区取派生依据').add_argument('name')
-    e = cmds.add_parser('resolve')
-    e.add_argument('name')
-    e.add_argument('--version',type=int)
-    u = cmds.add_parser('uses')
-    u.add_argument('name')
-    u.add_argument('--role',choices=ROLES)
-    u.add_argument('--summary',action='store_true')
-    mode = u.add_mutually_exclusive_group()
-    mode.add_argument('--exact',action='store_true')
-    mode.add_argument('--related',action='store_true')
-    u.add_argument('--episode',type=positive_number)
-    s = cmds.add_parser('shot')
-    s.add_argument('episode',type=positive_number)
-    s.add_argument('number',type=positive_number)
-    s.add_argument('--board')
-    s.add_argument('--expand',choices=['current','recorded'])
-    cmds.add_parser('plan').add_argument('file',type=Path)
-    a = ap.parse_args()
-    lib = Library(a.project,a.edition)
-    if a.cmd=='plan':
-        def unique(pairs):
-            d=dict(pairs)
-            need(len(d)==len(pairs),'JSON 重复键')
-            return d
-        result = plan(lib,json.loads(a.file.read_text(encoding='utf-8-sig'),object_pairs_hook=unique))
-    else:
-        ops = dict(overview=lib.overview, boards=lambda:list(lib.boards().values()),audit=lib.audit,
-                   find=lambda:lib.find(a.text,a.kind), show=lambda:lib.show(a.name),
-                   why=lambda:lib.why(a.name), resolve=lambda:lib.expand(a.name,a.version),
-                   uses=lambda:lib.uses(a.name,a.role,a.episode,a.exact,a.summary,a.related),
-                   shot=lambda:lib.shot(a.episode,a.number,a.board,a.expand))
-        result = dict(project=lib.head['project'],at=lib.at,edition='v1' if lib.legacy else 'v2',pendingFiles=bool(lib.head['pendingFiles']),
-                      data=ops[a.cmd]())
-    print(json.dumps(result,ensure_ascii=False,separators=(',',':')))
+def read_batch(path):
+    def unique(pairs):
+        obj = dict(pairs)
+        need(len(obj) == len(pairs), 'JSON 重复键')
+        return obj
+    if path.startswith('@'):
+        path = path[1:]
+    return json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=unique)
 
 
-if __name__=='__main__':
-    try:
-        main()
-    except (KeyError,ValueError,OSError,IndexError,AttributeError,TypeError,StopIteration) as exc:
-        print('asset-extraction: '+str(exc),file=sys.stderr)
-        sys.exit(1)
+def audit_result(lib, summary):
+    result = lib.audit()
+    if summary:
+        boards = result.pop('coverage')
+        result['boardCount'] = len(boards)
+        result['missingShotCount'] = sum(len(b['missing']) for b in boards)
+        for field, count in [('issues', 'issueCount'), ('unused', 'unusedCount'),
+                             ('changes', 'changeCount'), ('review', 'reviewAssetCount'),
+                             ('pendingReview', 'pendingReviewAssetCount'),
+                             ('pendingEdges', 'pendingEdgeCount')]:
+            result[count] = len(result.pop(field))
+        del result['reviewShots']  # totalReviewShotCount is already deduplicated.
+    return result
+
+
+def run(call, action, args):
+    lib = Library(call, args.get('edition'))
+    if action == 'plan':
+        return plan(lib, read_batch(args['file']))
+    view = 'count' if args.get('count') else 'detail' if args.get('detail') else 'summary'
+    ops = dict(overview=lib.overview, boards=lambda: list(lib.boards().values()),
+               audit=lambda: audit_result(lib, args.get('summary')),
+               find=lambda: lib.find(args.get('text', ''), args.get('kind')),
+               show=lambda: lib.show(args['name']),
+               why=lambda: lib.why(args['name']),
+               resolve=lambda: lib.expand(args['name'], args.get('version')),
+               uses=lambda: lib.uses(args['name'], args.get('role'), args.get('episode'),
+                                     args.get('exact'), args.get('related'), view),
+               shot=lambda: lib.shot(args['episode'], args['number'], args.get('board'), args.get('expand')))
+    return dict(project=lib.head['project'], at=lib.at, edition='v1' if lib.legacy else 'v2',
+                pendingFiles=bool(lib.head['pendingFiles']), data=ops[action]())

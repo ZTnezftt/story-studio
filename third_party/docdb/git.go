@@ -695,7 +695,20 @@ func (d *DB) atSharing(s GitState, name string, prior *index) (*index, error) {
 	if e != nil {
 		return nil, e
 	}
-	return buildIndex(f, prior, nil)
+	idx, err := buildIndex(f, prior, nil)
+	// A diff or restore preview can reuse the live index when the worktree
+	// equals a formal version. Never relabel that shared worktree as history.
+	if err == nil && idx != prior {
+		// The empty selector is a formal baseline, not the working tree.
+		if name == "" || name == "base" {
+			name = s.Version
+			if name == "" {
+				name = "base"
+			}
+		}
+		idx.snapshotName = name
+	}
+	return idx, err
 }
 
 // At constructs a reader using the historical configuration and schemas.

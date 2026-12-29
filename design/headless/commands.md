@@ -1,0 +1,77 @@
+# Studio 命令目录与脚本接入
+
+## 查找操作
+
+需要填写完整请求或核对回执时，按任务查[操作手册](manual/README.md)。制作资产的输入结构见[登记批次示例](manual/asset-plan.md)。
+
+`help` 从二进制里的目录读取命令与示例，不打开作品。`describe` 查询具体作品在指定时点、权限范围内的字段。把 P 换成已有作品目录。
+
+```sh
+bin/studio help
+bin/studio help data
+bin/studio help find
+bin/studio help asset
+bin/studio help asset uses --format json
+bin/studio help asset plan --format json
+bin/studio "$P" describe '{"collection":"shots"}' --format agent
+```
+
+帮助默认返回文本。`--format json` 提供分组、参数名、权限、处理方式、示例和输出能力。`--format agent` 提供紧凑标签。也可用 `bin/studio "$P" find --help` 和 `bin/studio "$P" asset uses --help`。业务操作的 `arguments` 列出位置参数、具名选项、值域和互斥组。
+
+需要输入文件时，`example` 展示调用方式，`fileExample` 可提供 JSON 文件模板。例如 `bin/studio help asset plan --format json | jq '.fileExample'`。先按实际回执替换模板中的标识、保存号和素材，再生成编辑请求。见[完整练习](manual/practice.md)。
+
+| 用途 | 调用 | 执行范围 |
+|---|---|---|
+| 通用查询 | `bin/studio "$P" find '{"collection":"shots","limit":2}'` | CLI、NDJSON 和受限的公开查询 |
+| 批量反查 | `bin/studio "$P" asset uses 长剑 --related --count` | 本地命令，内部组合多次读取 |
+| 核对修改 | `bin/studio "$P" preview @request.json` | 原生校验和试算，不保存 |
+| 保存 | `bin/studio "$P" submit @request.json` | 持锁提交，保留版本和回执 |
+
+`read` 表示查询或试算，`write` 表示能保存业务变更，`manage` 涉及建项、写锁、维护、快照或本地服务。写命令的预览与确认条件见单项帮助。权限由 Studio 核心执行。HTTP 继续使用公开查询和保存各自的白名单，无法通过命令名运行脚本或访问内部笔记。详见[查询与保存](language.md)和[资产登记](asset-extraction.md)。
+
+查询与业务命令默认输出 JSON。使用 `--format agent --json-out NEW_FILE` 可同时查看标签和保存本次 JSON，新文件必须位于作品目录外。读取退出状态后再消费文件，失败时文件可能是错误回执。`asset plan` 的成功 JSON 可直接交给 `preview`。`--raw`、`--compact` 及其配套选项只用于单项帮助中列出的命令。
+
+## 新增业务命令
+
+在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增已有命令的操作只需扩展它的声明和实现。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子。
+
+`probe.json`
+
+```json
+{
+  "description": "试验镜头统计",
+  "example": "shots --limit 2",
+  "actions": [
+    {
+      "name": "shots",
+      "description": "列出部分镜头及总数",
+      "example": "--limit 2",
+      "arguments": [{"name": "--limit", "type": "positive", "description": "返回行数"}]
+    }
+  ]
+}
+```
+
+`probe.py`
+
+```python
+def run(call, action, args):
+    at = call("brief", limit=1)["through"]
+    page = call("find", at=at, collection="shots", select=["key"], limit=args.get("limit", 2))
+    return {"at": at, "total": page["total"], "data": page["items"]}
+```
+
+```sh
+go build -trimpath -o bin/studio ./cmd/studio
+bin/studio help probe shots
+bin/studio "$P" probe shots --limit 2 --format agent
+```
+
+- 声明的 `options` 为全组共用选项，`actions[].arguments` 为单项参数。名称以 `--` 开头的是具名选项，其余按声明顺序取值。可选位置参数加 `optional: true`。
+- 单项操作可在 `actions[].fileExample` 直接放 JSON 模板。仅这项操作的帮助展示它，运行脚本时仍须调用方提供真实文件。
+- 默认类型为字符串。`positive` 接受正整数，`flag` 表示无值开关，`choices` 限制字符串取值。同一 `exclusive` 组最多选一项。参数不可重复。格式选项由 Studio 统一处理。
+- 入口 `run(call, action, args)` 接收已校验的操作名和参数字典。具名选项去掉前导 `--`，省略的参数不出现在字典里。函数返回可序列化的 JSON 对象。用 `ValueError` 报告业务错误。标准输出留给运行器。
+- `call` 只调用已登记的只读原生操作，返回响应中的 `data`。一次命令复用一个 NDJSON 进程。跨请求读取先固定 `at`，按各自的 `next` 或 `nextOffset` 继续取页。示例只展示一页。需要写入时返回计划，由调用者审查后经原生接口保存。
+- 脚本是随 Studio 构建的受信代码，使用 Python 3.9+ 标准库。导入隔离和只读调用接口不能替代操作系统沙箱。运行时不扫描作品目录、不从请求加载可执行代码，也不向脚本传递写锁和服务口令。
+
+[命令注册](../../cmd/studio/commands.go)汇总原生命令和编译时声明。DocDB 的查询参数由底层校验器提供，Studio 补充时点、版本和工作区选项。业务命令使用同一份声明生成帮助并校验参数。新增原生命令还需实现相应的核心操作，按原有权限边界审查。

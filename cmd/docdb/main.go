@@ -5,7 +5,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,17 +19,25 @@ import (
 
 const version = "0.5.0"
 const help = `DocDB · 本地版本化文档库
-用法  docdb [-C 项目目录] [--scope public,internal | --all] [--at v1] [--pretty] 命令 [参数]
+用法  docdb [-C 项目目录] [--scope public,internal | --all] [--at v1] [--pretty] 命令 [参数] [--format json|agent] [--json-out 新文件]
 JSON 参数可用 - 从标准输入读取。默认只读 public，--all 表示项目管理权限。
 
+默认输出标准 JSON。--format agent 显示紧凑标签，--json-out 同时保存本次完整 JSON 到库外新文件。
+exec、query 与 stream 也可在每份请求中指定 "format":"agent"。stream 留存为逐行 JSON。
 分页默认不超过 24 KiB，maxBytes 可设 1024–1048576，limit 每类 1–500 条。
 继续时把 next 放入原请求的 cursor。get、basis、raw 和 status full 显式展开。
 创建
   demo                         在空目录创建有正式版本 v1 的示例
   init                         为当前目录初始化独立 Git 仓库，保留已有配置
+JSON 请求
+  exec JSON                    用 op 选动作。默认只读，query 和 stream 始终只读
+  exec '{"op":"describe"}'    带 --all 时还会列出保存操作与参数
+  --all exec JSON              另支持 save、revision、receipt、session。写入只改工作区
+  --all exec '{"op":"save","ops":[{"op":"update","id":"p38","ifMatch":"读取时的 revision","set":{"text":"新正文"}}]}'
 查询
   stats [JSON]                 可见集合与引用统计
   query JSON                   过滤、投影、排序、分页和全文查询
+  query '{"op":"describe"}'    查看只读操作、可见集合和运算符。加 collection 查看字段
   search 关键词 [集合]         中文原文子串匹配
   get ID                       显式展开对象并返回文件 revision
   refs ID [JSON]               incoming/outgoing、depth、kinds、limit、cursor
@@ -67,6 +74,8 @@ JSON 参数可用 - 从标准输入读取。默认只读 public，--all 表示�
 
 例子
   docdb -C ./sample demo
+  docdb -C ./sample query '{"op":"find","collection":"shots","where":{"duration":{">":2}},"select":["action"],"format":"agent"}'
+  docdb -C ./sample query '{"collection":"paragraphs","fields":["text"]}' --format agent --json-out page.json
   docdb -C ./sample query '{"collection":"shots","filter":{"episode":4},"$search":"柜门"}'
   docdb -C ./sample query '{"filter":{"name":{"$fuzzy":"寿桂"}}}'
   docdb -C ./sample refs p38 '{"depth":2}'
@@ -125,20 +134,21 @@ func decode(s string, v any) error {
 	}
 	return docdb.Decode(b, v)
 }
-func stream(d interface{ Refresh() error }, reader func() *docdb.Reader) error {
+func (c *client) stream(d interface{ Refresh() error }, reader func() *docdb.Reader, historical func(string) (*docdb.Reader, error)) error {
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 4096), 16<<20)
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetEscapeHTML(false)
 	r := reader()
 	for sc.Scan() {
 		b := bytes.TrimSpace(sc.Bytes())
 		if len(b) == 0 {
 			continue
 		}
+		line := *c
+		line.meta = docdb.Result{Op: "query"}
 		var result any
 		var e error
 		if string(b) == ":refresh" {
+			line.meta = docdb.Result{Op: "stats", At: "work"}
 			e = d.Refresh()
 			r = reader()
 			if e == nil {
@@ -146,14 +156,24 @@ func stream(d interface{ Refresh() error }, reader func() *docdb.Reader) error {
 			}
 		} else {
 			var q docdb.Query
-			if e = docdb.Decode(b, &q); e == nil {
-				result, e = r.Find(q)
+			if e = line.queryInput(b, &q); e == nil {
+				selected := r
+				switch line.meta.At {
+				case "", "work":
+					line.meta.At = "work"
+				default:
+					selected, e = historical(line.meta.At)
+				}
+				if e == nil {
+					result, e = line.execute(selected, q)
+				}
 			}
 		}
 		if e != nil {
-			result = failure(e)
+			line.meta = docdb.Result{Op: "error"}
+			result = line.failure(e)
 		}
-		if e = enc.Encode(result); e != nil {
+		if e = line.emit(result); e != nil {
 			return e
 		}
 	}
@@ -184,7 +204,11 @@ func sessionCommand(dir, token string, args []string) (any, error) {
 			options.TTLSeconds = n
 		}
 	}
-	switch args[0] {
+	return sessionAction(dir, token, args[0], options)
+}
+
+func sessionAction(dir, token, action string, options docdb.SessionOptions) (any, error) {
+	switch action {
 	case "acquire":
 		if token != "" {
 			return nil, errors.New("acquire takes no existing token; use renew or clear DOCDB_SESSION")
@@ -204,12 +228,25 @@ func sessionCommand(dir, token string, args []string) (any, error) {
 }
 
 func run(dir, scope, at, session string, all bool, args []string) (any, error) {
+	c := client{stdout: os.Stdout, stderr: os.Stderr}
+	return c.run(dir, scope, at, session, all, args)
+}
+
+func (c *client) run(dir, scope, at, session string, all bool, args []string) (any, error) {
 	cmd := args[0]
 	a := args[1:]
+	c.meta.Op = cmd
+	switch cmd {
+	case "refs", "context", "history":
+		if len(a) > 0 {
+			c.meta.ID = a[0]
+		}
+	}
+	var query docdb.Query
 	fail := func() (any, error) { return nil, fmt.Errorf("invalid arguments for %q; see docdb help", cmd) }
 	switch cmd {
 	case "help":
-		fmt.Print(help)
+		fmt.Fprint(c.stdout, help)
 		return nil, nil
 	case "version":
 		return docdb.Doc{"version": version}, nil
@@ -231,7 +268,31 @@ func run(dir, scope, at, session string, all bool, args []string) (any, error) {
 		if at != "" {
 			return fail()
 		}
-	case "get", "search", "query", "stats", "context", "refs", "basis", "stream":
+	case "get", "search", "query", "exec", "stats", "context", "refs", "basis", "stream":
+		c.meta.At = at
+		if cmd == "query" || cmd == "exec" {
+			if len(a) != 1 {
+				return fail()
+			}
+			raw, err := arg(a[0])
+			if err != nil {
+				return nil, err
+			}
+			if err = c.queryInput(raw, &query); err != nil {
+				return nil, err
+			}
+			at = c.meta.At
+			if cmd == "exec" {
+				if _, exists := ownerParams[c.meta.Op]; exists {
+					return c.ownerRequest(dir, session, all)
+				}
+				// Authorize the same immutable Reader as a normal query.
+				cmd = "query"
+			}
+		}
+		if c.meta.At == "" {
+			c.meta.At = "work"
+		}
 	default:
 		if at != "" {
 			return nil, errors.New("--at only applies to read commands")
@@ -404,13 +465,15 @@ func run(dir, scope, at, session string, all bool, args []string) (any, error) {
 		}
 		return store.Reader(scopes...)
 	}
+	historical := func(name string) (*docdb.Reader, error) {
+		if all {
+			return d.AdminAt(name)
+		}
+		return d.At(name, scopes...)
+	}
 	var r *docdb.Reader
 	if at != "" && at != "work" {
-		if all {
-			r, e = d.AdminAt(at)
-		} else {
-			r, e = d.At(at, scopes...)
-		}
+		r, e = historical(at)
 		if e != nil {
 			return nil, e
 		}
@@ -429,14 +492,11 @@ func run(dir, scope, at, session string, all bool, args []string) (any, error) {
 			return r.Get(a[0])
 		}
 	case "query":
-		if len(a) != 1 {
-			return fail()
+		value, err := c.execute(r, query)
+		if err == nil && args[0] == "exec" && all && at == "" && c.meta.Op == "describe" && c.request["collection"] == nil {
+			describeOwner(value)
 		}
-		var q docdb.Query
-		if e = decode(a[0], &q); e != nil {
-			return nil, e
-		}
-		return r.Find(q)
+		return value, err
 	case "search":
 		if len(a) < 1 || len(a) > 2 || a[0] == "" {
 			return fail()
@@ -484,7 +544,7 @@ func run(dir, scope, at, session string, all bool, args []string) (any, error) {
 		if len(a) != 0 || at != "" {
 			return fail()
 		}
-		return nil, stream(store, current)
+		return nil, c.stream(store, current, historical)
 	case "status", "refresh", "rebuild", "check":
 		if cmd == "status" {
 			if len(a) == 1 && a[0] == "full" {
@@ -582,14 +642,22 @@ func main() {
 }
 
 func cli(args []string) int {
+	return cliIO(args, os.Stdout, os.Stderr)
+}
+
+func cliIO(args []string, stdout, stderr io.Writer) int {
+	c := client{stdout: stdout, stderr: stderr}
 	flags := flag.NewFlagSet("docdb", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	var jsonOut string
+	addOutputFlags(flags, &c.out.Format, &jsonOut)
 	dir := flags.String("C", ".", "project directory")
 	pretty := flags.Bool("pretty", false, "pretty-print JSON")
 	scope := flags.String("scope", "public", "comma separated read scopes")
 	all := flags.Bool("all", false, "trusted owner mode")
 	sessionFlag := flags.String("session", "", "write session token (prefer DOCDB_SESSION)")
 	at := flags.String("at", "", "read a historical version")
-	flags.Usage = func() { fmt.Print(help) }
+	flags.Usage = func() { fmt.Fprint(stdout, help) }
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -597,10 +665,11 @@ func cli(args []string) int {
 		return 2
 	}
 	if flags.NArg() == 0 {
-		fmt.Print(help)
+		fmt.Fprint(stdout, help)
 		return 0
 	}
 	session, supplied := os.LookupEnv("DOCDB_SESSION")
+	c.out.Pretty = *pretty
 	explicitScope := false
 	flags.Visit(func(f *flag.Flag) {
 		switch f.Name {
@@ -612,27 +681,57 @@ func cli(args []string) int {
 	})
 	// An explicit --scope public must not silently turn into an admin read.
 	if *all && explicitScope {
-		fmt.Fprintln(os.Stderr, "--scope and --all cannot be combined")
+		fmt.Fprintln(stderr, "--scope and --all cannot be combined")
+		return 2
+	}
+	command, e := displayArgs(flags.Args(), &c.out.Format, &jsonOut)
+	if e == nil {
+		e = c.out.Validate()
+	}
+	if e == nil && command[0] == "stream" && *pretty {
+		e = errors.New("--pretty cannot be used with stream")
+	}
+	if e != nil {
+		c.report(e)
 		return 2
 	}
 	if supplied && strings.TrimSpace(session) == "" {
-		_ = json.NewEncoder(os.Stderr).Encode(failure(docdb.ErrSession))
+		c.report(docdb.ErrSession)
 		return 1
 	}
-	out, e := run(*dir, *scope, *at, session, *all, flags.Args())
+	var archive jsonArchive
+	if jsonOut != "" {
+		if command[0] == "help" {
+			c.report(errors.New("--json-out is not available for help"))
+			return 2
+		}
+		archive.file, e = openJSONOut(*dir, jsonOut)
+		if e != nil {
+			c.report(e)
+			return 1
+		}
+		c.out.JSONOut = &archive
+	}
+	out, e := c.run(*dir, *scope, *at, session, *all, command)
+	saved := e == nil && out != nil && c.meta.Op == "save"
 	var check checkErr
 	if out != nil && (e == nil || errors.As(e, &check)) {
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetEscapeHTML(false)
-		if *pretty {
-			enc.SetIndent("", "  ")
+		if err := c.emit(out); err != nil {
+			e = err
 		}
-		if err := enc.Encode(out); err != nil {
+	}
+	if archive.file != nil {
+		// A terminal failure cannot invalidate a complete single response.
+		keep := e == nil || errors.As(e, &check) || command[0] != "stream" && archive.complete
+		if err := finishJSONOut(archive.file, keep); err != nil {
 			e = err
 		}
 	}
 	if e != nil {
-		_ = json.NewEncoder(os.Stderr).Encode(failure(e))
+		if saved {
+			e = &docdb.RequestError{Code: "SAVED_OUTPUT_FAILED", Message: "saved, but output failed; check the worktree and do not replay: " + e.Error()}
+		}
+		c.report(e)
 		return 1
 	}
 	return 0

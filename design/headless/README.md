@@ -1,12 +1,16 @@
 # 无头创作系统
 
-[全局资产与逐镜检索](asset-extraction.md) · [作品导出](delivery.md) · [管理 CLI、项目独占与恢复](management.md) · [创作数据接口](content-api.md) · [通用资产、文件同步、Git、DocDB 校验和 HTTP 接口](asset-runtime.md) · [项目入口](../../README.md)
+[Studio 操作手册](manual/README.md)按实际任务列出请求示例、字段来源、回执和核对步骤。
+
+[命令目录与脚本接入](commands.md) · [Studio 查询和写入](language.md) · [全局资产与逐镜检索](asset-extraction.md) · [作品导出](delivery.md) · [管理 CLI、项目独占与恢复](management.md) · [创作数据接口](content-api.md) · [通用资产、文件同步、Git、DocDB 校验和 HTTP 接口](asset-runtime.md) · [项目入口](../../README.md)
 
 下文保留早期的小说、剧本和分镜设计目标。实际命令与存储格式以运行指南为准。
 
 [Drama Skills 的调研、改编和拆镜](drama-skills.md) · [项目管理 Skill 的设计](project-skill.md) · [交给 Agent 的操作说明](../../.agents/skills/story-project/SKILL.md)
 
 [CLI 输入输出、Agent Token 消耗与回归验证](cli-agent-findings.md)
+
+[项目备忘录](../../MEMO.md) · [下一步验证 · 同一 Agent 连续创作](continuous-creation.md)
 
 一部作品可以从小说开始，也可以直接从剧本开始。人和 Agent 能查阅、修改、对比、交付同一份作品。换掉 Agent，关掉画布，甚至丢掉所有会话，项目里仍保留下一位接手者需要的内容。
 

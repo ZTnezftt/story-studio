@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"story.studio/headless/internal/studio"
+	"story.studio/headless/third_party/docdb"
 )
 
 type requestMap = studio.M
@@ -177,7 +178,18 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 			return
 		}
 		req := M{"workspace": "creative"}
-		if kind == "export" && r.Method == "GET" {
+		if (kind == "query" || kind == "save") && r.Method == "POST" {
+			raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
+			if err != nil {
+				bad(413, "body too large")
+				return
+			}
+			req, err = studio.Parse(raw)
+			if err != nil {
+				bad(400, "invalid JSON")
+				return
+			}
+		} else if kind == "export" && r.Method == "GET" {
 			var err error
 			req, err = downloadQuery(r.URL.RawQuery)
 			if err != nil {
@@ -279,7 +291,7 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 			}
 			if q.Has("value") {
 				var v any
-				if json.Unmarshal([]byte(q.Get("value")), &v) != nil {
+				if docdb.Decode([]byte(q.Get("value")), &v) != nil {
 					v = q.Get("value")
 				}
 				req["value"] = v
@@ -321,11 +333,22 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 			bad(405, "unsupported method")
 			return
 		}
-		reply := s.Run(req)
+		var reply M
+		if kind == "query" {
+			reply = s.QueryPublic(req)
+		} else if kind == "save" {
+			reply = s.SavePublic(req, r.Header.Get("X-Studio-Session"))
+		} else {
+			reply = s.Run(req)
+		}
 		if reply["ok"] != true {
 			code := 422
 			if f, ok := reply["error"].(studio.Failure); ok {
 				switch f.Code {
+				case "INVALID_REQUEST":
+					if kind == "query" || kind == "save" {
+						code = 400
+					}
 				case "PROJECT_LOCKED":
 					code = 423
 				case "APPROVAL_REQUIRED", "SESSION_REQUIRED", "SESSION_INVALID", "OWNER_MISMATCH":

@@ -12,87 +12,6 @@ import (
 	"story.studio/headless/internal/studio"
 )
 
-const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
-  studio DIR demo                  create a new project with embedded sample data
-  studio DIR lock '{"actor":"agent/editor","ttl":900}'    --raw prints STUDIO_SESSION only
-  studio DIR lock-status | renew | unlock
-         lock and renew accept ttl of 1..3600 seconds (default 900)
-  studio DIR brief                 review recent activity, pending files and open proposals
-  studio DIR handoff               bounded overview of disk, saved events and formal baseline
-  studio DIR episode-context '{"target":"EPISODE_ID","planLines":[2,3]}'
-  studio DIR OP [JSON | @request.json] --compact [--full-out NEW_FILE]
-  studio DIR changes '{"workspace":"both","after":0}' --compact    group rows within each page
-  studio DIR locate '{"basisFile":"book.json","keys":["p1","p3"]}'
-  studio DIR finalize '{"target":"ID"}'   preview current object or entire subtree
-  studio DIR formal-versions '{"target":"ID"}'    limit=0 uses 40, continue with nextOffset as offset
-  studio DIR formal-diff '{"target":"ID","from":1,"to":2}'    omit to for saved draft
-  studio DIR read '{"target":"ID","formalVersion":1}'   pinned approval, not a Git snapshot
-  studio DIR restore '{"target":"ID","version":1}'   preview; confirm with previewId and requestId
-  studio DIR init '{"title":"格式测试"}'
-  studio DIR overview '{"workspace":"both"}'
-  studio DIR OP [JSON | @request.json]
-  studio DIR checkout '{"target":"EPISODE_ID"}'   data.product + data.basis
-  studio DIR read '{"target":"workspace/progress.md"}'    --raw for plain text
-  studio DIR preview '{"mode":"candidate","basisFile":"episode.json","edits":[{"key":"b4","set":{"text":"..."}}]}' --compact
-  studio DIR                          read NDJSON from stdin (optional "view":"compact")
-  studio DIR import @product.json     import standard product with a content-based request ID
-  studio DIR submit @request.json     productFile may bundle product, links, records, sourceBasis
-  studio DIR preview @request.json    basisFile accepts the original checkout response
-  studio DIR proposal '{"target":"CANDIDATE_ID"}'   check proposer, protections and conflicts
-  studio DIR released '{"target":"RELEASE_ID"}'     read frozen content and manifest
-  studio DIR search '{"q":"text","workspace":"both"}'   creative (default), internal or both
-  studio DIR export                download the current work as a new ZIP in this directory
-  studio DIR export '{"output":"story.zip"}'     choose an unused output filename
-  studio DIR export '{"preview":true}'           list ZIP contents and warnings
-  studio DIR export '{"format":"zip","target":"SCRIPT_ID","boardByEpisode":{"EPISODE_ID":"BOARD_ID"},"checklist":true,"preview":true}'
-         preview and checklist apply to ZIP only. A target alone exports one object as Markdown.
-  studio DIR export '{"target":"ID","format":"fountain"}' --raw
-  studio DIR export '{"target":"ID","format":"shotlist"}' --raw
-  studio DIR export '{"target":"ID","format":"md"}' --raw
-
-  studio DIR status                external file edits, diagnostics, Git and lease
-  studio DIR sync                  preview edits; confirm + previewId + requestId to save
-  studio DIR impact '{"workspace":"both"}'        directly changed evidence, including pending edits
-  studio DIR impact '{"groupBy":"episode"}'       deduplicate affected shots per episode
-  studio DIR impact '{"collection":"shots","locate":true}'   include shot locations
-  studio DIR graph '{"target":"ID","direction":"outgoing","depth":2}'   follow evidence upstream
-         for impact and graph, pass next as cursor on subsequent pages
-  studio DIR live '{"target":"ID"}'   inspect the disk object; version "v1" reads a milestone
-  studio DIR evidence '{"target":"USER_ID","source":"SOURCE_ID"}'   inspect a pinned source
-  studio DIR find '{"query":{"collection":"shots","filter":{"key":"e4m16"}}}'
-  studio DIR project-diff          last formal version against work; from/to accept "v1" etc.
-  studio DIR review                get a review token for project-diff and snapshot
-  studio DIR snapshot '{"message":"milestone","reviewToken":"TOKEN","confirm":true}'
-  studio DIR versions | tree-history '{"target":"BOARD_ID"}'
-  studio DIR check | rebuild       verify the DocDB archive or rebuild the in-memory view
-  studio DIR backup '{"destination":"NEW_DIR"}'   verified, independent copy
-  studio DIR recover '{"preview":true}'           inspect pending files and conflicts without writing
-  studio DIR recover '{"confirm":true}'           recheck and resume a disrupted DocDB batch
-  studio DIR serve '{"port":7357,"watch":true}'   loopback HTTP, prints URL and temporary token
-         exit preserves an active lease. Use the same session to unlock or wait for expiry.
-  studio DIR catalog               public roots, or filter by kind, type, target or parent
-  studio DIR catalog '{"parent":"BOARD_ID","limit":20}'    ordered shots, pinned with at
-  studio DIR history '{"target":"ID","scope":"tree","after":0}'    newest first
-  studio DIR schema '{"format":"catalog/1"}'      response data schema (also history/1)
-  studio DIR types                 list registered public asset schemas
-  studio DIR assets '{"type":"prop"}'   read approved asset data from DocDB
-init overview list schema read checkout changes diff refs search original receipt
-import validate preview submit proposal adopt reject export release released backup
-
-Content writes require an active session and requestId. Existing edits use
-target + base + baseHash (from read data.hash), or key + original checkout basisFile.
-Importing a product file generates requestId.
-Use --compact for import, preview, validate, submit, adopt, reject, receipt, read,
-checkout, locate, catalog, changes, brief, status, handoff and episode-context.
-Append --full-out NEW_FILE to keep the full response outside the project.
-Only a full checkout can be used as a basisFile. See design/headless/cli-agent-findings.md.
-Confirmation requires confirm=true and the exact previewId for sync, restore and finalize.
-For finalize send base, baseHash, expectedFormalVersion from plan plus reason.
-Approval requires human/* or agent/manager. See design/headless/formal-versions.md.
-Use the logical workspace/ path for notes. Keep the DocDB metadata header intact.
-See README.md for authoring, backups, and .agents/skills/story-project for handoff.
-`
-
 func load(path string) (studio.M, error) {
 	data, e := os.ReadFile(path)
 	if e != nil {
@@ -100,14 +19,16 @@ func load(path string) (studio.M, error) {
 	}
 	return studio.Parse(data)
 }
-func prepare(op, arg string) (studio.M, error) {
-	var r studio.M
-	var e error
-	if strings.HasPrefix(arg, "@") {
-		r, e = load(arg[1:])
-	} else {
-		r, e = studio.Parse([]byte(arg))
+
+func parseRequestArg(arg string) (studio.M, error) {
+	if path, ok := strings.CutPrefix(arg, "@"); ok {
+		return load(path)
 	}
+	return studio.Parse([]byte(arg))
+}
+
+func prepare(op, arg string) (studio.M, error) {
+	r, e := parseRequestArg(arg)
 	if e != nil {
 		return nil, e
 	}
@@ -120,6 +41,17 @@ func prepare(op, arg string) (studio.M, error) {
 			r = studio.M{"product": r, "requestId": fmt.Sprintf("import-%x", sha256.Sum256(contents))}
 		}
 		r["op"] = op
+	}
+	name, _ := r["op"].(string)
+	entry, err := commands.lookup(name)
+	if err != nil {
+		return nil, err
+	}
+	if entry.Handler != "native" {
+		return nil, fmt.Errorf("%s requires a local CLI invocation", name)
+	}
+	if err := entry.checkKeys(r); err != nil {
+		return nil, err
 	}
 	for _, k := range []string{"product", "basis"} {
 		if file, ok := r[k+"File"].(string); ok {
@@ -216,37 +148,54 @@ func savePackage(path string, content []byte) (string, error) {
 	}
 }
 
+func reserveOutput(project, path string) (*os.File, error) {
+	if err := checkOutputPath(project, path); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}
+
 func main() {
 	args := os.Args[1:]
-	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" || len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
-		fmt.Print(usage)
-		return
-	}
-	var fullPath string
-	if len(args) >= 4 && args[len(args)-2] == "--full-out" {
-		fullPath = args[len(args)-1]
-		args = args[:len(args)-2]
-		if fullPath == "" || args[len(args)-1] != "--compact" || len(args) < 3 {
-			fmt.Fprint(os.Stderr, usage)
+	if handled, err := handleHelp(args); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
+		return
 	}
-	raw := args[len(args)-1] == "--raw"
-	compact := args[len(args)-1] == "--compact"
-	if raw || compact {
-		args = args[:len(args)-1]
-	}
-	if len(args) < 1 || len(args) > 3 || (raw && (len(args) < 2 || (args[1] != "export" && args[1] != "released" && args[1] != "original" && args[1] != "lock" && args[1] != "read"))) ||
-		compact && (len(args) < 2 || args[1] == "demo" || args[1] == "serve") {
-		fmt.Fprint(os.Stderr, usage)
+	args, display, flagErr := parseOutput(args)
+	if flagErr != nil {
+		fmt.Fprintln(os.Stderr, flagErr, "Use studio help [COMMAND]")
 		os.Exit(2)
 	}
+	var entry command
+	if len(args) > 1 {
+		entry = commands.commands[args[1]]
+		if entry.Handler == "script" {
+			os.Exit(commands.executeScript(entry, args[0], args[2:], display))
+		}
+	}
+	raw, fullPath := display.raw, display.fullPath
+	var stream *os.File
+	var outputErr error
+	if display.jsonOut {
+		// Reserve the output before a write. Record error responses too,
+		// just like the NDJSON transport.
+		var err error
+		stream, err = reserveOutput(args[0], fullPath)
+		if err != nil && len(args) == 1 {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		outputErr, fullPath = err, ""
+	}
 	s := studio.Open(args[0])
-	if len(args) >= 2 && args[1] == "serve" {
+	if entry.Handler == "serve" {
 		opts := studio.M{}
 		var e error
 		if len(args) == 3 {
-			opts, e = studio.Parse([]byte(args[2]))
+			opts, e = parseRequestArg(args[2])
 		}
 		if e == nil {
 			e = serve(s, opts)
@@ -258,7 +207,12 @@ func main() {
 		}
 		return
 	}
-	if len(args) == 2 && args[1] == "demo" {
+	if entry.Handler == "demo" {
+		if len(args) != 2 {
+			fmt.Fprintln(os.Stderr, "demo takes no arguments")
+			s.Close()
+			os.Exit(2)
+		}
 		out := demo(s)
 		s.Close()
 		_ = json.NewEncoder(os.Stdout).Encode(out)
@@ -272,9 +226,12 @@ func main() {
 		r, e := prepare(op, line)
 		dest, _ := r["output"].(string)
 		delete(r, "output")
-		var short bool
+		short, agent := false, display.format == "agent"
 		if e == nil {
-			short, e = presentation(r, compact, raw)
+			short, agent, e = display.view(r)
+		}
+		if e == nil {
+			e = outputErr
 		}
 		if e == nil && fullPath != "" {
 			e = checkOutputPath(args[0], fullPath)
@@ -328,13 +285,12 @@ func main() {
 				name, err := savePackage(dest, buf)
 				if err != nil {
 					bad = true
-					_ = json.NewEncoder(os.Stdout).Encode(studio.M{"api": 1, "ok": false,
-						"error": studio.Failure{Code: "OUTPUT_ERROR", Message: err.Error()}})
-					return
+					out = studio.M{"api": 1, "ok": false, "error": studio.Failure{Code: "OUTPUT_ERROR", Message: err.Error()}}
+				} else {
+					delete(data, "content")
+					data["output"] = name
+					data["bytes"] = len(buf)
 				}
-				delete(data, "content")
-				data["output"] = name
-				data["bytes"] = len(buf)
 			}
 		}
 		if out["ok"] == true && fullPath != "" {
@@ -345,12 +301,26 @@ func main() {
 			if err != nil {
 				// The operation may already be committed. Preserve its complete
 				// receipt and make the local output failure independently visible.
-				bad, short = true, false
+				bad, short, agent = true, false, false
 				fmt.Fprintln(os.Stderr, "full output not saved:", err)
+			}
+		}
+		if stream != nil {
+			if err := json.NewEncoder(stream).Encode(out); err != nil {
+				bad = true
+				fmt.Fprintln(os.Stderr, "JSON output:", err)
+				short, agent = false, false
 			}
 		}
 		if short {
 			out = studio.CompactReply(r, out)
+		}
+		if agent {
+			if err := writeAgent(os.Stdout, r, out); err != nil {
+				bad = true
+				fmt.Fprintln(os.Stderr, err)
+			}
+			return
 		}
 		if raw {
 			if op == "lock" {
@@ -386,6 +356,12 @@ func main() {
 			arg = args[2]
 		}
 		handle(args[1], arg)
+	}
+	if stream != nil {
+		if err := stream.Close(); err != nil {
+			bad = true
+			fmt.Fprintln(os.Stderr, err)
+		}
 	}
 	s.Close()
 	if bad {

@@ -71,8 +71,10 @@ func TestReviewPendingRef(t *testing.T) {
 	for _, v := range []string{"", "work"} {
 		bad(t, s, "NOT_FOUND", "live", M{"target": secretNote, "version": v})
 		bad(t, s, "NOT_FOUND", "evidence", M{"target": heroAsset, "source": secretNote, "version": v})
+		// The pending source file cannot authorize even collection discovery.
+		bad(t, s, "NOT_FOUND", "find", M{"at": "work", "collection": "notes"})
 		for _, out := range []M{
-			call(t, s, "find", M{"version": v, "query": M{"collection": "notes"}}),
+			call(t, s, "find", M{"collection": "notes"}),
 			call(t, s, "graph", M{"target": heroAsset, "direction": "outgoing", "version": v}),
 		} {
 			if strings.Contains(enc(out), secretNote) {

@@ -12,7 +12,6 @@ ROOT=Path(__file__).resolve().parents[1]
 STUDIO=ROOT/'bin/studio'
 DOCDB=ROOT/'bin/docdb'
 PREPARE=ROOT/'.agents/skills/story-project/scripts/prepare.py'
-ASSETS=ROOT/'.agents/skills/asset-extraction/scripts/assets.py'
 ENV={k:v for k,v in os.environ.items() if not k.startswith(('STUDIO_', 'DOCDB_', 'GIT_'))}
 ENV['PYTHONDONTWRITEBYTECODE']='1'
 
@@ -57,20 +56,20 @@ class Project:
     def list(self,op,**params):
         rows=[]
         while True:
-            page=self.call(op,**params)
+            result=self.request(op,**params)
+            page=result['data']
             rows.extend(page['items'])
-            if page.get('hasMore'):
-                if op=='find':
-                    params['query']=dict(params['query'],cursor=page['next'])
-                else:
-                    params['cursor']=page['next']
+            if page.get('hasMore') or (op in ('find','context','aggregate','refs') and page.get('next')):
+                params['cursor']=page['next']
+                if op in ('find','context','aggregate','refs') and 'at' not in params and 'version' not in params and 'formalVersion' not in params:
+                    params['at']=result['at']
             elif 'nextOffset' in page:
                 params['offset']=page['nextOffset']
             else:
                 return rows
 
     def asset(self,*args):
-        return cmd(sys.executable,'-B',ASSETS,self.path,*args)
+        return cmd(STUDIO,self.path,'asset',*args)
 
     def db(self,*args):
         return cmd(DOCDB,'-C',self.path,'--all',*args)

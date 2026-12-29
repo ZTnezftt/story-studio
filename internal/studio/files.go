@@ -1,11 +1,11 @@
 package studio
 
 import (
-	"encoding/json"
 	"sort"
-	"story.studio/headless/third_party/docdb"
 	"strings"
 	"unicode/utf8"
+
+	"story.studio/headless/third_party/docdb"
 )
 
 var roots = []string{"types", "assets", "creative", "workspace", "comments", "source", "media", "exports"}
@@ -307,7 +307,7 @@ func (s *session) fileEdits(f fileState) []M {
 	}
 	ensure(o != nil && o.Kind != "file" && pathFor(o) == f.Path, "use import for new creative products")
 	var a, z []M
-	must(json.Unmarshal(s.viewData(o, s.at, nil), &a))
+	must(decodeNumbers(s.viewData(o, s.at, nil), &a))
 	if docdb.Decode(b, &z) != nil || len(z) != len(a) {
 		fail("INVALID_FORMAT", "invalid member list: "+f.Path)
 	}

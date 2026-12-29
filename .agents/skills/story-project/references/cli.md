@@ -40,6 +40,10 @@ bin/studio "$P" catalog '{"parent":"剧本ID","fields":["id","position","key","t
 
 sources 是依据，users 是登记的使用者。继续沿选定的 ID 查询。列表或反查返回 nextOffset 时，带同样筛选和新的 offset 续读。若变化是 candidate，改用 `proposal` 按候选 ID 读取。检查是否已经采用，不能只读候选内容。
 
+交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。即使只取了几行，也要用 `workspace=both` 的 changes 核对整份规划的修订。
+
+`search` 默认只查 `creative`，内部资料用 `internal`，双区用 `both`。查询按原文匹配，区分大小写，外部修改需同步后才可检索。摘要最多 120 个 Unicode 字符，优先显示命中的草稿正文。只匹配 ID 时显示 ID。
+
 ### 从项目本身核对整集变化
 
 ```sh

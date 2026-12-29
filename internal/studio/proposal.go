@@ -150,5 +150,6 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 		}
 	}
 	out["protectedTargets"], out["conflicts"] = protected, conflicts
+	out["stale"] = len(conflicts) > 0
 	return out
 }

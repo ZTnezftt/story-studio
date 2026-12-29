@@ -99,12 +99,16 @@ func (s *session) handoff(r M, limit int) M {
 		fail("CURSOR_INVALID", "outside history")
 	}
 	counts := map[string]int{}
+	planning := []M{}
 	total := 0
 	for _, e := range s.log.events[1:] {
 		total += len(e.Changes)
 		if r["after"] != nil && e.Seq > after {
-			for _, c := range e.Changes {
+			for i, c := range e.Changes {
 				counts[c.Space]++
+				if c.ID == "workspace/分集规划.md" || c.ID == "workspace/创作配置.json" {
+					planning = append(planning, eventRow(e, i))
+				}
 			}
 		}
 	}
@@ -114,6 +118,7 @@ func (s *session) handoff(r M, limit int) M {
 	}
 	if r["after"] != nil {
 		out["saved"] = M{"after": after, "through": s.at, "commits": s.at - after, "changes": counts}
+		sampleRows(out, "planningChanges", "planningChangeCount", planning, limit)
 	}
 	expand := []string{}
 	if out["pendingCount"].(int) > 0 || out["incomplete"] == true || st.Git.StagedCount > 0 {

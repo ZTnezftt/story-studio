@@ -120,7 +120,7 @@ func TestReviewStaleCandidateAndGuardActor(t *testing.T) {
 	id := call(t, s, "submit", stale)["candidate"]
 	p := call(t, s, "proposal", M{"target": id})
 	c := as[[]M](p["conflicts"])
-	if p["proposedBy"] != "agent/test" || len(c) != 1 || c[0]["target"] != a.m8 || integer(c[0], "expected") != 1 || integer(c[0], "actual") != 2 || !strings.Contains(enc(p["protectedTargets"]), "human/user") {
+	if p["proposedBy"] != "agent/test" || p["stale"] != true || len(c) != 1 || c[0]["target"] != a.m8 || integer(c[0], "expected") != 1 || integer(c[0], "actual") != 2 || !strings.Contains(enc(p["protectedTargets"]), "human/user") {
 		t.Fatal(p)
 	}
 	bad(t, s, "VERSION_CONFLICT", "adopt", M{"candidate": id, "confirm": true})

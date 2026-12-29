@@ -63,6 +63,8 @@ bin/studio "$P" lock-status
 
 同一个项目换 Agent 时，从 handoff、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
 
+交接写明 `(after, through]`、已审集和镜头、候选及待处理项。`handoff` 指定 after 后可见默认规划和创作配置的修改摘要。`episode-context` 按剧本单集 ID 补充相关分镜的手改和候选。`planLines` 只截取正文，若 `changedSinceAfter` 为真请核对完整差异。用 `changes` 的 `workspace=both` 补读规划、内部笔记和未抽样的记录。`search` 区分大小写，默认查 `creative`，可选 `internal` 或 `both`。仅搜索已保存内容。
+
 `proposal` 的 `target` 使用候选 ID。审阅时核对 `proposedBy`、`protectedTargets` 和相对查询保存点的 `conflicts`。冲突检查是提示，采用时还会核查基准、输入和外部文件。允许保留旧基准的候选。`adopt` 需要独立请求号、`candidate` 和 `confirm:true`，请用 `reason` 记录结论。处理后可查 `resolvedBy`、`resolvedAt`，管理方用 `workspace=both` 回看理由。受信任本机允许同一身份明确采用，项目另有复核要求时仍须遵循。
 
 编辑、换版和恢复预览分别用 `contentChanged` 表示字段或顺序变化，`referencesChanged` 表示引用或依据变化。两者均未变时 `metadataOnly` 为真。明确保存同值编辑仍会增加工作修订。恢复原文会保留中间修订，先前引用的版本仍可能过期。相同依据、成员、正文及引用不会重复生成正式版。

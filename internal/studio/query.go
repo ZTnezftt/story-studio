@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"story.studio/headless/third_party/docdb"
 )
@@ -121,11 +122,7 @@ func (s *session) query(op string, r M) M {
 				skipped++
 				continue
 			}
-			excerpt := []rune(plain)
-			if len(excerpt) > 120 {
-				excerpt = excerpt[:120]
-			}
-			rows = append(rows, M{"id": id, "kind": o.Kind, "root": o.Root, "version": o.Version, "commit": o.Commit, "excerpt": string(excerpt)})
+			rows = append(rows, M{"id": id, "kind": o.Kind, "root": o.Root, "version": o.Version, "commit": o.Commit, "excerpt": o.excerpt(plain, q)})
 			if len(rows) > limit {
 				break
 			}
@@ -313,6 +310,39 @@ func (s *session) query(op string, r M) M {
 		fail("INVALID_REQUEST", fmt.Sprintf("unknown operation %q", strings.TrimSpace(op)))
 	}
 	return nil
+}
+
+// Keep the matching characters in view without splitting a Unicode rune.
+func excerptAround(text, q string) string {
+	const size = 120
+	chars := []rune(text)
+	if len(chars) <= size {
+		return text
+	}
+	start := 0
+	if i := strings.Index(text, q); i > 0 {
+		start = max(0, utf8.RuneCountInString(text[:i])-max(0, size-utf8.RuneCountInString(q))/2)
+	}
+	start = min(start, len(chars)-size)
+	return string(chars[start : start+size])
+}
+
+func (o *Object) excerpt(plain, q string) string {
+	if q != "" && strings.HasPrefix(o.ID, "workspace/drafts/剧本/") {
+		if d := readContextDraft(o); d != nil {
+			for _, scene := range d.Episode.Scenes {
+				for _, block := range scene.Blocks {
+					if line := str(block, "text"); strings.Contains(line, q) {
+						return excerptAround(line, q)
+					}
+				}
+			}
+		}
+	}
+	if q != "" && !strings.Contains(plain, q) {
+		return excerptAround(o.ID, q)
+	}
+	return excerptAround(plain, q)
 }
 
 func (o *Object) plain() string {

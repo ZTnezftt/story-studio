@@ -74,6 +74,9 @@ func (s *session) episodeBrief(r M, limit int) M {
 			continue
 		}
 		row := describe(note)
+		if r["after"] != nil {
+			row["changedSinceAfter"] = note.Commit > after
+		}
 		text := str(note.Fields, "text")
 		if name == "plan" {
 			lines := strings.Split(text, "\n")
@@ -206,6 +209,25 @@ func (s *session) episodeBrief(r M, limit int) M {
 				}
 			}
 			visit(current)
+			// A board is an independent root. Include its hand edits and
+			// proposals without folding other drafts' notes into this episode.
+			boards := []M{}
+			for _, id := range s.log.order {
+				if s.log.versions[id][0].Kind != "storyboard" {
+					continue
+				}
+				board := s.get(id, s.at)
+				if board.Basis == nil || board.Basis.Target != current.ID {
+					continue
+				}
+				row := describe(board)
+				row["basisAt"], row["shotCount"] = board.Basis.At, len(board.Children)
+				boards = append(boards, row)
+				for _, shot := range board.Children {
+					related[shot] = true
+				}
+			}
+			sampleRows(out, "boards", "boardCount", boards, limit)
 		} else {
 			s.draftSources(current, row, add)
 		}

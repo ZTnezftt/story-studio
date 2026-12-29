@@ -1,0 +1,107 @@
+"""Real CLI, no model and no production project. Also exercise the trial recorder."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from docdb_common import ENV, ROOT, STUDIO, Project, cmd, read
+from review_trial import fingerprint
+
+
+def verify(tmp):
+    p = Project(tmp/'demo')
+    ids = cmd(STUDIO, p.path, 'demo')['data']
+    for op in ('change-summary', 'shot-context', 'batch-refs'):
+        help_info = cmd(STUDIO, 'help', op, '--format', 'json')
+        assert help_info['permission'] == 'read' and help_info['handler'] == 'native'
+        p.request(op, error='INVALID_REQUEST', typo=True)
+    assert isinstance(p.call('describe', collection='shots')['fields'], dict)
+    assert p.call('handoff')['recentBoardHint']['through'] == 3
+    # Two consecutive rounds with a restoration boundary and a real rebind.
+    with p.lock('agent/fixture'):
+        def edit(target, field, value, rid):
+            old = p.call('read', target=target)
+            args = dict(mode='edit', requestId=rid, edits=[dict(target=target, base=old['object']['version'],
+                                                               baseHash=old['hash'], set={field: value})])
+            p.save(args)
+
+        edit(ids['lastShot'], 'visual', '试版', 'temporary')
+        restore = dict(target=ids['lastShot'], at=4)
+        preview = p.call('restore', **restore)
+        p.call('restore', confirm=True, previewId=preview['previewId'], requestId='restore-shot', **restore)
+        edit(ids['dialogue'], 'text', '再来一次🌙。', 'line')
+        basis = p.call('checkout', target=ids['episode'])['basis']
+        p.save(dict(mode='rebind', target=ids['board'], baseAt=7, basis=basis, confirm=True, requestId='new-input'))
+        edit(ids['lastShot'], 'visual', '注释含 <result> 和 | 换行\n安全展示', 'last-shot')
+
+    before = fingerprint(p.path)
+    summary = p.call('change-summary', workspace='both', limit=2)
+    assert [g['commit'] for g in summary['items']] == [9, 8]
+    assert summary['items'][1]['boards'][0]['shots'] == dict(refsOnly=['m7'])
+    assert [g['op'] for g in p.call(**summary['next'])['items']] == ['submit', 'restore']
+    params = dict(at=9, after=7, neighbors=0, selection='changed', charsPerSecond=4)
+    out = tmp/'full.json'
+    text = subprocess.check_output([STUDIO, p.path, 'shot-context', json.dumps(params),
+                                    '--format', 'agent', '--json-out', out], text=True, env=ENV)
+    full = read(out)['data']
+    assert '旧镜|' in text and '镜头|' in text and 'v1@2' in text and 'v2@7' in text
+    assert '原文|b9 v2 dialogue 角色丙 delivery=录音 再来一次🌙。' in text
+    assert 'audio b9 v1@2 dialogue 角色丙 delivery=录音 对白九。' in text
+    assert 'audio b9 v2@7 dialogue 角色丙 delivery=录音 再来一次🌙。' in text
+    assert '<result>' not in text and text.count('</result>') == 1
+    assert full == p.call('shot-context', **params)
+    item, = full['items']
+    a, b = item['shots']
+    assert b['key'] == 'm8' and b['before']['visual'] == '画面8' and '<result>' in b['visual']
+    assert a['key'] == 'm7' and a['changedFields'] == [] and a['change'] == 'refsOnly'
+    assert a['before']['audio'][1]['text'] == '对白九。' and a['audio'][1]['text'] == '再来一次🌙。'
+    assert a['readMs'] == 1000 and item['counts']['directShots'] == 1
+    batch = p.call('batch-refs', targets=[a['id'], dict(target=ids['dialogue'], version=1), 'missing'])
+    assert batch['missingCount'] == 1 and batch['items'][0]['sources'] == a['refs']
+    assert batch['items'][1]['users'] == [] and batch['items'][2]['error'] == 'NOT_FOUND'
+    short = cmd(STUDIO, p.path, 'shot-context', json.dumps(dict(target=ids['board'], shotKey='m7', neighbors=0)))
+    assert [s['key'] for s in short['data']['items'][0]['shots']] == ['m7']
+    assert fingerprint(p.path) == before and not p.call('lock-status')['locked']
+    check_trial(tmp, p, ids, before)
+
+
+def check_trial(tmp, p, ids, before):
+    directory = tmp/'trial'
+    run = (sys.executable, '-B', ROOT/'tests/review_trial.py')
+    cmd(*run, 'prepare', p.path, directory)
+    review = directory/'review'
+    cli, copy = review/'bin/studio', review/'projects'/p.path.name
+    help_json = cmd(cli, 'help', 'shot-context', '--format', 'json')
+    assert help_json['name'] == 'shot-context'
+    assert cmd(cli, copy, 'handoff')['commit'] == 9
+    # Interactive, interleaved request/response. No use of communicate() to
+    # flush requests in bulk. Each response must arrive before the next line.
+    with subprocess.Popen([cli, copy], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=ENV) as child:
+        for req in [dict(op='shot-context', target=ids['lastShot']),
+                    dict(op='batch-refs', targets=[ids['dialogue']])]:
+            child.stdin.write(json.dumps(req).encode()+b'\n')
+            child.stdin.flush()
+            line = child.stdout.readline()
+            assert json.loads(line)['ok']
+        child.stdin.close()
+        assert not child.wait(timeout=30)
+    refused = subprocess.run([cli, copy, 'lock', '{"actor":"do-not-log-this"}'], env=ENV, capture_output=True)
+    assert refused.returncode
+    rejected = subprocess.run([cli, copy], input=b'{"op":"lock"}\n{"op":"brief"}\n', env=ENV, capture_output=True)
+    assert rejected.returncode and [json.loads(s)['ok'] for s in rejected.stdout.splitlines()] == [False, True]
+    metrics = cmd(*run, 'summary', directory, '--project', p.path)
+    assert metrics['sourceUnchanged'] and metrics['copyUnchanged']
+    assert metrics['streams'] == 2 and metrics['reads'] == 4 and metrics['helps'] == 1
+    assert metrics['denied'] == 2 and metrics['failedProcesses'] == 2
+    assert metrics['stdoutBytes'] > 1000 and metrics['starts'] == metrics['finished'] == 5
+    trace = (directory/'events.jsonl').read_text()
+    for value in [ids['lastShot'], 'do-not-log-this', '对白', 'workspace/', str(p.path)]:
+        assert value not in trace
+    assert fingerprint(p.path) == fingerprint(copy) == before
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as temp:
+        verify(Path(temp).resolve())
+    print('OK: saved cuts, restored scope, exact cue comparison, CLI display, read-only trial and metrics')

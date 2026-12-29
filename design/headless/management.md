@@ -6,7 +6,7 @@
 
 ## 先试一次
 
-`export`、`release`、`impact`、`graph`、`refs`、`search`、`history` 和 `changes` 会拒绝未知的顶层选项和错误类型。`serve` 只接受整数 `port` 和布尔选项 `watch`、`allowFinalize`，在监听前检查。停止服务不释放写会话，退出前主动解锁。`watch` 在外部改动进入待确认状态和恢复正常时都会提示。
+`export`、`release`、`impact`、`graph`、`refs`、`search`、`history`、`changes`、`change-summary`、`batch-refs` 和 `shot-context` 会拒绝未知的顶层选项和错误类型。`serve` 只接受整数 `port` 和布尔选项 `watch`、`allowFinalize`，在监听前检查。停止服务不释放写会话，退出前主动解锁。`watch` 在外部改动进入待确认状态和恢复正常时都会提示。
 
 `impact`、`graph` 翻页用 `next` 传给 `cursor`，保留其余参数。行数与字节预算同时生效，以 `hasMore` 判断是否读完。`refs` 带 `id` 查图时用 `next` 和 `cursor`，`next:null` 表示结束。带 `target` 查采用版本时，和 `search`、`history` 一样用 `nextOffset` 和 `offset`。此时 `version` 取非负整数，省略或填 0 查询当前版本和所有版本的使用者。
 
@@ -21,6 +21,8 @@ bin/studio "$P" catalog '{"kind":"storyboard"}'
 ```
 
 `handoff` 一次汇总磁盘待确认文件、已保存内容、正式版本基线、引用变化和诊断，默认每组最多 3 条。传上次读完的 `after` 还会给出区间保存数与双区变更数。按 `expand` 展开相关命令。出现 `incomplete` 或截断标记时先核查详情。摘要含内部资料，不能直接交给公开前端，也不能当成已读进度或快照审查。详见[精简调用与完整回执](cli-agent-findings.md)。
+
+核对最近修改的分镜时，从 `handoff` 的 `data.recentBoardHint` 看最近连续操作。按[分镜对照](manual/shot-context.md)用 `change-summary` 倒查恢复和修改边界，`shot-context` 读取每份分镜实际绑定的剧本和邻镜，`batch-refs` 批量复核指定版本。这三项只读业务保存记录，未纳入 HTTP 查询。
 
 `brief` 返回项目、提交位置、锁持有者和过期时间、对象数量、最近修改、未处理候选及待确认文件。recent 和 open 默认各取 40 条，openCount 为全部未决数量。pendingFiles 表示待确认的外部文件，changedReferences 按直接使用者去重，diagnosticCount 汇总文档诊断。要完整补读，用 changes 的 workspace=both 和分页回执。
 
@@ -120,6 +122,7 @@ bin/studio "$P" lock-status
 | lostReference | 原来有引用的块仍在新版中，但新分镜没有再使用 |
 | missingCue | 应在声音或字幕栏出现的内容只挂了画面来源，channel 给出正确栏位 |
 | gap / overlap | 包括新增块在内的声音或字幕出现新的缺口或重叠，span 按 Unicode 字符从 0 计，右端不含 |
+| outOfOrder | 同一块的播放起点早于上一段，`previousShot` 和 `shot` 给出前后镜号，`previousStart` 和 `span` 定位切点，同镜多段也检查 |
 
 覆盖变化是提醒，允许有意省略或重播。`coverageChanges` 只报与原分镜相比新增的差异。交付时查 ZIP 预览或单份分镜导出的 `coverageIssues`，包括分步编辑和历史遗留问题。按 episode、shots、key 和 span 复核，集号和镜号从 1 起。全未使用的块没有镜号。另行核对句读、叙事顺序、反应镜和接戏。
 

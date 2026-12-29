@@ -193,7 +193,9 @@ func writeAgent(w io.Writer, r, out studio.M) error {
 	if out["ok"] != true {
 		op = "error"
 	}
-	if op == "save" {
+	if op == "shot-context" {
+		out = agentShots(out)
+	} else if op == "save" {
 		out = studio.CompactReply(r, out)
 		agentSave(out["data"].(studio.M))
 	} else if op == "get" {

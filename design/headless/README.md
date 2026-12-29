@@ -2,7 +2,7 @@
 
 [开发与接手 · 功能关联、配套材料和验证](../maintenance.md)
 
-[Studio 操作手册](manual/README.md)按实际任务列出请求示例、字段来源、回执和核对步骤。
+[Studio 操作手册](manual/README.md)按实际任务列出请求示例、字段来源、回执和核对步骤。[分镜对照](manual/shot-context.md)从保存区间找回修订范围，按真实依据检查声音、画面和上游剧本。
 
 [命令目录与脚本接入](commands.md) · [Studio 查询和写入](language.md) · [全局资产与逐镜检索](asset-extraction.md) · [作品导出](delivery.md) · [管理 CLI、项目独占与恢复](management.md) · [创作数据接口](content-api.md) · [通用资产、文件同步、Git、DocDB 校验和 HTTP 接口](asset-runtime.md) · [项目入口](../../README.md)
 

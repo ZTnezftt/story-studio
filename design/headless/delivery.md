@@ -26,7 +26,7 @@ bin/studio 作品目录 serve '{"port":0}'
 
 当前剧本或分镜有外部修改待同步时，导出已保存的稿件，预览和回执给出提示。分镜的依据落后于剧本时也会提示。单对象或 ZIP 使用 `--raw` 时，提示写入标准错误，无需从正文剔除。`checklist:true` 可在 ZIP 中附核对清单，不含内部笔记路径或对象 ID。文件序号按实际交付顺序连续排列。
 
-ZIP 预览、导出回执和单份分镜导出会用 `coverageIssues` 列出成稿仍有的遗漏、重复与通道问题。按 `episode`、`shots`、`key` 定位，`span` 以 Unicode 字符计，含左端、不含右端。换版时的 `coverageChanges` 只列本次新增的差异。两处都不改动原稿，有意省略或重播可在审阅理由中说明。
+ZIP 预览、导出回执和单份分镜导出会用 `coverageIssues` 列出成稿仍有的遗漏、重复、同一来源块的播放顺序倒退和通道问题。`outOfOrder` 提示 `previousShot`、`previousStart` 以及当前 `shot`、`span`。详见[分镜对照](manual/shot-context.md)。按 `episode`、`shots`、`key` 定位，`span` 以 Unicode 字符计，含左端、不含右端。换版时的 `coverageChanges` 只列本次新增的差异。两处都不改动原稿，有意省略或重播可在审阅理由中说明。
 
 `release` 只签发一个对象。清单 `manifest.source` 标明 `work` 工作稿、`historical` 指定保存点或 `formal` 指定正式版。`hasDraft` 表示所选内容尚未定稿，`openCandidateCount` 和 `staleReferenceCount` 分别统计所选范围在当时的未决编辑候选和仍用旧修订的引用。`warnings` 与文件一起冻结，候选内容不会自动写入。工作稿仍可送审。用 `released` 的 `target` 传签发回执里的 `id`，可回读原文件和清单。重试提交沿用原请求号、身份和参数。
 

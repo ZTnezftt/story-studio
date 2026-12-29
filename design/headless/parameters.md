@@ -11,7 +11,8 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `id` | `get`、`context`、`refs`、`project-diff` |
-| `target` | `refs`、`catalog`、`read`、`checkout`、`list`、`original`、`preview`、`validate`、`submit`、`proposal`、`changes`、`live`、`graph`、`evidence`、`episode-context`、`history`、`diff`、`formal-versions`、`formal-diff`、`finalize`、`restore`、`tree-history`、`project-diff`、`export`、`release`、`released` |
+| `target` | `refs`、`catalog`、`read`、`checkout`、`list`、`original`、`preview`、`validate`、`submit`、`proposal`、`changes`、`live`、`graph`、`evidence`、`episode-context`、`history`、`diff`、`formal-versions`、`formal-diff`、`finalize`、`restore`、`tree-history`、`project-diff`、`export`、`release`、`released`、`change-summary`、`shot-context` |
+| `targets` | `batch-refs` |
 | `root` | `list`、`search`、`overview` |
 | `parent` | `find`、`aggregate`、`catalog` |
 | `collection` | `describe`、`find`、`aggregate`、`impact`、`project-diff` |
@@ -21,10 +22,10 @@
 | `field` | `assets`、`restore` |
 | `fields`、`includeFormal` | `catalog` |
 | `value` | `assets` |
-| `at` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`read`、`checkout`、`list`、`search`、`original`、`proposal`、`history`、`diff`、`formal-versions`、`formal-diff`、`restore`、`export`、`release` |
+| `at` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`read`、`checkout`、`list`、`search`、`original`、`proposal`、`history`、`diff`、`formal-versions`、`formal-diff`、`restore`、`export`、`release`、`batch-refs`、`shot-context` |
 | `version` | `get`、`context`、`refs`、`catalog`、`read`、`checkout`、`live`、`graph`、`impact`、`evidence`、`restore` |
-| `formalVersion` | `get`、`find`、`context`、`refs`、`aggregate`、`catalog`、`read`、`checkout`、`history`、`restore`、`export`、`release` |
-| `workspace` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`list`、`search`、`proposal`、`handoff`、`brief`、`overview`、`status`、`changes`、`live`、`graph`、`impact`、`evidence`、`episode-context`、`history`、`project-diff` |
+| `formalVersion` | `get`、`find`、`context`、`refs`、`aggregate`、`catalog`、`read`、`checkout`、`history`、`restore`、`export`、`release`、`shot-context` |
+| `workspace` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`list`、`search`、`proposal`、`handoff`、`brief`、`overview`、`status`、`changes`、`live`、`graph`、`impact`、`evidence`、`episode-context`、`history`、`project-diff`、`batch-refs`、`change-summary` |
 | `scope` | `history`、`restore` |
 | `subtree`、`path` | `project-diff` |
 | `paths` | `sync` |
@@ -40,12 +41,15 @@
 | `groupBy` | `aggregate`、`impact` |
 | `countOnly`、`locate` | `impact` |
 | `before` | `context` |
-| `after` | `context`、`handoff`、`changes`、`episode-context`、`history` |
-| `through`、`scan` | `changes` |
-| `limit` | `find`、`context`、`refs`、`aggregate`、`catalog`、`list`、`search`、`types`、`assets`、`handoff`、`brief`、`overview`、`status`、`changes`、`graph`、`impact`、`episode-context`、`history`、`formal-versions`、`formal-diff`、`versions`、`tree-history`、`project-diff` |
-| `offset` | `refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff` |
+| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`charsPerSecond` | `shot-context` |
+| `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
+| `through` | `changes`、`change-summary` |
+| `scan` | `changes` |
+| `limit` | `find`、`context`、`refs`、`aggregate`、`catalog`、`list`、`search`、`types`、`assets`、`handoff`、`brief`、`overview`、`status`、`changes`、`graph`、`impact`、`episode-context`、`history`、`formal-versions`、`formal-diff`、`versions`、`tree-history`、`project-diff`、`batch-refs`、`change-summary`、`shot-context` |
+| `offset` | `refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff`、`change-summary`、`shot-context` |
 | `cursor`、`maxBytes` | `find`、`context`、`refs`、`aggregate`、`graph`、`impact`、`versions`、`tree-history`、`project-diff` |
-| `direction`、`depth` | `refs`、`graph` |
+| `direction` | `refs`、`graph`、`batch-refs` |
+| `depth` | `refs`、`graph` |
 | `kinds` | `graph` |
 | `from`、`to` | `basis`、`diff`、`formal-diff`、`project-diff` |
 | `source` | `evidence` |

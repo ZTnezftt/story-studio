@@ -12,14 +12,17 @@ import (
 // Only top-level operation options are checked here. In particular, data,
 // creative fields and user-defined asset schemas have their own validators.
 var commandOptions = map[string][]string{
-	"export":  {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode"},
-	"release": {"target", "format", "at", "formalVersion", "confirm", "reason"},
-	"impact":  {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly", "locate", "groupBy"},
-	"graph":   {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
-	"refs":    {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
-	"search":  {"workspace", "q", "at", "kind", "root", "offset", "limit"},
-	"history": {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
-	"changes": {"workspace", "target", "after", "through", "scan", "offset", "limit"},
+	"export":         {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode"},
+	"release":        {"target", "format", "at", "formalVersion", "confirm", "reason"},
+	"impact":         {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly", "locate", "groupBy"},
+	"graph":          {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
+	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
+	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
+	"change-summary": {"workspace", "target", "after", "through", "offset", "limit"},
+	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "charsPerSecond", "offset", "limit", "summaryOnly"},
+	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit"},
+	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
+	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
 }
 
 const saveParameters = "ops preview requestId reason"
@@ -73,9 +76,12 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly", "checklist", "locate":
+		case "preview", "confirm", "scan", "countOnly", "checklist", "locate", "summaryOnly":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
+		case "targets", "charsPerSecond":
+			// Nested reference selectors and the decimal rate are checked
+			// in their respective readers.
 		case "boardByEpisode":
 			var ids map[string]string
 			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &ids) == nil && ids != nil, "boardByEpisode must map episode IDs to board IDs")
@@ -92,7 +98,7 @@ func checkOptions(op string, r M) {
 				_, ok := v.(string)
 				ensure(ok, "version must be a project version string, work or empty")
 			}
-		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset":
+		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset", "neighbors":
 			if k == "at" && v == "current" {
 				continue
 			}

@@ -7,9 +7,11 @@ import (
 )
 
 type blockCoverage struct {
-	channel string
-	shots   []int
-	length  int
+	channel             string
+	shots, cueShots     []int
+	length              int
+	lastShot, lastStart int
+	reversals           []M
 	// Changes in the number of active cues at each Unicode offset.
 	delta map[int]int
 }
@@ -33,14 +35,26 @@ func cueChannel(kind string) string {
 // Measure the shots at their own read position against the pinned episode,
 // including blocks without references. Inline cue text claims no coverage.
 func (s *session) boardCoverage(board *Object, at int, basis *Basis) map[string]*blockCoverage {
+	return measureCoverage(s.shotsAt(board, at), s.basisIndex(basis, false))
+}
+
+func (s *session) shotsAt(board *Object, at int) []*Object {
+	shots := make([]*Object, len(board.Children))
+	for i, id := range board.Children {
+		shots[i] = s.get(id, at)
+	}
+	return shots
+}
+
+func measureCoverage(shots []*Object, index map[string]*Object) map[string]*blockCoverage {
 	blocks := map[string]*blockCoverage{}
-	for key, obj := range s.basisIndex(basis, false) {
+	for key, obj := range index {
 		if obj.Kind == "block" {
 			blocks[key] = &blockCoverage{channel: cueChannel(str(obj.Fields, "kind")), length: utf8.RuneCountInString(str(obj.Fields, "text"))}
 		}
 	}
-	for i, id := range board.Children {
-		fields := s.get(id, at).Fields
+	for i, shot := range shots {
+		fields := shot.Fields
 		for _, key := range as[[]string](fields["sources"]) {
 			blocks[key].mark(i + 1)
 		}
@@ -52,6 +66,9 @@ func (s *session) boardCoverage(board *Object, at int, basis *Basis) map[string]
 				}
 				b := blocks[key]
 				b.mark(i + 1)
+				if b.lastShot != i+1 {
+					b.cueShots = append(b.cueShots, i+1)
+				}
 				if b.delta == nil {
 					b.delta = map[int]int{}
 				}
@@ -59,6 +76,13 @@ func (s *session) boardCoverage(board *Object, at int, basis *Basis) map[string]
 				if span := as[[]int](cue["span"]); span != nil {
 					start, end = span[0], span[1]
 				}
+				// Traverse the actual cut, including repeated cues in a single
+				// shot. Sorting the interval boundaries below loses this order.
+				if start < b.lastStart {
+					b.reversals = append(b.reversals, M{"key": key, "issue": "outOfOrder", "channel": channel,
+						"previousShot": b.lastShot, "previousStart": b.lastStart, "shot": i + 1, "span": []int{start, end}})
+				}
+				b.lastShot, b.lastStart = i+1, start
 				b.delta[start]++
 				b.delta[end]--
 			}
@@ -67,8 +91,7 @@ func (s *session) boardCoverage(board *Object, at int, basis *Basis) map[string]
 	return blocks
 }
 
-// Only the number of uses of each character matters here. Cue order and
-// fidelity to the meaning of the source still require editorial review.
+// Report missing/repeated characters separately from playback order.
 func (b *blockCoverage) cueIssues(key string) []M {
 	var issues []M
 	start, active := 0, 0
@@ -90,7 +113,7 @@ func (b *blockCoverage) cueIssues(key string) []M {
 	if start < b.length {
 		issues = append(issues, M{"key": key, "issue": "gap", "span": []int{start, b.length}})
 	}
-	return issues
+	return append(issues, b.reversals...)
 }
 
 // Referencing a dialogue block as a visual source does not render any sound.

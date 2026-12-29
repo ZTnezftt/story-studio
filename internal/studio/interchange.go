@@ -106,6 +106,16 @@ var shotColumns = []string{"集号", "场号", "镜号", "地点", "时段", "�
 
 func seconds(ms int) string { return strconv.FormatFloat(float64(ms)/1000, 'f', -1, 64) }
 
+func cueText(cue, fields M) string {
+	text := str(fields, "text")
+	if span := as[[]int](cue["span"]); span != nil {
+		cp := []rune(text)
+		ensure(len(span) == 2 && span[0] >= 0 && span[0] < span[1] && span[1] <= len(cp), "invalid cue span")
+		return string(cp[span[0]:span[1]])
+	}
+	return text
+}
+
 func publicCues(m M, field string, idx map[string]*Object) string {
 	var lines []string
 	for _, c := range as[[]M](m[field]) {
@@ -113,12 +123,7 @@ func publicCues(m M, field string, idx map[string]*Object) string {
 		label := ""
 		if t == "" {
 			p := lookup(idx, str(c, "use"), "block").Fields
-			t = str(p, "text")
-			if span := as[[]int](c["span"]); span != nil {
-				cp := []rune(t)
-				ensure(len(span) == 2 && span[0] >= 0 && span[0] < span[1] && span[1] <= len(cp), "invalid cue span")
-				t = string(cp[span[0]:span[1]])
-			}
+			t = cueText(c, p)
 			if field == "audio" {
 				label = map[string]string{"dialogue": "【对白】", "narration": "【旁白】", "sound": "【音效】"}[str(p, "kind")]
 				if name := character(p); name != "" {

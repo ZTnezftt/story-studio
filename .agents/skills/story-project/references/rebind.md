@@ -4,6 +4,8 @@
 
 ## 找到应该看的内容
 
+先用 [shot-context](../../../../design/headless/manual/shot-context.md) 指定分镜稿，核对已采用依据、当前剧本和 `pendingScriptChanges`，包括新增而未登记引用的块。需要改稿时仍重新检出。
+
 用 handoff 和双区 changes 核对手改、候选与并发。读取分镜 checkout 的 data.object.basis，按其 target 和 at 回读旧剧本；另取当前同一集。查询 history 时传 scope=tree、after 为旧依据的 at，按对象版本用 diff 回看。根对象版本不代表子树。impact 分页查直接命中，另查新增块、反应镜、未改字面的物件、前后集的动作和信息差。对新旧版仍为同一含义的 key 才沿用。
 
 仅交给分镜方所需的正文、镜头和约束，完整回执留给管理方。独立复做时不把上一轮改稿当答案交给导演。传回后逐镜核对，尤其要逐字拼回跨镜对白，确认说话人、声音来源、句读和停顿。
@@ -25,7 +27,7 @@ python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json"
 
 工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots、coverageChanges 与接戏提醒。越界先修正新版 span 再联合预览，不能先在旧依据下临时合句、删引用或分多次覆盖。增删镜头、换序和受保护手改需另行处理。
 
-新增块只放到画面来源时，核对 missingCue 提示的声音或字幕栏。按 gap 和 overlap 给出的 Unicode 区间检查新增对白与跨镜切点。保留创作上有意的省略或重播时可传 `--reason '审阅理由'`。提交后查导出预览的 coverageIssues，它包含沿用的缺口和分步改镜留下的问题。
+新增块只放到画面来源时，核对 missingCue 提示的声音或字幕栏。按 gap 和 overlap 给出的 Unicode 区间检查新增对白与跨镜切点。`outOfOrder` 表示同一块按镜头和栏内顺序播放时起点倒退，核对前一段和当前段。保留创作上有意的省略或重播时可传 `--reason '审阅理由'`。提交后查导出预览的 coverageIssues，它包含沿用的缺口和分步改镜留下的问题。
 
 若报 PROTECTED，核对 details.blockers 中的镜头、修订和归属。代同步的外部手改归 human/files，不能自行切换身份。获得授权后可加 `--candidate` 重做预览，核对 plan.proposed.protectedTargets。以新请求号提交该候选文件，不加 confirm。用 proposal 的 target 查询返回的 candidate ID，核对原件、conflicts 和保护对象。经授权审阅后再用另一请求号 adopt，填写 candidate、confirm=true 和 reason。若版本已变，重读并重新准备，旧候选可保留。
 

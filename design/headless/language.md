@@ -66,7 +66,7 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 用真实 ID 和项目已注册的资产类型替换示例值。`id` 在项目中唯一，`key` 仅在所属稿件内定位。指定 `parent` 查子项时，默认按父对象的业务顺序返回，`position` 从 1 开始。跨稿统计同名场次时应同时按 `parent` 和 `scene` 分组。
 
-内置正文直接查询 `text`、`visual`、`durationMs` 等创作字段。`blocks.kind` 是正文块的业务种类。自定义资产保留 `type` 和 `data`，自定义属性使用 `data.name` 等路径，避免与系统的 `id`、`version` 冲突。`types` 和 `schema` 提供完整的业务校验规则。字段标记为 `observed` 表示来自所选视图的实际内容。旧 `query.filter`、`fields.durationMs`、Mongo 实验命令不再作为 Studio 查询语法。
+内置正文直接查询 `text`、`visual`、`durationMs` 等创作字段。`blocks.kind` 是正文块的业务种类。自定义资产保留 `type` 和 `data`，自定义属性使用 `data.name` 等路径，避免与系统的 `id`、`version` 冲突。`types` 和 `schema` 提供完整的业务校验规则。字段标记为 `observed` 表示来自所选视图的实际内容。单集合 `describe` 的 JSON `data.fields` 以字段名为键。Agent 展示才把各字段拆行。批量核实对象修订的来源和使用方用本地 [batch-refs](manual/shot-context.md#批量查准确引用)。旧 `query.filter`、`fields.durationMs`、Mongo 实验命令不再作为 Studio 查询语法。
 
 ### 统计道具直接出现在哪些镜头
 

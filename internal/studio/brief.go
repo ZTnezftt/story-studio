@@ -79,6 +79,9 @@ func sampleGit(out M, state docdb.GitState, limit int) {
 func (s *session) handoff(r M, limit int) M {
 	out := s.brief(limit)
 	sampleBrief(out, limit)
+	if hint := s.recentBoards(); hint != nil {
+		out["recentBoardHint"] = hint
+	}
 	st, err := s.db.FullStatus()
 	must(err)
 	sampleGit(out, st.Git, limit)

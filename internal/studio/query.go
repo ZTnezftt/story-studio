@@ -3,11 +3,8 @@ package studio
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
 	"unicode/utf8"
-
-	"story.studio/headless/third_party/docdb"
 )
 
 func asJSON(t string) { ensure(json.Valid([]byte(t)), "expected JSON note text") }
@@ -220,65 +217,13 @@ func (s *session) query(op string, r M) M {
 		out["items"] = rows
 		return out
 	case "refs":
-		o := s.get(need(r, "target"), at)
-		links := []M{}
-		rev := integer(r, "version")
-		if rev > 0 {
-			o = s.find(target, at, rev)
-			if o == nil {
-				fail("NOT_FOUND", target)
-			}
-		}
-		offset := integer(r, "offset")
-		ensure(offset >= 0, "offset")
-		// Exact versioned references retain parallel edge kinds and repeated
-		// versions. For historical or partially edited files the current
-		// reverse index may omit old edges, so use the accepted revisions.
-		candidates := s.log.order
-		if at == s.at && len(s.status()) == 0 && len(s.view.Diagnostics()) == 0 {
-			candidates = nil
-			opts := docdb.PageOptions{Limit: 500}
-			for {
-				page, err := s.reader.IncomingIDs(target, opts)
-				must(err)
-				candidates = append(candidates, page.Items...)
-				if !page.HasMore {
-					break
-				}
-				opts.Cursor = page.Next
-			}
-		}
-		for _, id := range candidates {
-			v := s.revision(id, at, 0)
-			if v == nil || space != "both" && v.Space != space {
-				continue
-			}
-			for _, link := range s.get(id, at).Refs {
-				if link.Target != target || rev != 0 && link.Version != rev {
-					continue
-				}
-				links = append(links, M{"id": id, "version": v.After, "kind": link.Kind, "usesVersion": link.Version, "at": link.At})
-			}
-		}
-		sort.SliceStable(links, func(i, j int) bool {
-			a, b := links[i], links[j]
-			if a["id"] == b["id"] {
-				return str(a, "kind") < str(b, "kind")
-			}
-			return str(a, "id") < str(b, "id")
-		})
-		links = links[min(offset, len(links)):]
-		sources := o.Refs
-		if sources == nil {
-			sources = []Link{}
-		}
-		data := M{"sources": sources}
-		if len(links) > limit {
-			links = links[:limit]
-			data["nextOffset"] = offset + limit
-		}
-		data["users"] = links
-		return data
+		return s.exactRefs(r, space, at, limit)
+	case "batch-refs":
+		return s.batchRefs(r, space, at, limit)
+	case "change-summary":
+		return s.changeSummary(r, space, limit)
+	case "shot-context":
+		return s.shotContext(r, at, limit)
 	case "export":
 		return s.export(r, false)
 	case "original", "receipt", "proposal", "released":

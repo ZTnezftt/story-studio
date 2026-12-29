@@ -23,6 +23,7 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 | 用途 | 调用 | 执行范围 |
 |---|---|---|
 | 通用查询 | `bin/studio "$P" find '{"collection":"shots","limit":2}'` | CLI、NDJSON 和受限的公开查询 |
+| [按保存范围对照分镜](manual/shot-context.md) | `bin/studio "$P" shot-context '{"after":5,"at":8,"summaryOnly":true}'` | 与 `change-summary`、`batch-refs` 同为本地原生只读命令，支持 NDJSON |
 | 批量反查 | `bin/studio "$P" asset uses 长剑 --related --count` | 本地命令，内部组合多次读取 |
 | 核对修改 | `bin/studio "$P" preview @request.json` | 原生校验和试算，不保存 |
 | 保存 | `bin/studio "$P" submit @request.json` | 持锁提交，保留版本和回执 |

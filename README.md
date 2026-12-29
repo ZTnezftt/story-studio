@@ -17,7 +17,7 @@ bin/studio "$P" check
 
 ## 按需查看命令
 
-第一次使用可打开 [Studio 操作手册](design/headless/manual/README.md)。按任务查[来源追溯](design/headless/manual/sources.md)、[资产批次 JSON](design/headless/manual/asset-plan.md)、[恢复确认](design/headless/manual/restore.md)和[分镜导出](design/headless/manual/export.md)，也可以用[临时样例](design/headless/manual/practice.md)试一遍。
+第一次使用可打开 [Studio 操作手册](design/headless/manual/README.md)。按任务查[来源追溯](design/headless/manual/sources.md)、[分镜对照与批量取材](design/headless/manual/shot-context.md)、[资产批次 JSON](design/headless/manual/asset-plan.md)、[恢复确认](design/headless/manual/restore.md)和[分镜导出](design/headless/manual/export.md)，也可以用[临时样例](design/headless/manual/practice.md)试一遍。
 
 从目录进入一组命令，或直接查一项操作。帮助不打开作品，也不启动 Python。
 
@@ -208,6 +208,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 | 查关系和笔记 | refs 带 id 和 direction 沿图查找，basis 取回原始依据。refs 带 target 查看指定修订的依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
 | 局部修改 | save 的 ops 可批量创建独立记录、更新字段和调整顺序。传 preview=true 先看计划，确认后用相同操作和 requestId 保存 |
 | 写稿 | preview / validate 只做内存预演。submit 写入，mode 为 create、edit、candidate、rebind。actor 默认取当前持有者，requestId 必填，原请求重试复用原号。receipt 可按 requestId 取回回执 |
+| 核对分镜 | `handoff` 和 `change-summary` 定位最近的保存区间。`shot-context` 按各稿实际依据对照剧本、对白、邻镜、覆盖和制作疑点。`batch-refs` 批量核对准确引用 |
 | 分镜换版 | [同稿联合修订](design/headless/management.md#换版并修订已有分镜)用 rebind 加可选 edits，一次预览并保存新依据和相关镜头。检查 coverageChanges 后复核切点和接戏 |
 | 管理候选 | 用 proposal 加 target 查候选。adopt / reject 加 candidate、actor 和 requestId，采用另需 confirm=true。采用按原基准复核，不能越过旧版本冲突 |
 | 交付 | export 给 target 和 format，支持 md、json，分镜另支持 csv。release 加 confirm=true、actor 和 requestId。released 按签发 ID 返回文件与清单 |
@@ -244,6 +245,7 @@ go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/command_registry.py
+python3 -B tests/shot_context.py
 python3 -B tests/studio_language.py
 python3 -B tests/agent_io.py
 python3 -B tests/delivery.py

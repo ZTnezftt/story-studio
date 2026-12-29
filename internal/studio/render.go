@@ -105,11 +105,7 @@ func cues(m M, field string, idx map[string]*Object) string {
 		if name := character(t); name != "" {
 			b.WriteString(name + "：")
 		}
-		text := str(t, "text")
-		if span := as[[]int](c["span"]); span != nil {
-			text = string([]rune(text)[span[0]:span[1]])
-		}
-		b.WriteString(text)
+		b.WriteString(cueText(c, t))
 	}
 	if b.Len() == 0 {
 		return "—"

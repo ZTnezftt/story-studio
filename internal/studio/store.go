@@ -284,7 +284,7 @@ func (st *Store) run(r M, public bool) (result M) {
 	}
 	if _, ok := r["formalVersion"]; ok && !logical {
 		switch op {
-		case "read", "checkout", "catalog", "history", "restore", "refs", "export", "release":
+		case "read", "checkout", "catalog", "history", "restore", "refs", "shot-context", "export", "release":
 			ensure(integer(r, "formalVersion") > 0 && r["at"] == nil && r["version"] == nil, "choose only formalVersion, version or at")
 		default:
 			fail("INVALID_REQUEST", "formalVersion unsupported for "+op)

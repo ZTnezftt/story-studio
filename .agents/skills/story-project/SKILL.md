@@ -15,8 +15,9 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 - 用 `bin/studio help` 查操作。需要请求样例或回执字段时，按[操作手册](../../../design/headless/manual/README.md)只读对应章节。
 - 先 `handoff` 看业务保存、正式基线和磁盘差异，有已读位置传 after。检查 pendingCount、openCount、changedReferences、diagnosticCount、incomplete、截断标记。有异常先查清。按需展开 status、brief、project-diff、impact（双区）、proposal。摘要不对外交付，不推进读取位置。
+- 只读核对最近修改的分镜时，用 `change-summary` 复核 `recentBoardHint`、恢复和新改动的边界。按[分镜对照](../../../design/headless/manual/shot-context.md)用 `shot-context` 一次取区间内各稿、剧本依据、邻镜与检查结果。需要精确反查再用 `batch-refs`。只读任务不记进度。
 - 只查保持只读。写入前 lock，持锁重读依据。凭据用 STUDIO_SESSION 或顶层 session，不能交给外部 Skill、放进作品或日志。占锁时只读，到期前 renew，结束 unlock。过期后重新领锁并核对变化。
-- 按[命令速查](references/cli.md)从实际读到的位置补读双区 changes，检查首个回执的 pendingFiles。用 `--compact` 看 groups 的 items，原样传回 next。读完固定上界内全部页才记 through。进度笔记保存号和筛选结果不能代替全项目位置。无进度时从目录、现行稿建立基线。
+- 需要推进全项目进度时，按[命令速查](references/cli.md)从实际读到的位置补读双区 changes，检查首个回执的 pendingFiles。用 `--compact` 看 groups 的 items，原样传回 next。读完固定上界内全部页才记 through。进度笔记保存号和筛选结果不能代替全项目位置。无进度时从目录、现行稿建立基线。
 - 按[查询与保存速查](references/cli.md#查询与局部保存)用 describe 查字段，用 find、context、aggregate 定位和统计。默认读已保存稿，检查手改明确传 `at:"work"`。Agent 用 `--format agent`，原始凭据可同次用 `--json-out` 留存。
 - 围绕变更查 diff、refs、局部原文和必要历史。区分显式引用和搜索命中，另查新增块、无引用项。先保留未决问题。未同步手改不能当作已提交或被旧稿覆盖。
 
@@ -54,4 +55,4 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 何时记录
 
-只更新有变化的资料。影响后续的决定、人物认知、矛盾和未决问题按需留简短结论、出处和范围，区分用户原话、已采用事实、计划与推测。保留未采用方案和原始依据。能从历史、候选和引用恢复的内容不重复记录，不抄工具日志、对话或私下思考。对外反馈实际变化、候选、冲突和必要决定，内部笔记与未证实推断不放入交付稿。
+只更新有变化的资料。影响后续的决定、人物认知、矛盾和未决问题按需留简短结论、出处和范围，区分用户原话、已采用事实、计划与推测。保留未采用方案和原始依据。能从历史、候选和引用恢复的内容不重复记录，不抄工具日志、对话或私下思考。获准保存一轮改稿的交接时，写清起止保存号、恢复与修订的分界、涉及的集与稿、采用的上游依据、已审范围和待复核项。对外反馈实际变化、候选、冲突和必要决定，内部笔记与未证实推断不放入交付稿。

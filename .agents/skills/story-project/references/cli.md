@@ -58,6 +58,17 @@ bin/studio "$P" impact '{"collection":"shots","locate":true}'
 
 `export` 无参数生成新 ZIP，`{"preview":true}` 仅列文件与提醒。只传 target 时返回单对象 Markdown。多稿整包须传 `format:"zip"` 和剧本 target，必要时用 boardByEpisode 按集选分镜。用同一保存点和选稿参数交付，详见[交付说明](../../../../design/headless/delivery.md)。
 
+### 从保存记录取分镜对照
+
+```sh
+bin/studio "$P" change-summary '{"workspace":"both","limit":20}'
+bin/studio "$P" shot-context '{"after":5,"at":8,"summaryOnly":true}'
+bin/studio "$P" shot-context '{"after":5,"at":8,"selection":"all"}' --format agent
+bin/studio "$P" batch-refs '{"at":8,"targets":["镜头ID",{"target":"块ID","version":2}]}'
+```
+
+先核实 `handoff` 的 `recentBoardHint` 和前一笔保存，再替换示例起止号。`change-summary` 倒序按整次保存，`shot-context` 按分镜稿分页，两者均原样交回 `data.next`。逐稿看 `previousBasisAt`、`basisAt` 和镜头 `refs`。分清 `basisChanges` 与 `pendingScriptChanges`，保留只换引用的镜头。`batch-refs` 按目标报告缺项，续读各项 `nextOffset`。详见[取材与检查](../../../../design/headless/manual/shot-context.md)。
+
 ### 从项目本身核对整集变化
 
 ```sh

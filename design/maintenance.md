@@ -57,9 +57,9 @@ Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3
 
 JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐行 `view` 的支持范围须和帮助、速查页一致。输出选择不能改变业务摘要。验证目标已存在、作品内路径、预览与原文冲突，以及流中一行失败后下一行仍可读。
 
-- 实现 `cmd/studio/view.go` `cmd/studio/main.go` `internal/studio/view.go`
+- 实现 `cmd/studio/view.go` `cmd/studio/shot_view.go` `cmd/studio/main.go` `internal/studio/view.go`
 - 说明 `design/headless/commands.md` `.agents/skills/story-project/references/cli.md` `design/headless/cli-agent-findings.md`
-- 验证 `internal/studio/view_test.go` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py`
+- 验证 `internal/studio/view_test.go` `tests/shot_context.py` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py`
 
 ### 建项与示例
 
@@ -82,12 +82,12 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 通用查询与依据
 
-已保存、磁盘和 Git 视图分开授权。核对 DocDB 参数、Studio 选择器、`describe`、逻辑字段和公开查询。`refs` 的 id 与 target 形式分别验证。改过滤、索引或引用时检查早期修订、固定证据、脏文件、反向遍历和分页。
+已保存、磁盘和 Git 视图分开授权。核对 DocDB 参数、Studio 选择器、`describe`、逻辑字段和公开查询。`refs` 的 id 与 target 形式分别验证。后者和 `batch-refs` 共用已保存反向边扫描，范围、选版、并行关系和分页都要比对。改过滤、索引或引用时检查早期修订、固定证据、脏文件、反向遍历和分页。
 
 - read `describe` `get` `find` `context` `refs` `basis` `aggregate`
-- 实现 `internal/studio/language.go` `internal/studio/language_model.go` `internal/studio/options.go` `internal/studio/query.go`
+- 实现 `internal/studio/language.go` `internal/studio/language_model.go` `internal/studio/options.go` `internal/studio/query.go` `internal/studio/batch_refs.go`
 - 说明 `design/headless/language.md` `design/headless/manual/query.md` `design/headless/manual/sources.md`
-- 验证 `internal/studio/language_test.go` `internal/studio/boundary_test.go` `cmd/studio/language_test.go` `tests/studio_language.py`
+- 验证 `internal/studio/language_test.go` `internal/studio/batch_refs_test.go` `internal/studio/boundary_test.go` `cmd/studio/language_test.go` `tests/studio_language.py`
 
 ### 目录、检出和定位
 
@@ -100,12 +100,21 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 接手、进度和单集上下文
 
-改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。
+改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。
 
 - read `brief` `handoff` `changes` `episode-context`
 - 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `.agents/skills/story-project/scripts/episode.py`
 - 说明 `.agents/skills/story-project/references/cli.md` `.agents/skills/story-project/references/episodes.md` `design/headless/project-skill.md` `design/headless/management.md`
 - 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py`
+
+### 分镜对照和批量引用
+
+从接手摘要、保存记录、分镜依据和引用回到可审读的镜头。核对逐稿版本、镜头顺序、引用换版、未绑定的新块、字幕和对白切分、邻镜、公开批注与登记选用。检查按整稿计算，制作疑点单列。验证空项、回退、多稿、历史分页、待同步文件、私有资料和 Agent 输出。三项均是供 CLI、NDJSON 和内置脚本使用的本地只读入口，保持 HTTP 白名单不变。真实盲测须另建副本，核对前后摘要，不提交作品、结论或调用明细。
+
+- read `change-summary` `shot-context` `batch-refs`
+- 实现 `internal/studio/change_summary.go` `internal/studio/shot_context.go` `internal/studio/shot_script.go` `internal/studio/shot_checks.go` `internal/studio/batch_refs.go` `internal/studio/brief.go` `internal/studio/rebind_coverage.go` `internal/studio/interchange.go` `internal/studio/query.go` `cmd/studio/shot_view.go` `cmd/studio/view.go` `cmd/studio/commands.go`
+- 说明 `design/headless/manual/shot-context.md` `design/headless/management.md` `design/headless/cli-agent-findings.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/cli.md`
+- 验证 `internal/studio/shot_context_test.go` `internal/studio/batch_refs_test.go` `tests/shot_context.py` `tests/review_trial.py`
 
 ### 局部保存
 
@@ -181,11 +190,11 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 分镜换版、画面和声音
 
-改剧本块、镜头画面、字幕或声音要检查 `sources`、`use`、Unicode 区间、跨镜拼接、遗漏与新增覆盖。换版须显式指定新依据，核对旧版回读、整批修订、保护与候选、时长和交付警告。
+改剧本块、镜头画面、字幕或声音要检查 `sources`、`use`、Unicode 区间、同镜和跨镜片段顺序、遗漏与新增覆盖。`shot-context` 和交付复用同一套区间逻辑，检查倒放提示只在换版新增或成稿仍存在时显示。换版须显式指定新依据，核对旧版回读、整批修订、保护与候选、时长和交付警告。
 
 - 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/rebind_coverage.go` `.agents/skills/story-project/scripts/rebind.py` `internal/studio/render.go`
 - 说明 `.agents/skills/story-project/references/rebind.md` `design/headless/shot-audio.md` `design/headless/management.md`
-- 验证 `internal/studio/rebind_edit_test.go` `internal/studio/rebind_coverage_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py`
+- 验证 `internal/studio/rebind_edit_test.go` `internal/studio/rebind_coverage_test.go` `internal/studio/shot_context_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py`
 
 ### 通用类型与资产
 

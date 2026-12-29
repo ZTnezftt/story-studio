@@ -25,6 +25,12 @@ python3 -B "$FLOW" "$P" context "$T/book.json" 2 --plan-lines 4 5 --paragraphs 1
 
 复盘已有稿用 `read --number 1`，已采用稿用 `read --target 单集ID`。定位加 `--keys`，修订用原始 read 或 checkout。save 只新建。发生中断先查 receipt，同一请求号和原稿重跑只核对原保存，不覆盖。核验文件仅供当前管理方临时使用，不能替代库内草稿、取材依据或创作判断。
 
+定长项目可给 save 和 read 加 `--target-ms 60000 --chars-per-second 4`。这里的 60 秒和每秒 4 字仅为示例，按委托和试读结果填写，两项可独立省略。read 会显示剧本对白和旁白字数。已采用单集只有一份分镜时还会核对该稿的实际音轨片段，多稿请指定 `--board 分镜ID`。若分镜仍用旧剧本，分别看现行剧本与旧依据下的估时，再决定是否换版。
+
+```sh
+python3 -B "$FLOW" "$P" read --target 单集ID --board 分镜ID --target-ms 60000 --chars-per-second 4
+```
+
 整部逐集核对后用原检出汇总。示例按第 1 至 60 集读取，检查缺集、短名、选区和来源。汇总包用一份新的内部记录绑定每集实际使用的版本和哈希。命令只生成标准包并预览，审查后按[整稿交回](creative.md#交回单份新稿及其笔记)和实际授权选择 create 或 candidate。若输入来自不同检出、需要保留旧依据或已有草稿待修订，先核对差异，按[恢复流程](creative.md#分阶段保存与恢复)处理。
 
 ```sh

@@ -75,6 +75,8 @@ bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/b
 
 正式提交前核对内容、记录和准备报告。换稿换请求号，原请求重试保持原号。仅提议时把两次 mode 都设为 candidate，不能拿临时 ID 继续生产。完整文件 script-receipt.json 的 data.keys 把本稿短名映射到项目对象，data.id 是根 ID，data.records 是内部文档回执。分镜要从正式回执或目录取得具体集 ID 重新 checkout。没有小说时可以直接从已采用的单集开始。
 
+准备报告按集列出 `episodeStats`。`blocks` 统计内容块，`linkedBlocks` 统计有取材的块，`sourceLinks` 统计去重后的块与原文段落组合。一个块连两段原文算一个关联块、两条引用。逐项复核 `unlinkedBlocks` 中的新增内容，不设统一取材比例。
+
 ## 开始独立的分镜任务
 
 仅在用户需要分镜时执行。P 指向项目，T 指向新的空目录。依据 catalog 找到目标集。选定已采用的单集，读取相关批注和笔记。若分镜已存在且只需修订，核对该分镜的 basis，按其 target 和 at 读取原绑定版本，保留未改镜头的 ID 和版本。
@@ -95,6 +97,12 @@ python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --skill 
 bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}" --compact
 bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\",\"requestId\":\"board-e1-take-1\"}" --compact --full-out "$T/board-receipt.json"
 ```
+
+## 核对时长与覆盖
+
+prepare.py 生成草稿包时可加 `--target-ms` 指定每集目标毫秒数，按试读加 `--chars-per-second` 估算朗读时间。两项均可省略，不能用于 `--excerpt`。工具只写准备报告，不会把估算写入作品。剧本按全文统计，分镜按声音轨上引用的对白、旁白及实际片段统计，计入汉字、字母和数字，排除标点、空格、音效、字幕和未标类型的自写声音。外语、数字、重叠发声和留白需现场试读。
+
+分镜报告的 `durationMs` 为总镜长，`differenceMs` 为总镜长减目标，`timeline` 逐镜列出起止、字数与所需语速。单镜超过全集目标或达到一小时会提示核对单位。指定语速后检查能否说完，未指定且至少三镜有对白或旁白时，提醒所需语速超过本集中位数三倍的镜头。以上都只提示复核。核对漏块时一次列出全部尚未落镜或说明略过的块，错误声画分类或非法片段要先修正再查。
 
 ## 修改已有正文
 

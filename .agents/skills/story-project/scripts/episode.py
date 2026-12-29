@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+import episode_timing
 import prepare
 from prepare import require
 
@@ -284,11 +285,11 @@ def verify_row(row, path):
             f"{path} 写入目标、版本或保护状态异常 {row.get('warning', '')}")
 
 
-def save(call, card, ep, request_id, keys=False):
+def save(call, card, ep, request_id, keys=False, timing=None):
     spec = card["spec"]
     n = spec["number"]
     book = original(call, spec["basis"], None)
-    req, report = prepare.draft_request(book, ep, n, request_id, spec["chapters"], spec["paragraphs"], SKILL)
+    req, report = prepare.draft_request(book, ep, n, request_id, spec["chapters"], spec["paragraphs"], SKILL, timing)
     path = report["target"]
     expected = req["edits"][0]["set"]["text"]
     refs = references(book)
@@ -331,11 +332,15 @@ def save(call, card, ep, request_id, keys=False):
     header = f"{label} {n} v1@{commit}" + (" 受保护" if saved["protected"] else "")
     if report["unlinkedBlocks"]:
         header += f" +无取材{len(report['unlinkedBlocks'])}"
+    if timing and any(timing.values()):
+        header += " " + episode_timing.summary(report["episodeStats"][0])
     proof = dict(basis=spec["basis"], number=n, commit=commit, hash=data["hash"], marks=marks)
     return header + "\n" + render(parsed["episode"], keys), proof
 
 
-def review(call, number, target, keys):
+def review(call, number, target, keys, board=None, timing=None):
+    require(board is None or (target and board.strip()), "--board 请配合 --target 指定已采用单集和分镜 ID")
+    timing = timing or {}
     args = dict(target=target) if target else dict(number=number)
     ctx = call("episode-context", **args)["data"]
     cur = ctx["current"]
@@ -354,6 +359,25 @@ def review(call, number, target, keys):
     if ctx["sourceCount"] > len(ctx["sources"]) or any(
             s.get("pending") or s.get("stale") or s.get("truncated") for s in ctx["sources"]):
         rows.append("取材有变化或未展开，请查 episode-context 和 impact")
+    rows[0] += " 剧本 " + episode_timing.summary(episode_timing.estimate(ep, **timing))
+    if target and not board:
+        if ctx["boardCount"] == 1:
+            board = ctx["boards"][0]["id"]
+        elif ctx["boardCount"] > 1:
+            rows.append(f"有 {ctx['boardCount']} 份分镜，请用 --board 指定复盘稿 " +
+                        " ".join(row["id"] for row in ctx["boards"]))
+    if board:
+        selected = call("checkout", target=board, at=ctx["at"])["data"]
+        obj = selected["object"]
+        require(obj["kind"] == "storyboard" and obj["basis"]["target"] == target, "请提供本集的分镜 ID")
+        # A saved board may still play a previous version of the script.
+        basis = obj["basis"]
+        source = ep
+        if basis["snapshot"] != data["basis"]["snapshot"]:
+            rows.append(f"分镜沿用旧依据 @{basis['at']}，按原对白复核")
+            source, = call("checkout", target=target, at=basis["at"])["data"]["product"]["episodes"]
+        stats = episode_timing.estimate(source, selected["product"]["shots"], **timing)
+        rows.append(board + " " + episode_timing.summary(stats))
     rows.append(render(ep, keys, not target))
     return "\n".join(rows)
 
@@ -376,7 +400,9 @@ def assemble(call, supplied, count, title, record):
     package, report = prepare.prepare(book, dict(title=title, episodes=episodes, records=[note]), skill=SKILL)
     check = call("preview", mode="create", basis=book["data"]["basis"], **package)
     require(check["commit"] == status["commit"], "汇总期间项目已变动，请复核")
-    return f"{count}集 {len(package['links'])}条取材 +无取材{len(report['unlinkedBlocks'])} 预览通过，尚未提交", package
+    summary = (f"{count}集 总块数{report['blocks']} 关联块{report['linkedBlocks']} "
+               f"未关联{len(report['unlinkedBlocks'])} 引用边{report['sourceLinks']} 预览通过，尚未提交")
+    return summary, package
 
 
 def main():
@@ -402,11 +428,14 @@ def main():
     s.add_argument("--request-id", required=True)
     s.add_argument("--out", type=Path, help="供下一集显式复用的核验回执")
     s.add_argument("--keys", action="store_true")
+    episode_timing.options(s)
     r = commands.add_parser("read", help="复盘已保存的草稿或已采用单集")
     which = r.add_mutually_exclusive_group(required=True)
     which.add_argument("--number", type=int)
     which.add_argument("--target")
     r.add_argument("--keys", action="store_true")
+    r.add_argument("--board", help="明确选用本集的一份分镜 ID")
+    episode_timing.options(r)
     a = commands.add_parser("assemble", help="按集号组装并预览，不提交")
     a.add_argument("book", type=Path)
     a.add_argument("--count", type=int, required=True)
@@ -424,9 +453,10 @@ def main():
                             config=args.config, plan=args.plan, notes=args.note)
                 text, value = context(call, book, spec, load(args.seen) if args.seen else None)
             elif args.command == "save":
-                text, value = save(call, load(args.context), load(args.episode), args.request_id, args.keys)
+                text, value = save(call, load(args.context), load(args.episode), args.request_id, args.keys,
+                                   episode_timing.settings(args))
             elif args.command == "read":
-                text = review(call, args.number, args.target, args.keys)
+                text = review(call, args.number, args.target, args.keys, args.board, episode_timing.settings(args))
             else:
                 text, value = assemble(call, load(args.book), args.count, args.title, args.record)
         if dest:

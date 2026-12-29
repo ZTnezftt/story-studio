@@ -50,6 +50,55 @@ def prepare(*args, fails=None):
         return json.loads(result.stdout)
 
 
+def check_metrics(book, episode):
+    script = load(DRAFTS / "script.draft.json")
+    blocks = [b for s in script["episodes"][0]["scenes"] for b in s["blocks"]]
+    for b in blocks:
+        b["from"] = []
+    blocks[0]["from"] = ["p1", "p2", "p1"]
+    source = tmp / "metrics.json"
+    save(source, script)
+    opts = ["--target-ms", "20000", "--chars-per-second", "1"]
+    metrics = prepare(book, source, tmp / "sparse.json", *opts)
+    assert (metrics["blocks"], metrics["linkedBlocks"], metrics["sourceLinks"]) == (12, 1, 2)
+    assert len(metrics["unlinkedBlocks"]) == 11
+    row, = metrics["episodeStats"]
+    assert (row["dialogueChars"], row["narrationChars"], row["readMs"]) == (21, 4, 25000)
+    assert row["targetMs"] == 20000 and row["warnings"] and "durationMs" not in row
+    for key, bad in [("--target-ms", "0"), ("--chars-per-second", "0"),
+                     ("--chars-per-second", "nan"), ("--chars-per-second", "inf")]:
+        prepare(book, source, tmp / "invalid-time.json", key, bad, fails=key)
+        assert not (tmp / "invalid-time.json").exists()
+    prepare(book, "--excerpt", *opts, fails="选区模式")
+    draft = load(DRAFTS / "board.draft.json")
+    save(source, draft)
+    metrics = prepare(episode, source, tmp / "timed.json", *opts)
+    assert metrics["durationMs"] == 26000 and metrics["differenceMs"] == 6000
+    assert metrics["spokenChars"] == 25 and metrics["readMs"] == 25000
+    assert [r["dialogueChars"] for r in metrics["timeline"][:2]] == [6, 5]
+    assert any("m1 " in w for w in metrics["warnings"]) and any("目标" in w for w in metrics["warnings"])
+    fast = load(episode)
+    fast["data"]["product"]["episodes"][0]["scenes"][0]["blocks"][4]["text"] = "长台词。" * 25
+    save(tmp / "fast.json", fast)
+    metrics = prepare(tmp / "fast.json", source, tmp / "fast-board.json")
+    assert any("m3 " in w and "试读" in w for w in metrics["warnings"])
+    draft["shots"][0]["durationMs"] = 99999999
+    save(source, draft)
+    metrics = prepare(episode, source, tmp / "long-take.json")
+    assert metrics["longShots"] == ["m1"] and any("m1 " in w for w in metrics["warnings"])
+    print("关联块与多条引用分开统计，跨镜对白估读、长镜和目标时长复核通过")
+
+
+def review(ep, *args, fails=None):
+    result = subprocess.run([sys.executable, "-B", TOOL.with_name("episode.py"), project,
+                             "read", "--target", ep, *args], env=ENV, capture_output=True, timeout=20)
+    if fails:
+        assert result.returncode and fails in result.stderr.decode(), result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+        return result.stdout.decode()
+
+
 def check_drafts(book, episode):
     excerpt = prepare(book, "--excerpt", "--paragraphs", "1,3-4")
     assert [p["key"] for c in excerpt["chapters"] for p in c["paragraphs"]] == ["p1", "p3", "p4"]
@@ -148,6 +197,21 @@ def check_local_edits(ep, board, block, shot):
     revised_board = export(board)
     patch(block, {"text": "我想听听他当时说了什么。"}, "modify-line")
     assert export(ep) != before_script and export(board) == revised_board
+    result = review(ep)
+    assert "旧依据" in result and "分镜 27000 毫秒" in result and "对白 21 字" in result
+    pinned, target, path = checkout(board, "rebind-board.json"), checkout(ep, "rebind-ep.json"), tmp / "rebind.json"
+    shots = tmp / "shots.json"
+    save(shots, load(pinned)["data"]["product"]["shots"])
+    preview = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
+                              shots, path, "--request-id", "timed-rebind", "--target-ms", "30000"],
+                             env=ENV, capture_output=True, timeout=20)
+    assert preview.returncode == 0, preview.stderr
+    timing = json.loads(preview.stdout)["timing"]
+    assert timing["differenceMs"] == -3000 and timing["dialogueChars"] == 29 and "timing" not in load(path)
+    second = run("submit", mode="create", product=load(pinned)["data"]["product"],
+                 basisFile=str(target), requestId="alternative")["data"]
+    assert "--board" in review(ep) and "分镜 27000 毫秒" not in review(ep)
+    assert "旧依据" not in review(ep, "--board", second["id"])
     print("单改镜长不碰剧本，另改台词保留原分镜依据")
 
 
@@ -223,6 +287,7 @@ def exercise(out, handoff):
                      "--skill", "novel-to-screenplay")
     assert load(script)["product"]["format"] == "screenplay/1"
     assert report["linkedParagraphs"] == 5 and report["unlinkedBlocks"] == ["b11"]
+    assert (report["blocks"], report["linkedBlocks"], report["sourceLinks"]) == (12, 11, 12)
     args = dict(mode="create", basisFile=str(novel), productFile=str(script), requestId="script")
     run("preview", **args)
     receipt = run("submit", **args)
@@ -247,6 +312,7 @@ def exercise(out, handoff):
     if handoff:
         check_boundaries(novel, episode)
         check_drafts(novel, episode)
+        check_metrics(novel, episode)
     prior = run("read", target=note)["data"]
     draft = load(DRAFTS / "board.draft.json")
     draft["records"][0]["uses"] = [dict(target=note, version=prior["object"]["version"], hash=prior["hash"])]
@@ -259,6 +325,7 @@ def exercise(out, handoff):
     assert load(board)["sourceBasis"] == load(episode)["data"]["basis"]
     assert stats["shots"] == 8 and stats["coveredBlocks"] == 12 and not stats["warnings"]
     assert stats["durationMs"] == 26000 and stats["timeline"][-1]["endMs"] == 26000
+    assert stats["dialogueChars"] == 21 and stats["narrationChars"] == 4
     args = dict(mode="candidate", productFile=str(board), basisFile=str(episode), requestId="board")
     run("preview", **args)
     candidate = run("submit", **args)["data"]["candidate"]
@@ -267,6 +334,12 @@ def exercise(out, handoff):
     assert board_note not in str(run("proposal", target=candidate))
     assert board_note in str(run("proposal", target=candidate, workspace="both"))
     adopted = run("adopt", candidate=candidate, confirm=True, requestId="adopt")["data"]
+    at = run("status")["commit"]
+    result = review(ep, "--board", adopted["id"], "--target-ms", "20000", "--chars-per-second", "1")
+    assert all(term in result for term in ("分镜 26000 毫秒", "目标 20000 毫秒", "估读 25000 毫秒", "对白 21 字"))
+    assert "旧依据" not in result
+    review(ep, "--board", ep, fails="分镜")
+    assert run("status")["commit"] == at
     assert (project / board_note).is_file()
     assert board_note in str(run("refs", target=note, workspace="both"))
     assert board_note in str(run("refs", target=adopted["keys"]["m8"], workspace="both"))

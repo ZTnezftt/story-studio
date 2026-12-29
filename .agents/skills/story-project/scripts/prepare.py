@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 import sys
 
+import episode_timing
+
 
 def require(ok, message):
     if not ok:
@@ -79,15 +81,17 @@ def extract(checkout, chapters=None, paragraphs=None, skill=None):
     return p
 
 
-def screenplay(raw, plan, report):
+def screenplay(raw, plan, report, timing):
     paras = {p["key"] for c in raw["chapters"] for p in c["paragraphs"]}
     used, keys, links = set(), set(), []
-    added = []
+    added, stats = [], []
     for ep in plan["episodes"]:
         key_of(ep, keys)
+        before, missing, count = len(links), len(added), 0
         for scene in ep["scenes"]:
             key_of(scene, keys)
             for block in scene["blocks"]:
+                count += 1
                 key = key_of(block, keys)
                 origins = block.pop("from", [])
                 require(isinstance(origins, list), f"{key} 的 from 应为段落 key 数组")
@@ -97,7 +101,12 @@ def screenplay(raw, plan, report):
                     require(source in paras, f"{key} 取材超出选区或段落不存在 {source}")
                     links.append(dict(owner=key, kind="adapted_from", target=source))
                     used.add(source)
+        row = episode_timing.estimate(ep, **timing)
+        row.update(blocks=count, linkedBlocks=count - (len(added) - missing), sourceLinks=len(links) - before)
+        stats.append(row)
+    total = sum(r["blocks"] for r in stats)
     report.update(episodes=len(plan["episodes"]), sourceParagraphs=len(paras),
+                  blocks=total, linkedBlocks=total - len(added), sourceLinks=len(links), episodeStats=stats,
                   linkedParagraphs=len(used), unlinkedBlocks=added)
     return dict(product=dict(plan, format="screenplay/1"), links=links)
 
@@ -105,7 +114,7 @@ def screenplay(raw, plan, report):
 CHANNELS = dict(dialogue="audio", narration="audio", sound="audio", subtitle="subtitles")
 
 
-def storyboard(raw, plan, report):
+def storyboard(raw, plan, report, timing):
     scenes = raw["episodes"][0]["scenes"]
     scene_keys = {s["key"] for s in scenes}
     blocks = {b["key"]: b for s in scenes for b in s["blocks"]}
@@ -113,7 +122,7 @@ def storyboard(raw, plan, report):
     sequence = {key: i for i, key in enumerate(blocks)}
     last_cue = {}
     covered, ranges, cuts = set(), {}, set()
-    duration, previous, timeline = 0, {}, []
+    previous = {}
     warnings = []
     omitted = plan.pop("omit", {})
     require(isinstance(omitted, dict), "omit 应为内容块 key 到理由的映射")
@@ -175,8 +184,6 @@ def storyboard(raw, plan, report):
                 require(type(a) is int and type(b) is int and 0 <= a < b <= n, f"{k} 非法片段 {source}")
                 ranges.setdefault(source, []).append((a, b))
                 covered.add(source)
-        timeline.append(dict(key=k, startMs=duration, endMs=duration + ms))
-        duration += ms
     for key, intervals in ranges.items():
         end = 0
         for a, b in intervals:
@@ -186,12 +193,12 @@ def storyboard(raw, plan, report):
     require(not set(omitted).intersection(covered), "已使用的内容不能同时标为略过")
     missing = sorted(set(blocks) - covered - set(omitted))
     require(not missing, "尚未落镜或说明略过理由 " + ", ".join(missing))
-    report.update(shots=len(cuts), durationMs=duration, timeline=timeline,
-                  coveredBlocks=len(covered), omitted=omitted, warnings=warnings)
+    report.update(episode_timing.estimate(raw["episodes"][0], plan["shots"], **timing))
+    report.update(shots=len(cuts), coveredBlocks=len(covered), omitted=omitted, warnings=warnings + report["warnings"])
     return dict(product=dict(plan, format="storyboard/1"))
 
 
-def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None):
+def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None, timing=None):
     raw = extract(checkout, chapters, paragraphs, skill)
     if skill is None:
         skill = next(k for k, spec in SKILLS.items() if spec[0] == raw["format"])
@@ -214,9 +221,9 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None):
         for record in records:
             refs = record.get("sources", [])
             require(isinstance(refs, list) and set(refs) <= allowed, "笔记引用了选区外的章节或段落")
-        result = screenplay(raw, plan, report)
+        result = screenplay(raw, plan, report, timing or {})
     else:
-        result = storyboard(raw, plan, report)
+        result = storyboard(raw, plan, report, timing or {})
         if report["omitted"]:
             require(records, "请在 records 中提供一份内部记录，承载本次未拍内容的理由")
             notes = report["omitted"]
@@ -268,7 +275,7 @@ def validate_episode(episode):
                 text(block, "speaker")
 
 
-def draft_request(checkout, episode, number, request_id, chapters, paragraphs, skill):
+def draft_request(checkout, episode, number, request_id, chapters, paragraphs, skill, timing=None):
     """Prepare one new internal draft. Never infer an overwrite or a new basis."""
     require(type(number) is int and number > 0 and request_id and request_id.strip(), "请提供正集号和 --request-id")
     require(skill in (None, "novel-to-screenplay"), "逐集草稿只接受剧本")
@@ -277,7 +284,7 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, s
     basis, root = source["basis"], source["object"]
     require(root["id"] == basis["target"] and root["kind"] == "novel", "请提供原始小说检出回执")
     _, report = prepare(checkout, {"title": source["product"]["title"], "episodes": [episode]},
-                        chapters, paragraphs, "novel-to-screenplay")
+                        chapters, paragraphs, "novel-to-screenplay", timing)
     selection = {"chapters": chapters} if chapters else {"paragraphs": paragraphs} if paragraphs else {"all": True}
     payload = {"basis": basis, "selection": selection, "episode": episode}
     path = f"workspace/drafts/剧本/{number:02}.json"
@@ -298,20 +305,23 @@ def main():
     parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
     parser.add_argument("--draft-request", type=int, metavar="集号", help="用单集 episode 生成新建内部草稿的请求")
     parser.add_argument("--request-id", help="本次草稿保存的唯一请求号")
+    episode_timing.options(parser)
     args = parser.parse_args()
     try:
         checkout = read(args.checkout)
+        timing = episode_timing.settings(args)
         require(args.draft_request is not None or args.request_id is None, "--request-id 只用于逐集草稿")
         if args.excerpt:
-            require(args.draft is None and args.output is None and args.draft_request is None, "选区模式只需提供 checkout")
+            require(args.draft is None and args.output is None and args.draft_request is None
+                    and not any(timing.values()), "选区模式只需提供 checkout 和选区信息")
             print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.skill), ensure_ascii=False, separators=(",", ":")))
             return
         require(args.draft and args.output, "请给出草稿与新输出路径")
         if args.draft_request is not None:
             result, report = draft_request(checkout, read(args.draft), args.draft_request, args.request_id,
-                                           args.chapters, args.paragraphs, args.skill)
+                                           args.chapters, args.paragraphs, args.skill, timing)
         else:
-            result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.skill)
+            result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.skill, timing)
         with args.output.open("x", encoding="utf-8") as out:
             json.dump(result, out, ensure_ascii=False, indent=2)
             out.write("\n")

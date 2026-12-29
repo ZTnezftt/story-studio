@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import sys
 
+import episode_timing
 from episode import digest, encode, load, output_path, studio, write_new
 from prepare import require
 
@@ -49,16 +50,21 @@ def main():
     parser.add_argument("--request-id", required=True)
     parser.add_argument("--candidate", action="store_true", help="只准备换版候选，另行审阅和采用")
     parser.add_argument("--reason", help="记录有意省略、重复或改动的审阅理由")
+    episode_timing.options(parser)
     a = parser.parse_args()
     path = output_path(a.project, a.out)
+    timing = episode_timing.settings(a)
+    episode, shots = load(a.episode), load(a.shots)
     with studio(a.project) as call:
-        req = request(call, load(a.episode), load(a.board), load(a.shots), a.request_id)
+        req = request(call, episode, load(a.board), shots, a.request_id)
         if a.candidate:
             req["asCandidate"] = True
         if a.reason is not None:
             require(a.reason.strip(), "请填写非空审阅理由")
             req["reason"] = a.reason.strip()
         preview = call("preview", **req)["data"]
+    if any(timing.values()):
+        preview["timing"] = episode_timing.estimate(episode["data"]["product"]["episodes"][0], shots, **timing)
     write_new(path, req)
     print(encode(preview))
 

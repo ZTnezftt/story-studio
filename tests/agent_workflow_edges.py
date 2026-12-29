@@ -97,6 +97,7 @@ def cases(p, tmp):
         run(p, *save, error=err)
     ep = sample(1)
     dump(draft, ep)
+    run(p, *save, "--chars-per-second", "0", error="--chars-per-second")
     run(Project(p.path), *save, error="PROJECT_LOCKED")
     run(p, *save, "--out", p.path/"bad", error="作品中")
     damaged = read(first)
@@ -115,6 +116,10 @@ def cases(p, tmp):
         assert s in restored, s
     assert "b1_1" not in restored and "p1" not in restored
     assert "[b1_1←p1,p4]" in run(p, "read", "--number", 1, "--keys")
+    run(p, "read", "--number", 1, "--board", "none", error="--target")
+    for cmd in (save, ["read", "--number", 1]):
+        timed = run(p, *cmd, "--target-ms", 4000, "--chars-per-second", 2)
+        assert "对白 4 字，旁白 4 字，目标 4000 毫秒，估读 4000 毫秒" in timed and "动作和停顿" in timed
     assert run(Project(p.path), "read", "--number", 1).split("\n", 1)[1] == restored.split("\n", 1)[1]
     run(p, *save, "--out", proof, error="已存在")
     dump(draft, dict(ep, title="异稿"))

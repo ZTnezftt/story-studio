@@ -60,7 +60,7 @@ python3 "$A" "$P" audit
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
 - [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 规划机位、切点和镜长，逐句核对声音与字幕。
-- [制作资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 可从一句设定出发设计角色、道具和场景，也可按正式分镜提取并登记资产。角色设计包括外貌、气质和声音。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
+- [制作资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 可按一句设定设计角色、道具和场景，也可按正式分镜提取并登记资产。交付可独立使用的文生图提示词，角色声音另列。参见[三类参考图提示词](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
 创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。

@@ -1,0 +1,86 @@
+package studio
+
+import (
+	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// Only top-level operation options are checked here. In particular, data,
+// creative fields and user-defined asset schemas have their own validators.
+var commandOptions = map[string][]string{
+	"export":  {"target", "format", "at", "formalVersion", "preview"},
+	"release": {"target", "format", "at", "formalVersion", "confirm", "reason"},
+	"impact":  {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly"},
+	"graph":   {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
+	"refs":    {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
+	"search":  {"workspace", "q", "at", "kind", "root", "offset", "limit"},
+	"history": {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
+	"changes": {"workspace", "target", "after", "through", "scan", "offset", "limit"},
+}
+
+func checkOptions(op string, r M) {
+	allowed, ok := commandOptions[op]
+	if !ok {
+		return
+	}
+	for _, k := range slices.Sorted(maps.Keys(r)) {
+		switch k {
+		case "api", "op":
+			continue
+		case "requestId", "actor":
+			_, ok := r[k].(string)
+			ensure(ok, k+" must be a string")
+			continue
+		}
+		if !slices.Contains(allowed, k) {
+			if k == "offset" && slices.Contains(allowed, "cursor") {
+				fail("INVALID_REQUEST", op+" does not accept offset. Pass next as cursor")
+			}
+			fail("INVALID_REQUEST", op+" does not accept "+k+" (options: "+strings.Join(allowed, ", ")+")")
+		}
+		v := r[k]
+		switch k {
+		case "preview", "confirm", "scan", "countOnly":
+			_, ok := v.(bool)
+			ensure(ok, k+" must be a boolean")
+		case "kinds":
+			var kinds []*string
+			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), "kinds must be an array of strings")
+		case "version":
+			if op == "refs" {
+				ensure(v != nil && integer(r, k) >= 0, "version must be a nonnegative integer")
+			} else {
+				need(r, k)
+			}
+		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset":
+			if k == "at" && v == "current" {
+				continue
+			}
+			ensure(v != nil, k+" must be an integer")
+			integer(r, k)
+		default:
+			_, ok := v.(string)
+			ensure(ok, k+" must be a string")
+		}
+	}
+	if op == "impact" {
+		if col := str(r, "collection"); col != "" {
+			_, ok := config().Collections[col]
+			ensure(ok, "unknown collection: "+col)
+		}
+	}
+	if op == "export" {
+		if _, ok := r["target"]; ok {
+			need(r, "target")
+		}
+		if _, ok := r["format"]; ok {
+			need(r, "format")
+		}
+		if r["preview"] == true {
+			ensure(r["format"] == "zip" || r["format"] == nil && r["target"] == nil,
+				"preview is for ZIP export. Specify format=zip to select a screenplay")
+		}
+	}
+}

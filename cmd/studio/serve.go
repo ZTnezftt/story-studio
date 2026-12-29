@@ -80,6 +80,34 @@ func publicQuery(op string, q url.Values) (requestMap, error) {
 	return r, nil
 }
 
+// Resource URLs provide their own object ID and never accept a second selector.
+func resourceQuery(op string, q url.Values) error {
+	var allowed []string
+	switch op {
+	case "types":
+		allowed = []string{"limit", "offset"}
+	case "assets":
+		allowed = []string{"type", "field", "value", "limit", "offset"}
+		if q.Has("field") != q.Has("value") {
+			return fmt.Errorf("field and value are required together")
+		}
+	case "overview":
+		allowed = []string{"kind", "limit", "offset"}
+	case "changes":
+		allowed = []string{"after", "through", "limit", "offset"}
+	case "refs":
+		allowed = []string{"version", "formalVersion", "at", "limit", "offset"}
+	case "read":
+		allowed = []string{"version", "formalVersion", "at", "as"}
+	}
+	for k, values := range q {
+		if !slices.Contains(allowed, k) || len(values) != 1 || values[0] == "" && k != "value" {
+			return fmt.Errorf("invalid query parameter: %s", k)
+		}
+	}
+	return nil
+}
+
 // Deliberately no generic RPC: no path arguments, internal notes, file
 // operations, actor override, release or adoption from the public UI.
 func routes(s *studio.Store, secret, origin string) http.Handler {
@@ -96,7 +124,10 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		send := func(status int, v M) { w.WriteHeader(status); _ = json.NewEncoder(w).Encode(v) }
-		bad := func(status int, msg string) { send(status, M{"ok": false, "error": M{"message": msg}}) }
+		bad := func(status int, msg string) {
+			code := map[int]string{400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED", 413: "TOO_LARGE"}[status]
+			send(status, M{"api": 1, "ok": false, "error": studio.Failure{Code: code, Message: msg}})
+		}
 		if origin != "" && r.Header.Get("Origin") == origin {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
@@ -136,7 +167,12 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 			bad(404, "unknown resource")
 			return
 		}
-		q := r.URL.Query()
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		leaseTTL := r.Method == "POST" && (kind == "lock" || kind == "renew") && len(q) == 1 && len(q["ttl"]) == 1
+		if err != nil || len(q) > 0 && (kind == "lock" || r.Method != "GET") && !leaseTTL {
+			bad(400, "invalid query")
+			return
+		}
 		req := M{"workspace": "creative"}
 		if kind == "export" && r.Method == "GET" {
 			var err error
@@ -184,12 +220,7 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 				req["ttl"] = v
 			}
 		} else if _, ok := publicQueries[kind]; ok && r.Method == "GET" {
-			params, err := url.ParseQuery(r.URL.RawQuery)
-			if err != nil {
-				bad(400, "invalid query")
-				return
-			}
-			req, err = publicQuery(kind, params)
+			req, err = publicQuery(kind, q)
 			if err != nil {
 				bad(400, err.Error())
 				return
@@ -212,6 +243,10 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 				} else if kind == "objects" && q.Has("as") {
 					req["as"] = q.Get("as")
 				}
+			}
+			if err := resourceQuery(req["op"].(string), q); err != nil || kind == "assets" && q.Has("as") {
+				bad(400, "invalid resource query")
+				return
 			}
 			for _, selector := range []string{"version", "formalVersion"} {
 				if !q.Has(selector) {
@@ -327,19 +362,35 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 	})
 }
 
+func servePort(opts studio.M) (int, error) {
+	port := 7357
+	for k, v := range opts {
+		switch k {
+		case "port":
+			buf, err := json.Marshal(v)
+			if err != nil || v == nil || json.Unmarshal(buf, &port) != nil || port < 0 || port > 65535 {
+				return 0, fmt.Errorf("port must be an integer from 0 to 65535")
+			}
+		case "watch", "allowFinalize":
+			if _, ok := v.(bool); !ok {
+				return 0, fmt.Errorf("%s must be a boolean", k)
+			}
+		default:
+			return 0, fmt.Errorf("unknown serve option: %s", k)
+		}
+	}
+	return port, nil
+}
+
 func serve(s *studio.Store, opts studio.M) error {
 	type M = studio.M
+	n, err := servePort(opts)
+	if err != nil {
+		return err
+	}
 	ready := s.Run(M{"op": "overview", "limit": 1})
 	if ready["ok"] != true {
 		return fmt.Errorf("project is unavailable: %v", ready["error"])
-	}
-	port := opts["port"]
-	if port == nil {
-		port = 7357
-	}
-	n, e := strconv.Atoi(fmt.Sprint(port))
-	if e != nil || n < 0 || n > 65535 {
-		return fmt.Errorf("invalid port")
 	}
 	ln, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", n))
 	if e != nil {
@@ -376,7 +427,9 @@ func serve(s *studio.Store, opts studio.M) error {
 					} else if b, _ := json.Marshal(result["data"].(M)["files"]); string(b) != "[]" {
 						msg = "pending external changes; preview with sync"
 					}
-					if msg != "" && msg != last {
+					if msg == "" && last != "" {
+						fmt.Fprintln(os.Stderr, "watch: no pending external changes")
+					} else if msg != "" && msg != last {
 						fmt.Fprintln(os.Stderr, msg)
 					}
 					last = msg

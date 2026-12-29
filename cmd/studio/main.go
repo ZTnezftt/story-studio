@@ -259,6 +259,8 @@ func main() {
 	bad := false
 	handle := func(op, line string) {
 		r, e := prepare(op, line)
+		dest, _ := r["output"].(string)
+		delete(r, "output")
 		var short bool
 		if e == nil {
 			short, e = presentation(r, compact, raw)
@@ -266,7 +268,7 @@ func main() {
 		if e == nil && fullPath != "" {
 			e = checkOutputPath(args[0], fullPath)
 		}
-		if e == nil && raw && r["output"] != nil {
+		if e == nil && raw && dest != "" {
 			e = fmt.Errorf("choose output or --raw")
 		}
 		var out studio.M
@@ -306,11 +308,11 @@ func main() {
 					}
 					return
 				}
-				dest, _ := r["output"].(string)
 				name, err := savePackage(dest, buf)
 				if err != nil {
 					bad = true
-					fmt.Fprintln(os.Stderr, err)
+					_ = json.NewEncoder(os.Stdout).Encode(studio.M{"api": 1, "ok": false,
+						"error": studio.Failure{Code: "OUTPUT_ERROR", Message: err.Error()}})
 					return
 				}
 				delete(data, "content")

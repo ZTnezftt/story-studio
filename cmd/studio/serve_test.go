@@ -49,6 +49,12 @@ func TestPublicHTTP(t *testing.T) {
 	check("GET", "assets", "anonymous", 401)
 	check("GET", "objects/workspace/notes/opening.md", "", 404)
 	check("GET", "types", "", 200)
+	for _, path := range []string{"types?bogus=1", "changes?offset=1&offset=2", "objects?unknown=v", "assets?field=name", "lock?ttl=30"} {
+		reply, _ := studio.Parse([]byte(check("GET", path, "", 400)))
+		if reply["error"].(studio.M)["code"] != "INVALID_REQUEST" {
+			t.Fatalf("missing error code: %v", reply)
+		}
+	}
 	check("GET", "changes?after=0", "", 200)
 	check("GET", "assets?type=location&field=exterior&value=true", "", 200)
 	path := "assets/prop/mallet"
@@ -80,4 +86,20 @@ func TestPublicHTTP(t *testing.T) {
 	}
 	check("PUT", path, strings.NewReplacer("ui-1", "ui-3", `"base":1`, `"base":2`).Replace(withHash(update, getHash())), 409)
 	check("POST", "release", "{}", 405)
+}
+
+func TestServeOptions(t *testing.T) {
+	for _, value := range []string{`{"whatch":true}`, `{"watch":"true"}`, `{"allowFinalize":null}`, `{"port":"7357"}`, `{"port":65536}`} {
+		opts, err := studio.Parse([]byte(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := servePort(opts); err == nil {
+			t.Fatal(value)
+		}
+	}
+	opts, _ := studio.Parse([]byte(`{"watch":false,"port":0,"allowFinalize":true}`))
+	if n, err := servePort(opts); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
 }

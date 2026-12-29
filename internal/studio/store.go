@@ -104,7 +104,9 @@ func as[T any](v any) T {
 func str(m M, k string) string { v, _ := m[k].(string); return v }
 func integer(m M, k string) int {
 	if v, ok := m[k]; ok {
-		return as[int](v)
+		var n int
+		ensure(json.Unmarshal([]byte(enc(v)), &n) == nil, k+" must be an integer")
+		return n
 	}
 	return 0
 }
@@ -248,6 +250,7 @@ func (st *Store) Run(r M) (result M) {
 	key := str(r, "session")
 	delete(r, "session")
 	op := need(r, "op")
+	checkOptions(op, r)
 	if _, ok := r["formalVersion"]; ok {
 		switch op {
 		case "read", "checkout", "catalog", "history", "restore", "refs", "export", "release":

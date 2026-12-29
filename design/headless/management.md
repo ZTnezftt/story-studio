@@ -4,6 +4,10 @@
 
 ## 先试一次
 
+`export`、`release`、`impact`、`graph`、`refs`、`search`、`history` 和 `changes` 会拒绝未知的顶层选项和错误类型。`serve` 只接受整数 `port` 和布尔选项 `watch`、`allowFinalize`，在监听前检查。停止服务不释放写会话，退出前主动解锁。`watch` 在外部改动进入待确认状态和恢复正常时都会提示。
+
+`impact`、`graph` 翻页用 `next` 传给 `cursor`，保留其余参数。行数与字节预算同时生效，以 `hasMore` 判断是否读完。`refs`、`search`、`history` 使用 `nextOffset` 和 `offset`。`refs` 的 `version` 取非负整数，省略或填 0 查询当前版本和所有版本的使用者。
+
 从程序目录运行。演示在新目录生成一份独立作品，已有目录中的作品不会被重置。
 
 ```sh

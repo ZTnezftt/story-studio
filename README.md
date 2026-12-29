@@ -185,6 +185,7 @@ go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/agent_io.py
+python3 -B tests/delivery.py
 python3 -B tests/agent_scale.py --batch
 python3 -B tests/agent_scale.py
 python3 -B tests/agent_workflow_edges.py

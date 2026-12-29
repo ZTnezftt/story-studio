@@ -112,6 +112,8 @@ def check_drafts(book, episode):
         ("audio", [{"use":"b4"}], "不能引用"),
         ("scene", "wrong", "场次不在本集"),
         ("durationMs", 0, "正整数"),
+        ("start", "  ", "start"),
+        ("move", "", "move"),
         ("sources", ["missing"], "未知画面依据"),
     ]:
         changed = copy.deepcopy(draft)
@@ -159,8 +161,8 @@ def check_boundaries(novel, episode):
     script = load(DRAFTS / "script.draft.json")
     board = load(DRAFTS / "board.draft.json")
     src, dest = tmp / "mixed.json", tmp / "mixed-result.json"
-    writer, director = "novel-to-screenplay", "screenplay-to-storyboard"
-    for checkout_file, skill, draft, reason in [
+    writer, director = "screenplay/1", "storyboard/1"
+    for checkout_file, expected, draft, reason in [
         (novel, writer, dict(script, shots=board["shots"]), "只接受 screenplay/1"),
         (episode, director, dict(board, episodes=script["episodes"]), "只接受 storyboard/1"),
         (episode, director, dict(board, edits=[{"target": "upstream"}]), "只接受 storyboard/1"),
@@ -170,13 +172,32 @@ def check_boundaries(novel, episode):
         (novel, director, script, "检出输入不匹配"),
     ]:
         save(src, draft)
-        prepare(checkout_file, src, dest, "--skill", skill, fails=reason)
+        prepare(checkout_file, src, dest, "--format", expected, fails=reason)
         assert not dest.exists()
-    prepare(novel, "--skill", director, "--excerpt", fails="检出输入不匹配")
+    prepare(novel, "--format", director, "--excerpt", fails="检出输入不匹配")
+    prepare(novel, "--format", "screenplay/2", "--excerpt", fails="--format")
+    save(src, script["episodes"][0])
+    prepare(novel, src, dest, "--format", director, "--draft-request", "1", "--request-id", "wrong",
+            fails="逐集草稿只接受剧本")
+    assert not dest.exists()
+    request = tmp / "chapter.json"
+    prepare(novel, src, request, "--format", writer, "--draft-request", "1", "--request-id", "draft")
+    assert json.loads(load(request)["edits"][0]["set"]["text"])["episode"] == load(src)
+    malformed = copy.deepcopy(script)
+    del malformed["episodes"][0]["scenes"][0]["blocks"][1]["speaker"]
+    save(src, malformed)
+    prepare(novel, src, dest, "--format", writer, fails="speaker")
+    save(src, dict(script, format=director))
+    prepare(novel, src, dest, "--format", writer, fails="只接受 screenplay/1")
+    # The screenplay root may contain just one episode. It still cannot bind a board.
+    root = load(episode)
+    root["data"]["object"]["kind"] = "screenplay"
+    save(src, root)
+    prepare(src, "--format", director, "--excerpt", fails="单集 ID")
     save(src, dict(script, shots=board["shots"]))
     prepare(novel, src, dest, fails="只接受 screenplay/1")
     assert not dest.exists()
-    print("错用 Skill、混交剧本和分镜、夹带另一稿修改均被拒绝")
+    print("委托格式与输入不符、混交剧本和分镜、夹带另一稿修改均被拒绝")
 
 
 def check_local_edits(ep, board, block, shot):
@@ -268,7 +289,7 @@ def check_resume():
     save(tmp / "draft.json", dict(title="测试", episodes=episodes))
     output = tmp / "merged.json"
     prepare(tmp / "input.json", tmp / "draft.json", output,
-            "--skill", "novel-to-screenplay", "--chapters", prior["selection"])
+            "--format", "screenplay/1", "--chapters", prior["selection"])
     args = dict(mode="create", requestId="merged", productFile=str(output),
                 basisFile=str(tmp / "input.json"))
     run("preview", **args)
@@ -284,7 +305,7 @@ def exercise(out, handoff):
     novel = checkout(book["id"], "book.json")
     script = tmp / "script.json"
     report = prepare(novel, DRAFTS / "script.draft.json", script, "--chapters", "1",
-                     "--skill", "novel-to-screenplay")
+                     "--format", "screenplay/1")
     assert load(script)["product"]["format"] == "screenplay/1"
     assert report["linkedParagraphs"] == 5 and report["unlinkedBlocks"] == ["b11"]
     assert (report["blocks"], report["linkedBlocks"], report["sourceLinks"]) == (12, 11, 12)
@@ -320,7 +341,7 @@ def exercise(out, handoff):
     draft["shots"][0]["subtitles"]=[{"text":"凌晨三点"}]
     save(tmp / "draft.json", draft)
     board = tmp / "board.json"
-    stats = prepare(episode, tmp / "draft.json", board, "--skill", "screenplay-to-storyboard")
+    stats = prepare(episode, tmp / "draft.json", board, "--format", "storyboard/1")
     assert load(board)["product"]["format"] == "storyboard/1"
     assert load(board)["sourceBasis"] == load(episode)["data"]["basis"]
     assert stats["shots"] == 8 and stats["coveredBlocks"] == 12 and not stats["warnings"]

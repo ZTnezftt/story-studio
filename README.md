@@ -64,6 +64,24 @@ python3 "$A" "$P" audit
 
 创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
 
+### 接入已有 Skill
+
+如果你有自己的编剧或导演，先请 Agent 使用 [studio-adapter](.agents/skills/studio-adapter/SKILL.md) 做一次适配。可以用[渡口样例](examples/creative/ferry/SKILL.md)试接，也可以直接给出自己的 Skill 目录。
+
+> 用 $studio-adapter 把 examples/creative/ferry 里的编剧和导演接入 StoryStudio。保留原来的写法和参考资料，副本分别叫 ferry-writer 和 ferry-director。用临时作品试一下。
+
+**仅编剧和导演可接入外部 Skill。** 项目管理和资产提取始终使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
+
+原件保留。Agent 挑出各阶段的方法和依赖，调整副本的输入、交稿和进度处理，审查后放进本仓库的 `.agents/skills/`。每个入口只读自己需要的[剧本](.agents/skills/story-project/references/screenplay.md)或[分镜](.agents/skills/story-project/references/storyboard.md)交接约定。升级时另建副本复核差异。
+
+**万能编剧只接入一次。** 比如一位编剧会红果短剧、悬疑和古装，直接告诉它“这部要红果风格”。它自己决定用哪些技巧、什么时候读相应资料。项目只记住这位编剧。
+
+编剧和导演分别[选择并随作品保存](.agents/skills/story-project/references/creative.md#选择与保存)。本次点名优先，否则沿用作品的选择。还没选过时，只有一位外接编剧就自动用它，多位时先问你选哪位，没有时才用内置。原本要求明确调用的 Skill 仍要点名。临时换人不会改掉作品选择。可以直接说名字，也可以给出已接入的 SKILL.md 路径。
+
+> 用 $story-project 接手这部作品，让 $ferry-writer 改编第一章。剧本采用后用 $ferry-director 做第一集文字分镜。
+
+管理方只收一次结构化稿件。日常由管理脚本读取副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。用 `python3 -B tests/skill_adapter.py` 可在临时作品中复核接入、选择和交稿。
+
 ## 管理 CLI 与公开数据
 
 [创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。修改已有对象须持锁，使用目标 ID、base 和 baseHash，或在一次完整检出的范围内按 key 修订。
@@ -99,7 +117,7 @@ bin/studio "$P" read '{"target":"workspace/progress.md"}'
 bin/studio "$P" changes '{"after":3,"workspace":"both"}'
 ```
 
-`demo` 在全新目录用[编号占位数据](examples/fixture/)创建格式测试项目，输出第 1 集、关键对白、分镜与末镜 ID。已有项目不覆盖。这里演示的是产物接收。实际创作时改用上面的两套创作 Skill。
+`demo` 在全新目录用[编号占位数据](examples/fixture/)创建格式测试项目，输出第 1 集、关键对白、分镜与末镜 ID。已有项目不覆盖。这里演示的是产物接收。实际创作时选用适合当前任务的创作 Skill。
 
 从 demo 回执复制 data.board，替换下面的 BOARD。修改前先查看目标。
 
@@ -192,6 +210,7 @@ python3 -B tests/agent_scale.py --batch
 python3 -B tests/agent_scale.py
 python3 -B tests/agent_workflow_edges.py
 python3 -B tests/agent_workflow.py
+python3 -B tests/skill_adapter.py
 python3 tests/creative.py
 python3 tests/asset_extraction.py
 python3 tests/management.py

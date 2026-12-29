@@ -90,7 +90,7 @@ def measure(stream, batch):
         for i in range(1, 61):
             ep = episode(i)
             if not batch:
-                args, report = prepare.draft_request(book, ep, i, f"draft-{i}", "1-11", None, "novel-to-screenplay")
+                args, report = prepare.draft_request(book, ep, i, f"draft-{i}", "1-11", None)
                 pair("drafts", "preview", **args)
                 saved, _ = pair("drafts", "submit", **args)
                 read, short = pair("drafts", "read", target=report["target"], at=saved["commit"])

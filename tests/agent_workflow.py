@@ -90,7 +90,7 @@ def measure(tmp, p):
 
         # Same content, paths, request ID, save number and selection for both outputs.
         rid = f"draft-{n}"
-        req, report = prepare.draft_request(book, ep, n, rid, None, region, "novel-to-screenplay")
+        req, report = prepare.draft_request(book, ep, n, rid, None, region)
         req["requires"] = read(card)["requires"]
         assert len(req["requires"]) == (3 if n > 1 else 2)
         preview = p.request("preview", view="compact", **req)

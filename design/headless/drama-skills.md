@@ -10,7 +10,7 @@
 | [编剧](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/SKILL.md) · [场次](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/references/script-craft.md) · [对白](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/references/dialogue-craft.md) | 同一位编剧把改编方案写成能表演的动作和能听懂的对白。用角色行动、信息差和物件推进冲突，按实际取材关联原段落 |
 | [分镜](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/SKILL.md) · [镜头](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/shot-craft.md) · [调度](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/blocking-playbooks.md) | 按观众看到的变化拆镜。设计站位、首尾动作、切点和时长。原句可跨镜，字幕与音轨各自核对，记录影响下一镜的状态 |
 
-上游将开发、编剧和导演分开。StoryStudio 保留两个创作入口。已有小说时先用 [novel-to-screenplay](../../.agents/skills/novel-to-screenplay/SKILL.md)。已有剧本时从选定的一集直接用 [screenplay-to-storyboard](../../.agents/skills/screenplay-to-storyboard/SKILL.md)。创作方法放在 Skill 内，可随 Agent 更换。项目自己的决定、原稿与版本随作品保留。
+上游将开发、编剧和导演分开。仓库随附 [novel-to-screenplay](../../.agents/skills/novel-to-screenplay/SKILL.md) 和 [screenplay-to-storyboard](../../.agents/skills/screenplay-to-storyboard/SKILL.md) 作为没有外接编剧或导演时的内置实现。自有方法用 [studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 一次性接入。项目按[交付物选择创作者](../../.agents/skills/story-project/references/creative.md#选择与保存)。同一个编剧可以自由组合多种技巧。项目自己的决定、原稿与版本随作品保留。
 
 未移植上游的项目目录、独立进度表、模型接入和图像视频生产环节。分集可以跨章，集长按作品需要决定。外部 Skill 仍可以提交原生的 [screenplay/1 和 storyboard/1](formats.md)。
 
@@ -32,7 +32,7 @@
 
 ## 内容和内部记录如何分开
 
-准备工具只做本地转换与一致性检查。--skill 参数用于核对本次委托、检出内容和返回格式，兼容旧调用时可从检出类型推断。工具能发现混合草稿，无法根据两份独立文件判断 Agent 的实际创作顺序。它消费一份完整 checkout 和人或 Agent 写好的草稿。使用 --chapters 或 --paragraphs 可以只交给创作方选中的材料。该选区不改变底层范围凭据，小说仍按整本核对，选区以外的内容变动也可能要求重新检出。
+准备工具只做本地转换与一致性检查。用 `--format screenplay/1` 或 `--format storyboard/1` 核对目标格式，省略时从检出类型推断。提供稿件的 Skill 名称不参与校验。工具能发现混合草稿，无法根据两份独立文件判断 Agent 的实际创作顺序。它消费一份完整 checkout 和人或 Agent 写好的草稿。使用 --chapters 或 --paragraphs 可以只交给创作方选中的材料。该选区不改变底层范围凭据，小说仍按整本核对，选区以外的内容变动也可能要求重新检出。
 
 | 交回包字段 | 用途 |
 | --- | --- |

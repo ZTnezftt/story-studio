@@ -4,23 +4,52 @@
 
 ## 一步只交一种正文
 
-只读当前任务对应的创作 Skill。只写或改剧本时不进入拆镜步骤。只改分镜时读取实际绑定的剧本和要改的镜头，不重做剧本。新建稿使用下列准备工具。修改已有对象按文末的 edit 流程。
+按当前委托选用一个创作入口。适配副本与内置实现遵循相同的[剧本](screenplay.md)或[分镜](storyboard.md)约定。管理方按需提供对应约定和材料，直接接收一次结构化交稿。prepare.py 的 --format 指定期望交回的格式，省略时按检出推断，不查 Skill 名称。
+
+只写或改剧本时不进入拆镜步骤。只改分镜时读取实际绑定的剧本和要改的镜头，不重做剧本。新建稿使用下列准备工具。修改已有对象按文末的 edit 流程。
 
 如果需要两种正文，由管理者先收下剧本并结束本次创作。正式入库后，从项目重新检出具体集，之后才调用分镜 Skill。不要提前写镜头、合并创作两种正文、从共享脚本或一张镜头表导出两稿。项目内的判断、约束和未决问题可继续复用。
 
 同一位 Agent 可以保留写锁，分别调用两个 Skill。换人时 A 释放锁后 B 再领取。B 从项目查询目录和引用，自行取得所需材料。后一步使用新的临时目录，不需要前一步的交换文件。
+
+## 选择与保存
+
+管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。这两项均不参与选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
+
+```sh
+PICK=.agents/skills/story-project/scripts/choose.py
+python3 -B "$PICK" screenplay --project "$P"
+```
+
+- 无作品时省略 `--project`。用户点名时加 `--use 名称`，给出路径时先核对它是本仓库对应入口。只临时试用或切换时保持只读。
+- 返回 `selected` 时只读 path。已有作品选择优先于新安装的副本。没有作品选择时，只有一个可自动调用的副本就用它。没有该角色的副本时才用内置，自动回退的内置不写成作品偏好。
+- 返回 `choose` 时列出 options 中各独立副本的名称与简述，请用户为这部作品选一个。不要持锁等待回复。`explicitOnly` 为 true 时，即使之前已选过该副本，也要在本次委托得到明确点名后再用 --use。不要按安装顺序、题材或技巧代选。找不到已选入口时说明缺口，可省略 `--project` 查看当前候选，等用户重选或恢复。
+- 对已获准写入的作品，保存首次采用的唯一副本或用户为本作选定的入口。新作与首次创作配置一起写入，已有作品持锁复核后按下例保存。换人时沿用，同一任务不逐集重选。只读讨论和试写不保存。
+
+```sh
+# 已持锁，使用新请求号。只有一个可自动调用的副本时可省略 --use 和名称。
+python3 -B "$PICK" screenplay --project "$P" --use ferry-writer --save pick-writer-1
+```
+
+`--save` 通过 bin/studio 预览、提交和回读 `workspace/创作配置.json`，仅更新对应角色，选择未定或未变时不提交。配置示例为 `{"用户要求":{"风格":"红果"},"创作工具":{"编剧":"universal-writer"}}`。把风格及创作要求原样交给编剧。各种内部技巧由该编剧按需调用，均不另列为候选或单独登记。
 
 ## 新作启动
 
 完整新作的第一步是建立可接手的作品目录。先核对用户指定路径、已有作品及来源。建项前只读识别作品和确认输入可用所需的信息。暂未拟剧名可沿用原题。不要因为改名重建作品。
 
 1. 用 `bin/studio "$P" init '{"title":"作品暂名"}'` 建立新库，按[锁约定](cli.md)领取会话并核对 handoff。已有库跳过初始化，先读其现有配置与笔记。
-2. 先把创作配置存入 `workspace/创作配置.json`。已有等效记录可沿用。只填已知要求，创作假设另列，未定项留空。下例仅示范用户要求“60 集、每集 1 分钟、红果风格”的情况。创作配置是内部笔记，不改 docdb.json，也不将示例参数作为其他作品的默认值。
+2. 先把创作配置存入 `workspace/创作配置.json`。已有等效记录可沿用。只填已知要求和[已选入口](#选择与保存)，创作假设另列，未定项留空。下例仅示范用户要求“60 集、每集 1 分钟、红果风格”的情况。创作配置是内部笔记，不改 docdb.json，也不将示例参数作为其他作品的默认值。
 3. 通过下方请求执行 preview、submit、read，解析回读的 fields.text 核对配置。用户改需求时先核对影响，按版本更新配置，保留旧依据。
-4. 有原著时用 novelFile 保留原件。纯文本首次导入可传 `"shortKeys":true`，按非空行生成 p1、p2 等短名。有明确章界时同时传 productFile 和 novelFile，沿用结构化稿的 key。已有剧本按实际来源导入或直接检出。检查回执和检出范围，再开始创作分析。
+4. 有原著时用 novelFile 保留原件。纯文本首次导入须带 title，可传 `"shortKeys":true`，按非空行生成 p1、p2 等短名。有明确章界时同时传 productFile 和 novelFile，沿用结构化稿的 key。已有剧本按实际来源导入或直接检出。没有小说时，新写的原生 screenplay/1 由管理方直接预览、提交，不虚构小说依据，也不走小说检出的准备脚本。检查回执和检出范围，再开始创作分析。
 
 ```json
 {"mode":"edit","requestId":"config-1","edits":[{"target":"workspace/创作配置.json","base":0,"set":{"text":"{\"用户要求\":{\"交付\":\"漫剧剧本\",\"集数\":60,\"单集目标秒数\":60,\"风格\":\"红果风格\"},\"创作假设\":[],\"待定\":[]}"}}]}
+```
+
+纯文本示例。配置回读通过后，在持锁会话中执行，文件路径和题名按实际作品填写。
+
+```sh
+bin/studio "$P" import '{"novelFile":"小说.txt","title":"作品暂名","shortKeys":true,"requestId":"import-1"}' --compact
 ```
 
 ## 检出输入
@@ -29,10 +58,9 @@
 
 ```sh
 PACK=.agents/skills/story-project/scripts/prepare.py
-SKILL=novel-to-screenplay
 bin/studio "$P" checkout '{"target":"小说根ID"}' > "$T/book.json"
 # 仅在需要向外部创作方提供结构化选区时执行
-python3 "$PACK" "$T/book.json" --skill "$SKILL" --excerpt --chapters 1 > "$T/selected.json"
+python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$T/selected.json"
 ```
 
 小说转剧本使用 novel/1。--chapters 使用从 1 开始的章序，可选 1-3,6。仅缩小创作选区，提交仍按整本小说的原检出凭据核对。原始 TXT 默认按非空行放进同一章。可将 --chapters 1-2 换成 --paragraphs 2-45,50，按全书从 1 开始的段序选取。两种范围参数二选一。长篇也可先按明确章界整理为 novel/1。无需在对话里展开全书。剧本转分镜从单集 episode ID 检出 screenplay/1，不传章节参数。
@@ -68,7 +96,7 @@ python3 "$PACK" "$T/book.json" --skill "$SKILL" --excerpt --chapters 1 > "$T/sel
 草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。始终保留管理方自己的完整 checkout 文件。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。
 
 ```sh
-python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --skill "$SKILL" --chapters 1
+python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --format screenplay/1 --chapters 1
 bin/studio "$P" preview "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\"}" --compact
 bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\",\"requestId\":\"script-take-1\"}" --compact --full-out "$T/script-receipt.json"
 ```
@@ -83,17 +111,16 @@ bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/b
 
 ```sh
 PACK=.agents/skills/story-project/scripts/prepare.py
-SKILL=screenplay-to-storyboard
 bin/studio "$P" catalog '{"parent":"剧本根ID"}' --compact
 bin/studio "$P" episode-context '{"target":"该集ID"}'
 bin/studio "$P" checkout '{"target":"该集ID"}' --compact --full-out "$T/episode.json"
-python3 "$PACK" "$T/episode.json" --skill "$SKILL" --excerpt > "$T/selected.json"
+python3 "$PACK" "$T/episode.json" --format storyboard/1 --excerpt > "$T/selected.json"
 ```
 
 到这里才开始创作新分镜。使用本集检出结果和相关项目材料。交回后核对镜头、笔记和来源。
 
 ```sh
-python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --skill "$SKILL"
+python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/1
 bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}" --compact
 bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\",\"requestId\":\"board-e1-take-1\"}" --compact --full-out "$T/board-receipt.json"
 ```
@@ -106,7 +133,7 @@ prepare.py 生成草稿包时可加 `--target-ms` 指定每集目标毫秒数，
 
 ## 修改已有正文
 
-使用 read 和 catalog 查清每个目标的 root、kind 和版本。--skill 只校验新稿交回包。局部修改时由管理方核对 edits 中每个目标的归属。剧本修改仅涉及选定剧本树，分镜修改仅涉及选定分镜树。先核对目标全部属于当前委托，再按[局部编辑约定](cli.md)使用 edit 或 candidate。若涉及另一种正文，在笔记里写影响和待处理问题，按授权另开任务。即使只是给另一份正文提候选也要分开。
+使用 read 和 catalog 查清每个目标的 root、kind 和版本。--format 只校验新稿交回包。局部修改时由管理方核对 edits 中每个目标的归属。剧本修改仅涉及选定剧本树，分镜修改仅涉及选定分镜树。先核对目标全部属于当前委托，再按[局部编辑约定](cli.md)使用 edit 或 candidate。若涉及另一种正文，在笔记里写影响和待处理问题，按授权另开任务。即使只是给另一份正文提候选也要分开。
 
 ## 私有记录的约定
 

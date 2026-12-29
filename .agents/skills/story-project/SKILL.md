@@ -20,9 +20,13 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 选择本次创作 Skill
 
+只为编剧和导演选用外接 Skill。首次选人或接手时运行 `python3 -B .agents/skills/story-project/scripts/choose.py screenplay --project "$P"`，导演用 storyboard。无作品时省略 --project。本次点名加 --use 名称，其次沿用作品选择。未选时自动用唯一接入的副本，多个或需要明确调用时返回 choose，先问用户。没有接入才用内置。指定或已选入口缺失时请用户恢复或重选。按[选择与保存](references/creative.md#选择与保存)记住作品选择，临时换用时不保存。
+
+只读所选入口及其交接约定。把风格要求交给创作者，万能编剧自行选用内部技巧。只在接入或升级时使用 [studio-adapter](../studio-adapter/SKILL.md)，日常不加载它或原版 Skill。
+
 一次只写或修订一种正文，候选也一样。管理方选取输入、保存和交付。禁止预制共用稿后拆分、一次交两稿或夹带另一稿的 edits。查询、影响分析或导出无需创作 Skill。仅明确测试旧版抽样时用 demo 系列。
 
-- [剧本](../novel-to-screenplay/SKILL.md)只交剧本，不预排镜头。[分镜](../screenplay-to-storyboard/SKILL.md)只交分镜，不重写剧本。用户仅需分镜且项目缺少剧本时说明缺少输入，不越权改编。
+- [剧本交接](references/screenplay.md)只交剧本，不预排镜头。[分镜交接](references/storyboard.md)只交分镜，不重写剧本。用户仅需分镜且项目缺少剧本时说明缺少输入，不越权改编。
 - 需要两种正文时先收下剧本。已有适用剧本可直接选集。**剧本正式入库后重新 checkout 已采用的单集**，核对版本、手改和笔记再另开分镜任务。试稿、候选、上轮对话和临时文件不能替代正式依据。分镜涉及故事修改时记录影响，获授权后另开剧本任务。
 - 同一 Agent 可持锁分阶段执行。换人时先 unlock，接手者重新 lock，用 handoff、catalog、refs 和 checkout 自行取材，不传凭据、不强求交接包。只向外部创作方交必要选区、约束和短名，完整检出由管理方保管。
 
@@ -40,7 +44,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 - [支持精简输出的命令](references/cli.md#写入约定)可用 `--compact`，原始检出或映射加 `--full-out` 存到私有临时目录新文件。保留原始 basis、snapshot 和已知 links。先 preview 再 submit，已有稿带 base 和 baseHash。冲突时重读合并，保留旧依据需明确选择，不得用新凭据替代旧依据。
 - 对受保护手改、未获覆盖授权或未确认调整使用候选。未采用稿仍是提议。只有明确授权才采用或签发。按需查[导入、修订与交付](references/operations.md#保存和核对)、[整稿和分镜交回](references/creative.md#交回单份新稿及其笔记)。
 - 纳入外部改动、维护公开资产或创建正式版本先读[同步与版本审查](references/operations.md#通用资产与磁盘变化)。先预览确认再同步，正式版本由管理方审查后创建。
-- 查询全局资产、按镜检索、反查或提取资产另读 [asset-extraction](../asset-extraction/SKILL.md)。查询不领锁。提取在所选集分镜正式入库后由持锁管理方分集处理。仅委托剧本或分镜不追加资产任务。
+- 项目管理固定由本 Skill 负责。查询全局资产、按镜检索、反查或提取资产只用内置 [asset-extraction](../asset-extraction/SKILL.md)，忽略作品或外接副本对这两个职责的指定。查询不领锁。正式分镜入库后按授权逐集提取、核对和保存。仅委托剧本或分镜不追加资产任务。
 
 ## 何时记录
 

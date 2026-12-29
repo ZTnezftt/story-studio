@@ -14,7 +14,6 @@ import prepare
 from prepare import require
 
 STUDIO = Path(__file__).resolve().parents[4] / "bin/studio"
-SKILL = "novel-to-screenplay"
 
 
 def encode(value):
@@ -185,7 +184,7 @@ def draft(data, book, n):
     require(region == {"all": True} or set(region) in ({"chapters"}, {"paragraphs"}) and
             all(isinstance(v, str) and v for v in region.values()), f"第{n}集选区不符")
     ep = payload["episode"]
-    prepare.draft_request(book, ep, n, "check", region.get("chapters"), region.get("paragraphs"), SKILL)
+    prepare.draft_request(book, ep, n, "check", region.get("chapters"), region.get("paragraphs"))
     return ep
 
 
@@ -255,7 +254,7 @@ def inputs(call, book, spec):
 def context(call, supplied, spec, seen=None):
     require(bool(spec["chapters"]) != bool(spec["paragraphs"]), "请指定有效的章节或段落范围")
     book = original(call, spec["basis"], supplied)
-    selected = prepare.extract(book, spec["chapters"], spec["paragraphs"], SKILL)
+    selected = prepare.extract(book, spec["chapters"], spec["paragraphs"], expected="screenplay/1")
     ctx, notes, prev, marks, card = inputs(call, book, spec)
     n = spec["number"]
     require(ctx["current"].get("missing"), f"第{n}集已有稿，请 read 后按版本修订")
@@ -289,7 +288,7 @@ def save(call, card, ep, request_id, keys=False, timing=None):
     spec = card["spec"]
     n = spec["number"]
     book = original(call, spec["basis"], None)
-    req, report = prepare.draft_request(book, ep, n, request_id, spec["chapters"], spec["paragraphs"], SKILL, timing)
+    req, report = prepare.draft_request(book, ep, n, request_id, spec["chapters"], spec["paragraphs"], timing)
     path = report["target"]
     expected = req["edits"][0]["set"]["text"]
     refs = references(book)
@@ -397,7 +396,7 @@ def assemble(call, supplied, count, title, record):
         episodes.append(draft(data, book, n))
         uses.append(pin(data))
     note = dict(path=record, text=f"《{title}》按集号汇总第 1 至 {count} 集，所用内部草稿版本见引用。", uses=uses)
-    package, report = prepare.prepare(book, dict(title=title, episodes=episodes, records=[note]), skill=SKILL)
+    package, report = prepare.prepare(book, dict(title=title, episodes=episodes, records=[note]), expected="screenplay/1")
     check = call("preview", mode="create", basis=book["data"]["basis"], **package)
     require(check["commit"] == status["commit"], "汇总期间项目已变动，请复核")
     summary = (f"{count}集 总块数{report['blocks']} 关联块{report['linkedBlocks']} "

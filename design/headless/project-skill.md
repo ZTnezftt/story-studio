@@ -33,13 +33,18 @@
 
 ## 与创作 Skill 的交界
 
-已提供[改编和拆镜 Skill](drama-skills.md)。交回正式稿时，可在产物外附加可读的 Markdown 决定，和本次正文在同一提交中登记。未采用的候选只保留拟议记录。长任务由持锁 Agent 在关键节点主动提交。CLI 沿用普通版本和引用机制，保存频率由 Agent 结合工作量掌握。完整样例和操作见[交接创作产物](../../.agents/skills/story-project/references/creative.md)。
+[studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 只在接入或升级时工作。Agent 选择原 Skill 里可复用的创作方法，在独立副本中替换输入、交稿和进度管理。按交付物分入口，保留同一编剧内部的方法选择与按需加载。副本通过相对链接复用管理方维护的约定，无需再处理一遍完整的原生稿件。
+
+项目管理方用 [choose.py](../../.agents/skills/story-project/scripts/choose.py) 选择编剧和导演。接入和选择共用[角色及调用约定](../../.agents/skills/story-project/scripts/creative_roles.py)。选择时只读同级目录的 studio.json 和调用策略，不递归搜集参考资料，也不执行副本代码。本次点名、作品选择依次优先。尚未选择时用唯一接入的副本，有多个或须明确调用时先让用户选，无接入才用[内置实现](drama-skills.md)。项目偏好不能放宽调用限制。作品笔记仅记录编剧和导演的名称，缺失或职责错误时由用户重选或恢复。详见[选择与保存](../../.agents/skills/story-project/references/creative.md#选择与保存)。Go 核心不参与选择。
+
+交回正式稿时，可在产物外附加可读的 Markdown 决定，和本次正文在同一提交中登记。未采用的候选只保留拟议记录。长任务由持锁 Agent 在关键节点主动提交。CLI 沿用普通版本和引用机制，保存频率由 Agent 结合工作量掌握。完整样例和操作见[交接创作产物](../../.agents/skills/story-project/references/creative.md)。
 
 | 参与方 | 需要拿到 | 负责交回 |
 | --- | --- | --- |
 | 项目管理 Agent | 指令、项目、进度、工作范围 | 选材、版本凭据、提交、人工反馈和交接记录 |
-| 小说转剧本 Skill | `novel/1` 选区及必要的改编要求 | `screenplay/1`，有精确出处时可以另外说明 |
-| 剧本转分镜 Skill | 已选集的 `screenplay/1` 及相关限制 | `storyboard/1`，场次与台词用本次输入的短标识 |
+| [编剧](../../.agents/skills/story-project/references/screenplay.md) | `novel/1` 选区及必要的改编要求 | 逐集交 episode 或直接交 `screenplay/1` 草稿，附已知出处 |
+| [导演](../../.agents/skills/story-project/references/storyboard.md) | 已采用单集的 `screenplay/1` 及相关限制 | `storyboard/1` 草稿，场次与台词用本次输入的短标识 |
+| [内置资产提取](../../.agents/skills/asset-extraction/SKILL.md) | 正式分镜、已有资产及证据 | 核对全局身份、派生关系和逐镜选用，按授权登记与回读 |
 
 一次调用只写或改一类正文。单独改剧本时保留现有分镜，单独改分镜时保留剧本。需要两者时结束上一步，再从项目检出已采用的单集，才开始下一步的镜头设计。避免从一份临时母稿分别生成剧本和分镜。一个 Agent 可在持锁期间完成两次调用。两位 Agent 可通过项目顺序接力。
 

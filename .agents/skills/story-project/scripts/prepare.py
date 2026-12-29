@@ -45,23 +45,25 @@ def selection(spec, count):
     return selected
 
 
-# The manager checks one creative return at a time. Existing callers without
-# --skill still have exactly one possible output for their checkout.
-SKILLS = {
-    "novel-to-screenplay": ("novel/1", "screenplay/1", "episodes", {"title", "synopsis"}),
-    "screenplay-to-storyboard": ("screenplay/1", "storyboard/1", "shots", {"omit"}),
+# Each supported checkout has one possible new product. The creating Skill
+# has no part in choosing the schema or establishing the input version.
+PRODUCTS = {
+    "novel/1": ("screenplay/1", "episodes", {"title", "synopsis"}),
+    "screenplay/1": ("storyboard/1", "shots", {"omit"}),
 }
 
 
-def extract(checkout, chapters=None, paragraphs=None, skill=None):
+def extract(checkout, chapters=None, paragraphs=None, expected=None):
     data = checkout["data"]
-    basis = data["basis"]
-    require(checkout.get("ok") is True and basis.get("snapshot"), "请提供原始 checkout 回执")
+    basis, root = data["basis"], data["object"]
+    require(checkout.get("ok") is True and basis.get("snapshot") and root["id"] == basis["target"],
+            "请提供原始 checkout 回执")
     p = data["product"]
-    if skill is not None:
-        require(skill in SKILLS, "未知创作 Skill")
-        require(SKILLS[skill][0] == p["format"], f"{skill} 的检出输入不匹配")
+    require(p["format"] in PRODUCTS, "请检出小说或已采用的单集剧本")
+    if expected is not None:
+        require(expected == PRODUCTS[p["format"]][0], f"{expected} 的检出输入不匹配")
     if p["format"] == "novel/1":
+        require(root["kind"] == "novel", "请 checkout 小说根 ID")
         require(not (chapters and paragraphs), "按章或按全书段序选择一种选区")
         if paragraphs:
             count = sum(len(c["paragraphs"]) for c in p["chapters"])
@@ -76,8 +78,8 @@ def extract(checkout, chapters=None, paragraphs=None, skill=None):
             return dict(p, chapters=clipped)
         selected = selection(chapters, len(p["chapters"]))
         return dict(p, chapters=[c for i, c in enumerate(p["chapters"]) if i in selected])
-    require(not chapters and not paragraphs and p["format"] == "screenplay/1" and len(p["episodes"]) == 1
-            and data["object"]["kind"] == "episode", "请 checkout 单集 ID")
+    require(not chapters and not paragraphs and len(p["episodes"]) == 1
+            and root["kind"] == "episode", "请 checkout 单集 ID")
     return p
 
 
@@ -85,7 +87,9 @@ def screenplay(raw, plan, report, timing):
     paras = {p["key"] for c in raw["chapters"] for p in c["paragraphs"]}
     used, keys, links = set(), set(), []
     added, stats = [], []
+    text(plan, "title")
     for ep in plan["episodes"]:
+        validate_episode(ep)
         key_of(ep, keys)
         before, missing, count = len(links), len(added), 0
         for scene in ep["scenes"]:
@@ -94,7 +98,6 @@ def screenplay(raw, plan, report, timing):
                 count += 1
                 key = key_of(block, keys)
                 origins = block.pop("from", [])
-                require(isinstance(origins, list), f"{key} 的 from 应为段落 key 数组")
                 if not origins:
                     added.append(key)
                 for source in dict.fromkeys(origins):
@@ -135,8 +138,11 @@ def storyboard(raw, plan, report, timing):
         require(scene in scene_keys, f"{k} 场次不在本集 {scene}")
         ms = shot["durationMs"]
         require(type(ms) is int and ms > 0, f"{k} 需要正整数毫秒数")
-        for field in ("start", "action", "end", "size", "angle", "move"):
+        for field in ("start", "action", "end"):
             text(shot, field)
+        for field in ("size", "angle", "move"):
+            if field in shot:
+                text(shot, field)
         require("visual" not in shot, f"{k} 用 start、action、end 编排画面")
         extra = shot.setdefault("extra", {})
         require(isinstance(extra, dict), f"{k} extra 应为对象")
@@ -198,15 +204,13 @@ def storyboard(raw, plan, report, timing):
     return dict(product=dict(plan, format="storyboard/1"))
 
 
-def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None, timing=None):
-    raw = extract(checkout, chapters, paragraphs, skill)
-    if skill is None:
-        skill = next(k for k, spec in SKILLS.items() if spec[0] == raw["format"])
-    _, output, body, optional = SKILLS[skill]
+def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timing=None):
+    raw = extract(checkout, chapters, paragraphs, expected)
+    output, body, optional = PRODUCTS[raw["format"]]
     require(isinstance(draft, dict), "每次只接收一份创作草稿")
     unknown = set(draft) - {"format", "extra", "records", body} - optional
-    require(not unknown, f"{skill} 只接受 {output}，请移除字段 {sorted(unknown)}")
-    require(draft.get("format", output) == output, f"{skill} 只接受 {output}")
+    require(not unknown, f"本次只接受 {output}，请移除字段 {sorted(unknown)}")
+    require(draft.get("format", output) == output, f"本次只接受 {output}")
     require(isinstance(draft.get(body), list) and draft[body], f"请交付 {output} 的 {body}")
     plan = copy.deepcopy(draft)
     records = plan.pop("records", [])
@@ -238,7 +242,7 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, skill=None, timing=
 
 
 def validate_episode(episode):
-    """Reject missing or unrecognized creative fields before storing or displaying a draft."""
+    """Apply the same block rules to standalone episodes and complete screenplay drafts."""
     def attributes(obj, *optional):
         require(isinstance(obj.get("extra", {}), dict), "extra 必须是对象")
         for field in optional:
@@ -250,9 +254,7 @@ def validate_episode(episode):
     require(isinstance(episode.get("scenes"), list) and episode["scenes"], "单集草稿缺少场次")
     text(episode, "title")
     attributes(episode, "summary")
-    # This request saves a JSON note, so normal product validation will
-    # only run when the episodes are assembled. Catch missing dialogue
-    # and accidental storyboard fields before the next episode starts.
+    # Individual episodes may be stored as JSON notes before the CLI sees the whole product.
     for scene in episode["scenes"]:
         require(isinstance(scene, dict) and set(scene) <= {"key", "location", "time", "setting", "cast", "blocks", "extra"},
                 "请只提供剧本场次")
@@ -275,16 +277,13 @@ def validate_episode(episode):
                 text(block, "speaker")
 
 
-def draft_request(checkout, episode, number, request_id, chapters, paragraphs, skill, timing=None):
+def draft_request(checkout, episode, number, request_id, chapters, paragraphs, timing=None):
     """Prepare one new internal draft. Never infer an overwrite or a new basis."""
     require(type(number) is int and number > 0 and request_id and request_id.strip(), "请提供正集号和 --request-id")
-    require(skill in (None, "novel-to-screenplay"), "逐集草稿只接受剧本")
-    validate_episode(episode)
     source = checkout["data"]
     basis, root = source["basis"], source["object"]
-    require(root["id"] == basis["target"] and root["kind"] == "novel", "请提供原始小说检出回执")
     _, report = prepare(checkout, {"title": source["product"]["title"], "episodes": [episode]},
-                        chapters, paragraphs, "novel-to-screenplay", timing)
+                        chapters, paragraphs, "screenplay/1", timing)
     selection = {"chapters": chapters} if chapters else {"paragraphs": paragraphs} if paragraphs else {"all": True}
     payload = {"basis": basis, "selection": selection, "episode": episode}
     path = f"workspace/drafts/剧本/{number:02}.json"
@@ -299,7 +298,8 @@ def main():
     parser.add_argument("checkout", type=Path)
     parser.add_argument("draft", nargs="?", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
-    parser.add_argument("--skill", choices=SKILLS, help="核对本次委托的创作 Skill 与输入输出")
+    parser.add_argument("--format", choices=[p[0] for p in PRODUCTS.values()],
+                        help="期望交回的产物格式，省略时按检出输入推断")
     parser.add_argument("--chapters", help="按章序号选区，例如 1-3,6")
     parser.add_argument("--paragraphs", help="按全书段序选区，例如 2-45,50")
     parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
@@ -314,14 +314,15 @@ def main():
         if args.excerpt:
             require(args.draft is None and args.output is None and args.draft_request is None
                     and not any(timing.values()), "选区模式只需提供 checkout 和选区信息")
-            print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.skill), ensure_ascii=False, separators=(",", ":")))
+            print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.format), ensure_ascii=False, separators=(",", ":")))
             return
         require(args.draft and args.output, "请给出草稿与新输出路径")
         if args.draft_request is not None:
+            require(args.format in (None, "screenplay/1"), "逐集草稿只接受剧本")
             result, report = draft_request(checkout, read(args.draft), args.draft_request, args.request_id,
-                                           args.chapters, args.paragraphs, args.skill, timing)
+                                           args.chapters, args.paragraphs, timing)
         else:
-            result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.skill, timing)
+            result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.format, timing)
         with args.output.open("x", encoding="utf-8") as out:
             json.dump(result, out, ensure_ascii=False, indent=2)
             out.write("\n")

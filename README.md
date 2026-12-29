@@ -33,6 +33,8 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 `bin/studio 作品目录 export` 在当前目录生成 ZIP。浏览器用户运行 `bin/studio 作品目录 serve` 后打开回执里的 `exportURL`，点击「导出 ZIP」。已有稿件合并为小说原文 TXT、剧本 Fountain、分镜 CSV，缺稿和原件缺失会提示。详见[导入原文与导出作品](design/headless/delivery.md)。
 
+交付前用 `export '{"preview":true}'` 核对文件与提醒。多稿可用 `format:"zip"`、剧本 `target` 和 `boardByEpisode` 按集选分镜，按预览的 `at` 下载，`checklist:true` 可附核对清单。只传 `target` 导出单对象 Markdown。签发后用 `released` 和签发 ID 回看当时稿件及清单。
+
 ## 通过 Agent 查询制作资产
 
 在已有分镜的作品上，可请 Agent 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取全局资产，或查询已登记的资产。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。请将下方的名称、集号和镜号换成作品中的实际值。
@@ -128,7 +130,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 `bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件、取签发文件或读带 text 的对象可用 `--raw` 仅输出正文。
 
-Agent 可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
+Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
 逐集改编时，管理方可用 [episode.py](.agents/skills/story-project/scripts/episode.py) 的 `context` 读取本集规划和原文选区，用 `save` 保存新草稿并核对完整回读。复盘后再写下一集。修订时用 `read --keys` 定位。整稿由 `assemble` 从已保存的草稿汇总并预览，采用仍需单独提交。参见[逐集操作与恢复](.agents/skills/story-project/references/episodes.md)。
 

@@ -37,7 +37,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 保存和核对
 
-- 默认 `--compact`，原始检出或映射加 `--full-out` 存到私有临时目录新文件。保留原始 basis、snapshot 和已知 links。先 preview 再 submit，已有稿带 base 和 baseHash。冲突时重读合并，保留旧依据需明确选择，不得用新凭据替代旧依据。
+- [支持精简输出的命令](references/cli.md#写入约定)可用 `--compact`，原始检出或映射加 `--full-out` 存到私有临时目录新文件。保留原始 basis、snapshot 和已知 links。先 preview 再 submit，已有稿带 base 和 baseHash。冲突时重读合并，保留旧依据需明确选择，不得用新凭据替代旧依据。
 - 对受保护手改、未获覆盖授权或未确认调整使用候选。未采用稿仍是提议。只有明确授权才采用或签发。按需查[导入、修订与交付](references/operations.md#保存和核对)、[整稿和分镜交回](references/creative.md#交回单份新稿及其笔记)。
 - 纳入外部改动、维护公开资产或创建正式版本先读[同步与版本审查](references/operations.md#通用资产与磁盘变化)。先预览确认再同步，正式版本由管理方审查后创建。
 - 查询全局资产、按镜检索、反查或提取资产另读 [asset-extraction](../asset-extraction/SKILL.md)。查询不领锁。提取在所选集分镜正式入库后由持锁管理方分集处理。仅委托剧本或分镜不追加资产任务。

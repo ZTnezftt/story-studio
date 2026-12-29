@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import select
 import subprocess
 import tempfile
 import time
@@ -39,6 +40,10 @@ def api(method,path,key=None,payload=None,status=200):
 def compete(i):
     q=subprocess.run([CLI,project,'lock',json.dumps(dict(actor='agent/'+str(i)))],capture_output=True,env=ENV,timeout=15)
     return json.loads(q.stdout)
+
+def expect_watch(message):
+    ready, _, _ = select.select([srv.stderr], [], [], 10)
+    assert ready and message in srv.stderr.readline(), message
 
 def exercise():
     line=ids['dialogue']
@@ -85,11 +90,12 @@ def exercise():
     path.write_text('A')
     p=run('sync',new)
     path.write_text('B')
-    time.sleep(2.3)
+    expect_watch(b"pending external changes")
     assert run('brief')['pendingFiles'][0]['path']==note
     run('sync',new,confirm=True,requestId='sync',previewId=p['previewId'],error='PREVIEW_CHANGED')
     proof=run('sync',new)['previewId']
     run('sync',new,confirm=True,requestId='sync',previewId=proof)
+    expect_watch(b"no pending external changes")
     assert run('read',target=note)['object']['fields']['text']=='B'
     assert 'workspace/' not in json.dumps(api('GET','changes?after=4'))
     run('unlock',new)
@@ -108,11 +114,18 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory() as d:
         project=Path(d)/'test'
         ids=run('demo')
-        srv=subprocess.Popen([CLI,project,'serve','{"port":0,"watch":true}'],stdout=subprocess.PIPE,env=ENV)
+        srv=subprocess.Popen([CLI,project,'serve','{"port":0,"watch":true}'],
+                             stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=ENV)
         try:
             info=json.loads(srv.stdout.readline())
             assert info['address'].startswith('http://127.0.0.1:')
             exercise()
+            owner=api('POST','lock')['session']
         finally:
             srv.terminate()
             srv.wait(timeout=10)
+        shutdown=srv.stderr.read()
+        assert b'unlock' in shutdown and b'lease' in shutdown and owner.encode() not in shutdown, shutdown
+        assert run('lock-status')['locked']
+        run('unlock',owner)
+        print('watch reports recovery, service shutdown preserves lease and explains unlock')

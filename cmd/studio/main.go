@@ -16,6 +16,7 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR demo                  create a new project with embedded sample data
   studio DIR lock '{"actor":"agent/editor","ttl":900}'    --raw prints STUDIO_SESSION only
   studio DIR lock-status | renew | unlock
+         lock and renew accept ttl of 1..3600 seconds (default 900)
   studio DIR brief                 review recent activity, pending files and open proposals
   studio DIR handoff               bounded overview of disk, saved events and formal baseline
   studio DIR episode-context '{"target":"EPISODE_ID","planLines":[2,3]}'
@@ -23,7 +24,7 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR changes '{"workspace":"both","after":0}' --compact    group rows within each page
   studio DIR locate '{"basisFile":"book.json","keys":["p1","p3"]}'
   studio DIR finalize '{"target":"ID"}'   preview current object or entire subtree
-  studio DIR formal-versions '{"target":"ID"}'    grouped approvals and draft
+  studio DIR formal-versions '{"target":"ID"}'    limit=0 uses 40, continue with nextOffset as offset
   studio DIR formal-diff '{"target":"ID","from":1,"to":2}'    omit to for saved draft
   studio DIR read '{"target":"ID","formalVersion":1}'   pinned approval, not a Git snapshot
   studio DIR restore '{"target":"ID","version":1}'   preview; confirm with previewId and requestId
@@ -37,9 +38,14 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR import @product.json     import standard product with a content-based request ID
   studio DIR submit @request.json     productFile may bundle product, links, records, sourceBasis
   studio DIR preview @request.json    basisFile accepts the original checkout response
+  studio DIR proposal '{"target":"CANDIDATE_ID"}'   check proposer, protections and conflicts
+  studio DIR released '{"target":"RELEASE_ID"}'     read frozen content and manifest
+  studio DIR search '{"q":"text","workspace":"both"}'   creative (default), internal or both
   studio DIR export                download the current work as a new ZIP in this directory
   studio DIR export '{"output":"story.zip"}'     choose an unused output filename
   studio DIR export '{"preview":true}'           list ZIP contents and warnings
+  studio DIR export '{"format":"zip","target":"SCRIPT_ID","boardByEpisode":{"EPISODE_ID":"BOARD_ID"},"checklist":true,"preview":true}'
+         preview and checklist apply to ZIP only. A target alone exports one object as Markdown.
   studio DIR export '{"target":"ID","format":"fountain"}' --raw
   studio DIR export '{"target":"ID","format":"shotlist"}' --raw
   studio DIR export '{"target":"ID","format":"md"}' --raw
@@ -47,7 +53,10 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR status                external file edits, diagnostics, Git and lease
   studio DIR sync                  preview edits; confirm + previewId + requestId to save
   studio DIR impact '{"workspace":"both"}'        directly changed evidence, including pending edits
+  studio DIR impact '{"groupBy":"episode"}'       deduplicate affected shots per episode
+  studio DIR impact '{"collection":"shots","locate":true}'   include shot locations
   studio DIR graph '{"target":"ID","direction":"outgoing","depth":2}'   follow evidence upstream
+         for impact and graph, pass next as cursor on subsequent pages
   studio DIR live '{"target":"ID"}'   inspect the disk object; version "v1" reads a milestone
   studio DIR evidence '{"target":"USER_ID","source":"SOURCE_ID"}'   inspect a pinned source
   studio DIR find '{"query":{"collection":"shots","filter":{"key":"e4m16"}}}'
@@ -60,6 +69,7 @@ const usage = `StoryStudio · local headless fiction studio · DocDB 0.5.0
   studio DIR recover '{"preview":true}'           inspect pending files and conflicts without writing
   studio DIR recover '{"confirm":true}'           recheck and resume a disrupted DocDB batch
   studio DIR serve '{"port":7357,"watch":true}'   loopback HTTP, prints URL and temporary token
+         exit preserves an active lease. Use the same session to unlock or wait for expiry.
   studio DIR catalog               public roots, or filter by kind, type, target or parent
   studio DIR catalog '{"parent":"BOARD_ID","limit":20}'    ordered shots, pinned with at
   studio DIR history '{"target":"ID","scope":"tree","after":0}'    newest first

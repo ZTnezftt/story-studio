@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -11,10 +12,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"story.studio/headless/internal/studio"
@@ -405,11 +408,11 @@ func serve(s *studio.Store, opts studio.M) error {
 	}
 	downloadKey := token()
 	info["exportURL"] = "http://" + ln.Addr().String() + "/export#" + downloadKey
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if e = json.NewEncoder(os.Stdout).Encode(info); e != nil {
 		return e
 	}
-	stop := make(chan struct{})
-	defer close(stop)
 	if opts["watch"] == true {
 		go func() {
 			tick := time.NewTicker(2 * time.Second)
@@ -417,7 +420,7 @@ func serve(s *studio.Store, opts studio.M) error {
 			last := ""
 			for {
 				select {
-				case <-stop:
+				case <-ctx.Done():
 					return
 				case <-tick.C:
 					result := s.Run(M{"op": "status"})
@@ -438,5 +441,16 @@ func serve(s *studio.Store, opts studio.M) error {
 		}()
 	}
 	srv := &http.Server{Handler: editorRoutes(s, secret, os.Getenv("STUDIO_ORIGIN"), downloadKey, opts["allowFinalize"] == true), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
-	return srv.Serve(ln)
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(ln) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		// The server is a transport. A client can keep using the same
+		// session through the CLI, including to finish a pending save.
+		stop()
+		fmt.Fprintln(os.Stderr, "serve: stopping. Any active lease remains until expiry. Use studio DIR unlock with the original STUDIO_SESSION to release it.")
+		return srv.Shutdown(context.Background())
+	}
 }

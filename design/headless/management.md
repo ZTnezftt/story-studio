@@ -156,12 +156,18 @@ bin/studio "$P" versions
 
 HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请求锁。公开 API 不返回内部 brief 和工作区笔记。
 
+`serve` 只接受整数端口 `port`（0 至 65535，0 为自动分配）、布尔值 `watch` 和 `allowFinalize`。开启 watch 后约每两秒检查一次，标准错误流会提示发现外部修改及恢复正常。Ctrl+C 或 SIGTERM 退出时会提示租约仍有效。需要结束编辑时，在原会话中调用 unlock，或等待到期。服务不自动替用户同步、续租或解锁。
+
 | 方法 | 路径 | 操作 |
 | --- | --- | --- |
 | GET | /v1/lock | 查看 locked、owner 和 expiresAt |
 | POST | /v1/lock?ttl=900 | 以 human/ui 领取凭据，取 data.session |
 | POST | /v1/renew?ttl=900 | 用 X-Studio-Session 请求头续期 |
-| PUT 或 PATCH | 原有公开资产或对象路径 | 携带 X-Studio-Session，正文含 requestId、base 和已有对象的 baseHash |
+| PUT | /v1/assets/类型/短名 | 携带 X-Studio-Session，正文含 data、requestId、base 和已有对象的 baseHash |
+| PATCH | /v1/objects/对象ID | 携带 X-Studio-Session，正文含 set、requestId、base 和 baseHash |
+| POST | /v1/finalize | 仅在开启 allowFinalize 时可用，仍须核对预览，见[正式版本](formal-versions.md) |
 | POST | /v1/unlock | 用 X-Studio-Session 释放权限 |
 
 423 表示项目被占用，403 表示写会话无效，428 表示缺少基准摘要，409 表示保护或版本冲突。HTTP 的 Bearer 口令与写会话凭据作用不同。退出编辑时主动释放写权限。
+
+公开读取使用 GET。可查 types、assets、objects、changes、catalog、history、diff、refs、schema、formal-versions、formal-diff 和 export。未提供 HEAD 读取。候选审阅、采用、驳回、换版与签发仍由管理方通过 CLI 办理。未知路径返回 404，未支持的方法返回 405，未知或重复查询参数返回 400。JSON 错误含 `ok:false`、`error.code` 和 `error.message`。HEAD 响应只读状态码。

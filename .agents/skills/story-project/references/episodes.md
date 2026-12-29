@@ -9,7 +9,7 @@ FLOW=.agents/skills/story-project/scripts/episode.py
 python3 -B "$FLOW" "$P" context "$T/book.json" 1 --plan-lines 2 3 --paragraphs 1-11 --out "$T/c01.json"
 ```
 
-核对原文、规划、人工修改和未决事项。由剧本创作方写本集，`01.json` 仅含一个 episode 对象，保留全剧唯一的集、场、块 key 和实际取材 from。管理方确认允许新建本集内部草稿后执行。
+每次 context 和 save 的 `--out` 都要指定项目外的新文件，保留前一次回执。核对原文、规划、人工修改和未决事项。由剧本创作方写本集，`01.json` 仅含一个 episode 对象，保留全剧唯一的集、场、块 key 和实际取材 from。管理方确认允许新建本集内部草稿后执行。
 
 ```sh
 python3 -B "$FLOW" "$P" save "$T/c01.json" "$T/01.json" --request-id draft-01 --out "$T/v01.json"

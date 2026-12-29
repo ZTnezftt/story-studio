@@ -4,6 +4,8 @@
 
 ## 写入约定
 
+`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。
+
 先用 handoff 判断项目状态。写任务开始前领取独占权，整个工作时段保留同一个凭据。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
 
 ```sh
@@ -17,7 +19,7 @@ bin/studio "$P" unlock
 unset STUDIO_SESSION
 ```
 
-下面的写入示例均在持锁期间执行。按 ID 修改旧稿要同时传 base 和 baseHash。在同一个检出范围内可以用短名编辑，见第四节。恢复和同步都要以预览的 previewId 确认，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
+lock、renew 的 ttl 为 1 到 3600 秒，默认 900 秒。退出 serve 后有效租约会保留到主动解锁或到期。下面的写入示例均在持锁期间执行。按 ID 修改旧稿要同时传 base 和 baseHash。在同一个检出范围内可以用短名编辑，见第四节。对象恢复 restore 和同步 sync 都要以预览的 previewId 确认。待重放事务可先用 `recover '{"preview":true}'` 只读诊断，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
 
 ## 一、接手并定位变化
 
@@ -40,9 +42,21 @@ bin/studio "$P" catalog '{"parent":"剧本ID","fields":["id","position","key","t
 
 sources 是依据，users 是登记的使用者。继续沿选定的 ID 查询。列表或反查返回 nextOffset 时，带同样筛选和新的 offset 续读。若变化是 candidate，改用 `proposal` 按候选 ID 读取。检查是否已经采用，不能只读候选内容。
 
+```sh
+bin/studio "$P" proposal '{"target":"候选ID","workspace":"both"}'
+bin/studio "$P" released '{"target":"签发ID"}'
+bin/studio "$P" formal-versions '{"target":"定稿时选定的对象ID","limit":40}'
+bin/studio "$P" impact '{"groupBy":"episode"}'
+bin/studio "$P" impact '{"collection":"shots","locate":true}'
+```
+
+`formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 的 version 省略或填 0 查所选保存点的对象，正数指定修订。定稿版本另用 formalVersion。
+
 交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。即使只取了几行，也要用 `workspace=both` 的 changes 核对整份规划的修订。
 
 `search` 默认只查 `creative`，内部资料用 `internal`，双区用 `both`。查询按原文匹配，区分大小写，外部修改需同步后才可检索。摘要最多 120 个 Unicode 字符，优先显示命中的草稿正文。只匹配 ID 时显示 ID。
+
+`export` 无参数生成新 ZIP，`{"preview":true}` 仅列文件与提醒。只传 target 时返回单对象 Markdown。多稿整包须传 `format:"zip"` 和剧本 target，必要时用 boardByEpisode 按集选分镜。用同一保存点和选稿参数交付，详见[交付说明](../../../../design/headless/delivery.md)。
 
 ### 从项目本身核对整集变化
 

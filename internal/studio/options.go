@@ -12,7 +12,7 @@ import (
 var commandOptions = map[string][]string{
 	"export":  {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode"},
 	"release": {"target", "format", "at", "formalVersion", "confirm", "reason"},
-	"impact":  {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly"},
+	"impact":  {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly", "locate", "groupBy"},
 	"graph":   {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
 	"refs":    {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"search":  {"workspace", "q", "at", "kind", "root", "offset", "limit"},
@@ -42,7 +42,7 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly", "checklist":
+		case "preview", "confirm", "scan", "countOnly", "checklist", "locate":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
 		case "boardByEpisode":
@@ -74,9 +74,16 @@ func checkOptions(op string, r M) {
 	}
 	if op == "impact" {
 		if col := str(r, "collection"); col != "" {
-			_, ok := config().Collections[col]
-			ensure(ok, "unknown collection: "+col)
+			collections := config().Collections
+			if _, ok := collections[col]; !ok {
+				fail("INVALID_REQUEST", "unknown collection: "+col, M{"collections": slices.Sorted(maps.Keys(collections))})
+			}
 		}
+		if v, ok := r["groupBy"]; ok {
+			ensure(v == "episode", "groupBy must be episode")
+			ensure(slices.Contains([]string{"", "boards", "shots", "assets"}, str(r, "collection")), "episode groups require collection shots, boards or assets, or no collection")
+		}
+		ensure(r["locate"] != true || r["countOnly"] != true && r["groupBy"] == nil, "locate requires individual impact rows, omit countOnly and groupBy")
 	}
 	if op == "export" {
 		if _, ok := r["target"]; ok {

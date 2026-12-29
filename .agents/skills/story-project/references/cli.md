@@ -126,12 +126,16 @@ bin/studio "$P" find '{"query":{"collection":"paragraphs","filter":{"key":"p38"}
 bin/studio "$P" live '{"target":"段落ID"}'
 bin/studio "$P" read '{"target":"段落ID"}'
 bin/studio "$P" impact '{"workspace":"both","limit":10}'
+bin/studio "$P" impact '{"groupBy":"episode"}'
+bin/studio "$P" impact '{"locate":true,"collection":"shots"}'
 bin/studio "$P" graph '{"target":"段落ID","workspace":"both","depth":2}'
 bin/studio "$P" graph '{"target":"镜头ID","direction":"outgoing","depth":2}'
 bin/studio "$P" evidence '{"target":"剧本块ID","source":"段落ID"}'
 ```
 
 `impact` 只列出直接引用依据不同的对象。`pendingTargets` 标明存在外部修改的目标。`graph` 给出可达链条。用 `history` 查从 `basis.at` 以后确认的全部输入改动，传 `target=basis.target`、`scope=tree`、`after=basis.at`。另外核对 `project-diff` 尚未同步的部分。没有手改迹象也要核对曾经有意保留的依据。`hasMore` 为真时原样保留筛选和预算，把 `next` 放进 `cursor`。`find` 放在 `query.cursor`。
+
+`groupBy=episode` 按单集 ID 汇总可定位的分镜根、镜头和资产使用记录，`total` 是集数。可筛 `boards`、`shots`、`assets`。`shotCount` 按镜头 ID 去重。场次 `scene`、画面来源 `source`、声音 `audio`、字幕 `subtitles` 和资产绑定 `assets` 分列，同一镜可同时命中多列。直接列表加 `locate:true` 可查剧本、集、分镜和镜号。汇总不含未绑镜头的卡片和内部笔记，交接时仍需看双区直接列表及资产审计。历史位置用当时的 `version`。`countOnly` 不与 `locate` 或游标合用。
 
 评估完成后，若需要建立正式版本，在同一写会话内执行下面的操作。审查令牌用实际值替换，逐页检查差异。定稿与交接分开执行。未审完时保留现状，不要为了得到干净状态而批量替换引用。
 

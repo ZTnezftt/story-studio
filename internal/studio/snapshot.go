@@ -89,6 +89,13 @@ func (s *session) impact(r M) M {
 		}
 	}
 	key := "impact/v1/" + version + "/" + sum([]byte(enc(deps)))
+	locator := impactLocator{reader: rd, boards: map[string]*impactBoard{}}
+	if r["groupBy"] == "episode" {
+		return locator.episodes(q, key)
+	}
+	if r["locate"] == true {
+		key += "/locations"
+	}
 	return dbResult(rd.FindMapped(q, key, func(item docdb.Doc) (docdb.Doc, error) {
 		doc, err := rd.Get(str(item, "id"))
 		must(err)
@@ -114,6 +121,11 @@ func (s *session) impact(r M) M {
 			}
 		}
 		item["changed"] = reasons
+		if r["locate"] == true {
+			if loc := locator.location(doc); loc != nil {
+				item["location"] = loc
+			}
+		}
 		if len(pending) > 0 {
 			item["pendingTargets"] = pending
 		}

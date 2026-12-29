@@ -78,6 +78,8 @@ bin/studio "$P" lock-status
 
 上游改动不会自动重写分镜。先检出分镜及已采用的新单集，按旧分镜的 `data.object.basis` 回看当时的剧本。用 `impact` 查直接引用，用单集 `history` 的 `scope=tree` 对照新增块与改动。不要把新的剧本检出当成旧分镜的编辑基准。
 
+`impact {"groupBy":"episode"}` 汇总有直接引用变化的分镜、镜头及资产使用记录，按集 ID 分开同序号的不同剧本。`shotCount` 按镜头去重，`scene`、`source`、`audio`、`subtitles`、`assets` 允许重叠。`impact {"locate":true}` 列出直接变化对象及能定位的 `location`，按同一视图给出剧本、集、分镜、镜号和短名。全局卡片、未绑定使用记录等请另查直接列表。两种查询都使用 `next` 传回 `cursor`，续页保持筛选、版本和预算不变。
+
 ```json
 {
   "mode": "rebind",

@@ -60,7 +60,8 @@ python3 "$A" "$P" audit
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
 - [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 规划机位、切点和镜长，逐句核对声音与字幕。
-- [制作资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 可按一句设定设计角色、道具和场景，也可按正式分镜提取并登记资产。交付可独立使用的文生图提示词，角色声音另列。参见[三类参考图提示词](design/headless/asset-extraction.md#同场设计示例)。
+- [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 维护[人设卡、造型、道具卡和场景卡](design/headless/asset-extraction.md#同场设计示例)，角色声音随人设保存。按授权登记分镜选用。
+- [生图辅助](.agents/skills/image-prompt/SKILL.md) 按分镜查出所选对象，用已有资产卡和全局画风[写提示词](.agents/skills/image-prompt/references/examples.md)。例如“给第一集第三镜的青年写一条全身定妆照提示词”。临时换画风也不改卡。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
 创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
@@ -71,7 +72,7 @@ python3 "$A" "$P" audit
 
 > 用 $studio-adapter 把 examples/creative/ferry 里的编剧和导演接入 StoryStudio。保留原来的写法和参考资料，副本分别叫 ferry-writer 和 ferry-director。用临时作品试一下。
 
-**仅编剧和导演可接入外部 Skill。** 项目管理和资产提取始终使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
+**仅编剧和导演可接入外部 Skill。** 项目管理、资产设计与提取、生图辅助都使用仓库内置入口。
 
 原件保留。Agent 挑出各阶段的方法和依赖，调整副本的输入、交稿和进度处理，审查后放进本仓库的 `.agents/skills/`。每个入口只读自己需要的[剧本](.agents/skills/story-project/references/screenplay.md)或[分镜](.agents/skills/story-project/references/storyboard.md)交接约定。升级时另建副本复核差异。
 

@@ -7,10 +7,11 @@ import re
 import subprocess
 import sys
 
-from composition import (EL, USE, KINDS, SLUG, SCHEMAS, Graph, asset, declared,
-                         dependencies, need, parent, refs, short)
+from composition import (EL, USE, KINDS, SLUG, SCHEMAS, STYLE, STYLE_SCHEMA,
+                         Graph, asset, declared, dependencies, need, parent, refs, short)
 
 ROOT = Path(__file__).resolve().parents[4]
+STYLE_ID = asset('global', STYLE)
 ROLES = ('setting', 'visible', 'screen', 'voice', 'sound', 'effect')
 
 
@@ -161,6 +162,16 @@ class Library:
         need(found, f'{edition} 资产不存在或名称未精确匹配，请用 find 检索 {term} 后指定短名')
         need(len(found)==1, f'{edition} 资产重名，请用 find 检索后指定短名')
         return found[0]
+
+    def style(self):
+        return next((row for row in self.rows(type=STYLE) if row['id']==STYLE_ID), None)
+
+    def overview(self):
+        groups = {kind: [] for kind in ('character', 'prop', 'location')}
+        for card in self.find('', None):
+            if card['kind'] in groups:
+                groups[card['kind']].append(card)
+        return dict(style=self.style(), **groups)
 
     def find(self, text, kind):
         hits = []
@@ -373,7 +384,7 @@ def allowed_keys(data, keys, required=(), where='计划'):
 def plan(lib, spec):
     """Compile the agent's explicit decisions to an ordinary transaction. No inference."""
     need(not lib.legacy, '旧版保留只读。新提取请在干净副本操作，或显式指定 --edition v2 新建独立目录。')
-    allowed_keys(spec, {'project','at','requestId','board','elements','shots'},
+    allowed_keys(spec, {'project','at','requestId','board','style','elements','shots'},
                  required=('project','at','requestId'))
     need(spec['project']==lib.head['project'] and spec['at']==lib.at,'项目或读取位置变化，请重读再判断')
     need(not lib.head.get('pendingFiles'),'先核对未同步文件')
@@ -386,7 +397,10 @@ def plan(lib, spec):
         if 'nextOffset' not in page:
             break
         offset = page['nextOffset']
-    for name,schema in SCHEMAS.items():
+    schemas = dict(SCHEMAS) if spec.get('elements') or 'shots' in spec else {}
+    if 'style' in spec:
+        schemas[STYLE] = STYLE_SCHEMA
+    for name,schema in schemas.items():
         if name in types:
             need(types[name]['data']==schema,'项目存在不同的同名类型 '+name)
         else:
@@ -434,6 +448,15 @@ def plan(lib, spec):
         k = r['target']
         if k in lib.cards and k not in changed_ids:
             r['version'] = lib.cards[k]['version']
+    if 'style' in spec:
+        style = spec['style']
+        allowed_keys(style, {'description','baseHash'}, required=('description',), where='总体美术风格')
+        description = style['description']
+        need(isinstance(description,str) and description.strip(),'总体美术风格的 description 需要非空文字')
+        old = lib.style()
+        links = [dict(kind=kind, target=target, version=version)
+                 for kind, target, version in signature(old['refs'])] if old else []
+        put(STYLE_ID, dict(data=dict(description=description),refs=links), old, style.get('baseHash'))
     # Plan dependencies first so unchanged rows stay no-ops and edited targets
     # are bound to the batch revision, irrespective of input order.
     evidence = {}
@@ -504,17 +527,17 @@ def plan(lib, spec):
         for key, item in existing.items():
             if key not in changed_ids and any(r['target'] in retyped for r in elements(item)):
                 check_roles(elements(item), staged, key)
-    need(requested or 'shots' in spec,'没有选定资产或镜头')
+    need(requested or 'style' in spec or 'shots' in spec,'没有选定美术风格、资产或镜头')
     need(lib.call('brief',limit=1)['through']==lib.at,'生成计划期间项目有变化')
     return dict(mode='edit',requestId=spec['requestId'],edits=edits)
 
 
 def main():
-    ap = argparse.ArgumentParser(description='StoryStudio 元素和分镜关联。只读项目，plan 仅输出待核对的请求。')
+    ap = argparse.ArgumentParser(description='StoryStudio 总体美术风格、设定卡和分镜关联。只读项目，plan 仅输出待核对的请求。')
     ap.add_argument('project')
     ap.add_argument('--edition',choices=['v1','v2'])
     cmds = ap.add_subparsers(dest='cmd',required=True)
-    for op in ('boards','audit'):
+    for op in ('overview','boards','audit'):
         cmds.add_parser(op)
     f = cmds.add_parser('find')
     f.add_argument('text',nargs='?',default='')
@@ -547,7 +570,7 @@ def main():
             return d
         result = plan(lib,json.loads(a.file.read_text(encoding='utf-8-sig'),object_pairs_hook=unique))
     else:
-        ops = dict(boards=lambda:list(lib.boards().values()),audit=lib.audit,
+        ops = dict(overview=lib.overview, boards=lambda:list(lib.boards().values()),audit=lib.audit,
                    find=lambda:lib.find(a.text,a.kind), show=lambda:lib.show(a.name),
                    why=lambda:lib.why(a.name), resolve=lambda:lib.expand(a.name,a.version),
                    uses=lambda:lib.uses(a.name,a.role,a.episode,a.exact,a.summary,a.related),

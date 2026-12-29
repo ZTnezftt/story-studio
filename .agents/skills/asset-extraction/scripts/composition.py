@@ -4,6 +4,7 @@ from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 import re
 
+STYLE = 'art-style-v1'
 EL, USE = 'element-v2', 'shot-use-v2'
 KINDS = ('character', 'location', 'prop', 'effect', 'sound')
 SLUG = re.compile(r'[a-z][a-z0-9_-]{0,79}')
@@ -13,6 +14,10 @@ COMPONENT = {
     'type': 'object', 'additionalProperties': False,
     'properties': {'asset': KEY, 'role': STR, 'note': STR},
     'required': ['asset', 'role'],
+}
+STYLE_SCHEMA = {
+    'type': 'object', 'additionalProperties': False,
+    'properties': {'description': STR}, 'required': ['description'],
 }
 SCHEMAS = {
     EL: {

@@ -14,7 +14,7 @@ ROLES = {
     "screenplay": Role("编剧", "novel-to-screenplay", "剧本"),
     "storyboard": Role("导演", "screenplay-to-storyboard", "分镜"),
 }
-RESERVED = {"story-project", "asset-extraction", "image-prompt", "studio-adapter"} | {r.builtin for r in ROLES.values()}
+RESERVED = {"story-project", "asset-extraction", "studio-adapter"} | {r.builtin for r in ROLES.values()}
 POLICY = Path("agents/openai.yaml")
 
 

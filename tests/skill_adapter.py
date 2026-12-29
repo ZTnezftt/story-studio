@@ -54,7 +54,7 @@ def assemble(tmp):
     opts = ["--role", "screenplay", "--keep", "6-7"]
     for role in ("assets", "project"):
         build(output / "invalid", "--role", role, "--keep", "12", fail=True)
-    for reserved in ("asset-extraction", "image-prompt", "story-project", "novel-to-screenplay"):
+    for reserved in ("asset-extraction", "story-project", "novel-to-screenplay"):
         build(tmp / reserved, *opts, fail=True)
         assert not (tmp / reserved).exists()
     (source / "studio.json").write_text("{}")
@@ -139,7 +139,7 @@ def choices(tmp):
     other = skills / "ferry-screenplay"
     other.rename(tmp / other.name)
     shutil.copytree(SKILLS / "novel-to-screenplay", skills / "novel-to-screenplay")
-    # Built-in helpers stay out of creative role selection, even with stray markers.
+    # Project management and asset extraction are fixed, even with stray or mislabelled markers.
     for role in ("assets", "project"):
         stray = skills / ("stray-" + role)
         stray.mkdir()
@@ -147,7 +147,7 @@ def choices(tmp):
         (stray / "SKILL.md").write_text("ignored")
         pick("--use", stray.name, "--save", "unsupported", role=role, book=first, error="invalid choice")
         pick("--use", stray.name, error="职责不符")
-    for reserved in ("story-project", "asset-extraction", "image-prompt"):
+    for reserved in ("story-project", "asset-extraction"):
         (skills / reserved).mkdir(exist_ok=True)
         dump(skills / reserved / "studio.json", dict(role="screenplay", description="内置", explicitOnly=False))
         pick("--use", reserved, error="职责不符")

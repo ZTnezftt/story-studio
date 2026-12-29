@@ -14,7 +14,7 @@
 
 ## 选择与保存
 
-管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。生图提示词由 [image-prompt](../../image-prompt/SKILL.md) 单独生成。这些入口均不参与编剧、导演选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
+管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。这两项均不参与选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
 
 ```sh
 PICK=.agents/skills/story-project/scripts/choose.py
@@ -45,8 +45,6 @@ python3 -B "$PICK" screenplay --project "$P" --use ferry-writer --save pick-writ
 ```json
 {"mode":"edit","requestId":"config-1","edits":[{"target":"workspace/创作配置.json","base":0,"set":{"text":"{\"用户要求\":{\"交付\":\"漫剧剧本\",\"集数\":60,\"单集目标秒数\":60,\"风格\":\"红果风格\"},\"创作假设\":[],\"待定\":[]}"}}]}
 ```
-
-作品确定全局画风后，可在同一份创作配置的 `用户要求` 中记录 `全局画风`，例如“水彩薄涂，少量干笔，保留纸纹”。已有等效美术设定可直接沿用。平台或写作风格与视觉风格分开。只在获准维护项目配置时保存，临时试画风不改配置或资产卡。
 
 纯文本示例。配置回读通过后，在持锁会话中执行，文件路径和题名按实际作品填写。
 

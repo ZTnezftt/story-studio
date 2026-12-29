@@ -35,12 +35,13 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 交付前用 `export '{"preview":true}'` 核对文件与提醒。多稿可用 `format:"zip"`、剧本 `target` 和 `boardByEpisode` 按集选分镜，按预览的 `at` 下载，`checklist:true` 可附核对清单。只传 `target` 导出单对象 Markdown。签发后用 `released` 和签发 ID 回看当时稿件及清单。
 
-## 通过 Agent 查询制作资产
+## 通过 Agent 设计和查询全局资产
 
-在已有分镜的作品上，可请 Agent 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取全局资产，或查询已登记的资产。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。请将下方的名称、集号和镜号换成作品中的实际值。
+可请 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)「为这部末日短剧设计总体美术风格，再设计普通青年、他用的手电和他经过的楼梯间」。有正式分镜时，还可逐镜确认所用的资产和造型。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。请将下方的名称、集号和镜号换成作品中的实际值。
 
 ```sh
 A=.agents/skills/asset-extraction/scripts/assets.py
+python3 "$A" "$P" overview
 python3 "$A" "$P" find --kind character
 python3 "$A" "$P" resolve 场景名称
 python3 "$A" "$P" why 道具状态名称
@@ -60,8 +61,7 @@ python3 "$A" "$P" audit
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
 - [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 规划机位、切点和镜长，逐句核对声音与字幕。
-- [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 维护[人设卡、造型、道具卡和场景卡](design/headless/asset-extraction.md#同场设计示例)，角色声音随人设保存。按授权登记分镜选用。
-- [生图辅助](.agents/skills/image-prompt/SKILL.md) 按分镜查出所选对象，用已有资产卡和全局画风[写提示词](.agents/skills/image-prompt/references/examples.md)。例如“给第一集第三镜的青年写一条全身定妆照提示词”。临时换画风也不改卡。
+- [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 维护一份总体美术风格和三类设定卡。角色包含外貌、气质、声音和造型，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
 创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
@@ -72,7 +72,7 @@ python3 "$A" "$P" audit
 
 > 用 $studio-adapter 把 examples/creative/ferry 里的编剧和导演接入 StoryStudio。保留原来的写法和参考资料，副本分别叫 ferry-writer 和 ferry-director。用临时作品试一下。
 
-**仅编剧和导演可接入外部 Skill。** 项目管理、资产设计与提取、生图辅助都使用仓库内置入口。
+**仅编剧和导演可接入外部 Skill。** 项目管理和资产提取始终使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
 
 原件保留。Agent 挑出各阶段的方法和依赖，调整副本的输入、交稿和进度处理，审查后放进本仓库的 `.agents/skills/`。每个入口只读自己需要的[剧本](.agents/skills/story-project/references/screenplay.md)或[分镜](.agents/skills/story-project/references/storyboard.md)交接约定。升级时另建副本复核差异。
 

@@ -47,6 +47,60 @@ def write(payload):
     return studio('submit',**payload)
 
 
+def plan_batch(spec, error=None, refresh=True):
+    if refresh:
+        br=studio('brief')
+        spec.update(at=br['through'],project=br['project'])
+    path=project.parent/'draft.json'
+    path.write_text(json.dumps(spec,ensure_ascii=False))
+    return helper('plan',path,error=error)
+
+
+def design_before_storyboard():
+    studio('init',title='楼梯间')
+    assert helper('overview')==dict(style=None,character=[],prop=[],location=[])
+    lock('agent/test')
+    spec=dict(requestId='art-1',style={'description':'   '})
+    plan_batch(spec,'非空文字')
+    spec['style']=dict(description='人物比例接近真人，室内明暗用大块冷灰区分。',prompt='无关')
+    plan_batch(spec,'未知字段')
+    del spec['style']['prompt']
+    req=plan_batch(spec)
+    assert [e['target'] for e in req['edits']]==['types/art-style-v1.json','assets/art-style-v1/global.json']
+    write(req)
+    style=helper('overview')['style']
+    assert style['data']==spec['style'] and style['version']==1
+    assert not plan_batch(spec)['edits']
+
+    text='青年穿着蓝外套，左腰挂着钥匙。'
+    novel=dict(format='novel/1',title='楼梯间',chapters=[
+        dict(key='c1',title='第一章',paragraphs=[dict(key='p1',text=text)])])
+    studio('import',product=novel,requestId='novel')
+    evidence=[studio('catalog',kind='paragraph')['items'][0]['id']]
+    youth=dict(key='youth',kind='character',name='青年',evidence=evidence,
+               description='短下巴，肩头微微内收。\n\n【声音】中音偏亮，句尾收得短。')
+    keys=dict(key='keys',kind='prop',name='钥匙',evidence=evidence,description='一大一小两把铜钥匙。')
+    outfit=dict(key='blue',kind='character',name='青年·蓝外套',base='youth',evidence=evidence,
+                description='湖蓝色运动外套，白色滚边。',reason='固定袖口和钥匙位置。',
+                references=[dict(asset='keys',role='随身物品',note='挂在左腰')])
+    write(plan_batch(dict(requestId='outfit',elements=[outfit,keys,youth])))
+    overview=helper('overview')
+    assert overview['style']==style
+    assert {item['key']:item['parent'] for item in overview['character']}=={'youth':None,'blue':'youth'}
+    original=helper('resolve','blue')['nodes']
+    nodes={item['key']:item for item in original}
+    assert nodes['blue']['references']==[dict(outfit['references'][0],version=1)]
+    assert nodes['youth']['description']==youth['description']
+    revised=dict(youth,description=youth['description'].replace('短下巴','下巴较长'),
+                 baseHash=helper('show','youth')['hash'])
+    write(plan_batch(dict(requestId='revise-youth',elements=[revised])))
+    assert helper('resolve','blue','--version',1)['nodes']==original
+    current={item['key']:item for item in helper('resolve','blue')['nodes']}
+    assert current['youth']['description']==revised['description']
+    assert helper('overview')['style']==style
+    unlock()
+
+
 def run():
     info=json.loads(subprocess.check_output([CLI,project,'demo'],env=env))['data']
     b=info['board']
@@ -59,12 +113,7 @@ def run():
               shots={'m1':{'setting':['room'],'visible':['box']},
                      'm2':{'setting':['room'],'visible':['opened']}})
     def plan(error=None,refresh=True):
-        if refresh:
-            br=studio('brief')
-            spec.update(at=br['through'],project=br['project'])
-        path=project.parent/'draft.json'
-        path.write_text(json.dumps(spec,ensure_ascii=False))
-        return helper('plan',path,error=error)
+        return plan_batch(spec,error,refresh)
     assert helper('shot',1,1)['linked'] is False
     lock('agent/test')
     for value in (None,[],['room','room']):
@@ -99,8 +148,15 @@ def run():
     cards[2]['references']=[dict(asset='none',role='内容物')]
     plan('缺少被引用资产')
     cards[2].pop('references')
+    spec['style']=dict(description='平涂动画，轮廓用细线，暗部保留物体固有色。')
     req=plan()
     write(req)
+    overview=helper('overview')
+    style=overview['style']
+    assert style['data']==spec['style']
+    del spec['style']
+    assert overview['location']==helper('find','--kind','location')
+    assert {item['key'] for item in overview['prop']}=={'box','opened'}
     assert 'reason' not in helper('show','opened')['data']
     assert not helper('why','box')['reasons']
     assert '保持工具箱开口位置' in helper('why','opened')['reasons'][0]['text']
@@ -111,6 +167,19 @@ def run():
     assert old==studio('brief')['through']
     plan('读取位置变化',False)
     assert not plan()['edits']
+    before=helper('shot',1,1,'--expand','recorded')
+    revised=dict(requestId='art-2',style=dict(description='用干笔擦出水泥的颗粒，人物轮廓仍用细线。'))
+    plan_batch(revised,'baseHash')
+    revised['style']['baseHash']=style['hash']
+    change=plan_batch(revised)
+    assert [e['target'] for e in change['edits']]==[style['id']]
+    write(change)
+    assert helper('overview')['style']['version']==2
+    assert studio('read',target=style['id'],version=1)['object']['fields']['data']==style['data']
+    assert helper('shot',1,1,'--expand','recorded')==before
+    assert not helper('audit')['totalReviewShotCount']
+    revised['style']['description']='改回原稿。'
+    plan_batch(revised,'baseHash')
     assert helper('uses','箱子')['count']==2 and helper('uses','box','--exact')['count']==1
     for ep in (0,-1):
         helper('uses','box','--episode',ep,error='正整数')
@@ -233,10 +302,12 @@ def run():
     helper('shot',2,1,error='尚无分镜')
     assert helper('uses','box','--episode',2)['count']==0
     unlock()
-    print('OK: asset v2, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
+    print('OK: global art style, asset v2, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 
 
 if __name__=='__main__':
     with TemporaryDirectory() as tmp:
+        project=Path(tmp)/'style'
+        design_before_storyboard()
         project=Path(tmp)/'project'
         run()

@@ -258,7 +258,7 @@ def handoff(tmp, examples):
         # After two external creative returns, the built-in asset helper still handles the adopted board.
         brief = project.call("brief")
         plan = dict(project=brief["project"], at=brief["through"], board=board["id"], requestId="assets",
-                    elements=[dict(key="hall", kind="location", name="门厅", description="门上有一扇磨砂玻璃。",
+                    elements=[dict(key="hall", kind="location", name="门厅", visual="门窗设计：门上有一扇磨砂玻璃。",
                                    evidence=[board["keys"]["m1"]])], shots={"m1": {"setting": ["hall"]}})
         dump(tmp / "plan.json", plan)
         project.save(project.asset("plan", tmp / "plan.json"))

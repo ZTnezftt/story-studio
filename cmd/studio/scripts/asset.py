@@ -6,9 +6,11 @@ from pathlib import Path
 
 from graphlib import CycleError, TopologicalSorter
 
+EDITION = 'v3'
 STYLE = 'art-style-v1'
-EL, USE = 'element-v2', 'shot-use-v2'
-KINDS = ('character', 'location', 'prop', 'effect', 'sound')
+EL, USE = 'element-' + EDITION, 'shot-use-' + EDITION
+KINDS = ('character', 'prop', 'location')
+GROUPS = ('profile', 'visual', 'voice')
 SLUG = re.compile(r'[a-z][a-z0-9_-]{0,79}')
 STR = {'type': 'string', 'minLength': 1, 'pattern': r'\S'}
 KEY = {'type': 'string', 'pattern': '^' + SLUG.pattern + '$'}
@@ -25,12 +27,16 @@ SCHEMAS = {
     EL: {
         'type': 'object', 'additionalProperties': False,
         'properties': {
-            'name': STR, 'kind': {'enum': list(KINDS)}, 'description': STR,
+            'name': STR, 'kind': {'enum': list(KINDS)},
+            **dict.fromkeys(GROUPS, STR),
             'aliases': {'type': 'array', 'items': STR, 'uniqueItems': True},
             'base': KEY,
             'references': {'type': 'array', 'items': COMPONENT, 'uniqueItems': True},
         },
-        'required': ['name', 'kind', 'description', 'aliases', 'references'],
+        'required': ['name', 'kind', 'visual', 'aliases', 'references'],
+        'if': {'properties': {'kind': {'const': 'character'}}},
+        'then': {'anyOf': [{'required': ['base']}, {'required': ['voice']}]},
+        'else': {'not': {'required': ['voice']}},
     },
     USE: {
         'type': 'object', 'additionalProperties': False,
@@ -65,17 +71,17 @@ def dependencies(obj):
     return [r for r in obj['refs'] if r['kind'] in ('variant_of', 'component')]
 
 
-def declared(data):
+def declared(data, kind=EL):
     """Compile public short names into generic, versioned CLI links."""
     links = []
     if 'base' in data:
-        links.append(dict(kind='variant_of', target=asset(data['base'])))
+        links.append(dict(kind='variant_of', target=asset(data['base'], kind)))
     seen, targets = set(), set()
     need(isinstance(data.get('references'), list), 'references 必须是列表')
     for item in data['references']:
         need(isinstance(item, dict) and set(item) <= {'asset', 'role', 'note'},
              '引用只接受 asset、role 和可选 note')
-        target = asset(item.get('asset'))
+        target = asset(item.get('asset'), kind)
         need(isinstance(item.get('role'), str) and item['role'].strip(), '缺少引用用途 ' + target)
         if 'note' in item:
             need(isinstance(item['note'], str) and item['note'].strip(), '引用说明为空 ' + target)
@@ -99,15 +105,15 @@ def ordered(edges):
 
 class Graph:
     """Index base and composition separately. A dependency does not imply visibility."""
-    def __init__(self, cards, legacy=False):
+    def __init__(self, cards, kind=EL):
         self.cards = cards
         self.reverse = defaultdict(list)
         edges = {}
         for key, obj in cards.items():
             data = obj['data']
-            if not legacy:
+            if kind != 'element-v1':
                 actual = [(r['kind'], r['target']) for r in dependencies(obj)]
-                expected = [(r['kind'], r['target']) for r in declared(data)]
+                expected = [(r['kind'], r['target']) for r in declared(data, kind)]
                 need(sorted(actual) == sorted(expected), '资产正文和版本引用不一致 ' + key)
             edges[key] = []
             for link in dependencies(obj):
@@ -162,8 +168,8 @@ class Graph:
             obj = records[ident]
             data = obj['data']
             resolved = {short(k): v for k, v in edges[ident]}
-            node = dict(key=short(key), version=version, name=data['name'],
-                        kind=data['kind'], description=data['description'])
+            node = dict(key=short(key), version=version, name=data['name'], kind=data['kind'])
+            node.update({g: data[g] for g in (*GROUPS, 'description') if g in data})
             if parent(obj):
                 p = short(parent(obj))
                 node['base'] = dict(asset=p, version=resolved[p])
@@ -205,16 +211,26 @@ def signature(links):
 
 
 class Library:
-    def __init__(self, call, edition=None):
+    def __init__(self, call, edition=None, read_name=None):
         self.call = call
         self.head = self.call('brief', limit=1)
         self.at = self.head['through']
-        self.cards = {o['id']:o for o in self.rows(type=EL)} if edition != 'v1' else {}
-        self.legacy = edition == 'v1'
-        if not self.cards and edition != 'v2':
-            self.cards = {o['id']:o for o in self.rows(type='element-v1')}
-            self.legacy = self.legacy or bool(self.cards)
-        self.el, self.use = ('element-v1','shot-use-v1') if self.legacy else (EL, USE)
+        self.edition = edition or EDITION
+        self.cards = {}
+        for candidate in ([edition] if edition else [EDITION, 'v2', 'v1']):
+            kind = 'element-' + candidate
+            # A known short name needs only an ID lookup and the selected card.
+            if read_name and SLUG.fullmatch(read_name):
+                target = asset(read_name, kind)
+                if any(o['id'] == target for o in self.rows(type=kind, fields=['id'])):
+                    self.cards = {target: self.one(target)}
+                    self.edition = candidate
+                    break
+            self.cards = {o['id']: o for o in self.rows(type=kind)}
+            if self.cards:
+                self.edition = candidate
+                break
+        self.el, self.use = 'element-' + self.edition, 'shot-use-' + self.edition
         self._graph = None
         self._history = {}
         self._boards = None
@@ -222,7 +238,7 @@ class Library:
     @property
     def graph(self):
         if self._graph is None:
-            self._graph = Graph(self.cards, self.legacy)
+            self._graph = Graph(self.cards, self.el)
         return self._graph
 
     def users(self, key, workspace='creative'):
@@ -302,20 +318,23 @@ class Library:
         if SLUG.fullmatch(term) and asset(term,self.el) in self.cards:
             return asset(term,self.el)
         found = [k for k,c in self.cards.items() if term in [c['data']['name'], *c['data']['aliases']]]
-        edition = 'v1' if self.legacy else 'v2'
-        need(found, f'{edition} 资产不存在或名称未精确匹配，请用 asset find 检索 {term} 后指定短名')
-        need(len(found)==1, f'{edition} 资产重名，请用 asset find 检索后指定短名')
+        need(found, f'{self.edition} 资产不存在或名称未精确匹配，请用 asset find 检索 {term} 后指定短名')
+        need(len(found)==1, f'{self.edition} 资产重名，请用 asset find 检索后指定短名')
         return found[0]
 
     def style(self):
         return next((row for row in self.rows(type=STYLE) if row['id']==STYLE_ID), None)
 
     def overview(self):
-        groups = {kind: [] for kind in ('character', 'prop', 'location')}
+        groups = {kind: [] for kind in KINDS}
         for card in self.find('', None):
             if card['kind'] in groups:
                 groups[card['kind']].append(card)
-        return dict(style=self.style(), **groups)
+        style = self.style()
+        result = dict(style=style['data']['description'] if style else None, **groups)
+        if style:
+            result['styleInfo'] = {k: style[k] for k in ('id', 'version', 'hash', 'protected', 'refs')}
+        return result
 
     def find(self, text, kind):
         hits = []
@@ -326,6 +345,15 @@ class Library:
                 hits.append(dict(key=short(key),name=d['name'],kind=d['kind'],version=c['version'],
                                  parent=short(parent(c)) if parent(c) else None,depth=self.graph.depth[key]))
         return hits
+
+    def read(self, term, version=None):
+        key = self.resolve(term)
+        live = self.cards[key]
+        need(version is None or 0 < version <= live['version'], '资产版本超出范围')
+        row = self.one_at_version(key, version) if version else live
+        result = {k: row[k] for k in ('id', 'version', 'hash', 'protected', 'refs')}
+        result['data'] = dict(row['data'], key=short(key))
+        return result
 
     def show(self, term):
         key = self.resolve(term)
@@ -531,11 +559,16 @@ def allowed_keys(data, keys, required=(), where='计划'):
     need(not unknown, where+' 有未知字段 '+'、'.join(unknown))
 
 
+def check_text(value, where):
+    need(isinstance(value, str) and value.strip(), where + ' 需要非空文字')
+
+
 def plan(lib, spec):
     """Compile the agent's explicit decisions to an ordinary transaction. No inference."""
-    need(not lib.legacy, '旧版保留只读。新提取请在干净副本操作，或显式指定 --edition v2 新建独立目录。')
-    allowed_keys(spec, {'project','at','requestId','board','style','elements','shots'},
+    need(lib.edition == EDITION, '旧版资产只读。请在新作品中使用 V3。')
+    allowed_keys(spec, {'project','at','requestId','board','style','styleBaseHash','elements','shots'},
                  required=('project','at','requestId'))
+    need('styleBaseHash' not in spec or 'style' in spec, 'styleBaseHash 需要同时填写 style')
     need(spec['project']==lib.head['project'] and spec['at']==lib.at,'项目或读取位置变化，请重读再判断')
     need(not lib.head.get('pendingFiles'),'先核对未同步文件')
     need(isinstance(spec['requestId'],str) and spec['requestId'].strip(),'缺 requestId')
@@ -560,16 +593,23 @@ def plan(lib, spec):
     staged = dict(lib.cards)
     requested = {}
     for i,row in enumerate(rows,1):
-        allowed_keys(row,{'key','kind','name','description','aliases','base','references','reason','evidence','baseHash'},
-                     required=('key','kind','name','description','evidence'),where=f'第 {i} 张元素卡')
+        allowed_keys(row,{'key','kind','name',*GROUPS,'aliases','base','references','reason','evidence','baseHash'},
+                     required=('key','kind','name','visual','evidence'),where=f'第 {i} 张元素卡')
         key = asset(row['key'])
         need(key not in requested,'重复元素 '+key)
         requested[key] = row
-        data = {k:row[k] for k in ('kind','name','description')}
+        data = dict(kind=row['kind'], name=row['name'])
         data['aliases'] = row.get('aliases',[])
         need(data['kind'] in KINDS, f'{short(key)} 的 kind 应为 {"、".join(KINDS)}')
-        for name in ('name','description'):
-            need(isinstance(data[name],str) and data[name].strip(), f'{short(key)} 的 {name} 需要非空文字')
+        check_text(data['name'], f'{short(key)} 的 name')
+        if data['kind'] == 'character':
+            need('base' in row or 'voice' in row, f'{short(key)} 的基础人设需要 voice')
+        else:
+            need('voice' not in row, f'{short(key)} 只有角色可以填写 voice')
+        for group in GROUPS:
+            if group in row:
+                check_text(row[group], f'{short(key)} 的 {group}')
+                data[group] = row[group]
         aliases = data['aliases']
         need(isinstance(aliases,list) and all(isinstance(a,str) and a.strip() for a in aliases)
              and len(aliases)==len(set(aliases)), f'{short(key)} 的 aliases 应为不重复的非空文字数组')
@@ -586,7 +626,8 @@ def plan(lib, spec):
         if old:
             if new['data']==old['data'] and signature(links)==signature(old['refs']):
                 return
-            need(supplied==old['hash'],'已有数据不同，先核对后明确提供 baseHash '+key)
+            field = 'styleBaseHash' if key == STYLE_ID else 'baseHash'
+            need(supplied==old['hash'], f'已有数据不同，先核对后明确提供 {field} {key}')
         else:
             need(supplied is None,'更新目标不存在 '+key)
         edit = dict(target=key,base=old['version'] if old else 0,set=dict(data=new['data']),refs=links)
@@ -599,14 +640,11 @@ def plan(lib, spec):
         if k in lib.cards and k not in changed_ids:
             r['version'] = lib.cards[k]['version']
     if 'style' in spec:
-        style = spec['style']
-        allowed_keys(style, {'description','baseHash'}, required=('description',), where='总体美术风格')
-        description = style['description']
-        need(isinstance(description,str) and description.strip(),'总体美术风格的 description 需要非空文字')
+        check_text(spec['style'], '总体美术风格')
         old = lib.style()
         links = [dict(kind=kind, target=target, version=version)
                  for kind, target, version in signature(old['refs'])] if old else []
-        put(STYLE_ID, dict(data=dict(description=description),refs=links), old, style.get('baseHash'))
+        put(STYLE_ID, dict(data=dict(description=spec['style']), refs=links), old, spec.get('styleBaseHash'))
     # Plan dependencies first so unchanged rows stay no-ops and edited targets
     # are bound to the batch revision, irrespective of input order.
     evidence = {}
@@ -708,9 +746,13 @@ def audit_result(lib, summary):
 
 
 def run(call, action, args):
-    lib = Library(call, args.get('edition'))
+    lib = Library(call, args.get('edition'), args['name'] if action == 'read' else None)
     if action == 'plan':
         return plan(lib, read_batch(args['file']))
+    result = dict(project=lib.head['project'], at=lib.at, edition=lib.edition,
+                  pendingFiles=bool(lib.head['pendingFiles']))
+    if action == 'read':
+        return dict(result, **lib.read(args['name'], args.get('version')))
     view = 'count' if args.get('count') else 'detail' if args.get('detail') else 'summary'
     ops = dict(overview=lib.overview, boards=lambda: list(lib.boards().values()),
                audit=lambda: audit_result(lib, args.get('summary')),
@@ -721,5 +763,4 @@ def run(call, action, args):
                uses=lambda: lib.uses(args['name'], args.get('role'), args.get('episode'),
                                      args.get('exact'), args.get('related'), view),
                shot=lambda: lib.shot(args['episode'], args['number'], args.get('board'), args.get('expand')))
-    return dict(project=lib.head['project'], at=lib.at, edition='v1' if lib.legacy else 'v2',
-                pendingFiles=bool(lib.head['pendingFiles']), data=ops[action]())
+    return dict(result, data=ops[action]())

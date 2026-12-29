@@ -1,6 +1,6 @@
 # 04　资产登记
 
-`asset plan` 只生成编辑请求。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，V1 只读。
+`asset plan` 只生成编辑请求。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，新登记使用 V3，旧版只读。
 
 ```sh
 bin/studio "$P" asset shot 1 8
@@ -15,14 +15,16 @@ bin/studio "$P" asset find 值班室
 ```json
 {
   "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
-  "elements":[{"key":"badge","kind":"prop","name":"工牌","description":"白色工牌","evidence":["SHOT_ID"]}],
+  "elements":[{"key":"badge","kind":"prop","name":"工牌","visual":"外形：白色塑料卡。\n挂孔：顶端开有长圆孔。","evidence":["SHOT_ID"]}],
   "shots":{"SHOT_KEY":{"setting":["room"],"visible":["badge"]}}
 }
 ```
 
 - 每镜 `setting` 只放一个主场景短名。无场景卡时看 `bin/studio help asset plan`，JSON 帮助的 `fileExample` 可直接取模板。
-- 屏内用 `screen`，角色发声用 `voice` 指向角色卡。保留已有的 `sound`、`effect` 绑定。
-- 更新时提交整张卡或整镜选用，保留既有依据和用途，分别用 `asset show` 或 `asset shot` 的 `data.hash` 作 `baseHash`。派生带同类 `base` 和内部 `reason`，组合用 `references`。
+- 每张卡写 `visual`。基础人设再写 `voice`，可加 `profile`。每组用一段多行文本，每行写“中文标签：描述”，JSON 中用 `\n` 换行。总体风格 `style` 也用同样的文本格式，见[完整示例](../asset-extraction.md#同场设计示例)。
+- 屏内用 `screen`，镜头选用的 `voice` 是发声角色的短名数组。
+- 更新卡片先用 `asset read 短名` 读整张 `data`，保留未改的分组和字段。把顶层 `hash` 填入 `baseHash`，核对 `refs` 里 `kind=evidence` 的 `target` 后填入 `evidence`。派生带同类 `base`，新增或更换来源时加内部 `reason`，组合用 `references`。
+- 修改镜头选用先用 `asset shot` 取 `data.hash` 作为 `baseHash`，保留原有用途，按整镜提交。
 
 ## 先预览，再按授权保存
 

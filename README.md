@@ -65,13 +65,14 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 ## 设计和查询全局资产
 
-用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 设计总体美术风格和三类设定。用 `asset overview` 看全局资产，从分镜登记后还可以查选用、派生和组合关系。命令内置脚本，需 Python 3.9+ 标准库。P 为作品目录，名称、集号和镜号换成作品中的实际值。
+用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 设计总体美术风格和三类设定。用 `asset overview` 看总体风格和目录，`asset read` 一次读取整张设定卡。总体风格、人物信息、视觉设定和角色声音各用一段多行文本，按“中文标签：描述”组织。从分镜登记后还可以查选用、派生和组合关系。命令内置脚本，需 Python 3.9+ 标准库。P 为作品目录，名称、集号和镜号换成作品中的实际值。
 
 ```sh
 bin/studio help asset
 bin/studio help asset uses
 bin/studio "$P" asset overview
 bin/studio "$P" asset find --kind character
+bin/studio "$P" asset read stairs
 bin/studio "$P" asset uses 长剑 --related
 bin/studio "$P" asset uses 长剑 --related --count
 bin/studio "$P" asset shot 2 17 --expand recorded
@@ -118,8 +119,8 @@ bin/studio "$P" asset audit --summary
 [创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。修改已有对象须持锁。局部修改用 `get` 返回的 `ifMatch` 调用 `save`。使用 `submit` 时带目标 ID、base 和 baseHash，或在一次完整检出的范围内按 key 修订。
 
 ```sh
-bin/studio "$P" catalog '{"type":"element-v2","limit":5}'
-bin/studio "$P" history '{"target":"assets/element-v2/cab.json"}'
+bin/studio "$P" catalog '{"type":"element-v3","limit":5}'
+bin/studio "$P" history '{"target":"assets/element-v3/cab.json"}'
 bin/studio "$P" schema '{"format":"catalog/1"}'
 ```
 
@@ -131,7 +132,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 
 ```sh
 bin/studio "$P" types
-bin/studio "$P" assets '{"type":"element-v2","limit":5}'
+bin/studio "$P" assets '{"type":"element-v3","limit":5}'
 bin/studio "$P" serve '{"port":7357,"watch":true}'
 ```
 

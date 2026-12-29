@@ -3,7 +3,7 @@
   "example": "uses 长剑 --related",
   "note": "只读已保存的资产。plan 仅生成请求。运行需要 Python 3.9+。",
   "options": [
-    {"name": "--edition", "choices": ["v1", "v2"], "description": "默认优先 V2，V1 只读"}
+    {"name": "--edition", "choices": ["v1", "v2", "v3"], "description": "默认优先 V3，旧版只读"}
   ],
   "actions": [
     {"name": "overview", "description": "查看总体美术风格和角色、道具、场景三类设定目录"},
@@ -12,6 +12,11 @@
       "arguments": [
         {"name": "text", "optional": true, "description": "忽略大小写，省略时列出全部候选"},
         {"name": "--kind", "choices": ["character", "location", "prop", "effect", "sound", "costume"]}
+      ]},
+    {"name": "read", "description": "一次读取整张设定卡，data 包含短名及全部分组", "example": "stairs",
+      "arguments": [
+        {"name": "name", "description": "短名、精确名称或别名"},
+        {"name": "--version", "type": "positive", "description": "读取指定修订，默认读取当前版"}
       ]},
     {"name": "show", "description": "查看资产卡、来源和直接关联", "example": "长剑",
       "arguments": [{"name": "name", "description": "短名、精确名称或别名"}]},
@@ -43,12 +48,12 @@
     {"name": "audit", "description": "检查漏登、版本变化和待核镜头", "example": "--summary",
       "arguments": [{"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"}]},
     {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
-      "note": "从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。角色发声用 voice 指向角色卡。单独保存渲染风格可从 asset overview 取 project 和 at，提交 requestId 和 style.description，无需 board、elements 或 shots。输出交 preview，不落盘。",
+      "note": "从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
       "fileExample": {
         "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
         "elements":[
-          {"key":"room","kind":"location","name":"值班室","description":"窗边有桌","evidence":["SHOT_ID"]},
-          {"key":"badge","kind":"prop","name":"工牌","description":"白色工牌","evidence":["SHOT_ID"]}
+          {"key":"room","kind":"location","name":"值班室","visual":"空间布局：窗下靠墙摆着一张长桌。\n采光条件：高窗朝北，只有桌面一带光线较亮。","evidence":["SHOT_ID"]},
+          {"key":"badge","kind":"prop","name":"工牌","visual":"外观：白色塑料卡，顶端开有长圆孔。","evidence":["SHOT_ID"]}
         ],
         "shots":{"SHOT_KEY":{"setting":["room"],"visible":["badge"]}}
       },

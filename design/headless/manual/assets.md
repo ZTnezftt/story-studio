@@ -1,9 +1,10 @@
 # 03　资产反查
 
-制作资产用 `asset`，通用类型记录用 `assets`。用 `asset overview` 看总体美术风格和三类卡片目录。按名称或别名找卡，重名用 `show` 核对依据，再按短名查询。
+制作资产用 `asset`，通用类型记录用 `assets`。用 `asset overview` 看总体美术风格和三类卡片目录。按名称或别名找卡，重名用 `show` 核对依据，再按短名查询。用 `read` 一次读完 `data` 里的整张设定卡，独立查看指定修订可加 `--version N`。查看完整的派生和组合关系用 `resolve`。
 
 ```sh
 bin/studio "$P" asset find 小铜笛
+bin/studio "$P" asset read whistle
 bin/studio "$P" asset show whistle
 bin/studio "$P" asset uses whistle --exact
 bin/studio "$P" asset uses whistle

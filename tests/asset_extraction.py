@@ -45,15 +45,15 @@ def check_entry_point():
                               env=dict(env,PYTHONPATH=str(outside),**extra))
     index=call('help','asset')
     assert not index.returncode and index.stdout==call(project,'asset').stdout
-    for action in ('overview','find','show','resolve','why','boards','shot','uses','audit','plan'):
+    for action in ('overview','find','read','show','resolve','why','boards','shot','uses','audit','plan'):
         assert action.encode() in index.stdout
         detail=call('help','asset',action)
         assert not detail.returncode and b'asset '+action.encode() in detail.stdout
     usage=call('help','asset','uses').stdout
     assert b'--related' in usage and usage==call(project,'asset','uses','--help').stdout
-    assert usage==call(project,'asset','--edition','v2','uses','--help').stdout
+    assert usage==call(project,'asset','--edition','v3','uses','--help').stdout
     assert usage==call(project,'asset','uses','箱子','--related','-h').stdout
-    assert index.stdout==call(project,'asset','--edition=v2','--help').stdout
+    assert index.stdout==call(project,'asset','--edition=v3','--help').stdout
     assert not project.exists()
     missing=call(project,'asset','boards')
     assert missing.returncode and b'NO_PROJECT' in missing.stderr and not project.exists()
@@ -92,43 +92,81 @@ def design_before_storyboard():
     studio('init',title='楼梯间')
     assert helper('overview')==dict(style=None,character=[],prop=[],location=[])
     lock('agent/test')
-    spec=dict(requestId='art-1',style={'description':'   '})
-    plan_batch(spec,'非空文字')
-    spec['style']=dict(description='三维卡通渲染，亮暗分成两档，投影连成整块。',prompt='无关')
-    plan_batch(spec,'未知字段')
-    del spec['style']['prompt']
+    for bad in ('   ', {}, {'光影表现':'平涂'}, None):
+        plan_batch(dict(requestId='bad-style',style=bad),'非空文字')
+    plan_batch(dict(requestId='bad-hash',styleBaseHash='old'),'需要同时填写 style')
+    spec=dict(requestId='art-1',style='渲染方式：三渲二。\n光影表现：亮暗分成两档，投影连成整块。')
     req=plan_batch(spec)
     assert [e['target'] for e in req['edits']]==['types/art-style-v1.json','assets/art-style-v1/global.json']
     write(req)
-    style=helper('overview')['style']
-    assert style['data']==spec['style'] and style['version']==1
+    overview=helper('overview')
+    style=overview['style']
+    assert style==spec['style'] and overview['styleInfo']['version']==1
     assert not plan_batch(spec)['edits']
 
-    text='青年穿着蓝外套，左腰挂着钥匙。'
+    text='青年穿着蓝外套，左腰挂着钥匙，走进老旧居民楼的楼梯间。'
     novel=dict(format='novel/1',title='楼梯间',chapters=[
         dict(key='c1',title='第一章',paragraphs=[dict(key='p1',text=text)])])
     studio('import',product=novel,requestId='novel')
     evidence=[studio('catalog',kind='paragraph')['items'][0]['id']]
     youth=dict(key='youth',kind='character',name='青年',evidence=evidence,
-               description='瘦高，肩头往里扣。圆脸，短下巴，浓眉的尾梢往下垂。\n\n【声音】音调偏高，嗓子细亮，一紧张就结巴，开头的字要重复两三遍。')
-    keys=dict(key='keys',kind='prop',name='钥匙',evidence=evidence,description='一大一小两把铜钥匙。')
+               profile='年龄：22岁\n身份：普通城市青年',
+               visual='身形：瘦高，肩头往里扣。\n脸型轮廓：圆脸，短下巴。\n眉眼：浓眉的尾梢往下垂。',
+               voice='音调：偏高。\n音色：细亮，略带鼻音。\n情绪变化：一紧张就结巴，开头的字要重复两三遍。')
+    keys=dict(key='keys',kind='prop',name='钥匙',evidence=evidence,visual='外观：一大一小两把铜钥匙。')
     outfit=dict(key='blue',kind='character',name='青年·蓝外套',base='youth',evidence=evidence,
-                description='湖蓝色运动外套，白色滚边。',reason='固定袖口和钥匙位置。',
+                visual='上装：湖蓝色运动外套，白色滚边。',reason='固定袖口和钥匙位置。',
                 references=[dict(asset='keys',role='随身物品',note='挂在左腰')])
-    write(plan_batch(dict(requestId='outfit',elements=[outfit,keys,youth])))
+    stairs=dict(key='stairs',kind='location',name='老旧居民楼楼梯间',evidence=evidence,
+                visual='建筑风格：20世纪90年代中国老式单位住宅\n空间结构：封闭式双跑折返楼梯，中央为实体隔墙\n'
+                       '空间尺度：层高2.8米，楼梯宽1.2米\n墙面设计：灰白色石灰墙面，下半部分为浅绿色油漆墙裙\n'
+                       '地面材质：灰色水磨石台阶，边缘磨损圆滑\n楼梯扶手：深墨绿色金属圆管扶手\n'
+                       '门窗设计：半层平台设有高窄的钢框磨砂玻璃窗\n采光条件：自然采光较弱，楼层入口光线昏暗\n'
+                       '空间氛围：狭窄、陈旧、阴冷')
+    for card, error in [
+            (dict(keys, description='旧字段'), '未知字段'),
+            (dict(keys, visual={'材质':'铜'}), '非空文字'),
+            (dict(keys, visual=' \n\t'), '非空文字'),
+            (dict(keys, kind='sound'), 'kind 应为'),
+            (dict(keys, kind='effect'), 'kind 应为'),
+            (dict(keys, voice=youth['voice']), '只有角色'),
+            (dict(keys, kind='character'), '基础人设需要 voice'),
+            (dict(youth, profile={}), '非空文字'),
+            (dict(youth, voice='  '), '非空文字')]:
+        plan_batch(dict(requestId='bad',elements=[card]), error)
+    write(plan_batch(dict(requestId='outfit',elements=[outfit,keys,youth,stairs])))
+    assert helper('read','stairs')==dict(key='stairs', **helper('show','stairs')['data'])
+    # Generic preview must apply the same schema even when bypassing asset plan.
+    record=helper('show','youth')
+    for data in (dict(record['data'],visual={'face':'圆脸'}),
+                 dict(record['data'],visual='  '),
+                 {k:v for k,v in record['data'].items() if k!='voice'}):
+        studio('preview',mode='edit',requestId='bad-generic',error='INVALID_FORMAT',
+               edits=[dict(target=record['id'],base=1,baseHash=record['hash'],set=dict(data=data))])
+    assert helper('read',stairs['name'])['visual']==stairs['visual']
+    assert helper('read','blue')==dict(key='blue', **helper('show','blue')['data'])
+    assert helper('read','keys')['visual']==keys['visual']
+    stored=helper('read','youth')
+    for key in ('profile','visual','voice'):
+        assert stored[key]==youth[key]
+    helper('read','楼梯',error='未精确匹配')
+    helper('read','youth','--version',2,error='版本超出范围')
     overview=helper('overview')
     assert overview['style']==style
     assert {item['key']:item['parent'] for item in overview['character']}=={'youth':None,'blue':'youth'}
     original=helper('resolve','blue')['nodes']
     nodes={item['key']:item for item in original}
     assert nodes['blue']['references']==[dict(outfit['references'][0],version=1)]
-    assert nodes['youth']['description']==youth['description']
-    revised=dict(youth,description=youth['description'].replace('短下巴','下巴较长'),
-                 baseHash=helper('show','youth')['hash'])
+    assert all(nodes['youth'][g]==stored[g] for g in ('profile','visual','voice'))
+    assert 'references' not in nodes['youth'] and 'voice' not in nodes['blue']
+    revised=dict(stored,visual=stored['visual'].replace('短下巴','下巴较长'),
+                 baseHash=helper('show','youth')['hash'],evidence=evidence)
     write(plan_batch(dict(requestId='revise-youth',elements=[revised])))
     assert helper('resolve','blue','--version',1)['nodes']==original
     current={item['key']:item for item in helper('resolve','blue')['nodes']}
-    assert current['youth']['description']==revised['description']
+    assert current['youth']['visual']==revised['visual']
+    assert helper('read','youth','--version',1)==stored
+    assert helper('read','youth')==dict(stored,visual=revised['visual'])
     assert helper('overview')['style']==style
     unlock()
 
@@ -141,7 +179,7 @@ def run():
     assert not moved.returncode and json.loads(moved.stdout)['data'][0]['board']==b
     shots=studio('catalog',parent=b)['items']
     def card(k,name,kind,**kw):
-        return dict(key=k,name=name,kind=kind,description=name,evidence=[shots[0]['id']],**kw)
+        return dict(key=k,name=name,kind=kind,visual='外观：'+name,evidence=[shots[0]['id']],**kw)
     cards=[card('room','值班室','location'),card('box','工具箱','prop',aliases=['箱子']),
            card('opened','工具箱·打开','prop',base='box',reason='开盖后复用同一处划痕。')]
     spec=dict(board=b,requestId='extract-1',elements=cards,
@@ -183,7 +221,7 @@ def run():
     cards[2]['references']=[dict(asset='none',role='内容物')]
     plan('缺少被引用资产')
     cards[2].pop('references')
-    spec['style']=dict(description='三维卡通渲染，外轮廓用细线，阴影用边缘清晰的色块。')
+    spec['style']='渲染方式：三维卡通渲染。\n线条：外轮廓用细线。\n阴影：边缘清晰的色块。'
     before_plan=studio('brief')['through']
     req=plan()
     assert helper('plan','@'+str(project.parent/'draft.json'))==req
@@ -195,14 +233,14 @@ def run():
     assert studio('brief')['through']==before_plan and not helper('find')
     write(req)
     overview=helper('overview')
-    style=overview['style']
-    assert style['data']==spec['style']
+    style=overview['styleInfo']
+    assert overview['style']==spec['style']
     del spec['style']
     assert overview['location']==helper('find','--kind','location')
     assert {item['key'] for item in overview['prop']}=={'box','opened'}
-    assert studio('assets',type='element-v2')['items']
+    assert studio('assets',type='element-v3')['items']
     assert not helper('--edition','v1','find')
-    assert helper('--edition','v2','find','箱子')[0]['key']=='box'
+    assert helper('--edition','v3','find','箱子')[0]['key']=='box'
     assert helper('find','带空格的 "名称"')==[]
     report=outside(project,'asset','find','箱子','--format','agent')
     assert not report.returncode and b'op="asset find"' in report.stdout and b'box' in report.stdout
@@ -225,21 +263,21 @@ def run():
     plan('读取位置变化',False)
     assert not plan()['edits']
     before=helper('shot',1,1,'--expand','recorded')
-    revised=dict(requestId='art-2',style=dict(description='写实三维渲染，明暗连续过渡，表面越粗糙，高光越分散。'))
-    plan_batch(revised,'baseHash')
-    revised['style']['baseHash']=style['hash']
+    revised=dict(requestId='art-2',style='渲染方式：写实三维渲染。\n光影表现：明暗连续过渡，表面越粗糙，高光越分散。')
+    plan_batch(revised,'styleBaseHash')
+    revised['styleBaseHash']=style['hash']
     change=plan_batch(revised)
     assert [e['target'] for e in change['edits']]==[style['id']]
     write(change)
     updated=helper('overview')
-    assert updated['style']['version']==2
-    assert updated['style']['data']==dict(description=revised['style']['description'])
+    assert updated['styleInfo']['version']==2
+    assert updated['style']==revised['style']
     assert all(updated[k]==overview[k] for k in ('character','prop','location'))
-    assert studio('read',target=style['id'],version=1)['object']['fields']['data']==style['data']
+    assert studio('read',target=style['id'],version=1)['object']['fields']['data']['description']==overview['style']
     assert helper('shot',1,1,'--expand','recorded')==before
     assert not helper('audit')['totalReviewShotCount']
-    revised['style']['description']='改回原稿。'
-    plan_batch(revised,'baseHash')
+    revised['style']='改回原稿。'
+    plan_batch(revised,'styleBaseHash')
     assert helper('uses','箱子')['count']==2 and helper('uses','box','--exact')['count']==1
     # The public query counts direct assignments, with one row per shot.
     # Inherited variants and components need the asset helper's traversal.
@@ -250,13 +288,14 @@ def run():
     helper('uses','box','--exact','--related',error='--related')
     helper('uses','box','--count','--detail',error='--detail')
     helper('uses','box','--rel',error='--rel')
-    found=studio('find',collection='assets',select=['data.name','data.description'],
-        where={'type':'element-v2','data.kind':'prop','data.name':'工具箱'})
+    found=studio('find',collection='assets',select=['data.name','data.visual'],
+        where={'type':'element-v3','data.kind':'prop','data.name':'工具箱'})
     assert found['total']==1 and found['items'][0]['data']['name']=='工具箱'
+    assert found['items'][0]['data']['visual']=='外观：工具箱'
     box_id=found['items'][0]['id']
     assert box_id==helper('show','box')['id']
     link=dict(direction='out',kind='visible',to=box_id)
-    assignments=dict(collection='assets',where={'type':'shot-use-v2'},link=link)
+    assignments=dict(collection='assets',where={'type':'shot-use-v3'},link=link)
     counts=studio('aggregate',**assignments,groupBy=['data.boardId'],metrics={'shots':{'count':True}})
     assert counts['items']==[{'group':{'data.boardId':b},'metrics':{'shots':direct['count']}}]
     uses=studio('find',**assignments,select=['data.boardId'])
@@ -293,7 +332,7 @@ def run():
     unlock()
     lock('human/ui')
     write(dict(requestId='revision',mode='edit',edits=[dict(target=box['id'],base=1,
-          baseHash=box['hash'],set=dict(data=dict(box['data'],description='人工修订')))]))
+          baseHash=box['hash'],set=dict(data=dict(box['data'],visual='外观：人工修订')))]))
     unlock()
     lock('agent/next')
     audit=helper('audit')
@@ -310,12 +349,12 @@ def run():
     assert helper('shot',1,2)['assets'][1]['used']==1
     source=studio('basis',**{'from':use_id,'to':box_id,'kind':'visible'})
     assert source['reference']['status']=='changed' and source['data']['data']==box['data']
-    assert studio('get',id=box_id)['data']['description']=='人工修订'
+    assert studio('get',id=box_id)['data']['visual']=='外观：人工修订'
     assert all(s['review'] for s in helper('uses','箱子','--detail')['groups'][0]['shots'])
     plan('baseHash')
     studio('submit',error='PROTECTED',mode='edit',requestId='overwrite',edits=[
         dict(target=box['id'],base=2,baseHash=helper('show','box')['hash'],set=dict(data=box['data']))])
-    assert helper('show','box')['data']['description']=='人工修订'
+    assert helper('show','box')['data']['visual']=='外观：人工修订'
     assert studio('read',target=box['id'],version=1)['object']['fields']['data']==box['data']
     draft = [
         card('night','工作室夜景','location',base='equipped',reason='保留已确定的工作台位置。'),
@@ -338,7 +377,7 @@ def run():
     frozen=helper('shot',1,3,'--expand','recorded')['expansion']['nodes']
     def box_node(nodes):
         return next(n for n in nodes if n['key']=='box')
-    assert box_node(live)['description']=='人工修订' and box_node(frozen)['version']==1
+    assert box_node(live)['visual']=='外观：人工修订' and box_node(frozen)['version']==1
     assert frozen==helper('resolve','night','--version','1')['nodes']
     assert any(n.get('references',[{}])[0].get('note')=='靠窗' for n in live)
     room=helper('show','room')
@@ -399,6 +438,15 @@ def run():
     write(plan())
     unlock()
     before_read=studio('brief')['through']
+    read=json.loads(outside(project,'asset','read','箱子').stdout)
+    shown=helper('show','box')
+    assert read['data']==dict(shown['data'],key='box')
+    assert read['at']==before_read and read['edition']=='v3' and read['version']==2
+    assert all(read[k]==shown[k] for k in ('hash','refs','id','protected'))
+    assert not {'variants','referencedBy','evidence','depth','review'}.intersection(read)
+    assert helper('read',box_id,'--version',1)==dict(box['data'],key='box')
+    report=outside(project,'asset','read','工具箱','--format','agent')
+    assert not report.returncode and b'op="asset read"' in report.stdout and '人工修订' in report.stdout.decode()
     summary=helper('uses','box','--related','--role','visible')
     assert summary['groups']==[dict(episode=1,board=b,shots=[1,2,4])]
     assert summary['count']==helper('uses','box','--related','--role','visible','--count')['count']==3
@@ -406,7 +454,7 @@ def run():
     last=details['groups'][0]['shots'][-1]
     assert last['no']==4 and last['via']=={'box':[],'opened':[dict(kind='variant_of',target='box')]}
     assert studio('brief')['through']==before_read and not studio('lock-status')['locked']
-    print('OK: global art style, asset v2, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
+    print('OK: global art style, asset v3, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 
 
 if __name__=='__main__':

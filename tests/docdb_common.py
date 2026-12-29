@@ -160,7 +160,7 @@ def normalized(objs):
         elif x['kind']in ('novel','screenplay'):ids[i]=x['kind']
     for i,x in objs.items():
         if x['kind']=='storyboard':ids[i]='board:'+ids[x['basis']['target']]
-        elif i.startswith('assets/shot-use-v2/'):ids[i]='use:'+ids[x['refs'][0]['target']]
+        elif i.startswith('assets/shot-use-v3/'):ids[i]='use:'+ids[x['refs'][0]['target']]
     def convert(v):
         if isinstance(v,str):return ids.get(v,v)
         if isinstance(v,dict):return {k:convert(t)for k,t in v.items()}

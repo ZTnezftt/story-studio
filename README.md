@@ -15,6 +15,34 @@ bin/studio "$P" check
 
 含 `project.sqlite` 的旧目录保留原格式。新版遇到这类目录会返回 `LEGACY_PROJECT`，不会打开旧库或创建新库。查看旧作品时使用切换前备份里的程序和作品副本。
 
+## 按需查看命令
+
+第一次使用可打开 [Studio 操作手册](design/headless/manual/README.md)。按任务查[来源追溯](design/headless/manual/sources.md)、[资产批次 JSON](design/headless/manual/asset-plan.md)、[恢复确认](design/headless/manual/restore.md)和[分镜导出](design/headless/manual/export.md)，也可以用[临时样例](design/headless/manual/practice.md)试一遍。
+
+从目录进入一组命令，或直接查一项操作。帮助不打开作品，也不启动 Python。
+
+```sh
+bin/studio help
+bin/studio help data
+bin/studio help find
+bin/studio help asset uses
+bin/studio help save --format json
+```
+
+帮助默认显示简短用法，程序可读 `--format json`，Agent 可选 `--format agent`。用 `help` 确认参数和权限，用 `bin/studio "$P" describe` 核对当前作品可用的集合和字段。新增业务命令见[命令目录与脚本接入](design/headless/commands.md)。
+
+## 查询、统计和局部更新
+
+[Studio 操作指南](design/headless/language.md)给出字段、时点、引用、写入和错误示例。查询默认读已保存稿。命令行和前端共用查询 JSON，Agent 可选标签输出。
+
+```sh
+bin/studio "$P" describe '{"collection":"shots"}' --format agent
+bin/studio "$P" find '{"collection":"shots","where":{"durationMs":{">":3000}},"select":["key","durationMs"]}'
+bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":{"n":{"count":true},"ms":{"sum":"durationMs"}}}' --format agent
+```
+
+编辑已有对象时，持锁后用 `get` 取得 `ifMatch`，用 `save` 预览并提交。整稿仍用 `checkout` 和 `submit`。HTTP 客户端用 `POST /v1/query` 和 `POST /v1/save`。公开查询只能读已保存的公开内容。
+
 查看磁盘改动用 `live`，查已保存稿用 `read`，查当时的取材用 `evidence`。`graph` 的两个方向分别回答谁用了它、它用了谁。`impact` 只报告直接依据不同的使用者。同步、审查、备份和异常恢复见[存储与版本约定](design/headless/storage.md)。
 
 ## 给单个对象定稿
@@ -35,20 +63,21 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 交付前用 `export '{"preview":true}'` 核对文件与提醒。多稿可用 `format:"zip"`、剧本 `target` 和 `boardByEpisode` 按集选分镜，按预览的 `at` 下载，`checklist:true` 可附核对清单。只传 `target` 导出单对象 Markdown。签发后用 `released` 和签发 ID 回看当时稿件及清单。
 
-## 通过 Agent 查询制作资产
+## 查询制作资产
 
-在已有分镜的作品上，可请 Agent 用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取全局资产，或查询已登记的资产。例子见[登记约定](design/headless/asset-extraction.md)。命令在仓库根目录执行，P 为作品目录。请将下方的名称、集号和镜号换成作品中的实际值。
+用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 从分镜提取全局资产后，可直接用 `asset` 查选用、派生和组合关系。命令内置脚本，需 Python 3.9+ 标准库。P 为作品目录，名称、集号和镜号换成作品中的实际值。
 
 ```sh
-A=.agents/skills/asset-extraction/scripts/assets.py
-python3 "$A" "$P" find --kind character
-python3 "$A" "$P" resolve 场景名称
-python3 "$A" "$P" why 道具状态名称
-python3 "$A" "$P" shot 2 17 --expand recorded
-python3 "$A" "$P" uses 道具名称 --related --summary
-python3 "$A" "$P" uses 角色名称 --summary
-python3 "$A" "$P" audit
+bin/studio help asset
+bin/studio help asset uses
+bin/studio "$P" asset find --kind character
+bin/studio "$P" asset uses 长剑 --related
+bin/studio "$P" asset uses 长剑 --related --count
+bin/studio "$P" asset shot 2 17 --expand recorded
+bin/studio "$P" asset audit --summary
 ```
+
+`uses` 默认返回去重镜号，加 `--detail` 查看用途和待核原因，配合 `--related` 查看关联路径。只读查询无需写锁。`asset plan` 仅生成请求，提交步骤见[登记约定](design/headless/asset-extraction.md#提交和检索)。通用资产按类型读取仍用 `assets`。
 
 ## 创作 Skill
 
@@ -84,7 +113,7 @@ python3 "$A" "$P" audit
 
 ## 管理 CLI 与公开数据
 
-[创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。修改已有对象须持锁，使用目标 ID、base 和 baseHash，或在一次完整检出的范围内按 key 修订。
+[创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。修改已有对象须持锁。局部修改用 `get` 返回的 `ifMatch` 调用 `save`。使用 `submit` 时带目标 ID、base 和 baseHash，或在一次完整检出的范围内按 key 修订。
 
 ```sh
 bin/studio "$P" catalog '{"type":"element-v2","limit":5}'
@@ -146,7 +175,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 ### 调用约定
 
-`bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件、取签发文件或读带 text 的对象可用 `--raw` 仅输出正文。
+原生命令用 `bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应通常包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件、取签发文件或读带 text 的对象可用 `--raw` 仅输出正文。业务命令用 `bin/studio 作品目录 命令 子操作 [参数]`，返回结构见各命令的说明。
 
 Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
@@ -170,7 +199,9 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 | 目录和对象 | overview / list，支持 workspace、limit、offset。按 target 读子项。read 带 target 和可选 at（项目提交号）或 version（对象版本）。传 as 返回完整产物和 basis |
 | 单集与定位 | episode-context 按已保存的单集 target 或内部草稿 number 汇总上下文。locate 带原始 basisFile 和 keys 批量找回目标、版本和保护状态 |
 | 查修改 | changes 按 after 和 workspace 增量查询，可按 actor 或 target 精确筛选。下一页使用 data.next。diff 给出 target 的 from / to 两个版本 |
-| 查关系和笔记 | refs 带 target 看依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
+| 查询和统计 | describe 查字段，get 取单项，find 按 where 筛选，context 看前后文，aggregate 分组统计。默认读已保存版本，详见[查询与保存](design/headless/language.md) |
+| 查关系和笔记 | refs 带 id 和 direction 沿图查找，basis 取回原始依据。refs 带 target 查看指定修订的依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
+| 局部修改 | save 的 ops 可批量创建独立记录、更新字段和调整顺序。传 preview=true 先看计划，确认后用相同操作和 requestId 保存 |
 | 写稿 | preview / validate 只做内存预演。submit 写入，mode 为 create、edit、candidate、rebind。actor 默认取当前持有者，requestId 必填，原请求重试复用原号。receipt 可按 requestId 取回回执 |
 | 分镜换版 | [同稿联合修订](design/headless/management.md#换版并修订已有分镜)用 rebind 加可选 edits，一次预览并保存新依据和相关镜头。检查 coverageChanges 后复核切点和接戏 |
 | 管理候选 | 用 proposal 加 target 查候选。adopt / reject 加 candidate、actor 和 requestId，采用另需 confirm=true。采用按原基准复核，不能越过旧版本冲突 |
@@ -183,6 +214,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 ## 项目结构
 
+- [项目备忘录](MEMO.md) 和 [下一步连续创作验证](design/headless/continuous-creation.md)
 - [设计入口](design/headless/README.md) 和 [项目管理 Skill 设计](design/headless/project-skill.md)
 - [CLI 入口](cmd/studio/main.go) 和 [核心与测试](internal/studio/)
 - [DocDB 内嵌库](third_party/docdb/) 和 [DocDB 独立 CLI](cmd/docdb/main.go)。作品业务写入统一使用 `bin/studio`
@@ -196,7 +228,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 ## 从源码构建
 
-Go 1.26+、Git，测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
+Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
 
 ```sh
 (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
@@ -204,6 +236,8 @@ go test ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
+python3 -B tests/command_registry.py
+python3 -B tests/studio_language.py
 python3 -B tests/agent_io.py
 python3 -B tests/delivery.py
 python3 -B tests/agent_scale.py --batch

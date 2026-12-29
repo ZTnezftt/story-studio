@@ -2,11 +2,13 @@
 
 本版面向本机项目。DocDB 从文件管理正文、取材依据、回执和候选。正式版本由本地 Git 保存。程序不会判断剧情是否需要传播修改。
 
+[Studio 操作指南](language.md)介绍字段发现、工作稿和历史统计、引用取材、带 `ifMatch` 的批量更新及 Agent 标签输出。下面的工作流覆盖完整产物、候选和管理操作。
+
 ## 先试一次
 
 `export`、`release`、`impact`、`graph`、`refs`、`search`、`history` 和 `changes` 会拒绝未知的顶层选项和错误类型。`serve` 只接受整数 `port` 和布尔选项 `watch`、`allowFinalize`，在监听前检查。停止服务不释放写会话，退出前主动解锁。`watch` 在外部改动进入待确认状态和恢复正常时都会提示。
 
-`impact`、`graph` 翻页用 `next` 传给 `cursor`，保留其余参数。行数与字节预算同时生效，以 `hasMore` 判断是否读完。`refs`、`search`、`history` 使用 `nextOffset` 和 `offset`。`refs` 的 `version` 取非负整数，省略或填 0 查询当前版本和所有版本的使用者。
+`impact`、`graph` 翻页用 `next` 传给 `cursor`，保留其余参数。行数与字节预算同时生效，以 `hasMore` 判断是否读完。`refs` 带 `id` 查图时用 `next` 和 `cursor`，`next:null` 表示结束。带 `target` 查采用版本时，和 `search`、`history` 一样用 `nextOffset` 和 `offset`。此时 `version` 取非负整数，省略或填 0 查询当前版本和所有版本的使用者。
 
 从程序目录运行。演示在新目录生成一份独立作品，已有目录中的作品不会被重置。
 
@@ -47,7 +49,7 @@ bin/studio "$P" lock-status
 
 ## 修改与接手
 
-读取目标时同时保存版本和对象摘要。read 返回 data.object.version 与 data.hash。catalog 返回每一项的 version 和 hash。assets 中的通用资产也返回 hash。
+简单改稿优先用 [get 和 save](language.md#局部保存)。需要检出、提交候选或切换依据时使用下方的 `preview` 和 `submit`。读取目标时同时保存版本和对象摘要。read 返回 data.object.version 与 data.hash。catalog 返回每一项的 version 和 hash。assets 中的通用资产也返回 hash。
 
 ```json
 {
@@ -165,6 +167,8 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 | GET | /v1/lock | 查看 locked、owner 和 expiresAt |
 | POST | /v1/lock?ttl=900 | 以 human/ui 领取凭据，取 data.session |
 | POST | /v1/renew?ttl=900 | 用 X-Studio-Session 请求头续期 |
+| POST | /v1/query | 以 JSON 提交已保存公开内容的查询或统计 |
+| POST | /v1/save | 预览或批量保存公开对象修改，实际写入须携带 X-Studio-Session 和 requestId |
 | PUT | /v1/assets/类型/短名 | 携带 X-Studio-Session，正文含 data、requestId、base 和已有对象的 baseHash |
 | PATCH | /v1/objects/对象ID | 携带 X-Studio-Session，正文含 set、requestId、base 和 baseHash |
 | POST | /v1/finalize | 仅在开启 allowFinalize 时可用，仍须核对预览，见[正式版本](formal-versions.md) |
@@ -172,4 +176,4 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 
 423 表示项目被占用，403 表示写会话无效，428 表示缺少基准摘要，409 表示保护或版本冲突。HTTP 的 Bearer 口令与写会话凭据作用不同。退出编辑时主动释放写权限。
 
-公开读取使用 GET。可查 types、assets、objects、changes、catalog、history、diff、refs、schema、formal-versions、formal-diff 和 export。未提供 HEAD 读取。候选审阅、采用、驳回、换版与签发仍由管理方通过 CLI 办理。未知路径返回 404，未支持的方法返回 405，未知或重复查询参数返回 400。JSON 错误含 `ok:false`、`error.code` 和 `error.message`。HEAD 响应只读状态码。
+除 `POST /v1/query` 外，公开读取使用 GET。可查 types、assets、objects、changes、catalog、history、diff、refs、schema、formal-versions、formal-diff 和 export。未提供 HEAD 读取。候选审阅、采用、驳回、换版与签发仍由管理方通过 CLI 办理。未知路径返回 404，未支持的方法返回 405，未知或重复查询参数返回 400。JSON 错误含 `ok:false`、`error.code` 和 `error.message`。HEAD 响应只读状态码。

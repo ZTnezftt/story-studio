@@ -1,0 +1,210 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"story.studio/headless/internal/studio"
+)
+
+// The command table belongs to the local CLI. Publishing an HTTP capability
+// or changing write authorization is a separate decision in Studio.
+type command struct {
+	Name          string      `json:"name"`
+	Group         string      `json:"group"`
+	Description   string      `json:"description"`
+	Permission    string      `json:"permission"`
+	Handler       string      `json:"handler"`
+	Parameters    []string    `json:"parameters"`
+	Example       string      `json:"example"`
+	Note          string      `json:"note,omitempty"`
+	Formats       []string    `json:"formats"`
+	Compact       bool        `json:"compact,omitempty"`
+	Raw           bool        `json:"raw,omitempty"`
+	Script        *scriptSpec `json:"-"`
+	validatesKeys bool
+}
+
+type commandGroup struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Commands    []string `json:"commands"`
+}
+
+type registry struct {
+	groups   []commandGroup
+	commands map[string]command
+}
+
+func (r *registry) add(c command) {
+	if _, exists := r.commands[c.Name]; exists || c.Name == "" || c.Name == "help" || c.Description == "" {
+		panic("invalid or duplicate Studio command: " + c.Name)
+	}
+	var group *commandGroup
+	for i := range r.groups {
+		if r.groups[i].Name == c.Name {
+			panic("Studio command shadows a help group: " + c.Name)
+		}
+		if r.groups[i].Name == c.Group {
+			group = &r.groups[i]
+		}
+	}
+	if group == nil {
+		panic("unknown Studio command group: " + c.Group)
+	}
+	if c.Parameters == nil {
+		c.Parameters = []string{}
+	}
+	c.Formats = []string{"json", "agent"}
+	if c.Handler == "demo" || c.Handler == "serve" {
+		c.Formats = []string{"json"}
+	}
+	group.Commands = append(group.Commands, c.Name)
+	r.commands[c.Name] = c
+}
+
+func (r registry) lookup(name string) (command, error) {
+	if c, ok := r.commands[name]; ok {
+		return c, nil
+	}
+	return command{}, fmt.Errorf("unknown command %q. Use studio help", name)
+}
+
+// Leave the detailed field errors of DocDB, save and the other strict readers
+// intact. For older operations, reject misspellings before opening local files.
+func (c command) checkKeys(req studio.M) error {
+	if c.validatesKeys {
+		return nil
+	}
+	for _, key := range slices.Sorted(maps.Keys(req)) {
+		switch key {
+		case "api", "op", "view", "actor", "session", "requestId":
+			continue
+		}
+		if !slices.Contains(c.Parameters, key) {
+			return fmt.Errorf("unknown argument %q. Use studio help %s", key, c.Name)
+		}
+	}
+	return nil
+}
+
+var commands = newRegistry()
+
+func newRegistry() registry {
+	r := registry{commands: map[string]command{}, groups: []commandGroup{
+		{Name: "data", Description: "通用查询和局部保存"},
+		{Name: "business", Description: "业务命令"},
+		{Name: "content", Description: "读取作品和取材"},
+		{Name: "edit", Description: "提交和候选"},
+		{Name: "project", Description: "接手、变更和影响"},
+		{Name: "version", Description: "修订、定稿和恢复"},
+		{Name: "admin", Description: "项目、写锁和维护"},
+		{Name: "delivery", Description: "导出和签发"},
+	}}
+	compact := strings.Fields("save import preview validate submit adopt reject receipt changes checkout read locate catalog brief status handoff episode-context")
+	raw := strings.Fields("export released original lock read")
+	for _, s := range builtins {
+		params := studio.OperationParameters(s.name)
+		validatesKeys := len(params) > 0
+		params = append(params, strings.Fields(s.extra)...)
+		handler := "native"
+		if s.name == "demo" || s.name == "serve" {
+			handler = s.name
+		}
+		example := "studio DIR " + s.name
+		if s.example != "" {
+			if strings.HasPrefix(s.example, "{") {
+				example += " '" + s.example + "'"
+			} else {
+				example += " " + s.example
+			}
+		}
+		r.add(command{Name: s.name, Group: s.group, Description: s.description,
+			Permission: s.permission, Handler: handler, Parameters: params,
+			Example: example, Note: s.note, Compact: slices.Contains(compact, s.name),
+			Raw: slices.Contains(raw, s.name), validatesKeys: validatesKeys})
+	}
+	registerScripts(&r)
+	return r
+}
+
+const (
+	productArgs  = "product productFile novelFile novelText originalText title shortKeys basis basisFile links records noteRefs sourceBasis inputPolicy"
+	editArgs     = "mode target baseAt edits requires asCandidate confirm " + productArgs
+	commitArgs   = " requestId reason"
+	confirmation = " confirm previewId" + commitArgs
+	paging       = "limit cursor maxBytes"
+	checkout     = "target as at version formalVersion"
+)
+
+// extra lists only parameters not already supplied by the underlying validators.
+// Examples use the same CLI syntax as real requests, with placeholders for IDs.
+var builtins = []struct{ group, name, permission, description, extra, example, note string }{
+	{"data", "describe", "read", "查看可用集合、字段和操作", "", `{"collection":"shots"}`, "省略 collection 查看当前权限下的集合。字段按实际作品和读取时点返回。"},
+	{"data", "get", "read", "按 ID 读取一个对象", "", `{"id":"SHOT_ID"}`, "最新已保存且无手改时返回 ifMatch，可供 save 使用。"},
+	{"data", "find", "read", "筛选、排序和投影", "", `{"collection":"shots","where":{"durationMs":{">":3000}},"select":["key","visual"],"limit":5}`, "collection 必填。用 describe 查字段。续页传回相同 at 和 next 作为 cursor。"},
+	{"data", "context", "read", "读取目标与前后同级对象", "", `{"id":"SHOT_ID","before":1,"after":1,"select":["key","visual"]}`, "before 和 after 各为 0 到 50，offset 为 0 的行是目标。"},
+	{"data", "refs", "read", "追溯引用和反向使用", "", `{"id":"SHOT_ID","direction":"out"}`, `传 id 必填 direction，out 查来源，in 查使用者。修订报告另用 {"target":"ID","version":1}，两种形式互斥。`},
+	{"data", "basis", "read", "查看引用锁定的原始依据", "", `{"from":"USE_ID","to":"ASSET_ID","kind":"visible"}`, "需要 from、to 和 kind，查看使用方采用的版本和当前状态。"},
+	{"data", "aggregate", "read", "分组计数和整数求和", "", `{"collection":"shots","groupBy":["parent"],"metrics":{"shots":{"count":true},"ms":{"sum":"durationMs"}}}`, "collection 和 metrics 必填。筛选条件与 find 相同。"},
+	{"data", "save", "write", "预览或提交局部修改", "", `{"preview":true,"ops":[{"op":"update","id":"SHOT_ID","ifMatch":"FROM_GET","set":{"durationMs":3500}}]}`, "从 get 取 ifMatch。预览看 data.plan.written[] 的 before.durationMs → after.durationMs。持锁提交时去掉 preview，带唯一 requestId。"},
+	{"content", "catalog", "read", "按业务顺序列出对象", "parent target kind type fields at version formalVersion includeFormal offset limit workspace", `{"parent":"BOARD_ID","fields":["id","position","key"]}`, "parent、target、类型筛选分开用。续页沿用 at，将 nextOffset 传给 offset。"},
+	{"content", "read", "read", "读取对象、正文、版本和摘要", checkout, `{"target":"workspace/progress.md"}`, "传 as 指定作品格式。--raw 只适用于 text。"},
+	{"content", "checkout", "read", "检出可交回的正文与取材依据", checkout, `{"target":"EPISODE_ID"}`, "交回时 basisFile 需要完整检出。可用 --compact --full-out NEW_FILE。"},
+	{"content", "locate", "read", "在检出范围内定位短名", "basis basisFile keys", `{"basisFile":"checkout.json","keys":["m1"]}`, "使用同一份完整检出，保留原始 basis。"},
+	{"content", "list", "read", "浏览根或指定对象的子项", "target workspace kind root at offset limit", `{"target":"SCRIPT_ID"}`, ""},
+	{"content", "search", "read", "在可见正文中搜索文字", "", `{"q":"归来","workspace":"both"}`, "文本命中不能证明存在登记引用。"},
+	{"content", "original", "read", "取回导入的小说原文", "target at", `{"target":"NOVEL_ID"}`, ""},
+	{"content", "schema", "read", "查看标准产物或响应结构", "format", `{"format":"catalog/1"}`, "format 必填，限 novel/1、screenplay/1、storyboard/1、catalog/1、history/1。资产批次查 studio help asset plan。"},
+	{"content", "types", "read", "列出已登记的通用资产类型", "limit offset", "", ""},
+	{"content", "assets", "read", "按类型查通用资产", "type field value limit offset", `{"type":"prop"}`, "制作资产及跨镜关系用 studio help asset。"},
+	{"edit", "import", "write", "导入标准产物或小说", productArgs + commitArgs, "@product.json", "直接传带 format 的标准产物时自动生成 requestId。"},
+	{"edit", "preview", "read", "预览整稿或批量编辑", editArgs + commitArgs, "@request.json", "沿用 submit 的业务校验，只返回计划。"},
+	{"edit", "validate", "read", "预检提交请求", editArgs + commitArgs, "@request.json", ""},
+	{"edit", "submit", "write", "提交作品或一批编辑", editArgs + commitArgs, "@request.json", "先 preview。编辑旧稿带 base 和 baseHash，或凭原检出 basis 用短名。"},
+	{"edit", "receipt", "read", "按 requestId 核对已保存回执", "requestId", `{"requestId":"edit-1"}`, ""},
+	{"edit", "proposal", "read", "核对候选内容、保护和冲突", "target workspace at", `{"target":"CANDIDATE_ID"}`, ""},
+	{"edit", "adopt", "write", "明确采用候选", "candidate confirm" + commitArgs, `{"candidate":"CANDIDATE_ID","confirm":true,"requestId":"adopt-1"}`, "先核对 proposal。"},
+	{"edit", "reject", "write", "拒绝候选并保留记录", "candidate" + commitArgs, `{"candidate":"CANDIDATE_ID","requestId":"reject-1","reason":"保留原稿"}`, ""},
+	{"project", "handoff", "read", "接手时检查双区变化和待办", "after limit workspace", `{"after":0,"limit":3}`, "检查 pendingCount、openCount、changedReferences 和截断标记。"},
+	{"project", "brief", "read", "查看近期保存和未同步文件", "limit workspace", `{"limit":3}`, "概览覆盖双区，可传 workspace=both。"},
+	{"project", "overview", "read", "浏览作品根对象", "workspace kind root limit offset", `{"workspace":"both"}`, ""},
+	{"project", "status", "read", "查看磁盘、诊断、Git 和写锁", "limit workspace", "", "状态覆盖双区，可传 workspace=both。"},
+	{"project", "changes", "read", "从指定位置读取变化", "", `{"workspace":"both","after":0,"limit":40}`, "完整读完 next 指向的所有页后再记录 through。"},
+	{"project", "live", "read", "读取磁盘工作稿或 Git 版本", "workspace target version", `{"target":"ID","version":"work"}`, ""},
+	{"project", "graph", "read", "遍历工作稿的取材关系", "", `{"target":"ID","direction":"outgoing","depth":2}`, "incoming 查使用方，outgoing 查上游。用 next 作为 cursor。"},
+	{"project", "impact", "read", "统计直接取材变化和待确认影响", "", `{"collection":"shots","locate":true}`, "locate 定位镜头，groupBy=episode 按集去重，二者不能混用。"},
+	{"project", "evidence", "read", "核对工作稿的原始取材", "target source kind workspace version", `{"target":"USER_ID","source":"SOURCE_ID"}`, ""},
+	{"project", "episode-context", "read", "提取单集规划和来源", "target number config plan planLines textLimit after limit workspace", `{"target":"EPISODE_ID","planLines":[2,3]}`, "已有集传 target，草稿传 number。"},
+	{"project", "sync", "write", "预览或确认外部手改", "paths" + confirmation, "", "先预览，再持锁发送相同 paths、previewId、confirm=true 和 requestId。"},
+	{"version", "history", "read", "查看单项或子树修改历史", "", `{"target":"ID","scope":"tree"}`, "按提交倒序返回。"},
+	{"version", "diff", "read", "比较同一对象的两次修订", "target from to at", `{"target":"ID","from":1,"to":2}`, ""},
+	{"version", "formal-versions", "read", "列出业务定稿", "target at offset limit", `{"target":"ID"}`, ""},
+	{"version", "formal-diff", "read", "比较定稿和现稿或另一份定稿", "target from to at offset limit", `{"target":"ID","from":1}`, "省略 to 时对比已保存现稿。"},
+	{"version", "finalize", "write", "预览或确认对象定稿", "target base baseHash expectedFormalVersion allowDraftDependencies" + confirmation, `{"target":"ID"}`, "确认时需要管理方、预览凭据、版本前提和 reason。"},
+	{"version", "restore", "write", "预览或按历史修订恢复", "target at version formalVersion field scope base" + confirmation, `{"target":"SHOT_ID","version":1,"base":2,"field":"durationMs"}`, `version 选历史修订，base 填当前修订。预览看 data.plan.written[] 的 before.fields.durationMs → source.fields.durationMs。
+持锁确认时原请求加 {"confirm":true,"previewId":"取自 data.previewId","requestId":"NEW_ID"}，新增修订。`},
+	{"version", "versions", "read", "列出 Git 正式版本", paging, "", ""},
+	{"version", "tree-history", "read", "查看子树的 Git 变更", "target " + paging, `{"target":"ID"}`, "目标须在 Git 正式版本中出现过。逐次保存的修订用 history 查。"},
+	{"version", "project-diff", "read", "比较工作稿和 Git 版本", "from to id target subtree collection path workspace reviewToken " + paging, `{"limit":30}`, "审查时每页传相同 reviewToken。"},
+	{"version", "review", "read", "核验项目并生成快照审查凭据", "", "", "先检查未同步文件和诊断。"},
+	{"version", "snapshot", "manage", "确认创建 Git 正式版本", "reviewToken message confirm", `{"reviewToken":"FROM_REVIEW","message":"归档","confirm":true}`, "管理方持锁并审查全部 project-diff 后才可执行。"},
+	{"admin", "init", "manage", "初始化新作品", "title", `{"title":"新作品"}`, "保留已有作品和旧库。"},
+	{"admin", "demo", "manage", "在新目录创建示例作品", "", "", ""},
+	{"admin", "lock-status", "read", "检查当前写锁", "", "", ""},
+	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION。"},
+	{"admin", "renew", "manage", "续期当前会话", "ttl", `{"ttl":900}`, "需要当前 STUDIO_SESSION。"},
+	{"admin", "unlock", "manage", "释放当前写锁", "", "", "需要当前 STUDIO_SESSION。"},
+	{"admin", "check", "read", "检查存储和历史完整性", "", "", ""},
+	{"admin", "backup", "manage", "创建并核验独立备份", "destination", `{"destination":"NEW_DIR"}`, "目标目录必须未占用。"},
+	{"admin", "rebuild", "manage", "重建内存视图并核对数据", "destination", "", ""},
+	{"admin", "track", "manage", "检查受管文件状态", "", "", ""},
+	{"admin", "recover", "manage", "诊断或重放中断的事务", "preview confirm", `{"preview":true}`, "preview 与 confirm 二选一。重放前保留原件与现场。"},
+	{"admin", "serve", "manage", "启动本机 HTTP 服务", "port watch allowFinalize", `{"port":7357,"watch":true}`, "默认监听 127.0.0.1。退出后写锁保持到主动解锁或过期。"},
+	{"delivery", "export", "read", "单项导出或打包", "output", `{"target":"BOARD_ID","format":"md"}`, `单项 target 支持 md（默认）、json。分镜另有 csv、shotlist，剧本或单集另有 fountain。--raw 取正文。
+ZIP 专用参数为 preview、checklist、boardByEpisode、output（新路径）。预览用 {"format":"zip","preview":true}。`},
+	{"delivery", "release", "write", "签发审核过的内容", "requestId", `{"target":"ID","format":"md","confirm":true,"requestId":"release-1"}`, "需要明确确认。"},
+	{"delivery", "released", "read", "读取冻结的签发内容", "target", `{"target":"RELEASE_ID"}`, ""},
+}

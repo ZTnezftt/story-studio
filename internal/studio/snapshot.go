@@ -52,20 +52,23 @@ func (s *session) scoped(r M) *docdb.Reader {
 
 func (s *session) approvedReader(scope string) *docdb.Reader {
 	return s.view.ReaderWithApprovedRefs(func(path string, l docdb.Link) bool {
-		if !isWorkspaceNote(l.To) {
-			return false
-		}
-		source := s.revision(l.From, s.at, 0)
-		if source == nil || source.Space != "creative" || source.Path != path || s.actual[path] != s.log.paths[path].Now {
-			return false
-		}
-		for _, v := range s.log.versions[l.To] {
-			if v.Kind == "note" && v.Path == l.To && v.Evidence == l.Basis {
-				return true
-			}
-		}
-		return false
+		return s.approvedPin(path, l, s.at, true)
 	}, scope)
+}
+func (s *session) approvedPin(path string, l docdb.Link, at int, work bool) bool {
+	if !isWorkspaceNote(l.To) {
+		return false
+	}
+	src := s.revision(l.From, at, 0)
+	if src == nil || src.Space != "creative" || src.Path != path || work && s.actual[path] != s.log.paths[path].Now {
+		return false
+	}
+	for _, v := range s.log.versions[l.To] {
+		if v.seq <= at && v.Kind == "note" && v.Path == l.To && v.Evidence == l.Basis {
+			return true
+		}
+	}
+	return false
 }
 
 // Impact reports only directly stale edges. Use graph for reachability in
@@ -138,8 +141,6 @@ func (s *session) manage(op string, r M) M {
 		return dbResult(s.scoped(r).Get(need(r, "target")))
 	case "graph":
 		return dbResult(s.scoped(r).Refs(need(r, "target"), docdb.RefQuery{Limit: integer(r, "limit"), MaxBytes: integer(r, "maxBytes"), Cursor: str(r, "cursor"), Depth: integer(r, "depth"), Direction: str(r, "direction"), Kinds: as[[]string](r["kinds"])}))
-	case "find":
-		return dbResult(s.scoped(r).Find(as[docdb.Query](r["query"])))
 	case "impact":
 		return s.impact(r)
 	case "evidence":

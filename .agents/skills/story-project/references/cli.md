@@ -1,10 +1,10 @@
 # CLI 速查 · StoryStudio
 
-在工具仓库根目录执行，`P` 指向作品目录。示例中的 ID、版本和读取位置换成当前项目返回值。获取帮助用 `bin/studio --help`，完整新作按[新作启动](creative.md#新作启动)运行 `init`，已有作品直接接手。`demo` 只用于明确要求的示例。当前版本按本地协作设计，作者字段用于追溯。
+在工具仓库根目录执行，`P` 指向作品目录。示例中的 ID、版本和读取位置换成当前项目返回值。用 `bin/studio help` 看分类，`bin/studio help find` 或 `bin/studio help asset uses` 查看单项参数和示例，无需打开源码。用 `describe` 核对作品实际字段。完整新作按[新作启动](creative.md#新作启动)运行 `init`，已有作品直接接手。`demo` 只用于明确要求的示例。当前版本按本地协作设计，作者字段用于追溯。
 
 ## 写入约定
 
-`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。
+`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 save、import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。
 
 先用 handoff 判断项目状态。写任务开始前领取独占权，整个工作时段保留同一个凭据。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
 
@@ -19,7 +19,7 @@ bin/studio "$P" unlock
 unset STUDIO_SESSION
 ```
 
-lock、renew 的 ttl 为 1 到 3600 秒，默认 900 秒。退出 serve 后有效租约会保留到主动解锁或到期。下面的写入示例均在持锁期间执行。按 ID 修改旧稿要同时传 base 和 baseHash。在同一个检出范围内可以用短名编辑，见第四节。对象恢复 restore 和同步 sync 都要以预览的 previewId 确认。待重放事务可先用 `recover '{"preview":true}'` 只读诊断，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
+lock、renew 的 ttl 为 1 到 3600 秒，默认 900 秒。退出 serve 后有效租约会保留到主动解锁或到期。下面的写入示例均在持锁期间执行。`get` 和 `save` 配合使用时沿用 `ifMatch`。按 ID 使用 `submit` 修改旧稿要同时传 base 和 baseHash。在同一个检出范围内可以用短名编辑，见第四节。对象恢复 restore 和同步 sync 都要以预览的 previewId 确认。待重放事务可先用 `recover '{"preview":true}'` 只读诊断，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
 
 ## 一、接手并定位变化
 
@@ -50,7 +50,7 @@ bin/studio "$P" impact '{"groupBy":"episode"}'
 bin/studio "$P" impact '{"collection":"shots","locate":true}'
 ```
 
-`formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 的 version 省略或填 0 查所选保存点的现行对象及引用其各版的使用者，正数只查指定修订及其使用者。定稿版本另用 formalVersion。
+`formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 带 `target` 时，version 省略或填 0 查所选保存点的现行对象及引用其各版的使用者，正数只查指定修订及其使用者。定稿版本另用 formalVersion。
 
 交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。即使只取了几行，也要用 `workspace=both` 的 changes 核对整份规划的修订。
 
@@ -133,14 +133,31 @@ bin/studio "$P" preview "{\"mode\":\"candidate\",\"basisFile\":\"$T/episode.json
 - 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。可同时传同稿现有镜头的 edits。先 preview 检查 updatedShots、written、coverageChanges，核对授权与内容后传 confirm=true 提交。见[换版与局部修订](rebind.md)。
 - 已看到但未解决的事情写入进度或相关笔记。已决定沿用时记明理由和依据。项目查询不触发处理。
 
-## 五、用 DocDB 查未提交的改动
+## 查询与局部保存
+
+默认查已保存内容。先按 `describe` 的字段名查，条件与投影直接写在顶层。单项的 `id` 是项目内身份，`key` 只在所属稿件中有意义。Agent 读标签，程序读默认 JSON。写作时仍按规定检出完整原始依据。
+
+```sh
+bin/studio "$P" describe '{"collection":"shots"}' --format agent
+bin/studio "$P" find '{"collection":"shots","where":{"durationMs":{">":3000}},"select":["key","durationMs"]}' --format agent
+bin/studio "$P" context '{"id":"段落ID","select":["key","text"]}' --format agent
+bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":{"n":{"count":true},"ms":{"sum":"durationMs"}}}' --format agent
+bin/studio "$P" refs '{"id":"段落ID","direction":"in","depth":2}' --format agent
+bin/studio "$P" basis '{"from":"引用方ID","to":"依据ID","kind":"source"}' --format agent
+```
+
+从首个 JSON 回执保存顶层 `at`，下一页原样带回查询条件和 `data.next` 对应的顶层 `cursor`。没有下一页时 `data.next` 为 null。参数报错按 `error.path` 修正，不能当成零命中。按版本查准确引用仍用 `refs` 的 `target` 和 `version`。
+
+获准进行局部修改时，持锁 `get` 目标，用 `--json-out` 在项目外保存原回执，原样使用其中的 `data.ifMatch`。先 `save` 带 `preview:true`，核对后移除预览标记，携带 `requestId` 提交相同的 `ops`。遇到冲突先查原因。整稿、候选和换版沿用专用流程。见[完整示例](../../../../design/headless/language.md)。
+
+## 五、查未提交的改动
 
 在熟悉对象 ID 前，先用项目差异定位。查看未同步文件时读 `live`，核对已采用稿用 `read`，取得当时的取材快照用 `evidence`。下面示例按实际数据替换 ID。`target` 是使用者，`source` 是被使用的一方。
 
 ```sh
 bin/studio "$P" status
 bin/studio "$P" project-diff '{"limit":20}'
-bin/studio "$P" find '{"query":{"collection":"paragraphs","filter":{"key":"p38"},"fields":["key","fields.text"]}}'
+bin/studio "$P" find '{"at":"work","collection":"paragraphs","where":{"key":"p38"},"select":["key","text"]}'
 bin/studio "$P" live '{"target":"段落ID"}'
 bin/studio "$P" read '{"target":"段落ID"}'
 bin/studio "$P" impact '{"workspace":"both","limit":10}'
@@ -151,7 +168,7 @@ bin/studio "$P" graph '{"target":"镜头ID","direction":"outgoing","depth":2}'
 bin/studio "$P" evidence '{"target":"剧本块ID","source":"段落ID"}'
 ```
 
-`impact` 只列出直接引用依据不同的对象。`pendingTargets` 标明存在外部修改的目标。`graph` 给出可达链条。用 `history` 查从 `basis.at` 以后确认的全部输入改动，传 `target=basis.target`、`scope=tree`、`after=basis.at`。另外核对 `project-diff` 尚未同步的部分。没有手改迹象也要核对曾经有意保留的依据。`hasMore` 为真时原样保留筛选和预算，把 `next` 放进 `cursor`。`find` 放在 `query.cursor`。
+`impact` 只列出直接引用依据不同的对象。`pendingTargets` 标明存在外部修改的目标。`graph` 给出可达链条。用 `history` 查从 `basis.at` 以后确认的全部输入改动，传 `target=basis.target`、`scope=tree`、`after=basis.at`。另外核对 `project-diff` 尚未同步的部分。没有手改迹象也要核对曾经有意保留的依据。`hasMore` 为真时原样保留筛选和预算，把 `next` 放进 `cursor`。`find`、`context`、`aggregate` 和按 `id` 的 `refs` 按上节的 `data.next` 翻页。
 
 `groupBy=episode` 按单集 ID 汇总可定位的分镜根、镜头和资产使用记录，`total` 是集数。可筛 `boards`、`shots`、`assets`。`shotCount` 按镜头 ID 去重。场次 `scene`、画面来源 `source`、声音 `audio`、字幕 `subtitles` 和资产绑定 `assets` 分列，同一镜可同时命中多列。直接列表加 `locate:true` 可查剧本、集、分镜和镜号。汇总不含未绑镜头的卡片和内部笔记，交接时仍需看双区直接列表及资产审计。历史位置用当时的 `version`。`countOnly` 不与 `locate` 或游标合用。
 

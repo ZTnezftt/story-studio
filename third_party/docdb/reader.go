@@ -15,6 +15,7 @@ import (
 )
 
 type Reader struct {
+	model   *readProjection
 	i       *index
 	err     error
 	all     bool
@@ -28,6 +29,7 @@ type Reader struct {
 	// An exposed target grants no authority over other pins to that target.
 	// Link values are immutable and include source, target, kind and digest.
 	approved   map[Link]bool
+	catalogs   sync.Map // collection -> immutable fieldCatalog for this scoped view
 	once       sync.Once
 	stamp      string
 	incomplete bool
@@ -110,22 +112,28 @@ func (r *Reader) object(id string) (*record, error) {
 }
 func (r *Reader) token() string {
 	r.once.Do(func() {
-		if r.all {
+		// A host can reconstruct an older commit while retaining newer
+		// ledger files and unattached evidence. Only records and links
+		// in that view can affect a projected reader's pages.
+		if r.all && r.model == nil {
 			r.stamp = "admin:" + r.i.fingerprint
 			return
 		}
 		h := sha256.New()
+		if r.all {
+			h.Write([]byte("admin:"))
+		}
 		h.Write(encoded(keys(r.allowed)))
 		h.Write(encoded(r.i.cfg.Synonyms))
 		for _, name := range keys(r.i.cfg.Collections) {
 			c := r.i.cfg.Collections[name]
-			if r.allowed[c.Scope] {
+			if r.all || r.allowed[c.Scope] {
 				h.Write(encoded(c))
 			}
 		}
 		// Hidden files and their counts do not influence a public page cursor.
 		for _, p := range keys(r.i.parsed) {
-			if r.allowed[r.i.parsed[p].scope] || r.exposedFiles[p] {
+			if r.all || r.allowed[r.i.parsed[p].scope] || r.exposedFiles[p] {
 				h.Write(encoded(p))
 				h.Write([]byte(r.i.revision(p)))
 			}
@@ -648,6 +656,13 @@ func (r *Reader) Refs(id string, q RefQuery) (Page, error) {
 	if _, _, err := (PageOptions{Limit: q.Limit, MaxBytes: q.MaxBytes}).bounds(20); err != nil {
 		return Page{}, err
 	}
+	total, row := r.refRows(id, q, false)
+	cursor := q.Cursor
+	q.Cursor = ""
+	return r.readPage(total, PageOptions{q.Limit, cursor, q.MaxBytes}, []any{id, q}, row)
+}
+
+func (r *Reader) refRows(id string, q RefQuery, lexical bool) (int, func(int) Doc) {
 	// Keep only each node's first predecessor. A wide graph can have many
 	// thousands of shared prefixes, even when a page only needs ten paths.
 	type step struct {
@@ -658,6 +673,7 @@ func (r *Reader) Refs(id string, q RefQuery) (Page, error) {
 	queue := []step{{id: id}}
 	seen := map[string]bool{id: true}
 	out := q.Direction == "outgoing"
+	var ordered []*Link
 	for j := 0; j < len(queue); j++ {
 		cur := queue[j]
 		if cur.depth >= q.Depth {
@@ -669,15 +685,36 @@ func (r *Reader) Refs(id string, q RefQuery) (Page, error) {
 		if out {
 			size = len(outgoing)
 		}
-		for k := 0; k < size; k++ {
-			var edge *Link
-			var next string
+		edgeAt := func(k int) *Link {
 			if out {
-				edge = &outgoing[k]
+				return &outgoing[k]
+			}
+			return incoming[k]
+		}
+		// Ordered parents and ordered edges give the first shortest path
+		// in (from, kind, to) order. Never reorder the shared index or
+		// change the native Refs command's original traversal order.
+		if lexical && size > 1 {
+			ordered = ordered[:0]
+			for k := 0; k < size; k++ {
+				ordered = append(ordered, edgeAt(k))
+			}
+			slices.SortFunc(ordered, func(a, b *Link) int {
+				if a.From != b.From {
+					return strings.Compare(a.From, b.From)
+				}
+				if a.Kind != b.Kind {
+					return strings.Compare(a.Kind, b.Kind)
+				}
+				return strings.Compare(a.To, b.To)
+			})
+			edgeAt = func(k int) *Link { return ordered[k] }
+		}
+		for k := 0; k < size; k++ {
+			edge := edgeAt(k)
+			next := edge.From
+			if out {
 				next = edge.To
-			} else {
-				edge = incoming[k]
-				next = edge.From
 			}
 			if seen[next] || len(q.Kinds) > 0 && !slices.Contains(q.Kinds, edge.Kind) {
 				continue
@@ -689,9 +726,7 @@ func (r *Reader) Refs(id string, q RefQuery) (Page, error) {
 			queue = append(queue, step{id: next, parent: j, depth: cur.depth + 1, edge: edge})
 		}
 	}
-	cursor := q.Cursor
-	q.Cursor = ""
-	return r.readPage(len(queue)-1, PageOptions{q.Limit, cursor, q.MaxBytes}, []any{id, q}, func(j int) Doc {
+	return len(queue) - 1, func(j int) Doc {
 		s := queue[j+1]
 		m := Doc{"id": s.id}
 		if x := r.i.objects[s.id]; x != nil {
@@ -706,7 +741,7 @@ func (r *Reader) Refs(id string, q RefQuery) (Page, error) {
 		m["via"] = via
 		m["status"] = via[len(via)-1].Status
 		return m
-	})
+	}
 }
 
 type ContextOptions struct {
@@ -730,26 +765,9 @@ func (r *Reader) ContextPage(id string, o ContextOptions) (Page, error) {
 	if radius < 0 || radius > 50 {
 		return Page{}, errors.New("radius must be 0–50")
 	}
-	group := r.i.groups[x.group()]
-	pos := slices.Index(group, x)
-	if pos < 0 {
-		return Page{}, ErrNotFound
-	}
-	// Count only visible neighbors. The result is bounded by the radius,
-	// even for a root collection with tens of thousands of siblings.
-	window := make([]*record, 0, min(len(group), 2*radius+1))
-	for j := pos - 1; j >= 0 && len(window) < radius; j-- {
-		if r.visible(group[j]) {
-			window = append(window, group[j])
-		}
-	}
-	slices.Reverse(window)
-	center := len(window)
-	window = append(window, x)
-	for j := pos + 1; j < len(group) && len(window) <= center+radius; j++ {
-		if r.visible(group[j]) {
-			window = append(window, group[j])
-		}
+	window, center, err := r.neighbors(x, radius, radius, false)
+	if err != nil {
+		return Page{}, err
 	}
 	opts := o.PageOptions
 	o.Cursor = ""
@@ -777,4 +795,33 @@ func (r *Reader) ContextPage(id string, o ContextOptions) (Page, error) {
 		}
 		return m
 	})
+}
+
+func (r *Reader) neighbors(x *record, before, after int, sameFile bool) ([]*record, int, error) {
+	group := r.i.groups[x.group()]
+	if r.model != nil && x.parent != "" && r.visible(r.i.objects[x.parent]) {
+		group = r.model.groups[x.group()]
+	}
+	pos := slices.Index(group, x)
+	if pos < 0 {
+		return nil, 0, ErrNotFound
+	}
+	// Count only visible neighbors. The result is bounded by the radius,
+	// even for a root collection with tens of thousands of siblings.
+	window := make([]*record, 0, min(len(group), before+after+1))
+	for j := pos - 1; j >= 0 && len(window) < before; j-- {
+		if (!sameFile || x.parent != "" || group[j].file == x.file) && r.visible(group[j]) {
+			window = append(window, group[j])
+		}
+	}
+	slices.Reverse(window)
+	center := len(window)
+	window = append(window, x)
+	for j := pos + 1; j < len(group) && len(window) <= center+after; j++ {
+		if (!sameFile || x.parent != "" || group[j].file == x.file) && r.visible(group[j]) {
+			window = append(window, group[j])
+		}
+	}
+
+	return window, center, nil
 }

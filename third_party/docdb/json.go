@@ -22,6 +22,7 @@ import (
 type Doc = map[string]any
 
 var (
+	ErrDuplicateKey  = errors.New("duplicate key")
 	ErrConflict      = errors.New("conflict: content changed")
 	ErrBusy          = errors.New("busy: another writer holds the project")
 	ErrPending       = errors.New("recovery required")
@@ -263,7 +264,7 @@ func (p *parser) value(depth int) (*node, error) {
 				return nil, errors.New("expected object key")
 			}
 			if _, ok = m[s]; ok {
-				return nil, fmt.Errorf("duplicate key %q", s)
+				return nil, fmt.Errorf("%w %q", ErrDuplicateKey, s)
 			}
 			x, e := p.value(depth + 1)
 			if e != nil {

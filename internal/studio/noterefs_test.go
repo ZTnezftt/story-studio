@@ -59,7 +59,7 @@ func TestCreativeRefsWorkspaceNote(t *testing.T) {
 		t.Fatal(live)
 	}
 	bad(t, s, "NOT_FOUND", "live", M{"target": secretNote})
-	found := call(t, s, "find", M{"query": M{"collection": "notes"}})
+	found := call(t, s, "find", M{"collection": "notes"})
 	if integer(found, "total") != 1 || !strings.Contains(enc(found), personaNote) || strings.Contains(enc(found), "secret") {
 		t.Fatal(found)
 	}

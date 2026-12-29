@@ -2,16 +2,22 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
 
 	"story.studio/headless/internal/studio"
+	"story.studio/headless/third_party/docdb"
 )
 
 // A sidecar must not become an external edit in the project it describes.
 func checkOutputPath(project, dest string) error {
 	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
-		return fmt.Errorf("--full-out requires an unused filename")
+		return fmt.Errorf("output requires an unused filename")
 	}
 	src, err := os.Stat(project)
 	if err != nil {
@@ -37,10 +43,10 @@ func checkOutputPath(project, dest string) error {
 			return err
 		}
 		if !info.IsDir() {
-			return fmt.Errorf("--full-out requires an existing directory")
+			return fmt.Errorf("output requires an existing directory")
 		}
 		if os.SameFile(src, info) {
-			return fmt.Errorf("--full-out requires a location outside the project")
+			return fmt.Errorf("output requires a location outside the project")
 		}
 		if dir == filepath.Dir(dir) {
 			return nil
@@ -65,11 +71,185 @@ func presentation(r studio.M, compact, raw bool) (bool, error) {
 	if raw {
 		return false, fmt.Errorf("choose compact or raw")
 	}
-	switch r["op"] {
-	case "import", "preview", "validate", "submit", "adopt", "reject", "receipt",
-		"changes", "checkout", "read", "locate", "catalog", "brief", "status", "handoff", "episode-context":
+	op, _ := r["op"].(string)
+	if commands.commands[op].Compact {
 		return true, nil
-	default:
-		return false, fmt.Errorf("compact output is unsupported for %v. Omit --compact or view=compact. See studio --help for supported commands", r["op"])
 	}
+	return false, fmt.Errorf("compact output is unsupported for %v. Omit --compact or view=compact. See studio --help for supported commands", r["op"])
+}
+
+// Output is a transport choice. It must never enter a write digest or
+// authorize an extra query. Keep output paths out of NDJSON requests.
+type outputFlags struct {
+	format, fullPath      string
+	compact, raw, jsonOut bool
+}
+
+func splitOutput(args []string) ([]string, outputFlags, error) {
+	var o outputFlags
+	if len(args) > 2 && commands.commands[args[1]].Script != nil && slices.Contains(args[2:], "--") {
+		return args, o, nil
+	}
+	for len(args) > 1 {
+		n := len(args)
+		if n >= 3 {
+			switch args[n-2] {
+			case "--json-out", "--full-out":
+				if args[n-1] == "" || strings.HasPrefix(args[n-1], "--") || o.fullPath != "" {
+					return nil, o, fmt.Errorf("expected one unused output filename")
+				}
+				o.fullPath = args[n-1]
+				o.jsonOut = args[n-2] == "--json-out"
+				args = args[:n-2]
+				continue
+			case "--format":
+				if o.format != "" || args[n-1] != "agent" && args[n-1] != "json" {
+					return nil, o, fmt.Errorf("choose --format json or --format agent once")
+				}
+				o.format = args[n-1]
+				args = args[:n-2]
+				continue
+			}
+		}
+		if args[n-1] == "--raw" && !o.raw {
+			o.raw = true
+			args = args[:n-1]
+			continue
+		}
+		if args[n-1] == "--compact" && !o.compact {
+			o.compact = true
+			args = args[:n-1]
+			continue
+		}
+		break
+	}
+	return args, o, nil
+}
+
+func parseOutput(args []string) ([]string, outputFlags, error) {
+	args, o, err := splitOutput(args)
+	if err != nil {
+		return nil, o, err
+	}
+	bad := fmt.Errorf("incompatible output options or arguments")
+	if len(args) >= 2 && commands.commands[args[1]].Script != nil {
+		if o.compact || o.raw || o.fullPath != "" && !o.jsonOut {
+			return nil, o, bad
+		}
+		return args, o, nil
+	}
+	if len(args) == 0 || len(args) > 3 || o.compact && o.format != "" {
+		return nil, o, bad
+	}
+	for _, arg := range args[1:] {
+		if strings.HasPrefix(arg, "--") {
+			return nil, o, bad
+		}
+	}
+	if len(args) == 1 {
+		// NDJSON uses per-request compact controls and a single JSON stream.
+		if o.raw || o.compact || o.fullPath != "" && !o.jsonOut {
+			return nil, o, bad
+		}
+		return args, o, nil
+	}
+	if cmd, ok := commands.commands[args[1]]; ok && len(cmd.Formats) == 1 && o != (outputFlags{}) && o != (outputFlags{format: "json"}) {
+		return nil, o, bad
+	}
+	if o.fullPath != "" && !o.jsonOut && !o.compact {
+		return nil, o, fmt.Errorf("--full-out requires --compact")
+	}
+	if o.raw {
+		if o.compact || o.format != "" || o.fullPath != "" {
+			return nil, o, bad
+		}
+		if !commands.commands[args[1]].Raw {
+			return nil, o, fmt.Errorf("--raw is unsupported for %s", args[1])
+		}
+	}
+	return args, o, nil
+}
+
+func (o outputFlags) view(r studio.M) (short, agent bool, err error) {
+	agent = o.format == "agent"
+	if v, ok := r["view"]; ok {
+		if o.format != "" && !(v == "full" && o.format == "json" || v == "agent" && agent) {
+			return false, agent, fmt.Errorf("view must match --format")
+		}
+		if v == "agent" {
+			if o.raw || o.compact {
+				return false, false, fmt.Errorf("choose one output view")
+			}
+			delete(r, "view")
+			return false, true, nil
+		}
+	}
+	short, err = presentation(r, o.compact, o.raw)
+	return
+}
+
+func writeAgent(w io.Writer, r, out studio.M) error {
+	op, _ := r["op"].(string)
+	if out["ok"] != true {
+		op = "error"
+	}
+	if op == "save" {
+		out = studio.CompactReply(r, out)
+		agentSave(out["data"].(studio.M))
+	} else if op == "get" {
+		out = maps.Clone(out)
+		data := maps.Clone(out["data"].(studio.M))
+		out["data"] = data
+		if root, ok := data["root"].(string); ok && root != "" {
+			if root == data["parent"] {
+				data["parentAndRoot"] = root
+				delete(data, "root")
+				delete(data, "parent")
+			} else if root == data["id"] {
+				data["rootIsSelf"] = true
+				delete(data, "root")
+			}
+		}
+	}
+	result := docdb.Result{Op: op, Value: out}
+	if at, ok := out["at"]; ok {
+		result.At = fmt.Sprint(at)
+	}
+	switch op {
+	case "context", "refs":
+		result.ID, _ = r["id"].(string)
+	}
+	return (docdb.Output{Format: "agent"}).Write(w, result)
+}
+
+// Only the rendered preview drops unchanged fields. JSON still contains
+// both complete states and the original edit preconditions.
+func agentSave(data studio.M) {
+	if data["preview"] != true {
+		data["items"] = data["written"]
+		delete(data, "written")
+		return
+	}
+	plan, _ := data["plan"].(studio.M)
+	rows, ok := plan["written"].([]studio.M)
+	if !ok || len(plan) != 1 {
+		return
+	}
+	items := make([]studio.M, 0, len(rows))
+	for _, item := range rows {
+		row := maps.Clone(item)
+		before := maps.Clone(row["before"].(studio.M))
+		after := maps.Clone(row["after"].(studio.M))
+		for k, v := range before {
+			if w, ok := after[k]; ok && reflect.DeepEqual(v, w) {
+				delete(before, k)
+				delete(after, k)
+			}
+		}
+		row["before"], row["after"] = before, after
+		delete(row, "baseHash")
+		items = append(items, row)
+	}
+	delete(data, "plan")
+	data["items"] = items
 }

@@ -34,6 +34,7 @@ type Store struct {
 	cacheName   string
 	cacheHead   string
 	cacheSeq    int
+	queries     queryCache
 }
 
 func Open(dir string) *Store { return &Store{dir: dir} }
@@ -44,6 +45,7 @@ func (s *Store) Close() {
 	s.cacheFP = ""
 	s.cacheLog = nil
 	s.cacheActual = nil
+	s.queries = queryCache{}
 }
 
 type session struct {
@@ -92,11 +94,26 @@ func id() string {
 	must(err)
 	return hex.EncodeToString(v[:])
 }
-func enc(v any) string         { b, e := json.Marshal(v); must(e); return string(b) }
-func decode(raw string, v any) { must(json.Unmarshal([]byte(raw), v)) }
+func enc(v any) string { b, e := json.Marshal(v); must(e); return string(b) }
+
+// Untyped asset properties must survive edits, event replay and evidence
+// reconstruction exactly. Converting integers through float64 can silently
+// change a saved value and its subsequent aggregation.
+func decodeNumbers(raw []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+	if len(bytes.Trim(raw[d.InputOffset():], " \n\r\t")) != 0 {
+		return errors.New("extra data after JSON value")
+	}
+	return nil
+}
+func decode(raw string, v any) { must(decodeNumbers([]byte(raw), v)) }
 func as[T any](v any) T {
 	var t T
-	if e := json.Unmarshal([]byte(enc(v)), &t); e != nil {
+	if e := decodeNumbers([]byte(enc(v)), &t); e != nil {
 		fail("INVALID_REQUEST", e.Error())
 	}
 	return t
@@ -121,6 +138,8 @@ func isConflict(err error) bool {
 func errorReply(v any) M {
 	var f Failure
 	switch e := v.(type) {
+	case *docdb.RequestError:
+		return M{"api": 1, "ok": false, "error": e}
 	case Failure:
 		f = e
 	case error:
@@ -226,6 +245,7 @@ func (st *Store) session(root *os.Root, key string) *session {
 		// never publish a partially updated ledger under the old fingerprint.
 		prior := st.cacheLog
 		st.cacheLog = nil
+		st.queries = queryCache{}
 		s.loadAfter(prior, st.cacheHead)
 		st.cacheFP, st.cacheLog, st.cacheActual, st.cacheUID, st.cacheName, st.cacheHead, st.cacheSeq = fp, s.log, s.actual, s.uid, s.title, s.head, s.seq
 	}
@@ -235,7 +255,9 @@ func reply(seq int, data M) M { return M{"api": 1, "ok": true, "commit": seq, "d
 
 // Each request uses one immutable DocDB scan. All mutations are prepared in
 // memory then submitted in one conditional, crash-recoverable file batch.
-func (st *Store) Run(r M) (result M) {
+func (st *Store) Run(r M) M { return st.run(r, false) }
+
+func (st *Store) run(r M, public bool) (result M) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	defer func() {
@@ -250,8 +272,17 @@ func (st *Store) Run(r M) (result M) {
 	key := str(r, "session")
 	delete(r, "session")
 	op := need(r, "op")
-	checkOptions(op, r)
-	if _, ok := r["formalVersion"]; ok {
+	logical := languageOperation(r)
+	if logical {
+		for _, k := range []string{"actor", "requestId"} {
+			if _, provided := r[k]; provided {
+				need(r, k)
+			}
+		}
+	} else {
+		checkOptions(op, r)
+	}
+	if _, ok := r["formalVersion"]; ok && !logical {
 		switch op {
 		case "read", "checkout", "catalog", "history", "restore", "refs", "export", "release":
 			ensure(integer(r, "formalVersion") > 0 && r["at"] == nil && r["version"] == nil, "choose only formalVersion, version or at")
@@ -314,16 +345,34 @@ func (st *Store) Run(r M) (result M) {
 		return reply(s.at, out)
 	}
 	s := st.session(root, key)
+	if logical {
+		return st.language(s, r, public)
+	}
 	switch op {
 	case "lock", "renew", "unlock", "lock-status":
 		return reply(s.at, s.manageLease(op, r, key))
-	case "status", "track", "backup", "snapshot", "review", "project-diff", "versions", "rebuild", "check", "impact", "live", "evidence", "find", "graph", "tree-history":
+	case "status", "track", "backup", "snapshot", "review", "project-diff", "versions", "rebuild", "check", "impact", "live", "evidence", "graph", "tree-history":
 		if op == "track" || op == "backup" || op == "snapshot" || op == "rebuild" {
 			s.authorize(r, key, op != "snapshot")
 		}
 		return reply(s.at, s.manage(op, r))
+	case "save":
+		saveKeys(r, "", "api op actor "+localSaveParameters)
+		if public {
+			checkPublicSave(r)
+		}
+		if v, ok := r["preview"]; ok {
+			_, isBool := v.(bool)
+			ensure(isBool, "preview must be boolean")
+		}
+		for _, k := range []string{"requestId", "actor", "reason"} {
+			if _, ok := r[k]; ok {
+				need(r, k)
+			}
+		}
+		return s.transact(op, r, public)
 	case "import", "submit", "adopt", "reject", "release", "preview", "validate", "sync", "restore", "finalize":
-		return s.transact(op, r)
+		return s.transact(op, r, false)
 	default:
 		data := s.query(op, r)
 		if op == "changes" && str(r, "workspace") == "both" && r["through"] == nil && r["scan"] != false {
@@ -332,8 +381,8 @@ func (st *Store) Run(r M) (result M) {
 		return reply(s.at, data)
 	}
 }
-func (s *session) transact(op string, r M) M {
-	dry := op == "preview" || op == "validate" || (op == "sync" || op == "restore" || op == "finalize") && r["confirm"] != true
+func (s *session) transact(op string, r M, public bool) M {
+	dry := op == "save" && r["preview"] == true || op == "preview" || op == "validate" || (op == "sync" || op == "restore" || op == "finalize") && r["confirm"] != true
 	if dry {
 		s.actor = "agent/preview"
 		if str(r, "actor") != "" {
@@ -361,6 +410,8 @@ func (s *session) transact(op string, r M) M {
 	s.seq++
 	var data M
 	switch op {
+	case "save":
+		data = s.saveBatch(r, dry, public)
 	case "finalize":
 		data = s.finalize(r, dry)
 		if !dry && s.n == 0 {
@@ -400,15 +451,10 @@ func (s *session) transact(op string, r M) M {
 }
 
 func Parse(b []byte) (M, error) {
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
 	var r M
-	if !json.Valid(b) {
-		return nil, errors.New("invalid JSON")
-	}
-	err := d.Decode(&r)
+	err := docdb.Decode(b, &r)
 	if err == nil && r == nil {
-		err = errors.New("expected object")
+		return nil, errors.New("expected object")
 	}
 	return r, err
 }

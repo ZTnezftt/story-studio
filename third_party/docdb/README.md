@@ -10,6 +10,18 @@
 
 **从 0.2 升级**　项目文件、Git 标签和审查令牌沿用原格式。现有脚本需要为 `pin` 添加源和目标版本，按 `history`、`versions` 返回的 `items` 和 `next` 读取列表，并重新生成恢复预览。未完成的普通审查仍可沿用原令牌，建议重新从第一页取明细。
 
+## 宿主集成
+
+本分支的 [WithRecords 和 WithModel](model.go) 供可信 Go 宿主组装只读历史视图，在原有可见范围内映射业务字段、声明空集合的 Schema、按父记录排列子项。宿主的元数据和行投影计入响应分页预算。StoryStudio 的调用方式见[查询与保存](../../design/headless/language.md)。
+
+## 双格式输出
+
+默认输出 JSON。在命令后加 `--format agent` 阅读紧凑标签，加 `--json-out` 将同次结果的完整 JSON 留在库外新文件。新 JSON 请求使用 `exec`，可信管理方可用 `--all exec` 提交[批量写入](../../design/docdb/write.md)。query 和 stream 支持 `op` 只读请求。查字段、查询条件、分页、引用和用量实测见[双格式输出与读写请求](../../design/docdb/output.md)。
+
+```sh
+../../bin/docdb -C examples/cabinet query '{"op":"find","collection":"paragraphs","select":["text"]}' --format agent
+```
+
 ## 先试一次
 
 本目录为 StoryStudio 内嵌的上游库。以下独立命令行示例在 `third_party/docdb` 中执行，使用根目录提供的程序。只在空目录或示例副本中练习写入。StoryStudio 作品请用 `bin/studio` 保存。

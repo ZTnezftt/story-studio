@@ -72,6 +72,12 @@ func (d *DB) SaveInSession(session string, ops ...Op) (Receipt, error) {
 	return w.Save(ops...)
 }
 func (w *Writer) Save(ops ...Op) (Receipt, error) {
+	return w.save(ops, nil)
+}
+
+// Native and strict requests share the same writer lock, original file
+// revisions, intermediate indexes and single journal publication.
+func (w *Writer) save(ops []Op, checks *saveChecks) (Receipt, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.lock == nil {
@@ -86,18 +92,34 @@ func (w *Writer) Save(ops ...Op) (Receipt, error) {
 	if len(ops) == 0 {
 		return Receipt{}, errors.New("empty batch")
 	}
-	raw, e := json.Marshal(ops)
-	if e != nil {
-		return Receipt{}, e
-	}
-	var batch []Op
-	if e = Decode(raw, &batch); e != nil {
-		return Receipt{}, e
+	// A strict request has already been normalized to independent JSON values.
+	batch := ops
+	if checks == nil {
+		raw, err := json.Marshal(ops)
+		if err != nil {
+			return Receipt{}, err
+		}
+		batch = nil
+		if err := Decode(raw, &batch); err != nil {
+			return Receipt{}, err
+		}
 	}
 	idx := d.view
 	next := maps.Clone(idx.files)
+	var e error
+	first := 0
 	for j, op := range batch {
+		if checks != nil {
+			op, e = checks.prepare(d.view, idx, j, op)
+			if e != nil {
+				return Receipt{}, e
+			}
+			batch[j] = op // includes the resolved file of a nested insertion
+		}
 		if e = applyOp(idx, d.view.files, next, op); e != nil {
+			if checks != nil {
+				return Receipt{}, saveFailure(j, e)
+			}
 			return Receipt{}, fmt.Errorf("operation %d: %w", j+1, e)
 		}
 		// Consecutive root-file creations have no ID lookup dependency.
@@ -109,6 +131,19 @@ func (w *Writer) Save(ops ...Op) (Receipt, error) {
 		// Object operations only touch collection files and evidence.
 		idx, e = buildIndex(fileSet{maps.Clone(next), idx.streamed}, idx, nil)
 		if e != nil {
+			return Receipt{}, e
+		}
+		if checks != nil {
+			for k := first; k <= j; k++ {
+				if e = checks.verify(d.view, idx, k, batch[k]); e != nil {
+					return Receipt{}, e
+				}
+			}
+			first = j + 1
+		}
+	}
+	if checks != nil {
+		if e = checks.finish(idx); e != nil {
 			return Receipt{}, e
 		}
 	}

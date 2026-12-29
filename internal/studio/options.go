@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"story.studio/headless/third_party/docdb"
 )
 
 // Only top-level operation options are checked here. In particular, data,
@@ -18,6 +20,35 @@ var commandOptions = map[string][]string{
 	"search":  {"workspace", "q", "at", "kind", "root", "offset", "limit"},
 	"history": {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes": {"workspace", "target", "after", "through", "scan", "offset", "limit"},
+}
+
+const saveParameters = "ops preview requestId reason"
+const localSaveParameters = saveParameters + " requires"
+
+// OperationParameters returns names already defined by the corresponding
+// validators. The CLI describes both forms of refs, but they remain distinct
+// requests and the public endpoint only accepts the id form.
+func OperationParameters(op string) []string {
+	if op == "save" {
+		return strings.Fields(localSaveParameters)
+	}
+	if !languageOperation(M{"op": op}) {
+		return slices.Clone(commandOptions[op])
+	}
+	args := append(docdb.ReadParameters(op), "at", "workspace")
+	switch op {
+	case "get", "context":
+		args = append(args, "version", "formalVersion")
+	case "find", "aggregate":
+		args = append(args, "formalVersion")
+	case "refs":
+		for _, name := range commandOptions[op] {
+			if !slices.Contains(args, name) {
+				args = append(args, name)
+			}
+		}
+	}
+	return args
 }
 
 func checkOptions(op string, r M) {

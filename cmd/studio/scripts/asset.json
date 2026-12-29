@@ -1,0 +1,56 @@
+{
+  "description": "制作资产、分镜选用和关联查询",
+  "example": "uses 长剑 --related",
+  "note": "只读已保存的资产。plan 仅生成请求。运行需要 Python 3.9+。",
+  "options": [
+    {"name": "--edition", "choices": ["v1", "v2"], "description": "默认优先 V2，V1 只读"}
+  ],
+  "actions": [
+    {"name": "boards", "description": "列出分镜、集号和镜数"},
+    {"name": "find", "description": "按短名、名称或别名搜索", "example": "长剑 --kind prop",
+      "arguments": [
+        {"name": "text", "optional": true, "description": "忽略大小写，省略时列出全部候选"},
+        {"name": "--kind", "choices": ["character", "location", "prop", "effect", "sound", "costume"]}
+      ]},
+    {"name": "show", "description": "查看资产卡、来源和直接关联", "example": "长剑",
+      "arguments": [{"name": "name", "description": "短名、精确名称或别名"}]},
+    {"name": "why", "description": "查看内部派生依据，仅供工作区使用", "example": "出鞘长剑",
+      "arguments": [{"name": "name"}]},
+    {"name": "resolve", "description": "展开派生和组合依赖", "example": "持剑护卫 --version 1",
+      "arguments": [
+        {"name": "name"},
+        {"name": "--version", "type": "positive", "description": "按指定修订的原始绑定展开，默认使用当前版本"}
+      ]},
+    {"name": "shot", "description": "按集号和镜号查逐镜选用", "example": "2 17 --expand recorded",
+      "arguments": [
+        {"name": "episode", "type": "positive", "description": "集号，从 1 开始"},
+        {"name": "number", "type": "positive", "description": "镜号，从 1 开始"},
+        {"name": "--board", "description": "同集多稿时指定 boards 返回的分镜 ID"},
+        {"name": "--expand", "choices": ["current", "recorded"], "description": "展开当前组合或当时选用的版本"}
+      ]},
+    {"name": "uses", "description": "按镜去重反查，默认含派生并分组列出镜号", "example": "长剑 --related --count",
+      "arguments": [
+        {"name": "name", "description": "短名、精确名称或别名"},
+        {"name": "--exact", "type": "flag", "exclusive": "scope", "description": "仅直接选用"},
+        {"name": "--related", "type": "flag", "exclusive": "scope", "description": "加入组合依赖，不推定配件可见"},
+        {"name": "--role", "choices": ["setting", "visible", "screen", "voice", "sound", "effect"], "description": "限定直接登记的用途"},
+        {"name": "--episode", "type": "positive", "description": "限定集号，从 1 开始"},
+        {"name": "--count", "type": "flag", "exclusive": "view", "description": "只看镜数"},
+        {"name": "--summary", "type": "flag", "exclusive": "view", "description": "镜号列表（默认）"},
+        {"name": "--detail", "type": "flag", "exclusive": "view", "description": "含用途、待核原因，配合 --related 查看路径"}
+      ]},
+    {"name": "audit", "description": "检查漏登、版本变化和待核镜头", "example": "--summary",
+      "arguments": [{"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"}]},
+    {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
+      "note": "从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。音效用 kind=sound 和 sound 数组。输出交 preview，不落盘。",
+      "fileExample": {
+        "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
+        "elements":[
+          {"key":"room","kind":"location","name":"值班室","description":"窗边有桌","evidence":["SHOT_ID"]},
+          {"key":"badge","kind":"prop","name":"工牌","description":"白色工牌","evidence":["SHOT_ID"]}
+        ],
+        "shots":{"SHOT_KEY":{"setting":["room"],"visible":["badge"]}}
+      },
+      "arguments": [{"name": "file", "description": "登记批次 JSON 文件，可加 @ 前缀"}]}
+  ]
+}

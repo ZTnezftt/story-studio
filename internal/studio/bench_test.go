@@ -67,7 +67,7 @@ func BenchmarkFind(b *testing.B) {
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		r := s.Run(M{"op": "find", "query": M{"collection": "blocks", "filter": M{"key": key}}})
+		r := s.Run(M{"op": "find", "collection": "blocks", "where": M{"key": key}})
 		if r["ok"] != true {
 			b.Fatal(r)
 		}

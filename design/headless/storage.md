@@ -8,8 +8,8 @@ StoryStudio 在 Go 进程内调用 DocDB 0.5.0。每部作品有独立 Git 仓�
 
 | 需要回答的问题 | 读取入口 | 依据 |
 | --- | --- | --- |
-| 磁盘刚刚改了什么 | `status`、`project-diff`、`find`、`live`、`impact`、`graph` | DocDB 当前工作文件。可以包含尚未确认的外部改动 |
-| 其他 Skill 和前端此时拿到什么 | `read`、`checkout`、`catalog`、`history`、`changes`、`refs`、`export` | 最近一次已保存的业务版本。外部文件待确认时按对象回读原先的证据 |
+| 磁盘刚刚改了什么 | `status`、`project-diff`、显式 `at:"work"` 的查询、`live`、`impact`、`graph` | DocDB 当前工作文件。可以包含尚未确认的外部改动 |
+| 其他 Skill 和前端此时拿到什么 | [Studio 查询](language.md)、`read`、`checkout`、`catalog`、`history`、`changes`、`export` | 最近一次已保存的业务版本。外部文件待确认时按对象回读原先的证据 |
 | 上次定稿是什么，改编当时看到了什么 | `versions`、`project-diff`、`tree-history`、`live` 的版本参数、`evidence` | Git 正式版本及对象引用时固定的证据。引用可以早于该正式版本 |
 
 `version:2` 是单个对象的第二版。`commit:24` 是这部作品的第 24 次业务保存，`at` 可指定当时的读取位置。`"v4"` 是 DocDB 第四个正式版本。正式版本可以包含很多次业务保存。`submit` 不自动执行 `snapshot`。`brief.through` 也不会因为手改了一个文件就自增。
@@ -37,7 +37,7 @@ StoryStudio 在 Go 进程内调用 DocDB 0.5.0。每部作品有独立 Git 仓�
 ## 存储如何读写
 
 1. 每个请求从 DocDB 取得同一次扫描的只读视图，核对项目头、事件链、版本顺序及证据摘要，构造进程内的历史定位表。没有常驻进程时，新命令需要重新读取受管文件。连续调用可用 NDJSON 或本机 HTTP 复用索引。
-2. 对外编辑走 Headless 的对象版本、`baseHash`、字段校验、输入凭据和手改保护。写入前取得 DocDB 写会话，持有者标签通过 `LeaseID` 在本地关联，令牌由 `ValidateSession` 校验。文件批次的原生写锁只在落盘期间占用。创作期间保留写会话并按需续期。
+2. 对外编辑走 Headless 的对象版本、`baseHash`、字段校验、输入凭据和手改保护。`get` 给出的 `ifMatch` 将对象版本和完整摘要编码为一个值，`save` 解码后交给同一套编辑校验。写入前取得 DocDB 写会话，持有者标签通过 `LeaseID` 在本地关联，令牌由 `ValidateSession` 校验。文件批次的原生写锁只在落盘期间占用。创作期间保留写会话并按需续期。
 3. 同批新版本先生成证据，再解析彼此的引用。证据中保留目标版本和取材位置，省去递归嵌套的证据摘要。这样同批可以相互引用。待写数组、内部笔记、证据、事件及新项目头进入同一个有条件的批次。旧请求重发先查回执。
 4. DocDB 校验当前文件摘要，写入恢复日志后逐文件完成替换。其他受管读取如遇未完成批次会报 `RECOVERY_REQUIRED`，不能把半批数据当成成功。外部编辑器仍可能在此时直接看到部分文件。
 5. `check` 会重新核对对象版本、当前记录、取材证据和引用，`rebuild` 重新读取受管文件并验证。备份只发布通过独立打开及完整性校验的目录。`.docdb/` 下的进程锁、写会话和未完成批次不会作为作品版本保存。
@@ -63,6 +63,8 @@ Studio 在元数据附件中仅排除 Finder 产生的普通文件 `studio/meta/
 
 工作区指纹不变时，Store 直接复用已验证的业务历史。指纹改变后，从最新事件沿父摘要回查，只有在原保存号遇到相同的事件摘要时才复用此前解析的历史，按顺序追加新事件。旧事件和各版证据的文件摘要仍逐一核对。检查失败会丢弃本次使用的历史缓存。新进程和历史快照读取仍从头还原，不写入额外的索引文件。
 
+[Studio 查询](language.md)在磁盘与保存稿一致时直接复用 DocDB 索引。读取早期业务保存号或遇到待处理文件时，按当时的记录清单构造 `WithRecords` 只读视图。仅在文件摘要一致且该时点之后没有写过此文件时复用扫描内容。其他文件从各对象保存的证据重建，当时尚未创建的对象不会进入查询。`WithModel` 在授权后提供创作字段和同级顺序。常驻进程最多缓存一个投影视图，项目扫描指纹、工作区或查询时点变化会令缓存失效。Git 快照每次按所选标签重新打开。
+
 当前工作稿的跨范围查询使用 `ReaderWithApprovedRefs`。只有引用文件与已确认记录一致，且引用目标、范围、集合及历史证据核对通过时，才允许公开这一跳笔记。引用文件有未确认修改时，其引用暂时不能授予公开可见性。已确认引用指向的笔记自身有改动时，仍可查看工作稿影响，导出按原来固定的版本。目标可见不代表其他来源、关系类型或历史摘要获批。受限读取、反查、遍历、计数及分页均按批准的引用过滤。
 
 普通 DocDB Reader、At 和 ScopedDiff 仅按指定范围读取，Git 提交本身不授予跨范围权限。Headless 通过只读 WorktreeAt 读取正式版本，按该版本的项目标识、事件和文件摘要重新核准引用。缺少项目头或标识不匹配时没有跨范围授权。管理员仍使用独立的全量入口。
@@ -83,9 +85,9 @@ Studio 在元数据附件中仅排除 Finder 产生的普通文件 `studio/meta/
 ```sh
 bin/studio "$P" brief '{"limit":1}'
 bin/studio "$P" project-diff '{"limit":30}'
-bin/studio "$P" find '{"query":{"collection":"paragraphs","limit":5,"fields":["key","fields.text"]}}'
+bin/studio "$P" find '{"at":"work","collection":"paragraphs","limit":5,"select":["key","text"]}'
 bin/studio "$P" impact '{"workspace":"both","collection":"blocks","limit":5}'
-python3 .agents/skills/asset-extraction/scripts/assets.py "$P" audit
+bin/studio "$P" asset audit
 ```
 
 - 从 `project-diff` 的对象 ID 起查 `graph`。默认 `incoming` 追使用者，`outgoing` 寻找依据，`depth` 控制深度。被公开对象明确引用的 workspace Markdown 笔记在默认 graph 中可见；要同时看全部内部笔记，用 `workspace:"both"`。当前对象的内容见 `live`，当时引用的内容用 `evidence` 指定使用者 `target` 和来源 `source`。

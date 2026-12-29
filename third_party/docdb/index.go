@@ -58,6 +58,8 @@ type parsedFile struct {
 	scope       string
 }
 type index struct {
+	snapshotName string
+
 	readDir     string
 	revisions   map[string][32]byte
 	scoped      bool

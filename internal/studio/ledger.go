@@ -216,7 +216,7 @@ func (s *session) loadAfter(prior *ledger, priorHead string) {
 		}
 		var e event
 		rawEvent, readErr := s.view.Read(p)
-		checkArchive(readErr == nil && json.Unmarshal(rawEvent, &e) == nil && e.Seq == j, "unreadable save record "+p)
+		checkArchive(readErr == nil && decodeNumbers(rawEvent, &e) == nil && e.Seq == j, "unreadable save record "+p)
 		suffix = append(suffix, &e)
 		key = e.Parent
 	}
@@ -298,7 +298,7 @@ func (s *session) find(target string, at, version int) *Object {
 		Data   M      `json:"data"`
 	}
 	rawEvidence, readErr := s.view.ReadEvidence(entry.Evidence)
-	checkArchive(readErr == nil && json.Unmarshal(rawEvidence, &snap) == nil && snap.Target == target, "invalid evidence for "+target)
+	checkArchive(readErr == nil && decodeNumbers(rawEvidence, &snap) == nil && snap.Target == target, "invalid evidence for "+target)
 	return unpack(snap.Data, entry)
 }
 func (s *session) get(target string, at int) *Object {

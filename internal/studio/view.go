@@ -33,7 +33,11 @@ func compactWrite(data M, preview bool) M {
 func compactPreview(r, data M) {
 	plan, _ := data["plan"].(M)
 	written, _ := plan["written"].([]M)
-	edits, _ := r["edits"].([]any)
+	list, target := "edits", "target"
+	if r["op"] == "save" {
+		list, target = "ops", "id"
+	}
+	edits, _ := r[list].([]any)
 	if len(written) == 0 || len(edits) != len(written) {
 		return
 	}
@@ -44,7 +48,7 @@ func compactPreview(r, data M) {
 		after, _ := w["after"].(M)
 		text, ok := after["text"].(string)
 		path, _ := w["id"].(string)
-		if !ok || !strings.HasPrefix(path, "workspace/") || edit["target"] != path || w["version"] != 1 || set["text"] != text {
+		if !ok || !strings.HasPrefix(path, "workspace/") || edit[target] != path || w["version"] != 1 || set["text"] != text {
 			continue
 		}
 		item := maps.Clone(w)
@@ -196,7 +200,7 @@ func CompactReply(r, full M) M {
 	switch r["op"] {
 	case "read", "checkout":
 		data = compactRead(data)
-	case "import", "preview", "validate", "submit", "adopt", "reject":
+	case "save", "import", "preview", "validate", "submit", "adopt", "reject":
 		data = compactWrite(data, false)
 		compactPreview(r, data)
 	case "receipt":

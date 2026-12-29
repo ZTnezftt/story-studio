@@ -8,6 +8,17 @@ bin/studio "$P" describe '{"collection":"shots"}'
 
 核对 `data.title`、`project`、`through`、`pendingCount` 和 `changedReferences`。有待同步手改先核实。Git 差异也可能来自已保存的业务修改。按 `episode` 和 `title` 从 `asset boards` 的 `data[]` 选 `board`，同集可能有多稿。`describe` 的 `data.fields` 是按字段名索引的对象。按[分镜对照](shot-context.md)用 `change-summary` 核实范围，再用 `shot-context` 取材。
 
+## 查内部笔记
+
+接手时如需核对修订说明，先列出获准查看的笔记，再按需取正文。
+
+```sh
+bin/studio "$P" describe '{"workspace":"internal","collection":"notes"}'
+bin/studio "$P" find '{"workspace":"internal","collection":"notes","select":["id","commit"],"limit":20}'
+```
+
+Markdown 笔记用 `id` 定位。集合 `notes` 没有镜头的 `key` 或剧集的 `title`。取正文可按同一 `at` 筛选目标 `id`，在 `select` 中加入 `text`。遇到 `UNKNOWN_FIELD` 时，用相同的 `workspace`、`collection` 和读取时点查 `describe`，按 `data.fields` 的键修正。笔记里的时间和范围还需与保存记录核对。
+
 ## 哪些镜头超过 3 秒？全稿多长？
 
 ```sh

@@ -21,6 +21,8 @@ bin/studio "$P" shot-context '{"after":5,"at":8,"summaryOnly":true}'
 bin/studio "$P" shot-context '{"after":5,"at":8,"selection":"affected","neighbors":1,"charsPerSecond":4}' --format agent --json-out "$T/shots.json"
 ```
 
+只想确认上一轮分镜或恢复前的差异时，先用同一范围的 `summaryOnly:true` 核对涉及的稿件和镜号，按需用 `target` 和 `shotKey` 展开。需要看内部修订说明时，按[接手与查询](query.md#查内部笔记)先查笔记的 `id` 和 `commit`。
+
 ## 读哪一版、哪些镜头
 
 - `after` 是对照基线，`at` 是本次采用的业务保存号，默认当前。没有 `target` 时，传 `after` 找区间内有分镜、镜头或上游剧本修订的稿。`boardTouched`、`scriptTouched` 区分原因。涉及多稿时逐份返回，按 `board` 区分。只传 `summaryOnly:true` 可查全项目分镜。`episodesWithoutBoard` 提示所选范围内没有分镜的剧本集。

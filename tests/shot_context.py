@@ -17,6 +17,12 @@ def verify(tmp):
         assert help_info['permission'] == 'read' and help_info['handler'] == 'native'
         p.request(op, error='INVALID_REQUEST', typo=True)
     assert isinstance(p.call('describe', collection='shots')['fields'], dict)
+    notes = dict(workspace='internal', collection='notes')
+    fields = p.call('describe', **notes)['fields']
+    assert {'id', 'commit', 'text'} <= fields.keys()
+    p.request('find', error='UNKNOWN_FIELD', select=['key', 'title'], **notes)
+    entries = p.call('find', select=['id', 'commit'], limit=20, **notes)['items']
+    assert entries and all(set(row) == {'id', 'commit'} for row in entries)
     assert p.call('handoff')['recentBoardHint']['through'] == 3
     # Two consecutive rounds with a restoration boundary and a real rebind.
     with p.lock('agent/fixture'):
@@ -74,6 +80,7 @@ def check_trial(tmp, p, ids, before):
     cli, copy = review/'bin/studio', review/'projects'/p.path.name
     help_json = cmd(cli, 'help', 'shot-context', '--format', 'json')
     assert help_json['name'] == 'shot-context'
+    assert cmd(cli, copy, 'lock', '-h', '--format', 'json')['name'] == 'lock'
     assert cmd(cli, copy, 'handoff')['commit'] == 9
     # Interactive, interleaved request/response. No use of communicate() to
     # flush requests in bulk. Each response must arrive before the next line.
@@ -92,10 +99,15 @@ def check_trial(tmp, p, ids, before):
     assert rejected.returncode and [json.loads(s)['ok'] for s in rejected.stdout.splitlines()] == [False, True]
     metrics = cmd(*run, 'summary', directory, '--project', p.path)
     assert metrics['sourceUnchanged'] and metrics['copyUnchanged']
-    assert metrics['streams'] == 2 and metrics['reads'] == 4 and metrics['helps'] == 1
+    assert metrics['streams'] == 2 and metrics['reads'] == 4 and metrics['helps'] == 2
     assert metrics['denied'] == 2 and metrics['failedProcesses'] == 2
-    assert metrics['stdoutBytes'] > 1000 and metrics['starts'] == metrics['finished'] == 5
+    assert metrics['stdoutBytes'] > 1000 and metrics['starts'] == metrics['finished'] == 6
     trace = (directory/'events.jsonl').read_text()
+    # The clients ran serially. Their timestamps must share a common
+    # origin even on macOS with the system Python 3.9.
+    times = [json.loads(line)['ns'] for line in trace.splitlines()]
+    assert times == sorted(times), times
+    assert metrics['firstToLastSeconds'] == round((times[-1]-times[0])/1e9, 3)
     for value in [ids['lastShot'], 'do-not-log-this', '对白', 'workspace/', str(p.path)]:
         assert value not in trace
     assert fingerprint(p.path) == fingerprint(copy) == before

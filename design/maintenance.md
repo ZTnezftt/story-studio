@@ -109,7 +109,7 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 分镜对照和批量引用
 
-从接手摘要、保存记录、分镜依据和引用回到可审读的镜头。核对逐稿版本、镜头顺序、引用换版、未绑定的新块、字幕和对白切分、邻镜、公开批注与登记选用。检查按整稿计算，制作疑点单列。验证空项、回退、多稿、历史分页、待同步文件、私有资料和 Agent 输出。三项均是供 CLI、NDJSON 和内置脚本使用的本地只读入口，保持 HTTP 白名单不变。真实盲测须另建副本，核对前后摘要，不提交作品、结论或调用明细。
+从接手摘要、保存记录、分镜依据和引用回到可审读的镜头。核对逐稿版本、镜头顺序、引用换版、未绑定的新块、字幕和对白切分、邻镜、公开批注与登记选用。检查按整稿计算，制作疑点单列。验证空项、回退、多稿、历史分页、待同步文件、私有资料和 Agent 输出。三项均是供 CLI、NDJSON 和内置脚本使用的本地只读入口，保持 HTTP 白名单不变。真实盲测须另建副本，核对前后摘要、帮助与业务请求计数、跨进程计时和越权拒绝，不提交作品、结论或调用明细。
 
 - read `change-summary` `shot-context` `batch-refs`
 - 实现 `internal/studio/change_summary.go` `internal/studio/shot_context.go` `internal/studio/shot_script.go` `internal/studio/shot_checks.go` `internal/studio/batch_refs.go` `internal/studio/brief.go` `internal/studio/rebind_coverage.go` `internal/studio/interchange.go` `internal/studio/query.go` `cmd/studio/shot_view.go` `cmd/studio/view.go` `cmd/studio/commands.go`

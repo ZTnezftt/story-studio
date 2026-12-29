@@ -13,6 +13,14 @@ import threading
 import time
 
 
+def trial_clock_ns():
+    # On macOS Python 3.9, monotonic_ns() starts over in each interpreter.
+    # Use the common system clock to compare separate Studio invocations.
+    if hasattr(time, 'CLOCK_MONOTONIC') and hasattr(time, 'clock_gettime_ns'):
+        return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+    return time.monotonic_ns()
+
+
 def fingerprint(root):
     """Compare both relative paths and bytes. Never follow a project symlink."""
     if root.is_symlink() or not root.is_dir():
@@ -99,20 +107,21 @@ def observe(args):
     log = os.open(base/'events.jsonl', os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
 
     def record(event, **values):
-        data = dict(event=event, pid=pid, ns=time.monotonic_ns(), **values)
+        data = dict(event=event, pid=pid, ns=trial_clock_ns(), **values)
         os.write(log, json.dumps(data).encode()+b'\n')
 
     def op_name(op):
         return op if isinstance(op, str) and op in meta['allowed'] else 'denied'
 
     stream = False
-    if not args or args[0] in ('help', '--help', '-h'):
+    help_flags = ('help', '--help', '-h')
+    if not args or args[0] in help_flags:
         op = 'help'
     elif Path(args[0]).resolve() != project:
         op = 'denied'
     elif len(args) == 1 or args[1] in ('--format', '--json-out'):
         op, stream = 'stream', True
-    elif args[1] in ('help', '--help', '-h') or '--help' in args[2:]:
+    elif args[1] in help_flags or (len(args) > 2 and args[2] in ('--help', '-h') and '--' not in args):
         op = 'help'
     else:
         op = op_name(args[1])

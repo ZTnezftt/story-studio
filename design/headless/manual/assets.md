@@ -8,6 +8,7 @@
 bin/studio "$P" asset find 小铜笛
 bin/studio "$P" asset read whistle
 bin/studio "$P" asset show whistle
+bin/studio "$P" asset resolve whistle
 bin/studio "$P" asset uses whistle --exact
 bin/studio "$P" asset uses whistle
 bin/studio "$P" asset uses whistle --related --detail

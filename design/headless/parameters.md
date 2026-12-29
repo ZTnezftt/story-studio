@@ -1,0 +1,101 @@
+# 按参数反查 Studio 命令
+
+[功能关联与维护清单](../maintenance.md) · [命令接入](commands.md) · [操作手册](manual/README.md)
+
+改参数、调整默认值或删除字段时，查右列的每个调用入口，回到维护清单核对它的说明和用例。多项参数并列表示每一项都由右列这些命令声明。遇到只改其中一项的情况，拆成两行。增删配对后运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，测试会从本次构建的帮助目录逐对核对。
+
+表中列的是单项帮助声明的顶层参数、脚本位置参数与选项，以及有选择地开放的 `--raw` 和 `--compact`。不含通用请求信封、嵌套业务字段和全局输出选项。脚本共用选项列到各子操作。具体条件以单项帮助和操作手册为准。例如 `refs` 的两种请求形式不能混填，`version` 在对象读取和项目快照查询中含义不同。
+
+## 对象、范围与版本
+
+| 参数 | 命令与子操作 |
+|---|---|
+| `id` | `get`、`context`、`refs`、`project-diff` |
+| `target` | `refs`、`catalog`、`read`、`checkout`、`list`、`original`、`preview`、`validate`、`submit`、`proposal`、`changes`、`live`、`graph`、`evidence`、`episode-context`、`history`、`diff`、`formal-versions`、`formal-diff`、`finalize`、`restore`、`tree-history`、`project-diff`、`export`、`release`、`released` |
+| `root` | `list`、`search`、`overview` |
+| `parent` | `find`、`aggregate`、`catalog` |
+| `collection` | `describe`、`find`、`aggregate`、`impact`、`project-diff` |
+| `kind` | `refs`、`basis`、`catalog`、`list`、`search`、`overview`、`evidence` |
+| `type` | `catalog`、`assets` |
+| `keys` | `locate` |
+| `field` | `assets`、`restore` |
+| `fields`、`includeFormal` | `catalog` |
+| `value` | `assets` |
+| `at` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`read`、`checkout`、`list`、`search`、`original`、`proposal`、`history`、`diff`、`formal-versions`、`formal-diff`、`restore`、`export`、`release` |
+| `version` | `get`、`context`、`refs`、`catalog`、`read`、`checkout`、`live`、`graph`、`impact`、`evidence`、`restore` |
+| `formalVersion` | `get`、`find`、`context`、`refs`、`aggregate`、`catalog`、`read`、`checkout`、`history`、`restore`、`export`、`release` |
+| `workspace` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`list`、`search`、`proposal`、`handoff`、`brief`、`overview`、`status`、`changes`、`live`、`graph`、`impact`、`evidence`、`episode-context`、`history`、`project-diff` |
+| `scope` | `history`、`restore` |
+| `subtree`、`path` | `project-diff` |
+| `paths` | `sync` |
+
+## 筛选、遍历与分页
+
+| 参数 | 命令与子操作 |
+|---|---|
+| `q` | `search` |
+| `select` | `get`、`find`、`context` |
+| `where`、`search`、`link`、`sort` | `find`、`aggregate` |
+| `metrics` | `aggregate` |
+| `groupBy` | `aggregate`、`impact` |
+| `countOnly`、`locate` | `impact` |
+| `before` | `context` |
+| `after` | `context`、`handoff`、`changes`、`episode-context`、`history` |
+| `through`、`scan` | `changes` |
+| `limit` | `find`、`context`、`refs`、`aggregate`、`catalog`、`list`、`search`、`types`、`assets`、`handoff`、`brief`、`overview`、`status`、`changes`、`graph`、`impact`、`episode-context`、`history`、`formal-versions`、`formal-diff`、`versions`、`tree-history`、`project-diff` |
+| `offset` | `refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff` |
+| `cursor`、`maxBytes` | `find`、`context`、`refs`、`aggregate`、`graph`、`impact`、`versions`、`tree-history`、`project-diff` |
+| `direction`、`depth` | `refs`、`graph` |
+| `kinds` | `graph` |
+| `from`、`to` | `basis`、`diff`、`formal-diff`、`project-diff` |
+| `source` | `evidence` |
+
+## 检出、提交与审批
+
+| 参数 | 命令与子操作 |
+|---|---|
+| `as` | `read`、`checkout` |
+| `basis`、`basisFile` | `locate`、`import`、`preview`、`validate`、`submit` |
+| `product`、`productFile`、`novelFile`、`novelText`、`originalText`、`shortKeys`、`links`、`records`、`noteRefs`、`sourceBasis`、`inputPolicy` | `import`、`preview`、`validate`、`submit` |
+| `title` | `import`、`preview`、`validate`、`submit`、`init` |
+| `ops` | `save` |
+| `mode`、`baseAt`、`edits`、`asCandidate` | `preview`、`validate`、`submit` |
+| `requires` | `save`、`preview`、`validate`、`submit` |
+| `preview` | `save`、`recover`、`export` |
+| `confirm` | `preview`、`validate`、`submit`、`adopt`、`sync`、`finalize`、`restore`、`snapshot`、`recover`、`release` |
+| `previewId` | `sync`、`finalize`、`restore` |
+| `base` | `finalize`、`restore` |
+| `baseHash`、`expectedFormalVersion`、`allowDraftDependencies` | `finalize` |
+| `candidate` | `adopt`、`reject` |
+| `requestId` | `save`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`sync`、`finalize`、`restore`、`release` |
+| `reason` | `save`、`import`、`preview`、`validate`、`submit`、`adopt`、`reject`、`sync`、`finalize`、`restore`、`release` |
+
+## 管理、交接与输出
+
+| 参数 | 命令与子操作 |
+|---|---|
+| `number` | `asset shot`、`episode-context` |
+| `config`、`plan`、`planLines`、`textLimit` | `episode-context` |
+| `reviewToken` | `project-diff`、`snapshot` |
+| `message` | `snapshot` |
+| `destination` | `backup`、`rebuild` |
+| `actor` | `lock` |
+| `ttl` | `lock`、`renew` |
+| `port`、`watch`、`allowFinalize` | `serve` |
+| `format` | `schema`、`export`、`release` |
+| `checklist`、`boardByEpisode`、`output` | `export` |
+| `--compact` | `save`、`catalog`、`read`、`checkout`、`locate`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`handoff`、`brief`、`status`、`changes`、`episode-context` |
+| `--raw` | `read`、`original`、`lock`、`export`、`released` |
+
+## 脚本位置参数与选项
+
+| 参数 | 命令与子操作 |
+|---|---|
+| `episode`、`--board`、`--expand` | `asset shot` |
+| `name` | `asset read`、`asset show`、`asset why`、`asset resolve`、`asset uses` |
+| `text`、`--kind` | `asset find` |
+| `file` | `asset plan` |
+| `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset audit`、`asset plan` |
+| `--version` | `asset read`、`asset resolve` |
+| `--exact`、`--related`、`--role`、`--episode`、`--detail`、`--count` | `asset uses` |
+| `--summary` | `asset uses`、`asset audit` |

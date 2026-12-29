@@ -10,7 +10,7 @@
 
 `impact`、`graph` 翻页用 `next` 传给 `cursor`，保留其余参数。行数与字节预算同时生效，以 `hasMore` 判断是否读完。`refs` 带 `id` 查图时用 `next` 和 `cursor`，`next:null` 表示结束。带 `target` 查采用版本时，和 `search`、`history` 一样用 `nextOffset` 和 `offset`。此时 `version` 取非负整数，省略或填 0 查询当前版本和所有版本的使用者。
 
-从程序目录运行。演示在新目录生成一份独立作品，已有目录中的作品不会被重置。
+从程序目录运行。空白作品用 `bin/studio "$P" init '{"title":"作品名"}'`。下面的演示用另一个新目录生成独立作品，已有目录中的作品不会被重置。
 
 ```sh
 P=./projects/first-managed
@@ -49,6 +49,15 @@ bin/studio "$P" lock-status
 
 ## 修改与接手
 
+读完整产物时，`read` 或 `checkout` 可用 `as` 指定匹配的格式，例如 `{"target":"单集ID","as":"screenplay/1"}`。保留返回的 `product` 和 `basis`。`save`、`submit`、`adopt`、`reject`、`release` 等保存请求可用 `reason` 记录本次决定，重试时保持原值。
+
+| 交稿参数 | 适用范围 |
+|---|---|
+| `novelText`、`title`、`shortKeys` | 纯文本导入时 `novelFile` 展开为 `novelText`。按非空行分段，`shortKeys:true` 生成 c1、p1 等短名 |
+| `originalText` | 同时导入结构化小说与 `novelFile` 时，CLI 把原件放在此字段。导入时核对段落和原件 |
+| `inputPolicy`、`sourceBasis` | 新产物默认按 current 核对依据。明确沿用旧输入时可选 pinned。准备工具提供的 sourceBasis 仍须与实际检出凭据一致 |
+| `records`、`noteRefs` | 前者随稿保存[内部记录](drama-skills.md)。后者从产物引用工作区 Markdown，核对 owner、target 和版本。引用可能使笔记随包交付，先查[导出范围](delivery.md) |
+
 简单改稿优先用 [get 和 save](language.md#局部保存)。需要检出、提交候选或切换依据时使用下方的 `preview` 和 `submit`。读取目标时同时保存版本和对象摘要。read 返回 data.object.version 与 data.hash。catalog 返回每一项的 version 和 hash。assets 中的通用资产也返回 hash。
 
 ```json
@@ -72,6 +81,8 @@ bin/studio "$P" lock-status
 审阅会分别核对目标修订与声明的检出依据。两者可能指向同一对象的不同修订。沿用的引用笔记或候选附带的内部记录发生冲突时，公开视图只提示 `internal:true`，管理方用 `workspace=both` 查详情。`stale:true` 表示发现待处理的冲突，最终以采用时的重新核对为准。
 
 编辑、换版和恢复预览分别用 `contentChanged` 表示字段或顺序变化，`referencesChanged` 表示引用或依据变化。两者均未变时 `metadataOnly` 为真。明确保存同值编辑仍会增加工作修订。恢复原文会保留中间修订，先前引用的版本仍可能过期。相同依据、成员、正文及引用不会重复生成正式版。
+
+`episode-context` 用 `target` 指定已保存单集，或用 `number` 指定草稿集号。`config`、`plan` 可指定内部配置和规划路径。`planLines` 是从 1 开始的首末行，包含两端。`textLimit` 限制摘录长度，默认 600，允许 1 到 10000。`changes` 设 `scan:false` 会略去待同步清单，需要完整交接时另查 `status`。
 
 ## 外部文件
 
@@ -141,6 +152,8 @@ bin/studio ./projects/first-managed-backup brief
 使用项目外尚不存在的新目录。程序检查待处理变更、对象、证据、引用、Git 状态和文件摘要，再独立打开备份。仅当 `data.verified` 为 true 时发布。备份不继承写锁。`track` 兼容旧调用，返回当前登记状态。`rebuild` 单独使用会重建视图，带 `destination` 时进行核验复制。
 
 ## 正式版本
+
+`versions`、`tree-history`、`project-diff`、`impact` 和 `graph` 可用 `maxBytes` 限制分页的字节预算，收到 `next` 后原样传给 `cursor`。`project-diff` 可用 `path` 按文件缩小范围，完整审查要去掉筛选。`graph` 用 `kinds` 数组筛选引用类型。`impact` 只看数量可用 `countOnly:true`，按集汇总用 `groupBy:"episode"`。
 
 在同一写会话内先 `review`，再将获得的 token 带入以下请求。`hasMore` 为真时，保留原参数并把 `next` 传给 `cursor`。核实所有变化，处理需修改的内容或确定有意保留的旧依据后才创建正式版本。令牌失效时重新检查。
 

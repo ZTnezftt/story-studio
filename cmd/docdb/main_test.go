@@ -87,6 +87,9 @@ func TestSessionCommands(t *testing.T) {
 }
 func TestScopeAndReadDispatch(t *testing.T) {
 	dir := t.TempDir()
+	if got := callCLI(t, dir, 0, "help"); got != help {
+		t.Fatal("help must work before initialization")
+	}
 	if request(t, dir, "", false, "", "version")["version"] != version {
 		t.Fatal("version")
 	}
@@ -98,7 +101,7 @@ func TestScopeAndReadDispatch(t *testing.T) {
 	for _, args := range [][]string{
 		{"stats"}, {"query", `{"$search":"柜门","limit":2}`}, {"context", "p38", "1", "text"},
 		{"context", "p38", `{"radius":1}`}, {"search", "柜门", "shots"}, {"refs", "p38", `{"depth":2}`},
-		{"basis", "e4b16", "p38"}, {"diff", "{}"},
+		{"basis", "e4b16", "p38"}, {"diff", "{}"}, {"diff-fields", `{"id":"p38"}`},
 	} {
 		request(t, dir, "", false, "", args...)
 	}
@@ -106,6 +109,7 @@ func TestScopeAndReadDispatch(t *testing.T) {
 		{"versions", `{"limit":1}`}, {"status", "full"}, {"status", `{"limit":1}`}, {"check"}, {"refresh", "novel/01.json"},
 		{"rebuild"}, {"raw", "docdb.json"}, {"raw", "novel/01.json"}, {"diff"},
 		{"restore", `{"version":"v1","id":"p38"}`},
+		{"restore-fields", "p38", `{"version":"v1","id":"p38"}`},
 	} {
 		request(t, dir, "", true, "", args...)
 	}

@@ -153,14 +153,21 @@ func TestHistoryAndRetry(t *testing.T) {
 	a := seed(t, s, false)
 	release := call(t, s, "release", M{"target": a.board, "confirm": true})
 	r := edit(a.m2, 1, "durationMs", 5000)
-	preview := call(t, s, "preview", r)
-	if preview["preview"] != true || read(t, s, a.m2).Version != 1 {
-		t.Fatal("preview wrote content")
+	for _, op := range []string{"validate", "preview"} {
+		preview := call(t, s, op, r)
+		if preview["preview"] != true || integer(preview, "changes") != 1 || read(t, s, a.m2).Version != 1 {
+			t.Fatal(op, preview)
+		}
 	}
 	call(t, s, "submit", r)
 	call(t, s, "submit", r)
 	if v := read(t, s, a.m2); v.Version != 2 {
 		t.Fatal("duplicate", v)
+	}
+	delta := call(t, s, "diff", M{"target": a.m2, "from": 1, "to": 2})
+	before, after := as[Object](delta["before"]), as[Object](delta["after"])
+	if integer(before.Fields, "durationMs") != 3000 || integer(after.Fields, "durationMs") != 5000 {
+		t.Fatal(delta)
 	}
 	r["reason"] = "changed"
 	bad(t, s, "REQUEST_REUSED", "submit", r)

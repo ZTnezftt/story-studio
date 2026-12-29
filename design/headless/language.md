@@ -39,6 +39,8 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 ## 只记一套查询参数
 
+`find`、`context`、`aggregate` 和按 `id` 查询的 `refs` 可用 `maxBytes` 设置每页字节预算。单行过大时缩小投影或提高预算并重新查询，续页保留已有条件和预算。
+
 | 目的 | 请求 | 结果 |
 | --- | --- | --- |
 | 探索 | `describe`，可选 `collection` | 当前可见集合、操作、条件，或某个集合的字段、类型、单位 |
@@ -90,6 +92,8 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 - 同一项目可有多个版本的剧本和分镜。查原始取材先用 `basis`。例如 b10 已改到第 2 版，m8 仍采用第 1 版，`get` 返回新原文，`basis` 返回原文第 1 版和 `changed`。
 
 ## 局部保存
+
+可在 `save` 请求顶层用非空字符串 `reason` 记录修改理由。重发同一个 `requestId` 时保留原理由。
 
 `save` 只处理局部更新和受支持的独立记录创建。整稿、候选、换版、定稿、恢复和导出见[管理指南](management.md)。先持有写会话，再读取本次编辑依据。下面沿用上方尚未修改的临时演示项目。不要把会话凭据写入请求文件。
 

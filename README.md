@@ -233,11 +233,13 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 ## 从源码构建
 
+开发或接手改动先看[功能关联与维护清单](design/maintenance.md)。新增功能时一起维护入口、说明和验证。快速核对清单可运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，无需预先构建 CLI。
+
 Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
 
 ```sh
 (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
-go test ./...
+go test -count=1 ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb

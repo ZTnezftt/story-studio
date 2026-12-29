@@ -11,6 +11,11 @@ func TestCatalogSnapshotsAndOrder(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, true)
 	seedAssets(t, s)
+	page := call(t, s, "list", M{"target": a.board, "limit": 1})
+	next := call(t, s, "list", M{"target": a.board, "limit": 1, "offset": page["nextOffset"]})
+	if items := as[[]M](next["items"]); len(items) != 1 || items[0]["id"] != a.m2 || integer(items[0], "position") != 2 || str(items[0], "excerpt") == "" {
+		t.Fatal(page, next)
+	}
 	raw := call(t, s, "catalog", nil)
 	if len(as[[]M](raw["items"])) != 6 || strings.Contains(enc(raw), "workspace/") || strings.Contains(enc(raw), "types/") {
 		t.Fatal(raw)

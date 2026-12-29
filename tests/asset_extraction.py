@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT/'bin/studio'
 env = {k:v for k,v in os.environ.items() if k not in ('STUDIO_SESSION','STUDIO_TOKEN')}
+exercised = set()
 
 
 def studio(op, error=None, **data):
@@ -30,7 +31,9 @@ def helper(*args, error=None):
         return
     assert p.returncode==0,p.stderr.decode()
     res = json.loads(p.stdout)
-    return res if args[0]=='plan' else res['data']
+    action = args[2] if args[0]=='--edition' else args[0]
+    exercised.add(action)
+    return res if action=='plan' else res['data']
 
 
 def check_entry_point():
@@ -45,7 +48,8 @@ def check_entry_point():
                               env=dict(env,PYTHONPATH=str(outside),**extra))
     index=call('help','asset')
     assert not index.returncode and index.stdout==call(project,'asset').stdout
-    for action in ('overview','find','read','show','resolve','why','boards','shot','uses','audit','plan'):
+    actions = {item['name'] for item in json.loads(call('help','asset','--format','json').stdout)['commands']}
+    for action in sorted(actions):
         assert action.encode() in index.stdout
         detail=call('help','asset',action)
         assert not detail.returncode and b'asset '+action.encode() in detail.stdout
@@ -62,7 +66,7 @@ def check_entry_point():
     assert call('help','asset',PATH=str(outside)).stdout==index.stdout
     no_python=call(project,'asset','boards',PATH=str(outside))
     assert no_python.returncode and b'Python 3.9+' in no_python.stderr
-    return call
+    return call, actions
 
 
 def lock(actor):
@@ -172,11 +176,12 @@ def design_before_storyboard():
 
 
 def run():
-    outside=check_entry_point()
+    outside, actions=check_entry_point()
     info=json.loads(subprocess.check_output([CLI,project,'demo'],env=env))['data']
     b=info['board']
     moved=outside(project,'asset','boards')
-    assert not moved.returncode and json.loads(moved.stdout)['data'][0]['board']==b
+    boards=helper('boards')
+    assert not moved.returncode and json.loads(moved.stdout)['data']==boards and boards[0]['board']==b
     shots=studio('catalog',parent=b)['items']
     def card(k,name,kind,**kw):
         return dict(key=k,name=name,kind=kind,visual='外观：'+name,evidence=[shots[0]['id']],**kw)
@@ -454,6 +459,7 @@ def run():
     last=details['groups'][0]['shots'][-1]
     assert last['no']==4 and last['via']=={'box':[],'opened':[dict(kind='variant_of',target='box')]}
     assert studio('brief')['through']==before_read and not studio('lock-status')['locked']
+    assert actions == exercised, ('asset help and successful calls differ', sorted(actions ^ exercised))
     print('OK: global art style, asset v3, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 
 

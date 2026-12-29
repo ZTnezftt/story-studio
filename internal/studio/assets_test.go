@@ -106,6 +106,12 @@ func TestRecoverAndSnapshot(t *testing.T) {
 	if str(shot, "git") == "" {
 		t.Fatal(shot)
 	}
+	for op, args := range map[string]M{"versions": {}, "tree-history": {"target": a.board}} {
+		items := as[[]M](call(t, s, op, args)["items"])
+		if len(items) != 1 || items[0]["name"] != shot["version"] || items[0]["commit"] != shot["git"] {
+			t.Fatal(op, items, shot)
+		}
+	}
 	if rawOK(t, s, M{"op": "snapshot", "session": key, "message": "重复"})["created"] != false {
 		t.Fatal("duplicate snapshot")
 	}

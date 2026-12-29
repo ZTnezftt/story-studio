@@ -15,6 +15,7 @@
 ```sh
 P=./projects/read-demo
 bin/studio "$P" demo
+bin/studio "$P" list '{"target":"BOARD","limit":3}'
 bin/studio "$P" catalog '{"kind":"storyboard","limit":10}'
 bin/studio "$P" catalog '{"parent":"BOARD","limit":20}'
 bin/studio "$P" catalog '{"target":"SHOT","version":1}'
@@ -22,6 +23,8 @@ bin/studio "$P" history '{"target":"BOARD","scope":"tree","after":0}'
 bin/studio "$P" refs '{"target":"SHOT"}'
 bin/studio "$P" schema '{"format":"catalog/1"}'
 ```
+
+只想看子项顺序和文字摘要时用 `list`。从 `data.items` 读取 `position`、`key` 和 `excerpt`。续页把 `nextOffset` 传给 `offset`。要完整数据和版本摘要用 `catalog`。
 
 ## 接入本地客户端
 
@@ -43,7 +46,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 | `/v1/catalog` | 公开内容根目录。传 kind 可跨层级列举一个内置种类。传 type 选择自定义资产类型，如 prop |
 | `/v1/catalog?parent=BOARD` | 按当前页选定时点的原始顺序取直接子项，含 position 和内容 |
 | `/v1/catalog?target=SHOT` | 取单项。可传 version 精确选版，或传 at 选项目时点。两者互斥 |
-| `/v1/history?target=SHOT` | 当前对象各版的版本号、提交号、作者、动作和时间，按提交号及项序倒序 |
+| `/v1/history?target=SHOT` | 当前对象各版的版本号 `version`、提交号 `commit`、作者 `actor`、动作 `action` 和时间 `time`，按提交号及项序倒序 |
 | `/v1/history?target=BOARD&scope=tree&after=3` | 仅列出第 3 次提交后该对象及其下属对象的新版本。跨资产的引用不算父子关系 |
 | `/v1/refs?target=SHOT` | 直接依据 sources 与使用者 users，可选 version 和 at。按对象版本筛选引用 |
 | `/v1/diff?target=SHOT&from=1&to=2` | 返回两份原始对象 before、after，比较对象自身的版本。镜头正文在 fields，通用资产在 fields.data |

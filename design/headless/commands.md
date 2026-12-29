@@ -2,7 +2,7 @@
 
 ## 查找操作
 
-需要填写完整请求或核对回执时，按任务查[操作手册](manual/README.md)。制作资产的输入结构见[登记批次示例](manual/asset-plan.md)。
+需要填写完整请求或核对回执时，按任务查[操作手册](manual/README.md)。制作资产的输入结构见[登记批次示例](manual/asset-plan.md)。新增、改名或移除参数时，同步[参数与命令对照表](parameters.md)。
 
 `help` 从二进制里的目录读取命令与示例，不打开作品。`describe` 查询具体作品在指定时点、权限范围内的字段。把 P 换成已有作品目录。
 
@@ -33,7 +33,7 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 
 ## 新增业务命令
 
-在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增已有命令的操作只需扩展它的声明和实现。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子。
+在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增子操作时扩展现有声明和实现。准备交付的命令和子操作还要按[功能关联与维护清单](../maintenance.md)登记权限、补操作说明和实测用例，核对相关 Skill。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子，仅在临时构建中生效。
 
 `probe.json`
 

@@ -17,7 +17,7 @@
 bin/studio "$P" preview "@$T/request.json"
 ```
 
-检查 `data.plan.written` 中的目标、正文和引用。确认后执行 `bin/studio "$P" submit "@$T/request.json"`，再 `read` 回查。
+`bin/studio "$P" validate "@$T/request.json"` 也可预检同一份交稿请求。两种预检都不保存。检查 `data.plan.written` 中的目标、正文和引用。确认后执行 `bin/studio "$P" submit "@$T/request.json"`，再 `read` 回查。
 
 ## 用短名提候选
 

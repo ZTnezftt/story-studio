@@ -58,7 +58,8 @@ func checkOptions(op string, r M) {
 			if op == "refs" {
 				ensure(v != nil && integer(r, k) >= 0, "version must be a nonnegative integer")
 			} else {
-				need(r, k)
+				_, ok := v.(string)
+				ensure(ok, "version must be a project version string, work or empty")
 			}
 		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset":
 			if k == "at" && v == "current" {

@@ -22,6 +22,8 @@ func TestRejectIgnoredOptions(t *testing.T) {
 		{"release", "preview", true, "preview"},
 		{"impact", "offset", 2, "cursor"},
 		{"graph", "offset", 0, "cursor"},
+		{"graph", "query", M{"collection": "notes"}, "query"},
+		{"graph", "version", 1, "version"},
 		{"impact", "collection", "shotz", "collection"},
 		{"impact", "groupBy", "episode", "groupBy"},
 		{"impact", "countOnly", "false", "countOnly"},

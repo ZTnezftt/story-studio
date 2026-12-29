@@ -71,8 +71,10 @@ func TestReviewPendingRef(t *testing.T) {
 	for _, v := range []string{"", "work"} {
 		bad(t, s, "NOT_FOUND", "live", M{"target": secretNote, "version": v})
 		bad(t, s, "NOT_FOUND", "evidence", M{"target": heroAsset, "source": secretNote, "version": v})
-		for _, op := range []string{"find", "graph"} {
-			out := call(t, s, op, M{"target": heroAsset, "direction": "outgoing", "version": v, "query": M{"collection": "notes"}})
+		for _, out := range []M{
+			call(t, s, "find", M{"version": v, "query": M{"collection": "notes"}}),
+			call(t, s, "graph", M{"target": heroAsset, "direction": "outgoing", "version": v}),
+		} {
 			if strings.Contains(enc(out), secretNote) {
 				t.Fatal(out)
 			}

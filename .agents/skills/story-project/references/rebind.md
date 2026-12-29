@@ -1,0 +1,35 @@
+# 上游剧本修订后更新已有分镜
+
+只获准修改剧本时保留原分镜，报告影响。已获准更新分镜时，在原项目持锁分集办理，历史版本用于对照。故障或失败用例另在独立临时项目验证。
+
+## 找到应该看的内容
+
+用 handoff 和双区 changes 核对手改、候选与并发。读取分镜 checkout 的 data.object.basis，按其 target 和 at 回读旧剧本；另取当前同一集。查询 history 时传 scope=tree、after 为旧依据的 at，按对象版本用 diff 回看。根对象版本不代表子树。impact 分页查直接命中，另查新增块、反应镜、未改字面的物件、前后集的动作和信息差。对新旧版仍为同一含义的 key 才沿用。
+
+仅交给分镜方所需的正文、镜头和约束，完整回执留给管理方。独立复做时不把上一轮改稿当答案交给导演。传回后逐镜核对，尤其要逐字拼回跨镜对白，确认说话人、声音来源、句读和停顿。
+
+## 同一次保存改镜头和剧本依据
+
+B 是分镜根 ID，E 是已采用的剧本集 ID。T 是私有临时目录。请在交给导演前保存两份完整检出。若中间交锁，重新领锁后核对变化，不用新检出掩盖基线冲突。
+
+```sh
+bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact --full-out "$T/board.json"
+bin/studio "$P" checkout "{\"target\":\"$E\"}" --compact --full-out "$T/episode.json"
+```
+
+在原 shots 数组上合并经审查的改动，另存为 shots.json。该文件是完整数组，缺少可选字段表示删除。保持 key 与顺序。不要交局部字段数组或未采用的候选。
+
+```sh
+python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json" "$T/board.json" "$T/shots.json" "$T/request.json" --request-id "$RID"
+```
+
+工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots、coverageChanges 与接戏提醒。越界先修正新版 span 再联合预览，不能先在旧依据下临时合句、删引用或分多次覆盖。增删镜头、换序和受保护手改需另行处理。
+
+确认在授权范围内且审查通过后，只给该请求增加顶层 confirm=true，另存 confirmed.json，再执行下列命令。失败先查 receipt，原请求重试保持请求号。无须自动签发正式版本。
+
+```sh
+bin/studio "$P" submit "@$T/confirmed.json" --compact
+bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact
+```
+
+检查单集回执、绑定的剧本版本、镜头数与顺序、对白与字幕覆盖、接戏和预计时长。用 history 的 tree 范围确认换版和改镜同一提交、每镜至多一个新修订。最后重新查 impact 与导出预览。零条差异只能说明已登记的引用跟上了，不能证明表演和语义正确。

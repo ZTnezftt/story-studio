@@ -65,6 +65,35 @@ bin/studio "$P" lock-status
 3. 确认时提交 `{"confirm":true,"previewId":"预览回执中的值","requestId":"sync-1"}`。改动范围、文件内容或项目提交号发生变化时重新预览。已成功请求可以用原请求重试。
 4. 一批中有损坏的文件时，保留原件。根据错误定位文件，可在两次调用中都传相同的 `paths` 数组，只处理独立的有效变更。关联文件在同一批确认。watch 只提示待处理变化，默认关闭。
 
+## 换版并修订已有分镜
+
+上游改动不会自动重写分镜。先检出分镜及已采用的新单集，按旧分镜的 `data.object.basis` 回看当时的剧本。用 `impact` 查直接引用，用单集 `history` 的 `scope=tree` 对照新增块与改动。不要把新的剧本检出当成旧分镜的编辑基准。
+
+```json
+{
+  "mode": "rebind",
+  "target": "分镜根ID",
+  "baseAt": 15,
+  "basisFile": "episode.json",
+  "requestId": "episode-1-revision-2",
+  "edits": [
+    {"target":"镜头ID","base":1,"baseHash":"镜头原摘要","set":{"audio":[{"use":"b2","span":[0,7]}]}}
+  ]
+}
+```
+
+`baseAt` 是读取分镜时的业务保存号，`basisFile` 是新单集原始检出回执，直接调用时也可以传该集 `data.basis` 作为 `basis`。镜头的 target、base、baseHash 由分镜的原始检出调用 locate 取得。只允许改这份分镜现有镜头的字段，不接受重排、插入、其他稿件或自定义引用。仅切换依据时省略 edits。按新版剧本一次性校验修改后的镜头与未改镜头，不必先在旧版上暂时移除对白。任一项失败都不保存。
+
+先 `preview`，检查 `plan.written` 的显式编辑、`updatedShots` 的全部修订镜头 ID，以及 `coverageChanges`。后者列出以下变化，按块 key 排序。
+
+| issue | 含义 |
+| --- | --- |
+| unused | 新剧本多出的内容块没有引用 |
+| lostReference | 原来有引用的块仍在新版中，但新分镜没有再使用 |
+| gap / overlap | 原来逐字恰好覆盖一次的声音或字幕出现缺口或重叠，span 按 Unicode 字符从 0 计，右端不含 |
+
+覆盖变化是提醒，允许有意省略或重播。它不校验句读、叙事顺序、反应镜和接戏。旧版已有的部分覆盖也要自行核对。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
+
 ## 恢复版本
 
 以下示例在持锁会话中执行。把 ID、旧版号和预览凭据替换为实际值。

@@ -50,7 +50,7 @@ func (s *session) write(op string, r M) M {
 	}
 	switch mode {
 	case "rebind":
-		ensure(!edits && r["product"] == nil, "cannot combine rebind and content edits")
+		ensure(r["product"] == nil && r["novelText"] == nil, "cannot combine rebind and product")
 		return s.rebind(r)
 	case "candidate":
 		// Validate a candidate against its recorded inputs without changing the adopted view.
@@ -331,7 +331,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 }
 
 // rebind switches one board to an explicitly selected revision of the same episode.
-// Keep the fields, object IDs and history. Only version links that actually changed.
+// Explicit shot edits and implicit link updates share one revision per shot.
 func (s *session) rebind(r M) M {
 	board := s.get(need(r, "target"), s.at)
 	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
@@ -349,10 +349,29 @@ func (s *session) rebind(r M) M {
 	if str(r, "op") == "submit" {
 		ensure(r["confirm"] == true, "confirm the change in input")
 	}
+	if !s.canEdit(board) {
+		fail("PROTECTED", "cannot rebind protected board", board.ID)
+	}
+	oldBasis := board.Basis
+	board.Basis = b
+	for i, link := range board.Refs {
+		if link.Kind == "basis" {
+			board.Refs[i] = Link{"basis", b.Target, s.get(b.Target, b.At).Version, b.At}
+		}
+	}
+	s.save(board, "rebind")
+	result := M{"id": board.ID, "version": board.Version}
+	if _, ok := r["edits"]; ok {
+		result["written"] = s.rebindEdits(board, r)
+	}
 	for _, cid := range board.Children {
 		o := s.get(cid, s.at)
 		if o.Commit > baseAt {
 			fail("VERSION_CONFLICT", cid)
+		}
+		if s.staged[cid] != nil {
+			changed = append(changed, cid)
+			continue
 		}
 		prior := o.Refs
 		o.shotLinks(idx, b.At)
@@ -374,14 +393,9 @@ func (s *session) rebind(r M) M {
 			s.save(o, "rebind")
 		}
 	}
-	if !s.canEdit(board) {
-		fail("PROTECTED", "cannot rebind protected board", board.ID)
-	}
-	board.Refs = nil
-	board.Basis = b
-	board.link("basis", s.get(b.Target, b.At), b.At)
-	s.save(board, "rebind")
-	return M{"id": board.ID, "version": board.Version, "updatedShots": changed}
+	result["updatedShots"] = changed
+	result["coverageChanges"] = s.coverageChanges(board, oldBasis)
+	return result
 }
 
 func (s *session) validateEdit(obj *Object) {
@@ -403,7 +417,8 @@ func (s *session) validateEdit(obj *Object) {
 	} else {
 		validate(obj.Kind, s.assemble(obj, s.seq, nil))
 		if obj.Kind == "shot" {
-			root := s.get(obj.Root, s.at)
+			// A rebind stages the board first so edits validate against its new input.
+			root := s.get(obj.Root, s.seq)
 			obj.shotLinks(s.basisIndex(root.Basis, false), root.Basis.At)
 		}
 	}

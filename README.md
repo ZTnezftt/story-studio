@@ -152,6 +152,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 | 查修改 | changes 按 after 和 workspace 增量查询，可按 actor 或 target 精确筛选。下一页使用 data.next。diff 给出 target 的 from / to 两个版本 |
 | 查关系和笔记 | refs 带 target 看依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
 | 写稿 | preview / validate 只做内存预演。submit 写入，mode 为 create、edit、candidate、rebind。actor 默认取当前持有者，requestId 必填，原请求重试复用原号。receipt 可按 requestId 取回回执 |
+| 分镜换版 | [同稿联合修订](design/headless/management.md#换版并修订已有分镜)用 rebind 加可选 edits，一次预览并保存新依据和相关镜头。检查 coverageChanges 后复核切点和接戏 |
 | 管理候选 | 用 proposal 加 target 查候选。adopt / reject 加 candidate、actor 和 requestId，采用另需 confirm=true。采用按原基准复核，不能越过旧版本冲突 |
 | 交付 | export 给 target 和 format，支持 md、json，分镜另支持 csv。release 加 confirm=true、actor 和 requestId。released 按签发 ID 返回文件与清单 |
 | 备份 | backup 带 destination，选择另一个全新目录。经核验的备份包含内部资料、原件、业务版本、签发和 Git 正式版本 |

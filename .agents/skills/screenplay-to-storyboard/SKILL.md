@@ -13,6 +13,8 @@ description: 用于 StoryStudio 文字分镜创作和修订。基于已采用的
 
 项目操作由 [story-project](../story-project/SKILL.md) 按[交回步骤](../story-project/references/creative.md)处理。收到单独委托时交回本阶段草稿即可。
 
+上游剧本已修订时先读[调度与时间的修订核对](references/direct.md#修订时保持原意和版本)。需要换版时，由管理方把分镜差异和新依据[一次提交](../story-project/references/rebind.md)。
+
 ## 拆镜
 
 管理方可用 episode-context 核对本集的显式关联，再用 checkout --compact 检出已采用的单集。紧凑视图的 blocks 每项依次为短名、类型、正文和可选属性对象。speaker、tone、delivery 等在属性中。按原文字符切分，区间不含短名或 JSON 转义。完整检出凭据留在管理方。

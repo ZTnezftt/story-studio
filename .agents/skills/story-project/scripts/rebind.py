@@ -1,0 +1,63 @@
+"""Prepare one storyboard revision against two original manager checkouts. Never submit."""
+import argparse
+from pathlib import Path
+import sys
+
+from episode import digest, encode, load, output_path, studio, write_new
+from prepare import require
+
+
+def verified(call, receipt, kind):
+    data = receipt["data"]
+    basis = data["basis"]
+    require(receipt.get("ok") and data["object"]["kind"] == kind and basis.get("editHead"),
+            f"请提供完整的 {kind} 检出回执")
+    original = call("checkout", target=basis["target"], at=basis["at"])["data"]
+    for key in ("basis", "object", "product", "hash"):
+        require(digest(original[key]) == digest(data[key]), f"{kind} 检出内容与原件不一致")
+    return data
+
+
+def request(call, episode, board, shots, request_id):
+    """Diff a full, same-order shot array. Absence of an optional field means deletion."""
+    script = verified(call, episode, "episode")
+    old = verified(call, board, "storyboard")
+    require(old["object"]["basis"]["target"] == script["object"]["id"], "分镜不属于该集")
+    previous = old["product"]["shots"]
+    keys = [s["key"] for s in previous]
+    require(isinstance(shots, list) and [s["key"] for s in shots] == keys,
+            "须保留全部镜头的 key 和顺序，增删重排请另行处理")
+    changes = {}
+    for before, after in zip(previous, shots):
+        patch = {k: after.get(k) for k in sorted(before.keys() | after.keys())
+                 if k not in before or k not in after or digest(before[k]) != digest(after[k])}
+        if patch:
+            changes[before["key"]] = patch
+    req = dict(mode="rebind", requestId=request_id, target=old["object"]["id"],
+               baseAt=old["basis"]["at"], basis=script["basis"])
+    if changes:
+        rows = call("locate", basis=old["basis"], keys=list(changes))["data"]["items"]
+        req["edits"] = [dict(target=r["target"], base=r["base"], baseHash=r["baseHash"],
+                             set=changes[r["key"]]) for r in rows]
+    return req
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("project", "episode", "board", "shots", "out"):
+        parser.add_argument(key, type=Path)
+    parser.add_argument("--request-id", required=True)
+    a = parser.parse_args()
+    path = output_path(a.project, a.out)
+    with studio(a.project) as call:
+        req = request(call, load(a.episode), load(a.board), load(a.shots), a.request_id)
+        preview = call("preview", **req)["data"]
+    write_new(path, req)
+    print(encode(preview))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        sys.exit(f"换版准备失败　{exc}")

@@ -70,6 +70,6 @@ func presentation(r studio.M, compact, raw bool) (bool, error) {
 		"changes", "checkout", "read", "locate", "catalog", "brief", "status", "handoff", "episode-context":
 		return true, nil
 	default:
-		return false, fmt.Errorf("compact output is unsupported for %v", r["op"])
+		return false, fmt.Errorf("compact output is unsupported for %v. Omit --compact or view=compact. See studio --help for supported commands", r["op"])
 	}
 }

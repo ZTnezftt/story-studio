@@ -33,6 +33,9 @@ def small(tmp):
     def call(op, args=None, *flags, **kw):
         return invoke(p, op, args or {}, *flags, **kw)
 
+    invalid = call("init", dict(title="CLI test"), "--compact", error="INVALID_REQUEST")
+    assert "--compact" in invalid["error"]["message"] and "--help" in invalid["error"]["message"]
+    assert not (p / "docdb.json").exists()
     call("init", dict(title="CLI test"))
     env["STUDIO_SESSION"] = call("lock", dict(actor="agent/test"), "--raw")
     try:

@@ -146,6 +146,10 @@ func TestSceneInsertionAndNativeSync(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	sc := read(t, s, read(t, s, a.ep).Children[0])
+	invalid := exercise(s, request("preview", edit(sc.ID, 1, "blocks", []string{"b1", "b2"})))
+	if err, ok := invalid["error"].(Failure); !ok || err.Code != "INVALID_REQUEST" || !strings.Contains(err.Message, "set.blocks") || !strings.Contains(err.Message, "key") {
+		t.Fatal("expected block list guidance", invalid["error"])
+	}
 	old := call(t, s, "export", M{"target": a.board})["content"]
 	episode := as[M](call(t, s, "checkout", M{"target": a.ep})["product"])
 	scenes := as[[]M](as[[]M](episode["episodes"])[0]["scenes"])

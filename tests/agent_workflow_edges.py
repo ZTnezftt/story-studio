@@ -74,7 +74,7 @@ def cases(p, tmp):
     alias = tmp/"alias"
     alias.symlink_to(p.path/"studio", target_is_directory=True)
     context(1, alias/".."/"unsafe", error="作品中")
-    context(1, tmp/"book", error="已存在")
+    context(1, tmp/"book", error="另选新文件")
     fake = deepcopy(book)
     fake["data"]["product"]["chapters"][0]["paragraphs"][0]["text"] = "篡改"
     dump(tmp/"fake", fake)

@@ -50,7 +50,7 @@ def output_path(project, dest):
     require(dest.name not in ("", ".", "..") and parent.is_dir(), "请使用已有私有临时目录下的新文件")
     require(not any(p.samefile(project) for p in (parent, *parent.parents)), "输出文件不能放在作品中")
     path = parent / dest.name
-    require(not os.path.lexists(path), "输出文件已存在")
+    require(not os.path.lexists(path), "输出文件已存在，请另选新文件路径")
     return path
 
 

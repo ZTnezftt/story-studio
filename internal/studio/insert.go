@@ -1,17 +1,23 @@
 package studio
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // Accept a scene's updated block list only if the existing keys, contents and
 // relative order are intact. A partial checkout must never imply deletion.
 func (s *session) insertBlocks(scene *Object, input any) {
-	items := as[[]M](input)
-	ensure(len(items) > len(scene.Children), "insertion requires the existing sequence plus new blocks")
+	var items []M
+	ensure(json.Unmarshal([]byte(enc(input)), &items) == nil && items != nil,
+		"set.blocks requires a full array of block objects with key, kind and text. Start from the scene checkout")
+	ensure(len(items) > len(scene.Children), "set.blocks requires the existing sequence plus new blocks")
 	previous := scene.Children
 	order := make([]string, 0, len(items))
 	n := 0
 	for _, p := range items {
-		key := need(p, "key")
+		key := str(p, "key")
+		ensure(strings.TrimSpace(key) != "", "set.blocks requires a non-empty key on each block")
 		if n < len(previous) {
 			o := s.get(previous[n], s.at)
 			if key == o.Key {

@@ -34,7 +34,7 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 
 ## 新增业务命令
 
-在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增子操作时扩展现有声明和实现。准备交付的命令和子操作还要按[功能关联与维护清单](../maintenance.md)登记权限、补操作说明和实测用例，核对相关 Skill。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子，仅在临时构建中生效。
+在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增子操作时扩展现有声明和实现。准备交付的命令和子操作还要按[功能关联与维护清单](../maintenance.md)登记权限、补操作说明和实测用例，核对相关 Skill。以下是主线扩展测试使用的临时命令的简化例子，仅在临时构建中生效。
 
 `probe.json`
 

@@ -1,6 +1,8 @@
 # 功能关联与维护清单
 
-[仓库约定](../AGENTS.md) · [按参数反查命令](headless/parameters.md) · [构建与完整测试](../README.md#从源码构建) · [操作手册](headless/manual/README.md) · [自动检查](../cmd/studio/maintenance_test.go)
+[仓库约定](../AGENTS.md) · [按参数反查命令](headless/parameters.md) · [构建](../README.md#从源码构建) · [操作手册](headless/manual/README.md)
+
+> 本页保留主线的功能索引。下列自动化验证、测量和相关文件路径均以相应的 `main` 版本为准，`test/agent-endurance` 不包含这些测试。
 
 ## 怎么接手一次改动
 
@@ -30,7 +32,7 @@ go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 ```
 
-Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3 -B tests/文件名.py` 单独运行，先重建所用的程序。涉及共享入口时还要覆盖对应业务。`tests/agent_scale.py` 分别带 `--batch` 和不带参数运行。基准测试另用 `go test ./internal/studio -run '^$' -bench .`，可选消耗测量见[测量记录](headless/cli-agent-findings.md)。只在新临时目录试验，业务写入只走 `bin/studio`。
+Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3 -B tests/文件名.py` 单独运行，先重建所用的程序。涉及共享入口时还要覆盖对应业务。`tests/agent_scale.py` 分别带 `--batch` 和不带参数运行。基准测试另用 `go test ./internal/studio -run '^$' -bench .`，可选消耗测量见主线的 `design/headless/cli-agent-findings.md`。只在新临时目录试验，业务写入只走 `bin/studio`。
 
 例如新增资产子操作时，按顺序核对[命令接入](headless/commands.md)、[制作资产查询与逐镜选用](#制作资产查询与逐镜选用)和对应业务条目。重建后用 `bin/studio help asset` 查入口，运行 `python3 -B tests/command_registry.py` 和 `python3 -B tests/asset_extraction.py`。后者将帮助目录和 `helper` 实际成功调用过的子操作逐项比较。补充返回内容、非法输入和不应发生的写入断言。
 

@@ -20,7 +20,7 @@ bin/studio "$P" brief '{"limit":10}'
 bin/studio "$P" catalog '{"kind":"storyboard"}'
 ```
 
-`handoff` 一次汇总磁盘待确认文件、已保存内容、正式版本基线、引用变化和诊断，默认每组最多 3 条。传上次读完的 `after` 还会给出区间保存数与双区变更数。按 `expand` 展开相关命令。出现 `incomplete` 或截断标记时先核查详情。摘要含内部资料，不能直接交给公开前端，也不能当成已读进度或快照审查。详见[精简调用与完整回执](cli-agent-findings.md)。
+`handoff` 一次汇总磁盘待确认文件、已保存内容、正式版本基线、引用变化和诊断，默认每组最多 3 条。传上次读完的 `after` 还会给出区间保存数与双区变更数。按 `expand` 展开相关命令。出现 `incomplete` 或截断标记时先核查详情。摘要含内部资料，不能直接交给公开前端，也不能当成已读进度或快照审查。
 
 核对最近修改的分镜时，从 `handoff` 的 `data.recentBoardHint` 看最近连续操作。按[分镜对照](manual/shot-context.md)用 `change-summary` 倒查恢复和修改边界，`shot-context` 读取每份分镜实际绑定的剧本和邻镜，`batch-refs` 批量复核指定版本。这三项只读业务保存记录，未纳入 HTTP 查询。
 

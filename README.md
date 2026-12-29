@@ -96,7 +96,7 @@ bin/studio "$P" asset audit --summary
 - [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
-创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
+创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
 
 ### 接入已有 Skill
 
@@ -114,7 +114,7 @@ bin/studio "$P" asset audit --summary
 
 > 用 $story-project 接手这部作品，让 $ferry-writer 改编第一章。剧本采用后用 $ferry-director 做第一集文字分镜。
 
-管理方只收一次结构化稿件。日常由管理脚本读取副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。用 `python3 -B tests/skill_adapter.py` 可在临时作品中复核接入、选择和交稿。
+管理方只收一次结构化稿件。日常由管理脚本读取副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。
 
 ## 管理 CLI 与公开数据
 
@@ -182,7 +182,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 原生命令用 `bin/studio 作品目录 操作 [JSON 或 @请求文件]`。省略操作时，从标准输入逐行读 NDJSON。正常响应通常包含 ok、commit 和 data，失败带 error 和非零退出码。每条请求独立提交。导出、取原件、取签发文件或读带 text 的对象可用 `--raw` 仅输出正文。业务命令用 `bin/studio 作品目录 命令 子操作 [参数]`，返回结构见各命令的说明。
 
-Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
+Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。
 
 逐集改编时，管理方可用 [episode.py](.agents/skills/story-project/scripts/episode.py) 的 `context` 读取本集规划和原文选区，用 `save` 保存新草稿并核对完整回读。复盘后再写下一集。修订时用 `read --keys` 定位。整稿由 `assemble` 从已保存的草稿汇总并预览，采用仍需单独提交。参见[逐集操作与恢复](.agents/skills/story-project/references/episodes.md)。
 
@@ -234,31 +234,13 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 ## 从源码构建
 
-开发或接手改动先看[功能关联与维护清单](design/maintenance.md)。新增功能时一起维护入口、说明和验证。快速核对清单可运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，无需预先构建 CLI。
-
-Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
+Go 1.26+、Git，`asset` 命令和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。
 
 ```sh
 (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
-go test -count=1 ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
-python3 -B tests/command_registry.py
-python3 -B tests/shot_context.py
-python3 -B tests/studio_language.py
-python3 -B tests/agent_io.py
-python3 -B tests/delivery.py
-python3 -B tests/agent_scale.py --batch
-python3 -B tests/agent_scale.py
-python3 -B tests/agent_workflow_edges.py
-python3 -B tests/agent_workflow.py
-python3 -B tests/skill_adapter.py
-python3 tests/creative.py
-python3 tests/asset_extraction.py
-python3 tests/management.py
-python3 tests/docdb_integrity.py
-python3 -B tests/formal_recovery.py
 ```
 
 作品放在独立目录。提交源码时请排除作品库、导出稿和本机二进制文件。

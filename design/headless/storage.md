@@ -50,7 +50,6 @@ StoryStudio 在 Go 进程内调用 DocDB 0.5.0。每部作品有独立 Git 仓�
 (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
-python3 -B tests/docdb_integrity.py
 ```
 
 开发期只维护当前 Headless 格式 5。初始化直接写入当前项目头和集合配置，包括 notes 的引用授权设置。项目格式或配置不匹配时，Studio 拒绝打开、写入或恢复，不在原地迁移。DocDB 的通用 FileBatch.ConfigChange 仍可执行受限的集合配置变更。恢复日志只接受当前字段，未知字段会中止恢复并保留日志。

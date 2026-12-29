@@ -1,6 +1,6 @@
 # 文件、DocDB 和本地 API
 
-本页记录已实现的行为。测试用例在 `internal/studio/assets_test.go` 与 `cmd/studio/serve_test.go`。示例从仓库根目录运行。下例演示通用自定义类型。制作资产的 `art-style-v1`、`element-v3` 和 `shot-use-v3` 见[资产登记约定](asset-extraction.md)。新建一份独立作品可用下列命令。
+本页记录已实现的行为。示例从仓库根目录运行。下例演示通用自定义类型。制作资产的 `art-style-v1`、`element-v3` 和 `shot-use-v3` 见[资产登记约定](asset-extraction.md)。新建一份独立作品可用下列命令。
 
 ```sh
 P=./projects/my-demo

@@ -122,12 +122,3 @@ return out.Write(w, docdb.Result{Op:"find", Value:value})
 | 镜头 e4m16 详情，含两条已固定引用 | 381 | 265 | 30.4% |
 | 从段落 p38 反查两跳，共 3 个对象 | 466 | 304 | 34.8% |
 | 剧本块 e4b16 当时引用的 p38 原文 | 104 | 102 | 1.9% |
-
-在仓库根目录用 Node 的 tiktoken 1.0.22 复测。该依赖仅用于测量，不随数据库分发。
-
-```sh
-go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
-M=$(mktemp -d)
-npm install --prefix "$M" --ignore-scripts --no-audit --no-fund tiktoken@1.0.22
-NODE_PATH="$M/node_modules" node tests/docdb_tokens.cjs
-```

@@ -24,7 +24,7 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 `--json-out` 会把同次请求的成功或错误回执保存在项目外的新文件，NDJSON 每个请求留存一行。要重放写入，使用原始 JSON 请求和相同的 `requestId`。完整检出、回执等文件应保存在私有临时目录中。
 
-可用 `python3 -B tests/studio_language.py` 检验 CLI。若本机 Node.js 已能加载 `tiktoken`，运行 `node tests/studio_tokens.cjs` 可在新演示项目上复测。下表为一次 `o200k_base` 输出计数，含换行，不含请求。随机 ID、摘要与正文都会影响结果。
+下表为一次 `o200k_base` 输出计数，含换行，不含请求。随机 ID、摘要与正文都会影响结果。
 
 | 示例 | JSON | Agent |
 | --- | ---: | ---: |

@@ -10,7 +10,6 @@
 
 [Drama Skills 的调研、改编和拆镜](drama-skills.md) · [项目管理 Skill 的设计](project-skill.md) · [交给 Agent 的操作说明](../../.agents/skills/story-project/SKILL.md)
 
-[CLI 输入输出、Agent Token 消耗与回归验证](cli-agent-findings.md)
 
 [项目备忘录](../../MEMO.md) · [下一步验证 · 同一 Agent 连续创作](continuous-creation.md)
 
@@ -57,4 +56,3 @@
 | 如何存版本、查引用、避免覆盖手改 | [DocDB 存储设计](storage.md) |
 | Agent 如何局部读写，失败怎样恢复 | [数据操作](operations.md) · [首版接口](api.md) |
 | 上下游哪些差异需要处理 | [协作与改稿](collaboration.md) |
-| 第一版做到什么程度 | [交付范围与验收](acceptance.md) |

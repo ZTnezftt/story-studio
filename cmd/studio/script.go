@@ -304,6 +304,7 @@ func assetDisplay(op string, fields studio.M) {
 			fields["accuracy"] = fmt.Sprintf("按 %v 组角色与道具核对 %v 镜，跳过 %v 镜。%v 镜有 %v 条疑点。按同份选稿用 asset compare --all 复核",
 				accuracy["checkedFamilies"], accuracy["checkedShots"], accuracy["skippedShots"], accuracy["suspectShots"], accuracy["findingCount"])
 			fields["signals"] = accuracy["counts"]
+			fields["priorityCounts"] = accuracy["priorityCounts"]
 			if fields["status"] == "needsReview" && fields["registrationStatus"] == "registered" {
 				fields["reviewHint"] = "登记齐全，仍有用途疑点。先核对画面、发声和仅提及的区别。按集查 asset compare --all --selection-file 预览.json --episode 集号"
 			}
@@ -315,8 +316,8 @@ func assetDisplay(op string, fields studio.M) {
 			if samples, ok := accuracy["items"].([]any); ok {
 				for i, item := range samples {
 					row := item.(studio.M)
-					fields[fmt.Sprintf("check%d", i+1)] = fmt.Sprintf("第%v集 第%v镜 %v %v %v",
-						row["episode"], row["no"], row["key"], row["asset"], row["reasons"])
+					fields[fmt.Sprintf("check%d", i+1)] = fmt.Sprintf("%v 第%v集 第%v镜 %v %v %v",
+						row["priority"], row["episode"], row["no"], row["key"], row["asset"], row["reasons"])
 				}
 				fields["omittedFindings"] = accuracy["omittedFindings"]
 			}

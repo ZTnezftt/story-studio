@@ -9,7 +9,7 @@
 ```
 
 - key 本稿唯一，scene 用本集场次短名。durationMs 为正整数毫秒。起幅、动作和落幅分别写在顶层，按需附 size、angle、move、purpose 和 continuity（in、out 对象），例如 `"continuity":{"in":{"门":"开"},"out":{"门":"关"}}`。
-- 动作和转场用 sources 短名数组。对白、旁白、声音用 audio，画面文字用 subtitles。引用用 use，跨镜用 span 按原文 Unicode 码点从零切分，含标点、左闭右开。新增项用 `{"text":"门响"}`，不能混用 use、span 或代替原句引用。
+- 动作和转场用 sources 短名数组。对白、旁白、声音用 audio，画面文字用 subtitles。引用用 use，跨镜用 span 按原文 Unicode 码点从零切分，含标点、左闭右开。越界时按错误 path 定位，按提示的原文长度调整相邻切点，保证整句无缺漏。新增项用 `{"text":"门响"}`，不能混用 use、span 或代替原句引用。
 - 准备工具按顺序核对每条原句片段的完整覆盖。整块不拍在顶层 omit 写短名到原因的映射，附一份内部 [records](creative.md#私有记录的约定)。有意重播等特殊编排交管理方按[原生格式](../../../../design/headless/formats.md)复核。内部判断不写进公开画面。
 - 修订从原绑定版本和现有镜头开始，按分镜短名只交变化，如 `{"edits":[{"key":"m1","set":{"durationMs":2400}}]}`。换版或重拆另说明范围。涉及剧情、台词的改动只报问题，不夹带剧本修改。
 

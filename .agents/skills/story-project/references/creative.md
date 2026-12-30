@@ -93,11 +93,11 @@ python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$
 
 ## 交回单份新稿及其笔记
 
-草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。有检出时保留管理方自己的完整 checkout 文件。无原文直引的整稿用 `python3 -B "$PACK" "$T/script.draft.json" "$T/script.json"`，下方预览和提交省略 basisFile。逐集汇总包已准备好，直接审查，不再转换。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。
+草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。有检出时保留管理方自己的完整 checkout 文件。无原文直引的整稿用 `python3 -B "$PACK" "$T/script.draft.json" "$T/script.json"`，下方预览和提交省略 basisFile。逐集汇总包已准备好，直接审查，不再转换。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。仅在本次退出码为 0 后预览该路径。PREPARE_IO 报冲突时 path 和 existingMtimeNs 指向旧文件及其修改时间，换新路径重跑并同步更新后续引用。
 
 ```sh
-python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --format screenplay/1 --chapters 1
-bin/studio "$P" preview "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\"}" --compact
+python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --format screenplay/1 --chapters 1 &&
+bin/studio "$P" preview "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\"}" --compact &&
 bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\",\"requestId\":\"script-take-1\"}" --compact --full-out "$T/script-receipt.json"
 ```
 
@@ -120,8 +120,8 @@ python3 "$PACK" "$T/episode.json" --format storyboard/1 --excerpt > "$T/selected
 到这里才开始创作新分镜。使用本集检出结果和相关项目材料。交回后核对镜头、笔记和来源。
 
 ```sh
-python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/1
-bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}" --compact
+python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/1 &&
+bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}" --compact &&
 bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\",\"requestId\":\"board-e1-take-1\"}" --compact --full-out "$T/board-receipt.json"
 ```
 

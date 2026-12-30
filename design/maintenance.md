@@ -17,7 +17,7 @@
 | 字段、类型、引用、集合 | Schema、样例、生成与校验、存储映射、读写与查询、引用授权、影响分析、导出、定稿和备份 | 新旧修订对读，往返无丢失，未授权不泄露，校验失败整批不落盘 |
 | 创作、角色、资产或工具交接 | 谁选择、谁读写、谁审核，输入依据、交稿格式、脚本、引用手册、角色限制和接手记录 | 新作与续作、切换角色、拒稿重试、换人回读，保留未采用稿和原始依据 |
 | 依赖、构建、性能 | 共享库、依赖清单、两端 CLI、离线构建、索引复用、错误恢复和平台差异 | 同一输入比对结果、权限和资源开销，保留失败用例和重现命令 |
-| QA 使用障碍与盲测交接 | 对照 [研发判定](development/workflow.md#muse-免费版盲测与研发判定) 和 qa 分支 README，核对原入口、当时可见提示和实际绕路 | 分开记录 Muse 免费版独立盲测、定向复测和强模型对照，检查能否自主发现、纠错并核实交付 |
+| QA 使用障碍与盲测交接 | 对照 [研发判定](development/workflow.md#muse-免费版盲测与研发判定)、[Markdown 工单约定](development/qa-workflow.md) 和 qa 分支 README，核对原入口、当时可见提示和实际绕路 | 核对 [工单模板](development/qa-ticket-template.md)、角色、契约版本及历史；分开记录 Muse 免费版独立盲测、定向复测和强模型对照，检查能否自主发现、纠错并核实交付 |
 
 ## 怎么验证
 
@@ -29,7 +29,6 @@ go test -count=1 ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
-go build -trimpath -o bin/studio-qa ./cmd/studioqa
 ```
 
 Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3 -B tests/文件名.py` 单独运行，先重建所用的程序。涉及共享入口时还要覆盖对应业务。`tests/agent_scale.py` 分别带 `--batch` 和不带参数运行。基准测试另用 `go test ./internal/studio -run '^$' -bench .`，可选消耗测量见[测量记录](headless/cli-agent-findings.md)。只在新临时目录试验，业务写入只走 `bin/studio`。
@@ -40,7 +39,7 @@ Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3
 
 每个三级标题代表一个功能。先写一段说明，交代上下游和必须保持的行为。沿用下面的列表，每项用反引号包住，路径从仓库根开始。每个条目必须列出实现、说明和验证。将命令放在主要负责的条目，其他条目在正文说明依赖。
 
-- Studio 用 `read`、`write`、`manage` 对应注册权限，脚本写完整命令及子操作。`GET` 列出 `publicQueries` 里的专用查询和允许的参数，`HTTP` 列出路由单独分发的资源名，`DocDB` 列出独立 CLI 的命令。独立工单 CLI 用 `StudioQA` 登记。每个入口只登记一次。
+- Studio 用 `read`、`write`、`manage` 对应注册权限，脚本写完整命令及子操作。`GET` 列出 `publicQueries` 里的专用查询和允许的参数，`HTTP` 列出路由单独分发的资源名，`DocDB` 列出独立 CLI 的命令。每个入口只登记一次。
 - 实现包括生产代码、内嵌资源、交换样例和 Skill。说明指向实际使用文档。验证指向相关测试。文件可以复用。命令要有对应说明和测试，脚本子操作在任务手册使用全名。项目内另装的外接副本按 `studio.json` 与接入规则管理。
 - 快速检查从注册表和分发源码核对入口，从相关文档查原生命令参数、脚本选项和 Schema 字段名，从测试源码查调用线索。它还检查手册索引、引用文档的本地链接、常见 CLI 示例的命令名和 DocDB 内嵌源码摘要。源码分发方式改变时先核对 `dispatchNames`。新增目录或文件类型时核对 `checkFiles`。
 - 名称出现不能证明示例能运行、权限合理或测试有正确断言。已有文件内改变语义、条件或调用关系时，仍要更新规则并实测。不要为通过检查添加无关词、空文件或无效断言。
@@ -194,7 +193,7 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 
 ### 编剧、导演与交稿转换
 
-对读相似台词的实际后果。检查 prepare 失败的 JSON、overrunShots 以及拆分 span 后的复算。
+用已存在的输出验证 PREPARE_IO、旧文件时间和内容不变，再换路径重试。对读相似台词的实际后果。用同句异果和换景同果作对照，复核相邻集回读与延后兑现。检查非法 span 的路径、码点长度与合法范围，核对 prepare 失败的 JSON、overrunShots 以及拆分 span 后的复算。
 
 剧本和分镜分别交付。管理方保存剧本后重新检出指定集才转交导演。检查原文选区、局部标识、取材映射、草稿转换、对白覆盖和随稿笔记。演示转换器及样例也要能通过同一协议。角色改名时同步检查 `agents/openai.yaml` 的调用提示和角色选择器。
 
@@ -231,7 +230,7 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 
 ### 制作资产查询与逐镜选用
 
-只查询 V3。复合地点核对 compoundSettingReview，按入选分镜依据回读。
+只查询 V3。核对 priorityCounts 与完整条目、审计样本和摘要一致，低优先级疑点仍触发待核。复合地点核对 compoundSettingReview，按入选分镜依据回读。
 
 核对新卡类型、历史查询和用途提示。全库审计与选稿疑点的操作提示仅在 Agent 视图显示，保留完整 JSON。
 
@@ -246,9 +245,9 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 
 ### 资产登记和整卡修订
 
-同组人物重复三镜时核对缺名拦截和 detail 例外。无效 evidence 标出数组位置。
+同组人物重复三镜时核对缺名拦截和 detail 例外。无效 evidence 和无卡 voice 标出数组位置。验证同批建卡、只闻其声和跨稿路径。
 
-生成计划只读。批次模板、类型定义、整卡保留字段和引用须一致。核对 `at`、项目、镜头、卡片摘要、用途、依据与理由。持锁后重读、预览、提交、回读和审计，检查旧卡片及绑定版本仍可追溯。 多稿 assignments 同一批原子保存，避免为单卡变动捏造镜头。补查跨页和错误时无部分写入。 脚本取编辑计划显式选择 JSON。跨稿无效版本须整批拒绝，核对重放。
+生成计划只读。验证内联 JSON、坏文件与缺文件的 /file 错误，不回显输入或系统异常。批次模板、类型定义、整卡保留字段和引用须一致。核对 `at`、项目、镜头、卡片摘要、用途、依据与理由。持锁后重读、预览、提交、回读和审计，检查旧卡片及绑定版本仍可追溯。 多稿 assignments 同一批原子保存，避免为单卡变动捏造镜头。补查跨页和错误时无部分写入。 脚本取编辑计划显式选择 JSON。跨稿无效版本须整批拒绝，核对重放。
 
 重复短名、缺失来源和已登记绑定摘要的提示必须指向实际取值位置。asset read 和 asset shot 的 --for-plan 可带回当前卡片或绑定、依据和摘要，保留显式请求号、来源复核与版本校验，验证多层派生、未登记镜头的原依据与旧绑定不会被静默升级。
 
@@ -361,13 +360,3 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - 实现 `tests/docdb_common.py` `tests/agent_tokens.cjs` `tests/studio_tokens.cjs` `tests/docdb_tokens.cjs` `cmd/studio/maintenance_test.go`
 - 说明 `design/development/workflow.md` `design/development/architecture.md` `design/development/storage.md` `design/development/build.md` `AGENTS.md` `README.md` `design/headless/cli-agent-findings.md`
 - 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py`
-
-
-### QA 工单与研发测试流转
-
-独立 CLI 仅操作 QA 工作副本，保留旧 tk 文件，原生 Markdown 由事件记录生成。QA 的验收契约变更重置待交测状态，历史保留；研发交测后仅 QA 可裁决，Muse 盲测要求不能由强模型或静态对照替代。检查角色门槛、修订冲突、依赖、原子写、旧档摘要、Git staged 与基线差异及拒绝改写历史。提交角色不是身份认证，远端权限需另外配置。切换前沿用旧工单流程，不影响产品或创作 Skill。
-
-- StudioQA `help` `template` `list` `ready` `show` `history` `verify` `new` `amend` `claim` `handoff` `review` `reopen` `note`
-- 实现 `cmd/studioqa/main.go` `cmd/studioqa/model.go` `cmd/studioqa/store.go` `design/development/qa-pre-commit.sh`
-- 说明 `design/development/qa-cli.md` `design/development/qa-branch-readme.md` `design/development/workflow.md` `design/development/build.md`
-- 验证 `cmd/studioqa/main_test.go` `cmd/studio/maintenance_test.go`

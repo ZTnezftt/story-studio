@@ -61,6 +61,8 @@ bin/studio "$P" asset compare 钥匙 --selection-file "$T/review.json" --episode
 
 场次名单有此人，剧本无其动作或发言，所查镜头也没有相关画面、发声或登记时，`castGaps` 每稿每场每人记一次。场中有未登记或绑定不符的镜头就暂不下此结论。`castGapCount` 统计名单疑点，和重名词数量分开，两者都能触发 `needsReview`，不计入 `suspectShots`。这两类示例在审计及 Agent 显示中各最多 8 条，完整明细见 `asset compare --all` 的 JSON。
 
+全量比较和选稿审计的 accuracy 按 priorityCounts 统计疑点条目。同一条命中多个原因只计一次。priority 为 first 的条目先列，含 speakerWithoutVoice、voiceWithoutSpeaker 或 mentionVisibleWithoutPicture。其余为 review，检查简称、指代、动作和场景。两级均需复核，均影响交付状态。摘要按全量计数，审计示例优先列前 8 条。
+
 | 疑点 | 如何核对 |
 | --- | --- |
 | `pictureWithoutVisible` | 画面提到但未登记现场或屏内，确认是否露出 |

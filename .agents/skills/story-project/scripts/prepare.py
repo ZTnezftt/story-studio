@@ -4,6 +4,7 @@ Offline. No CLI execution, session access, inference, or project writes.
 """
 import argparse
 import copy
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
@@ -225,8 +226,13 @@ def storyboard(raw, plan, report, timing):
                     warnings.append(f"{k} 核查 {channel} 在 {last} 后回到 {source} 的顺序")
                 last_cue[channel] = source
                 n = len(blocks[source]["text"])
-                a, b = cue.get("span", [0, n])
-                require(type(a) is int and type(b) is int and 0 <= a < b <= n, f"{k} 非法片段 {source}")
+                span = cue.get("span", [0, n])
+                if not (isinstance(span, list) and len(span) == 2 and
+                        all(type(offset) is int for offset in span) and 0 <= span[0] < span[1] <= n):
+                    raise InvalidCue(f"{k} 非法片段 {source}，原文长度 {n} 个 Unicode 码点（含标点），"
+                                     f"span 需为整数对 [start,end]，左闭右开，0 <= start < end <= {n}",
+                                     f"/shots/{shot_index}/{channel}/{cue_index}/span")
+                a, b = span
                 ranges.setdefault(source, []).append((a, b))
                 covered.add(source)
     for key, intervals in ranges.items():
@@ -351,7 +357,7 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, t
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="+", type=Path, metavar="文件",
-                        help="[检出文件] 草稿文件 新输出路径。仅取摘录时只传检出文件")
+                        help="[检出文件] 草稿文件 新输出路径（已存在则停止，请勿提交旧文件）。仅取摘录时只传检出文件")
     parser.add_argument("--format", choices=[p[0] for p in PRODUCTS.values()],
                         help="期望交回的产物格式，省略时按检出输入推断")
     choice = parser.add_mutually_exclusive_group()
@@ -395,6 +401,16 @@ def main():
     except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
         code = "PREPARE_IO" if isinstance(exc, OSError) else "INVALID_REQUEST"
         error = dict(code=code, message=f"准备失败　{exc}")
+        if isinstance(exc, FileExistsError):
+            try:
+                stamp = output.lstat().st_mtime_ns
+                error["existingMtimeNs"] = stamp
+                when = datetime.fromtimestamp(stamp // 1_000_000_000, timezone.utc)
+                modified = f"（修改时间 {when.isoformat()}）"
+            except (OSError, OverflowError, ValueError):
+                modified = "（无法读取修改时间）"
+            error["path"] = str(output)
+            error["message"] = f"准备失败　输出已存在 {output}{modified}。本次未生成文件，勿提交旧稿，请换新路径重试。"
         if isinstance(exc, InvalidCue):
             error["path"] = exc.path
         print(json.dumps(dict(ok=False, error=error), ensure_ascii=False), file=sys.stderr)

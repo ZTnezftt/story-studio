@@ -30,3 +30,6 @@
 查询全局资产、查某镜要用的元素、反查出现位置或从分镜提取资产时，另读 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。只查不用领锁。提取只写资产、使用关系及必要笔记，不改小说、剧本或分镜。
 
 开发使用 Go 1.26+。作品目录使用 DocDB 0.5.0，先看 [存储约定](design/headless/storage.md)。正式版本由管理方审查后创建。旧 SQLite 作品保持原样，遇到 LEGACY_PROJECT 不在原地初始化。仅以 `bin/studio` 做业务写入。Agent 直接阅读 CLI 时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，程序取 JSON 显式加 `--format json`，NDJSON 不受影响。改稿先核对本次写入摘要，交接再按请求核对现行版本，写作笔记不能代替回执。已审查的单笔本地保存可按[短锁说明](design/headless/manual/save.md#已审查的单次保存)领取本次短锁。交付逐镜选用时按同一份 ZIP 预览检查登记覆盖、版本与用途疑点。复测只提交脱敏统计，原始调用、作品与会话值保留在仓库外的私有目录。使用 `go build -trimpath -o bin/studio ./cmd/studio` 构建。本地试验使用新的临时项目目录。不要在用户的真实作品中运行测试。
+
+## QA 工单约定
+问题工单在 `qa` 分支 `.tickets/`（tk 工具），流转见 qa 分支 README。研发可作出无需改代码的推论：打 `wontfix` tag 并 add-note 写清结论理由，或打 `discuss` tag 待讨论；修完保持 in_progress 并 add-note 写修复 commit，不自行 close。close 权在测试方，复测通过才关单。

@@ -100,12 +100,12 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 接手、进度和单集上下文
 
-改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。
+改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。原创草稿以 selection.original 标记，单集查询区分原创、缺依据和非法引用。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。
 
 - read `brief` `handoff` `changes` `episode-context`
 - 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `.agents/skills/story-project/scripts/episode.py` `internal/studio/planning.go`
 - 说明 `.agents/skills/story-project/references/cli.md` `.agents/skills/story-project/references/episodes.md` `design/headless/project-skill.md` `design/headless/management.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go`
+- 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py`
 
 ### 分镜对照和批量引用
 
@@ -166,11 +166,11 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 项目管理与连续创作
 
-匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方脚本、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。
+匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方脚本、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 的 --original 和原文章段互斥。核对无小说创作、混排、切换取材时的旧稿、私有规划版本和汇总提交。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/scripts/episode.py` `.agents/skills/story-project/scripts/episode_timing.py` `.agents/skills/story-project/scripts/prepare.py` `internal/studio/planning.go`
 - 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py`
+- 验证 `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py`
 
 ### 编剧、导演与交稿转换
 
@@ -178,7 +178,7 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 - 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `.agents/skills/demo-novel-to-screenplay/scripts/convert.py` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `.agents/skills/demo-screenplay-to-storyboard/scripts/convert.py` `.agents/skills/story-project/scripts/prepare.py` `examples/creative/script.draft.json` `examples/creative/board.draft.json`
 - 说明 `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md`
-- 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go`
+- 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py`
 
 ### 外部 Skill 接入与选择
 

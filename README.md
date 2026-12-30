@@ -186,7 +186,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
-逐集改编时，管理方可用 [episode.py](.agents/skills/story-project/scripts/episode.py) 的 `context` 读取本集规划和原文选区，用 `save` 保存新草稿并核对完整回读。复盘后再写下一集。修订时用 `read --keys` 定位。整稿由 `assemble` 从已保存的草稿汇总并预览，采用仍需单独提交。参见[逐集操作与恢复](.agents/skills/story-project/references/episodes.md)。
+纯原创和改编可以逐集混排。管理方可用 [episode.py](.agents/skills/story-project/scripts/episode.py) 的 `context` 读取本集规划。原创集用 `context 1 --original`，改编集用 `context 原著检出文件 2 --paragraphs 1-8`。两种模式都用 `save` 保存新草稿并核对完整回读。复盘后再写下一集。修订时用 `read --keys` 定位。整稿由 `assemble` 从已保存的草稿汇总并预览，采用仍需单独提交。参见[逐集操作与恢复](.agents/skills/story-project/references/episodes.md)。
 
 ```sh
 T=$(mktemp -d)

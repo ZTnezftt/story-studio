@@ -296,8 +296,9 @@ func contextBlock(key string, fields M) M {
 // Internal notes are free-form. A partial or unrelated JSON note at a
 // conventional draft path must not break the rest of the context query.
 type contextDraft struct {
-	Basis   *checkoutBasis
-	Episode *struct {
+	Basis     *checkoutBasis
+	Selection M
+	Episode   *struct {
 		Key, Title string
 		Scenes     []struct{ Blocks []M }
 	}
@@ -313,6 +314,25 @@ func readContextDraft(o *Object) *contextDraft {
 
 func (s *session) draftSources(o *Object, row M, add func(*Object, string, string, int)) {
 	d := readContextDraft(o)
+	if d != nil && d.Selection["original"] == true {
+		row["title"], row["key"] = d.Episode.Title, d.Episode.Key
+		if len(d.Selection) != 1 || d.Basis != nil || len(o.Refs) > 0 {
+			row["invalidBasis"] = true
+			return
+		}
+		for _, scene := range d.Episode.Scenes {
+			for _, block := range scene.Blocks {
+				if value, present := block["from"]; present {
+					if refs, ok := value.([]any); !ok || len(refs) != 0 {
+						row["invalidSources"] = true
+						return
+					}
+				}
+			}
+		}
+		row["original"] = true
+		return
+	}
 	if d == nil || d.Basis == nil || d.Basis.Snapshot == "" {
 		row["missingBasisOrEpisode"] = true
 		return

@@ -198,6 +198,6 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 
 `handoff` 对默认路径的编号规划给出 `planProgress`。`numbered` 计不同正整数标题，`duplicates`、`gaps`、`outOfRange` 及 `invalidLines` 均为有限样本。`gaps` 用包含首尾的区间。优先读取配置里数字型的 `用户要求.集数`，其次读顶层 `集数`。没有明确正整数时，只在已见编号内报告缺口。不会将自由文本解释成集数。`pending` 表示规划或配置还有待同步改动。`draftProgress` 只表示草稿路径和依据状态，不能证明已采用或已完成。
 
-`episode-context` 的 `number` 选取草稿和“第01集”一类编号段。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
+`episode-context` 的 `number` 选取草稿和“第01集”一类编号段。原创草稿用 `selection: {"original": true}` 标明，省略小说依据，`episode-context` 返回 `current.original=true`。原创稿出现原文引用会标记 `invalidSources`，混入小说依据会标记 `invalidBasis`。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
 
 `change-summary` 传 `requestIds` 时按现状核对，保留工作区和操作者过滤，只能证明已存改动。`shot-context` 的 `outline` 用于按画面和声音定位，回看原依据与新旧镜的完整对照时省略它。详见[核验流程](manual/shot-context.md#按请求号核对改稿)。

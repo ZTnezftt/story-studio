@@ -1,6 +1,6 @@
-# 逐集改编与复盘
+# 逐集创作与复盘
 
-适用于同一小说原始检出的连续新稿。新建项目先按[新作启动](creative.md#新作启动)保存配置、导入并检出原著。已有项目先核对 handoff、已保存稿、双区变更和待同步文件。只读或试写不提交。
+适用于纯原创、小说改编和两者混排。新建项目先按[新作启动](creative.md#新作启动)保存配置，有原著时再导入并检出。已有项目先核对 handoff、已保存稿、双区变更和待同步文件。只读或试写不提交。
 
 ## 本集需要什么
 
@@ -17,6 +17,15 @@
 - 原著用全书从 1 开始的段序或章序。查锚点可用 `search` 的 `kind=paragraph`、`root=原著ID` 和原检出 `at`，看 `location.paragraphNumber`。`--paragraphs 1-3,7` 允许不连续取材，整章用 `--chapters`。
 
 ## 连续新稿
+
+每集从 `--original`、`--chapters`、`--paragraphs` 中选一种。整集原创无需小说检出，仍核对配置、本集规划、上集结尾与笔记。所有块省略 `from` 或填 `[]`。同一集既有改编又有新增时按实际原文选区取材，只给改编块填出处。下例为纯原创首集。
+
+```sh
+FLOW=.agents/skills/story-project/scripts/episode.py
+python3 -B "$FLOW" "$P" context 1 --original --out "$T/c01.json"
+```
+
+若首集为改编，改用下面的命令。第二集插入原创时用 `context 2 --original`，第三集回到改编时用 `context "$T/book.json" 3 --chapters 2`。每次补上独立的 `--out`，逐集写稿、保存、回读后再继续。
 
 ```sh
 FLOW=.agents/skills/story-project/scripts/episode.py
@@ -56,10 +65,19 @@ python3 -B "$FLOW" "$P" save "$T/c01-v2.json" "$T/01-v2.json" --revise 1 --reque
 python3 -B "$FLOW" "$P" read --target 单集ID --board 分镜ID --target-ms 60000 --chars-per-second 4
 ```
 
-整部逐集核对后用原检出汇总。示例按第 1 至 60 集读取，检查缺集、短名、选区和来源。汇总包用一份新的内部记录绑定草稿、配置、规划及有关笔记的实际版本。若缺少依据或依据变化，按最早受影响的集开始逐集核对。只变动其他编号段落不会让本集失效。命令只生成标准包并预览，审查后按[整稿交回](creative.md#交回单份新稿及其笔记)和实际授权选择 create 或 candidate。若输入来自不同检出、需要保留旧依据或已有草稿待修订，先核对差异，按[恢复流程](creative.md#分阶段保存与恢复)处理。
+纯原创汇总不传小说文件，提交也省略 `basisFile`。下面以两集为例。先审查汇总包，确认采用后再提交。
+
+```sh
+python3 -B "$FLOW" "$P" assemble --original --count 2 --title "剧名" --record workspace/汇总-1.md --out "$T/script.json"
+bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"mode\":\"create\",\"requestId\":\"script-take-1\"}"
+```
+
+汇总中只要有改编集，就传这些集共用的原检出，提交时用同一份 `basisFile`。原创集不产生原文引用，汇总记录中列出原创集号。示例按第 1 至 60 集读取，检查缺集、短名、选区和来源。汇总包用一份新的内部记录绑定草稿、配置、规划及有关笔记的实际版本。若缺少依据或依据变化，按最早受影响的集开始逐集核对。只变动其他编号段落不会让本集失效。命令只生成标准包并预览，审查后按[整稿交回](creative.md#交回单份新稿及其笔记)和实际授权选择 create 或 candidate。若输入来自不同检出、需要保留旧依据或已有草稿待修订，先核对差异，按[恢复流程](creative.md#分阶段保存与恢复)处理。
 
 ```sh
 python3 -B "$FLOW" "$P" assemble "$T/book.json" --count 60 --title "剧名" --record workspace/汇总-1.md --out "$T/script.json"
 ```
+
+按版本修订时可重新选择原创或改编。改为原创须清空原文引用，改回改编须提供真实选区。旧稿和原有出处保留在历史中。
 
 要单独检查新建请求可用 `prepare.py 检出文件 单集文件 新请求文件 --draft-request 1 --request-id draft-01 --chapters 1`，再逐步 preview、submit、read。已有稿必须按原 base 和 baseHash 修订。

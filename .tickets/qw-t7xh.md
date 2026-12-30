@@ -16,3 +16,9 @@ tags: [code, hard, workflow]
 
 长流程overrun降至偶发（<5%镜），或给出设计层方案与证据
 
+
+## Notes 追加（QA · 2026-12-31 V2验收数据）
+受测 dev 43fa5f68bd575a1ffa5cef3c9170f1caf5919bde，test/clean合并重建，Muse独立盲测长流程8集93镜。
+V2估时三显（targetMs/knownDurationMs/readMs）正确，但overrun 32/92镜≈35%与V1持平（逐集6/2/3/1/6/3/5/6）；ep5整集估读70250ms超60秒目标，警告"单靠跨镜无法解决"。对白均值199.4字/集。
+结论：V2分镜侧修复有效，overrun根源在剧本侧无时长预算。要求：剧本保存附带估读总时长/逐段秒数（只报告不拦截），或等效设计。验收：长流程overrun<5%镜。
+证据 attachments/accept-v2/report.md

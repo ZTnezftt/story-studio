@@ -1,6 +1,6 @@
 ---
 id: qw-v75r
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-30T13:02:46Z
@@ -27,3 +27,6 @@ accept-2：compare疑点109条suspect59/104，多为画面写车不写黑色宾�
 **2026-12-30T13:51:42Z**
 
 第三轮：疑点109→31分级可读，car/bag简称噪声仍在。优化建议交研发重新评估：1资产卡加别称字段compare匹配全名+别称；2包含匹配（卡名含画面词算命中）；推荐1+3。画面写全名方案零开发但僵硬易漏。研发评估成本后回复，附证据。
+
+## Notes 追加（QA · 2026-12-31）
+V2验收：compare finding0/suspect0，visible疑点清零。关单。

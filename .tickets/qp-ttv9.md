@@ -1,6 +1,6 @@
 ---
 id: qp-ttv9
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-30T09:15:12Z
@@ -36,3 +36,7 @@ skill给场景合并标准
 样本 10 张场景卡无近名候选，问题在复合地点把教室登记成校门。保留原有复用原则，避免错误合并。compare --all 和入选稿 audit 对复合地点中画面未写出所选场景名或别名的镜头提示 compoundSettingReview。省略名称会产生误报，需人工确认。
 
 复测用教室/校门口两地切换，先全填校门，再按机位改正并用新选稿预览复查。对照单一地点、场景别名、旧选稿和未用卡。tests/agent_accuracy.py 覆盖复合地点提示及入选稿状态。
+
+**2026-12-30T13:02:46Z**
+
+第二轮长流程验收通过（dev 55194ff，accept-2八集串行）。关单。

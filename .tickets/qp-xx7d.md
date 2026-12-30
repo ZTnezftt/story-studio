@@ -1,6 +1,6 @@
 ---
 id: qp-xx7d
-status: in_progress
+status: closed
 deps: []
 links: [qw-smqf]
 created: 2026-12-30T09:11:12Z
@@ -40,3 +40,7 @@ TestProjectLeaseAndRecovery 已覆盖原进程关闭、过期前拒绝接手、�
 按最新取证与 qw-smqf 联测。60 秒过期接手正常，原凭据被拒。维持 1–3600 秒上限及默认 900 秒，不引入强制解锁。补充申请冲突的 owner、expiresAt 和帮助，减少等待方猜测。
 
 复测在 A 续期前后用 B 抢锁，核对到期时间变化和旧凭据失效，检查并发申请只有一位成功。见 TestProjectLeaseAndRecovery 和 TestSingleWriterRacingClaims。
+
+**2026-12-30T13:02:45Z**
+
+第二轮长流程验收通过（dev 55194ff，accept-2八集串行）。关单。

@@ -1,6 +1,6 @@
 ---
 id: qp-9x7h
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-30T09:11:12Z
@@ -38,3 +38,7 @@ Library 默认优先 v3，无卡时回退旧版，plan 拒绝旧版写入。移�
 研发用临时项目注册 element-v1 与 element-v2 同名卡，默认查询为空，指定 v1/v2 均被拒，查询前后逐文件摘要一致。未用真实旧作品。
 
 复测 tests/asset_extraction.py。另在独立旧目录核对默认 find 不带出旧卡、显式旧版拒绝、前后文件不变。V3 查询、反查、历史读取和 plan 预览应正常。
+
+**2026-12-30T13:02:45Z**
+
+第二轮长流程验收通过（dev 55194ff，accept-2八集串行）。关单。

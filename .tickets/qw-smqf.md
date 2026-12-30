@@ -1,6 +1,6 @@
 ---
 id: qw-smqf
-status: in_progress
+status: closed
 deps: []
 links: [qp-xx7d]
 created: 2026-12-30T11:27:10Z
@@ -27,3 +27,7 @@ evidence-1锁实测：B尝试持锁报PROJECT_LOCKED无过期时间与持有人�
 研发实测 JSON 与 --raw 报错均与 lock-status 一致，1 秒过期后 B 可接手，旧凭据续期、解锁均被拒。
 
 双客户端复测时，A 持锁后 B 申请，比较 lock-status 与错误详情，续期后再试；过期后 B 接手，A 旧凭据续期、解锁和写入均应失败。核对 --raw 失败只写标准错误。见 TestProjectLeaseAndRecovery。
+
+**2026-12-30T13:02:45Z**
+
+第二轮长流程验收通过（dev 55194ff，accept-2八集串行）。关单。

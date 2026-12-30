@@ -1,6 +1,6 @@
 ---
 id: qw-pgvg
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-30T11:35:16Z
@@ -25,3 +25,7 @@ AGENTS.md同时写分支/QA/盲测（开发）与逐集创作/skill接入（使�
 原入口同时包含研发、QA、创作规则。AGENTS 现按读者分流，研发流程、构建、架构及存储实现归入 design/development，创作交接在 design/headless/manual/creation.md。保留作品恢复说明及“合并角色”等业务术语。维护检查增加本地链接与开发指令反例。额外一次按需打开文档，创作无需通读研发流程。
 
 复测从 AGENTS 分别找逐集制作、开发基线、验收归属和构建入口。检查手册与 Skill 链接，执行 TestMaintenance 和 tests/shot_context.py。独立盲测核对创作者能否自行找到所需说明。
+
+**2026-12-30T13:02:46Z**
+
+第二轮长流程验收通过（dev 55194ff，accept-2八集串行）。关单。

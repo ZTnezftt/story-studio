@@ -54,3 +54,51 @@ V2清零是样本差异非修复，关单过早。V3长流程（dev 8c4986e，8�
 
 ## 历史（续记）
 - 2026-12-30T18:51:45Z | QA/Dot | r1 补登记，open 状态保留，复现简称噪声；新增隔离别名对照 27→13，未修改原项目，无关待核另建单，未变更原验收。
+- 2026-12-30T18:56:21Z | DEV/Codex | r1 操作补充，保留 open，未交测。下附登记步骤、合成对照和误认风险。
+
+### 操作提示：用现有别称核对画面
+
+供 QA 定向复测，独立盲测时请勿把本提示交给执行者。**镜头用资产短名绑定，画面用卡名和 `aliases` 做文字核对。** 例如 `visible` 仍填 `["car"]`。系统不会从“黑色宾利”自动推断“宾利”，也不能从词面命中证明绑对了车。
+
+1. **优先在建卡时填写。** 在受测版本仓库根目录操作，`P` 指向独立临时测试项目。用 `bin/studio "$P" asset find 宾利` 查同类卡，再看分镜实际写法。确认全剧唯一后，在建卡批次对应的 `elements[]` 对象加 `"aliases":["宾利"]`。同理可测试“封口袋”与“袋子”、“手机（旧封条照片）”与“手机”。若有多辆宾利、多部手机或多类袋子，改用能明确区分的别称或保留待核。不要为压低疑点数把“车”“笔”等泛称一律加进卡片。
+2. **已有卡先取底稿。** 将 `car` 换成实际短名。逐步执行，有报错先停下核对。
+
+```sh
+export STUDIO_FORMAT=agent
+T=$(mktemp -d)
+bin/studio "$P" asset read car --for-plan --format json > "$T/batch.json"
+```
+
+在 `batch.json` 填写新的顶层 `requestId`，向 `elements[0].aliases` 追加不重复的“宾利”，保留原别称、其他设定、`evidence` 和 `baseHash`。生成请求并预览。
+
+```sh
+bin/studio "$P" asset plan "@$T/batch.json" --format json > "$T/request.json"
+bin/studio "$P" preview "@$T/request.json"
+```
+
+确认 `data.plan.written` 仅改目标卡的别称后，按授权提交同一请求。下面用单笔短锁，已持锁时沿用原会话并去掉 `--with-lock agent/editor`。
+
+```sh
+bin/studio "$P" submit "@$T/request.json" --with-lock agent/editor
+bin/studio "$P" asset read 宾利
+```
+
+3. **重新生成选稿预览。** 旧预览保留作对照。下例适用于每集只有一稿，多稿时在导出请求中保留原选稿的 `boardByEpisode`。三项核查使用同一份新预览。
+
+```sh
+bin/studio "$P" export '{"format":"zip","preview":true,"episodeIndex":true}' --format json > "$T/review.json"
+bin/studio "$P" asset compare --all --selection-file "$T/review.json" --format json
+bin/studio "$P" asset audit --selection-file "$T/review.json" --summary
+bin/studio "$P" asset uses car --detail --selection-file "$T/review.json"
+```
+
+核对 `checkedShots` 与选稿镜数，逐项回看 `visibleWithoutPicture`、`pictureWithoutVisible` 和 `ambiguousLabels`。单卡查询不能排除跨卡误认。另查 `totalReviewShotCount`，按 `uses` 列出的集、稿、镜复核 `binding`，见[资产版本待核工单](qa-20261231-asset-review-scope.md)。
+
+### 研发定向验证与限制
+
+受测 `dev@57be4d6cb93824b6600ec9944656fb0c52d8d06c`，macOS arm64、Go 1.27.5、Codex。运行 `go build -trimpath -o bin/studio ./cmd/studio` 和 `python3 -B tests/agent_accuracy.py` 通过。以下为 CLI 在独立临时项目的合成对照，未使用 QA 原作品，未做 Muse 免费版独立盲测。
+
+- 按 [V3 报告](../attachments/accept-v3/report.md) 的逐集镜数构造 8 集 121 镜。每集前两镜分别写“宾利驶入”“旗袍下摆扫过台阶”，登记对应道具。余镜按“黑色宾利”“墨绿色定制旗袍”和空景循环。只用全名建卡时有 16 条 `visibleWithoutPicture`，建卡即带“宾利”和“旗袍”两个明确别称时为 0。事后补录两卡，新预览同样为 0，但 89 镜版本待核，旧预览仍为 16 条。
+- 把“车”登记为黑色宾利的别称。画面仅有“自行车经过”，错绑宾利时漏报，不绑时反而报 `pictureWithoutVisible`。
+- 黑白两辆宾利均登记“宾利”，`compare --all` 会在 `ambiguousLabels` 列出该词并跳过它。若仅黑车登记“宾利”，画面写“白色宾利驶入”且正确绑定白车，仍会误报黑车漏登。
+- 复用现有字段无需改存储。建卡时核对一次可减少事后换版的逐镜复核。自动从卡名截取短词还需处理同类资产、嵌套词和歧义，直接放宽包含匹配会掩盖错绑。建议先验证建卡环节能否主动收集明确别称，混入上述反例，分别记录误报和漏报。原长流程验收仍待验证。

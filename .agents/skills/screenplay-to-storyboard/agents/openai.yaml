@@ -1,4 +1,0 @@
-interface:
-  display_name: "剧本转分镜"
-  short_description: "从单集剧本拆出可独立绘制的首尾画面，安排镜内动作、声音与接戏"
-  default_prompt: "用 $screenplay-to-storyboard 将选定的一集拆成文字分镜，分别核对首尾画面、镜内动作、声音切点和接戏。"

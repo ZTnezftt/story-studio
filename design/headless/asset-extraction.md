@@ -250,7 +250,7 @@ bin/studio "$P" asset audit
 
 review 只提示存在版本差异。复核时区分旧版依据、现行组合和直接出镜。旧镜头没有自动重绑，程序也不会改写上游。工具仅校验 plan 的业务结构，直接绕过它写入通用接口时，JSON Schema 和 CLI 负责通用校验，跨对象语义需再经 audit 核对。
 
-交付逐镜用料时，将 `export` 的带索引预览交给 `asset audit --selection-file 预览.json`，反查同批稿件用 `asset uses 短名 --selection-file 预览.json`。按[逐稿结果](manual/assets.md#只核交付所选的稿)处理缺稿、漏登和待核项，另用全库 audit 处理未使用卡与外部改动。
+交付逐镜用料时，将 `export` 的带索引预览交给 `asset audit --selection-file 预览.json`，反查同批稿件用 `asset uses 短名 --selection-file 预览.json`。按[逐稿结果](manual/assets.md#只核交付所选的稿)处理缺稿、漏登和待核项。选稿审计同时给出 `accuracy`，用 `asset compare --all --selection-file 预览.json` 对照已建人物、道具与直接登记，逐镜判断可见、屏内和发声。另用全库 audit 处理未使用卡与外部改动。
 
 ## 外部改动
 

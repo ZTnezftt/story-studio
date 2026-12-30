@@ -4,7 +4,7 @@
 
 改参数、调整默认值或删除字段时，查右列的每个调用入口，回到维护清单核对它的说明和用例。多项参数并列表示每一项都由右列这些命令声明。遇到只改其中一项的情况，拆成两行。增删配对后运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，测试会从本次构建的帮助目录逐对核对。
 
-表中列的是单项帮助声明的顶层参数、脚本位置参数与选项，以及有选择地开放的 `--raw` 和 `--compact`。不含通用请求信封、嵌套业务字段和全局输出选项。脚本共用选项列到各子操作。具体条件以单项帮助和操作手册为准。例如 `refs` 的两种请求形式不能混填，`version` 在对象读取和项目快照查询中含义不同。
+表中列的是单项帮助声明的顶层参数、脚本位置参数与选项，以及有选择地开放的 `--raw`、`--compact` 和 `--with-lock`。不含通用请求信封、嵌套业务字段和全局输出选项。脚本共用选项列到各子操作。具体条件以单项帮助和操作手册为准。例如 `refs` 的两种请求形式不能混填，`version` 在对象读取和项目快照查询中含义不同。
 
 ## 对象、范围与版本
 
@@ -89,6 +89,7 @@
 | `port`、`watch`、`allowFinalize` | `serve` |
 | `format` | `schema`、`export`、`release` |
 | `checklist`、`boardByEpisode`、`episodeIndex`、`selectionFile`、`editHead`、`output` | `export` |
+| `--with-lock` | `save`、`submit`、`import` |
 | `--compact` | `save`、`catalog`、`read`、`checkout`、`locate`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`handoff`、`brief`、`status`、`changes`、`episode-context` |
 | `--raw` | `read`、`original`、`lock`、`export`、`released` |
 
@@ -97,14 +98,15 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `episode`、`--expand` | `asset shot` |
+| `--for-plan` | `asset read`、`asset shot` |
 | `--board` | `asset shot`、`asset compare` |
 | `--episode` | `asset uses`、`asset compare` |
-| `--literal` | `asset compare` |
+| `--literal`、`--all` | `asset compare` |
 | `name` | `asset read`、`asset show`、`asset why`、`asset resolve`、`asset uses`、`asset compare` |
 | `text`、`--kind` | `asset find` |
 | `file` | `asset plan` |
 | `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset compare`、`asset audit`、`asset plan` |
 | `--version` | `asset read`、`asset resolve` |
 | `--exact`、`--related`、`--role`、`--episodes`、`--detail`、`--count` | `asset uses` |
-| `--selection-file` | `asset uses`、`asset audit` |
+| `--selection-file` | `asset uses`、`asset compare`、`asset audit` |
 | `--summary` | `asset uses`、`asset compare`、`asset audit` |

@@ -31,6 +31,8 @@ bin/studio "$P" asset read stairs --format json | jq -r '.data.visual'
 bin/studio "$P" asset read youth --format json | jq -r '.data | .profile, .visual, .voice'
 ```
 
+准备整卡修订用 `asset read stairs --for-plan`，修改选用用 `asset shot 1 8 --for-plan`。[按现行登记取底稿](asset-plan.md#从现行登记开始)会保留原依据和版本前提。
+
 `jq -r` 把 JSON 里的 `\n` 显示为换行。每组是一段文本，中文标签由创作者安排。读楼梯间时可以一次看清空间、墙面和采光。DocDB 可以选取 `data.visual`，其中的“空间结构”只是一行文字。
 
 ## 一张造型卡能读到什么

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import sys
 
@@ -49,7 +50,7 @@ def output_path(project, dest):
     require(dest.name not in ("", ".", "..") and parent.is_dir(), "请使用已有私有临时目录下的新文件")
     require(not any(p.samefile(project) for p in (parent, *parent.parents)), "输出文件不能放在作品中")
     path = parent / dest.name
-    require(not os.path.lexists(path), f"输出文件已存在，请另选新文件路径，例如 {dest.name}.2。保存结果不明先查 receipt")
+    require(not os.path.lexists(path), f"输出文件已存在，请另选新文件路径，例如 {dest.name}.2。--out 也可用目录 DIR/ 自动取名。保存结果不明先查 receipt")
     return path
 
 
@@ -60,11 +61,17 @@ def write_new(path, value):
 
 
 @contextmanager
-def studio(project):
+def studio(project, lock_actor=None):
+    if lock_actor is not None:
+        require(not os.getenv("STUDIO_SESSION"), "--with-lock 不能与已有 STUDIO_SESSION 同用")
     # Keep full receipts on a local pipe. An external writer never needs this
     # process, the checkout receipt, or the manager's STUDIO_SESSION.
     with subprocess.Popen([STUDIO, project], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as cli:
+        session = None
+
         def call(op, **args):
+            if session:
+                args["session"] = session
             cli.stdin.write((encode(dict(op=op, **args)) + "\n").encode())
             cli.stdin.flush()
             line = cli.stdout.readline()
@@ -74,7 +81,16 @@ def studio(project):
             require(not reply.get("warning"), f"{op} @{reply.get('commit')} {reply.get('warning')}")
             return reply
 
-        yield call
+        if lock_actor is not None:
+            session = call("lock", actor=lock_actor, ttl=120)["data"]["session"]
+        try:
+            yield call
+        finally:
+            if session:
+                try:
+                    call("unlock")
+                except (ValueError, OSError) as exc:
+                    raise ValueError("短锁释放未确认，请先查 lock-status 和本次回执") from exc
         cli.stdin.close()
         require(cli.wait() == 0, "CLI 异常退出，请先核对回执")
 
@@ -405,6 +421,29 @@ def bind_inputs(req, card, citations=()):
     req["requires"] = card["requires"]
 
 
+def draft_window(call, n, at, timing):
+    # Only the requested ten drafts, on a single saved view. A missing or
+    # unreadable draft must not become a zero or disappear from the mean.
+    first = (n-1)//10*10+1
+    paths = {draft_path(i):i for i in range(first,n+1)}
+    rows = {}
+    query = dict(at=at, workspace="internal", collection="notesJSON", where={"id":{"in":list(paths)}},
+                 select=["id","text"], limit=10, maxBytes=1048576)
+    while True:
+        page = call("find", **query)["data"]
+        for row in page["items"]:
+            try:
+                ep = decode(row["text"])["episode"]
+                prepare.validate_episode(ep)
+                rows[paths[row["id"]]] = episode_timing.estimate(ep, **timing)
+            except (KeyError, ValueError, TypeError, AttributeError, IndexError):
+                continue
+        if not page.get("next"):
+            break
+        query["cursor"] = page["next"]
+    return dict(episode_timing.pace_window(rows, first, n), at=at)
+
+
 def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citations=()):
     spec = card["spec"]
     n = spec["number"]
@@ -504,9 +543,13 @@ def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citat
     if report["sourceParagraphs"] >= 100 and report["linkedParagraphs"] * 4 < report["sourceParagraphs"]:
         header += f" 已引{report['linkedParagraphs']}/{report['sourceParagraphs']}段，请复核取材是否过宽"
     header += f" 规划 v{parsed['planning']['version']} 采用记忆{len(spec['notes'])} 直引{report['sourceLinks']}"
-    if timing and any(timing.values()):
-        header += " " + episode_timing.summary(report["episodeStats"][0])
     proof = dict(project=ctx["project"], number=n, commit=commit, hash=data["hash"], marks=marks)
+    if timing and any(timing.values()):
+        proof["timing"] = report["episodeStats"][0]
+        header += " " + episode_timing.summary(proof["timing"])
+        if timing.get("short_drama") and n%10==0:
+            proof["paceWindow"] = draft_window(call, n, commit, timing)
+            header += "\n" + episode_timing.window_summary(proof["paceWindow"])
     if "summary" in result["data"]:
         proof["summary"] = result["data"]["summary"]
     return header + "\n" + render(parsed["episode"], keys), proof
@@ -549,6 +592,8 @@ def review(call, number, target, keys, board=None, timing=None, sources=False):
             s.get("pending") or s.get("stale") or s.get("truncated") for s in ctx["sources"]):
         rows.append("取材有变化或未展开，请查 episode-context 和 impact")
     rows[0] += " 剧本 " + episode_timing.summary(episode_timing.estimate(ep, **timing))
+    if number and timing.get("short_drama"):
+        rows.append(episode_timing.window_summary(draft_window(call, number, ctx["at"], timing)))
     if target and not board:
         if ctx["boardCount"] == 1:
             board = ctx["boards"][0]["id"]
@@ -592,9 +637,12 @@ def review(call, number, target, keys, board=None, timing=None, sources=False):
     return "\n".join(rows)
 
 
-def assemble(call, supplied, count, title, record):
+def assemble(call, supplied, count, title, record, timing=None, tail_from=None):
     """Build a package only. Keep the drafts pinned across preview, submit and candidate adoption."""
     require(count > 0 and title.strip(), "请指定总集数和剧名")
+    if tail_from is not None:
+        require(timing and timing.get("short_drama") and 1<=tail_from<=count,
+                "--tail-from 需配合 --short-drama 指定成稿中的收尾起始集")
     book = checked_book(call, supplied["data"]["basis"], supplied) if supplied is not None else None
     status = call("status")
     require(not status["data"]["diagnostics"], "请核对项目诊断")
@@ -626,12 +674,29 @@ def assemble(call, supplied, count, title, record):
     uses.extend(v for k, v in dependencies.items() if k not in linked)
     note = dict(path=record, text=f"《{title}》按集号汇总第 1 至 {count} 集，创作依据见对应草稿版本。",
                 outputs=[ep["key"] for ep in episodes], uses=uses)
-    package, report = prepare.prepare(book, dict(title=title, episodes=episodes, records=[note]), expected="screenplay/1")
+    package, report = prepare.prepare(book, dict(title=title, episodes=episodes, records=[note]),
+                                      expected="screenplay/1", timing=timing)
     basis = {"basis": book["data"]["basis"]} if book is not None else {}
     check = call("preview", mode="create", **basis, **package)
     require(check["commit"] == status["commit"], "汇总期间项目已变动，请复核")
     summary = (f"{count}集 总块数{report['blocks']} 直接引用小说{report['sourceLinks']}处 "
                f"预览通过，尚未提交" + ("，提交带原 basisFile" if cited else "，提交省略 basisFile"))
+    if timing and any(timing.values()):
+        stats = report["episodeStats"]
+        if "targetMs" in stats[0]:
+            summary += f"\n单集目标 {stats[0]['targetMs']} 毫秒"
+        if "readMs" in stats[0]:
+            summary += f"\n全稿估读 {sum(row['readMs'] for row in stats)} 毫秒"
+        flagged = [str(i) for i, row in enumerate(stats, 1) if row["warnings"]]
+        if flagged:
+            summary += "\n逐集复核第" + "、".join(flagged) + "集的对白、动作和停顿"
+    for window in report.get("paceWindows", []):
+        summary += "\n" + episode_timing.window_summary(window)
+    if tail_from is not None:
+        tail = episode_timing.pace_window(dict(enumerate(report["episodeStats"],1)), tail_from, count)
+        summary += "\n收尾 " + episode_timing.window_summary(tail)
+        if (count-tail_from+1)*100 > 15*count:
+            summary += "。收尾超过15%，核对是否仍有新选择和后果"
     return summary, package
 
 
@@ -653,7 +718,7 @@ def main():
     c.add_argument("--drop-note", action="append", default=[], help="仅修订时明确放弃一份原笔记")
     c.add_argument("--after", type=int, default=0)
     c.add_argument("--seen", type=Path, help="仅同一对话刚复盘过的上集 save 回执")
-    c.add_argument("--out", type=Path, required=True)
+    c.add_argument("--out", required=True, help="作品外的新文件或已有目录 DIR/，目录模式自动取名")
     c.add_argument("--revise", type=int, help="已核对的内部草稿版本，修订时才传")
     s = commands.add_parser("save", help="保存本集内部草稿并核对，默认仅新建")
     s.add_argument("--revise", type=int, help="修订时再次确认原版本号")
@@ -662,8 +727,9 @@ def main():
     s.add_argument("--request-id", required=True)
     s.add_argument("--format", choices=("agent", "json"), default="agent",
                    help="默认显示核验和库内正文。json 仅输出与 --out 相同的核验回执")
-    s.add_argument("--out", type=Path, help="供下一集显式复用的核验回执")
+    s.add_argument("--out", help="供下一集复用的核验回执。指定作品外的新文件或已有目录 DIR/")
     s.add_argument("--keys", action="store_true")
+    s.add_argument("--with-lock", metavar="ACTOR", help="本次保存自动领120秒短锁，核验或失败后释放，不能与已有会话同用")
     s.add_argument("--cite", nargs=2, action="append", default=[], metavar=("KEY", "PATH"),
                    help="将 --note 笔记限定到集、场或内容块短名，可重复。默认整集")
     episode_timing.options(s)
@@ -680,11 +746,19 @@ def main():
     a.add_argument("--count", type=int, required=True)
     a.add_argument("--title", required=True)
     a.add_argument("--record", required=True, help="新内部 Markdown 路径，用以绑定汇总所用的草稿版本")
-    a.add_argument("--out", type=Path, required=True)
+    a.add_argument("--out", required=True, help="作品外的新文件或已有目录 DIR/，目录模式自动取名")
+    episode_timing.options(a)
+    a.add_argument("--tail-from", type=int, help="配合 --short-drama 按成稿实际起始集单看收尾")
     args = parser.parse_args()
     try:
-        dest = output_path(args.project, args.out) if getattr(args, "out", None) else None
-        with studio(args.project) as call:
+        dest = None
+        if getattr(args, "out", None) is not None:
+            auto = args.out.endswith(os.sep)
+            path = Path(args.out)
+            if auto:
+                path /= "studio-" + secrets.token_hex(8) + ".json"
+            dest = output_path(args.project, path)
+        with studio(args.project, getattr(args, "with_lock", None)) as call:
             if args.command == "context":
                 require(bool(args.book) == (args.chapters is not None or args.paragraphs is not None),
                         "补读原文请同时提供检出文件和章节或段落范围，否则只传集号")
@@ -704,9 +778,12 @@ def main():
             elif args.command == "read":
                 text = review(call, args.number, args.target, args.keys, args.board, episode_timing.settings(args), args.sources)
             else:
-                text, value = assemble(call, load(args.book) if args.book else None, args.count, args.title, args.record)
+                text, value = assemble(call, load(args.book) if args.book else None, args.count, args.title,
+                                       args.record, episode_timing.settings(args), args.tail_from)
         if dest:
             write_new(dest, value)
+            if auto:
+                print("studio output " + encode(str(dest)), file=sys.stderr)
         print(encode(value) if args.command == "save" and args.format == "json" else text)
     except (ValueError, OSError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"{args.command} 失败　{exc}", file=sys.stderr)

@@ -23,6 +23,7 @@ type command struct {
 	Formats       []string    `json:"formats"`
 	Compact       bool        `json:"compact,omitempty"`
 	Raw           bool        `json:"raw,omitempty"`
+	WithLock      bool        `json:"withLock,omitempty"`
 	Script        *scriptSpec `json:"-"`
 	validatesKeys bool
 }
@@ -105,6 +106,7 @@ func newRegistry() registry {
 	}}
 	compact := strings.Fields("save import preview validate submit adopt reject receipt changes checkout read locate catalog brief status handoff episode-context")
 	raw := strings.Fields("export released original lock read")
+	withLock := strings.Fields("save submit import")
 	for _, s := range builtins {
 		params := studio.OperationParameters(s.name)
 		validatesKeys := len(params) > 0
@@ -124,7 +126,7 @@ func newRegistry() registry {
 		r.add(command{Name: s.name, Group: s.group, Description: s.description,
 			Permission: s.permission, Handler: handler, Parameters: params,
 			Example: example, Note: s.note, Compact: slices.Contains(compact, s.name),
-			Raw: slices.Contains(raw, s.name), validatesKeys: validatesKeys})
+			Raw: slices.Contains(raw, s.name), WithLock: slices.Contains(withLock, s.name), validatesKeys: validatesKeys})
 	}
 	registerScripts(&r)
 	return r
@@ -149,9 +151,9 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"data", "refs", "read", "追溯引用和反向使用", "", `{"id":"SHOT_ID","direction":"out"}`, `传 id 必填 direction，out 查来源，in 查使用者。修订报告另用 {"target":"ID","version":1}，两种形式互斥。`},
 	{"data", "basis", "read", "查看引用锁定的原始依据", "", `{"from":"USE_ID","to":"ASSET_ID","kind":"visible"}`, "需要 from、to 和 kind，查看使用方采用的版本和当前状态。"},
 	{"data", "aggregate", "read", "分组计数和整数求和", "", `{"collection":"shots","groupBy":["parent"],"metrics":{"shots":{"count":true},"ms":{"sum":"durationMs"}}}`, "collection 和 metrics 必填。筛选条件与 find 相同。"},
-	{"data", "save", "write", "预览或提交局部修改", "", `{"preview":true,"ops":[{"op":"update","id":"SHOT_ID","ifMatch":"FROM_GET","set":{"durationMs":3500}}]}`, "从 get 取 ifMatch。data.summary 汇总实际变动，预览看 data.plan.written[] 的 before.durationMs → after.durationMs。持锁提交时去掉 preview，带唯一 requestId。换序用分镜根的 id 和 ifMatch，将 set 换成本地 swap 数组（两个镜头短名，如 m2、m3）或 order 数组（全部子对象 ID）。"},
+	{"data", "save", "write", "预览或提交局部修改", "", `{"preview":true,"ops":[{"op":"update","id":"SHOT_ID","ifMatch":"FROM_GET","set":{"durationMs":3500}}]}`, "从 get 取 ifMatch。data.summary 汇总实际变动，预览看 data.plan.written[] 的 before.durationMs → after.durationMs。提交时去掉 preview，带唯一 requestId。可持锁或用 --with-lock ACTOR 领短锁并在本次命令结束时释放。换序用分镜根的 id 和 ifMatch，将 set 换成本地 swap 数组（两个镜头短名，如 m2、m3）或 order 数组（全部子对象 ID）。"},
 	{"content", "batch-refs", "read", "批量核对来源和使用方的准确版本", "", `{"targets":["SHOT_ID",{"target":"BLOCK_ID","version":1}],"direction":"both"}`, "同一 at 下按输入顺序返回 1 至 500 项，direction 可用 in、out、both。缺项标 NOT_FOUND，续查对应目标的 offset。"},
-	{"content", "catalog", "read", "按业务顺序列出对象", "parent target kind type fields at version formalVersion includeFormal offset limit workspace", `{"parent":"BOARD_ID","fields":["id","position","key"]}`, "parent、target、类型筛选分开用。续页沿用 at，将 nextOffset 传给 offset。"},
+	{"content", "catalog", "read", "按业务顺序列出对象", "parent target kind type fields at version formalVersion includeFormal offset limit workspace", `{"parent":"BOARD_ID","fields":["id","position","key"]}`, "parent、target、类型筛选分开用。列剧本下的集或按 kind 查 episode、storyboard 默认每页 100 条，其余 40 条。续页沿用 at，将 nextOffset 传给 offset。"},
 	{"content", "read", "read", "读取对象、正文、版本和摘要", checkout, `{"target":"workspace/progress.md"}`, "传 as 指定作品格式。--raw 只适用于 text。"},
 	{"content", "checkout", "read", "检出可交回的正文与取材依据", checkout, `{"target":"EPISODE_ID"}`, "交回时 basisFile 需要完整检出。可用 --compact --full-out NEW_FILE。"},
 	{"content", "locate", "read", "在检出范围内定位短名", "basis basisFile keys", `{"basisFile":"checkout.json","keys":["m1"]}`, "使用同一份完整检出，保留原始 basis。"},
@@ -161,10 +163,10 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"content", "schema", "read", "查看标准产物或响应结构", "format", `{"format":"catalog/1"}`, "format 必填，限 novel/1、screenplay/1、storyboard/1、catalog/1、history/1。资产批次查 studio help asset plan。"},
 	{"content", "types", "read", "列出已登记的通用资产类型", "limit offset", "", ""},
 	{"content", "assets", "read", "按类型查通用资产", "type field value limit offset", `{"type":"prop"}`, "制作资产及跨镜关系用 studio help asset。"},
-	{"edit", "import", "write", "导入标准产物或小说", productArgs + commitArgs, "@product.json", "直接传带 format 的标准产物时自动生成 requestId。"},
+	{"edit", "import", "write", "导入标准产物或小说", productArgs + commitArgs, "@product.json", "直接传带 format 的标准产物时自动生成 requestId。单次导入可用 --with-lock ACTOR，完成即释放。"},
 	{"edit", "preview", "read", "预览整稿或批量编辑", editArgs + commitArgs, "@request.json", "沿用 submit 的业务校验。核对 data.summary 与 data.plan，预览不保存。换序在分镜根传完整 order，两镜互换用本地 save 的 swap。"},
 	{"edit", "validate", "read", "预检提交请求", editArgs + commitArgs, "@request.json", ""},
-	{"edit", "submit", "write", "提交作品或一批编辑", editArgs + commitArgs, "@request.json", "先 preview。编辑旧稿带 base 和 baseHash，或凭原检出 basis 用短名。回执 data.summary 核对本次写入。换序在分镜根传完整 order，两镜互换用本地 save 的 swap。"},
+	{"edit", "submit", "write", "提交作品或一批编辑", editArgs + commitArgs, "@request.json", "先 preview。单次提交可用 --with-lock ACTOR，完成即释放。编辑旧稿带 base 和 baseHash，或凭原检出 basis 用短名。回执 data.summary 核对本次写入。换序在分镜根传完整 order，两镜互换用本地 save 的 swap。"},
 	{"edit", "receipt", "read", "按 requestId 核对已保存回执", "requestId", `{"requestId":"edit-1"}`, ""},
 	{"edit", "proposal", "read", "核对候选内容、保护和冲突", "target workspace at", `{"target":"CANDIDATE_ID"}`, ""},
 	{"edit", "adopt", "write", "明确采用候选", "candidate confirm" + commitArgs, `{"candidate":"CANDIDATE_ID","confirm":true,"requestId":"adopt-1"}`, "先核对 proposal。"},
@@ -186,7 +188,7 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"version", "diff", "read", "比较同一对象的两次修订", "target from to at", `{"target":"ID","from":1,"to":2}`, ""},
 	{"version", "formal-versions", "read", "列出业务定稿", "target at offset limit", `{"target":"ID"}`, ""},
 	{"version", "formal-diff", "read", "比较定稿和现稿或另一份定稿", "target from to at offset limit", `{"target":"ID","from":1}`, "省略 to 时对比已保存现稿。"},
-	{"version", "finalize", "write", "预览或确认对象定稿", "target base baseHash expectedFormalVersion allowDraftDependencies" + confirmation, `{"target":"ID"}`, "管理方确认时带 previewId、reason 及 plan 的 base、baseHash、expectedFormalVersion，核对 warnings 和 blockers。"},
+	{"version", "finalize", "write", "预览或确认对象定稿", "target base baseHash expectedFormalVersion allowDraftDependencies" + confirmation, `{"target":"ID"}`, "先核对 warnings 和 blockers。plan.confirmInput 已含目标、previewId、base、baseHash、expectedFormalVersion 和依赖选择。管理方获准后再补 confirm、reason 与新 requestId。"},
 	{"version", "restore", "write", "预览或按历史修订恢复", "target at version formalVersion field scope base" + confirmation, `{"target":"SHOT_ID","version":1,"base":2,"field":"durationMs"}`, `version 选历史修订，base 填当前修订。预览看 data.plan.written[] 的 before.fields.durationMs → source.fields.durationMs。
 持锁确认时原请求加 {"confirm":true,"previewId":"取自 data.previewId","requestId":"NEW_ID"}，新增修订。`},
 	{"version", "versions", "read", "列出 Git 正式版本", paging, "", ""},
@@ -197,7 +199,7 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"admin", "init", "manage", "初始化新作品", "title", `{"title":"新作品"}`, "保留已有作品和旧库。"},
 	{"admin", "demo", "manage", "在新目录创建示例作品", "", "", ""},
 	{"admin", "lock-status", "read", "检查当前写锁", "", "", ""},
-	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION，失败看标准错误。到期前 renew，退出时 unlock，凭据不要写进日志。"},
+	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION，失败看标准错误。到期前 renew，退出时 unlock，凭据不要写进日志。已审查的单笔 save、submit、import 可改用 --with-lock ACTOR，独占 120 秒以内，结束即释放。"},
 	{"admin", "renew", "manage", "续期当前会话", "ttl", `{"ttl":900}`, "使用现有 STUDIO_SESSION，默认 900 秒，上限 3600 秒。返回 expiresAt。无需 --raw。过期后重新领锁并核对版本和回执。"},
 	{"admin", "unlock", "manage", "释放当前写锁", "", "", "需要当前 STUDIO_SESSION。"},
 	{"admin", "check", "read", "检查存储和历史完整性", "", "", ""},

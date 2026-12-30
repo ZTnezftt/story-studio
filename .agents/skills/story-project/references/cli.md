@@ -8,6 +8,8 @@
 
 `save` 和 `submit` 的 `data.summary` 直接列出本次实际变动。对照[回执字段](../../../../design/headless/manual/save.md#本次写入摘要)与任务，正常保存无需再查同一 receipt。换序用分镜根的 id、ifMatch 和 `"swap":["m2","m3"]`，或对根传完整 order。时长改动不能证明已换序。
 
+列集用 `catalog` 传剧本 parent 或 `kind=episode`，列稿可传 `kind=storyboard`。这三种目录默认每页 100 条，若有 nextOffset 仍须按同一 at 续页。
+
 先用 handoff 判断项目状态。写任务开始前领取独占权，工作时段内用同一凭据。长时间离开前交锁，重新持锁后核对变化。过期前用 `renew` 续期，ttl 为 1 至 3600 秒，保留原凭据，按返回的 expiresAt 判断下次续期。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
 
 ```sh
@@ -22,6 +24,18 @@ unset STUDIO_SESSION
 ```
 
 lock、renew 的 ttl 为 1 到 3600 秒，默认 900 秒。退出 serve 后有效租约会保留到主动解锁或到期。下面的写入示例均在持锁期间执行。`get` 和 `save` 配合使用时沿用 `ifMatch`。按 ID 使用 `submit` 修改旧稿要同时传 base 和 baseHash。在同一个检出范围内可以用短名编辑，见第四节。对象恢复 restore 和同步 sync 都要以预览的 previewId 确认。待重放事务可先用 `recover '{"preview":true}'` 只读诊断，见[管理 CLI 使用指南](../../../../design/headless/management.md)。
+
+### 单次写入与私有输出
+
+已经核对内容、版本和授权，且当前没有会话时，可在本地单条 `save`、`submit`、`import` 后加 `--with-lock agent/editor`。逐集工具 `episode.py save` 也可用同一选项。写入前领取 120 秒短锁，完成或失败后释放。竞争失败保留对方会话，不自动抢占或重试。进程被强杀后查 `lock-status` 与 `receipt`，等原锁到期再核实当前稿。不要将该选项与 `session`、`STUDIO_SESSION`、预览或 NDJSON 混用。长时间多步写入按上节显式领锁、续期和释放。
+
+`--json-out`、`--full-out` 以及逐集工具的 `--out` 可以指定已有的作品外私有目录，路径须以 `/` 结尾。每次生成新文件，标准错误的 `studio output` 后面是 JSON 字符串形式的绝对路径。标准输出格式不变。显式文件名已存在仍会拒绝。失败时检查退出码和错误，不能把错误回执当成成功结果。
+
+```sh
+bin/studio "$P" preview "@$T/request.json"
+# 仅在已获准提交、已核对预览且没有其他写会话时执行
+bin/studio "$P" submit "@$T/request.json" --with-lock agent/editor --format agent --json-out "$T/"
+```
 
 ## 一、接手并定位变化
 

@@ -41,11 +41,31 @@ bin/studio "$P" asset audit
 bin/studio "$P" asset audit --selection-file "$T/review.json" --summary
 bin/studio "$P" asset audit --selection-file "$T/review.json"
 bin/studio "$P" asset uses 门厅 --role setting --selection-file "$T/review.json" --episodes
+bin/studio "$P" asset compare --all --selection-file "$T/review.json" --format agent --json-out "$T/"
+bin/studio "$P" asset compare 钥匙 --selection-file "$T/review.json" --episode 1
 ```
 
 不带 `--selection-file` 时，全库查询会把同集的不同稿分别统计。带文件时，程序复核保存号、历史摘要、剧本和选稿，在预览的 `at` 读取卡片、镜头顺序与登记。`currentThrough` 和 `pendingFiles` 提示当前项目状态。不要用新稿的登记倒推旧版交付齐全。
 
-核对 `missingBoards`、每稿 `coverage` 的 `missing`、`invalid` 和 `review`。数字为该保存点从 1 起的镜号。`excludedBoardCount` 是这个项目未选入的稿数。`incomplete` 表示缺稿、漏登或登记有误，`needsReview` 表示存在需复核的绑定、依赖或来源版本。`registered` 仅说明查到的登记通过这些检查，仍需按画面和声音核实。修订入选稿后重新预览、复核并用新文件打包。用料结果留在管理方，文字交付可独立进行。
+核对 `missingBoards`、每稿 `coverage` 的 `missing`、`invalid` 和 `review`。数字为该保存点从 1 起的镜号。`excludedBoardCount` 是这个项目未选入的稿数。`registrationStatus` 区分 `incomplete`（缺稿、漏登或登记有误）、`needsReview`（需复核绑定、依赖或来源版本）和 `registered`（登记齐全）。综合 `status` 还会在登记齐全但有用途疑点时给出 `needsReview`。全库近名提示只对基础场景卡比较，选稿时限于入选镜头已用的主卡及派生所属主卡，最多显示 20 对。修订入选稿后重新预览、复核并用新文件打包。用料结果留在管理方，文字交付可独立进行。
+
+### 逐项核实用途
+
+查看 `accuracy` 的 `checkedShots`、`skippedShots`、`suspectShots` 和 `findingCount`。无登记或镜头归属不符的镜头跳过用途判断，另按覆盖问题处理。每镜每张基础卡一行，可能有多条原因。`suspectShots` 按镜去重，`counts` 按原因统计，二者不能相加。审计只展示前 8 条并标出 `omittedFindings`。`--summary` 不给明细。
+
+`asset compare --all` 扫描当前范围的已建角色与道具卡，合并同一基础卡的派生，组合关系不推断可见。按名称和别名匹配，跨基础卡的重名词跳过，只列出在本次核对中命中的词，见 `ambiguousLabelCount` 和 `ambiguousLabels`。回到原画面和剧本逐项判断。缺卡、指代、遮挡、同名、否定句和画面省写均可能影响结论。Agent 终端最多显示 20 行，完整 JSON 用 `--format json` 或 `--json-out`。可用 `--episode`、`--board` 缩小范围，不得借此切换到未入选稿。
+
+场次名单有此人，剧本无其动作或发言，所查镜头也没有相关画面、发声或登记时，`castGaps` 每稿每场每人记一次。场中有未登记或绑定不符的镜头就暂不下此结论。`castGapCount` 统计名单疑点，和重名词数量分开，两者都能触发 `needsReview`，不计入 `suspectShots`。这两类示例在审计及 Agent 显示中各最多 8 条，完整明细见 `asset compare --all` 的 JSON。
+
+| 疑点 | 如何核对 |
+| --- | --- |
+| `pictureWithoutVisible` | 画面提到但未登记现场或屏内，确认是否露出 |
+| `speakerVisibleWithoutPicture`、`mentionVisibleWithoutPicture` | 区分只闻其声、台词或字幕提到的人物和物件，检查是否误登现场 |
+| `visibleWithoutPicture` | 已登现场，检查画面是否省写或绑错 |
+| `speakerWithoutVoice`、`voiceWithoutSpeaker` | 核对实际发声者、旁白及原稿切分 |
+| `actionWithoutCast`、`actionWithoutVisible` | 按原依据的动作与场次核对名单和本镜取景，避免把整场名单套给每一镜 |
+
+每一行给出 `episode`、`board`、`basisAt`、`no`、`key`、`asset`、`bindings`、`evidence` 和 `reasons`。复核后再决定修改登记、修订画面或保留例外。此操作只读，不修改稿件和登记。
 
 ## 用料和正文各说了什么
 

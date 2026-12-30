@@ -8,6 +8,8 @@ bin/studio "$P" describe '{"collection":"shots"}'
 
 核对 `data.title`、`project`、`through`、`pendingCount` 和 `changedReferences`。有待同步手改先核实。Git 差异也可能来自已保存的业务修改。按 `episode` 和 `title` 从 `asset boards` 的 `data[]` 选 `board`，同集可能有多稿。`describe` 的 `data.fields` 是按字段名索引的对象。按[分镜对照](shot-context.md)用 `change-summary` 核实范围，再用 `shot-context` 取材。
 
+列剧本各集时用 `catalog` 的 `parent` 指向剧本 ID，按需选 `fields` 中的 id、key、title。该查询及 `kind=episode`、`kind=storyboard` 默认每页 100 条。仍有 `nextOffset` 时沿用 `at` 和原筛选续页。
+
 ## 查内部笔记
 
 接手时如需核对修订说明，先列出获准查看的笔记，再按需取正文。

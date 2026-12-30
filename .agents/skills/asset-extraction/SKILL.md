@@ -85,12 +85,16 @@ bin/studio "$P" asset audit --summary
 - `shot` 按当前集、镜顺序从 1 查询，多稿用 `boards` 和 `--board`。展开时 `recorded` 读选用时绑定的各版，`current` 看当前组合。
 - 看 `pendingFiles` 和 `audit` 的 `totalReviewShotCount`，已保存的待核数与未同步影响分别核对。需要清单时去掉 `--summary`，按[审计说明](../../../design/headless/asset-extraction.md#外部改动)复核。
 
-交付核对用 `asset audit --selection-file 预览.json`。反查同一批稿用 `asset uses 名称 --selection-file 预览.json`。分开报告缺稿、未登记、无效绑定、版本待核和未选稿数，详见[按选稿核对](../../../design/headless/manual/assets.md#只核交付所选的稿)。不得从别稿自动继承可见性。全库统计不能代替入选稿的检查。
+逐集登记后用 `asset compare --all --board 分镜ID` 检查整稿，不能靠抽几镜推断全稿。交付核对用 `asset audit --selection-file 预览.json`。反查同一批稿用 `asset uses 名称 --selection-file 预览.json`。分开报告缺稿、未登记、无效绑定、版本待核和未选稿数，详见[按选稿核对](../../../design/headless/manual/assets.md#只核交付所选的稿)。不得从别稿自动继承可见性。准确性看 `accuracy`，按同份选稿用 `asset compare --all --selection-file 预览.json` 取全表。名单有人却缺少动作、发言和镜头依据时回看 `castGaps`，遇到 `ambiguousLabels` 先核对重名所指。全库统计不能代替入选稿的检查。
+
+1. 回看只闻其声、电话、门外、旁白和屏幕里的角色。逐镜区分发声、现场可见、屏内出现。台词提到的物件也要回看画面。
+2. 逐项核对集、稿、镜、实际用途和触发依据。身份明确时核实对应的造型。疑点可能来自指代、别名、错绑或有意留白。按授权修订，保留待核项和合理例外。修订后重做预览，不把旧版清单当作新版。
+3. 新建场景前按名称、别称和已有短名查重。楼层、走廊、闪回、时间变化若复用同一设计，优先沿用主场景并在镜头说明状态。独立布景另建卡。近名不能自动合并。
 
 ## 获准保存或修订时
 
-按[登记约定](../../../design/headless/asset-extraction.md#agent-交回)用 plan 准备请求，由管理方持锁、预览、提交并回读。风格、设定卡、逐镜选用可分别保存。单改风格交 `style` 全文，用 `overview` 的 `data.styleInfo.hash` 作 `styleBaseHash`。卡片修订用 `read` 的顶层 `hash` 作 `baseHash`，按 `refs` 里 `kind=evidence` 的 `target` 核对并填写来源。改单个角色时核对改动属于基础人设、特定造型还是关联道具，修订对应卡，查 uses 和 audit 复核影响。保留历史与已绑定版本。只改下游某次出图的表达时，全局资产保持原样。
+按[登记约定](../../../design/headless/asset-extraction.md#agent-交回)用 plan 准备请求，由管理方持锁、预览、提交并回读。风格、设定卡、逐镜选用可分别保存。单改风格交 `style` 全文，用 `overview` 的 `data.styleInfo.hash` 作 `styleBaseHash`。V3 修订可从[现行底稿](../../../design/headless/manual/asset-plan.md#从现行登记开始)开始，用 `asset read 短名 --for-plan` 或 `asset shot 集号 镜号 --for-plan`，核对后修改并填入新 requestId。手填卡片时用 `read` 的顶层 `hash` 作 `baseHash`，按 `refs` 里 `kind=evidence` 的 `target` 核对并填写来源。改单个角色时核对改动属于基础人设、特定造型还是关联道具，修订对应卡，查 uses 和 audit 复核影响。保留历史与已绑定版本。只改下游某次出图的表达时，全局资产保持原样。
 
 ## 获准提取时
 
-先读[提取步骤与批次格式](../../../design/headless/asset-extraction.md#提取步骤)。照[登记示例](../../../design/headless/manual/asset-plan.md)取值。管理方逐镜核对后持锁保存，可用 `assignments` 批量登记多个稿件。每镜指定一个主空间，未同步期间不生成计划。`asset plan @批次文件 --format json` 输出可交给 preview 的请求。核对后依次 `preview`、`submit`、回读和 `asset audit`。只提候选时停在预览。`audit` 检查结构和覆盖。`asset compare 名称` 对照动作、名单、声音、画面与直接登记，近名场景核对后再决定。画面提及、人物说话或场次名单都不能单独证明现场可见。
+先读[提取步骤与批次格式](../../../design/headless/asset-extraction.md#提取步骤)。照[登记示例](../../../design/headless/manual/asset-plan.md)取值。管理方逐镜核对后持锁保存，可用 `assignments` 批量登记多个稿件。每镜指定一个主空间，未同步期间不生成计划。`asset plan @批次文件 --format json` 输出可交给 preview 的请求。核对后依次 `preview`、`submit`、回读和 `asset audit`。只提候选时停在预览。全库 `audit` 检查结构和覆盖，按选稿核对时同时给出用途疑点。`asset compare 名称` 对照动作、名单、声音、画面与直接登记，近名场景核对后再决定。画面提及、人物说话或场次名单都不能单独证明现场可见。

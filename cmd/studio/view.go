@@ -17,7 +17,7 @@ import (
 // A sidecar must not become an external edit in the project it describes.
 func checkOutputPath(project, dest string) error {
 	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
-		return fmt.Errorf("output requires an unused filename. Choose a new path outside the project. Existing files are never replaced")
+		return fmt.Errorf("output requires an unused filename. Choose a new path outside the project. Existing files are never replaced. For --json-out or --full-out use DIR/ for a unique name")
 	}
 	// Resolve a symlink before interpreting a following "..", just as
 	// OpenFile will. Dir/Abs would clean those components too early.
@@ -85,8 +85,8 @@ func presentation(r studio.M, compact, raw bool) (bool, error) {
 // Output is a transport choice. It must never enter a write digest or
 // authorize an extra query. Keep output paths out of NDJSON requests.
 type outputFlags struct {
-	format, fullPath      string
-	compact, raw, jsonOut bool
+	format, fullPath, lockActor string
+	compact, raw, jsonOut       bool
 }
 
 // Only the direct CLI and its help use the Agent session preference. Actor
@@ -112,6 +112,14 @@ func splitOutput(args []string) ([]string, outputFlags, error) {
 		n := len(args)
 		if n >= 3 {
 			switch args[n-2] {
+			case "--with-lock":
+				actor := args[n-1]
+				if o.lockActor != "" || strings.TrimSpace(actor) == "" || strings.HasPrefix(actor, "--") {
+					return nil, o, fmt.Errorf("expected --with-lock ACTOR once")
+				}
+				o.lockActor = actor
+				args = args[:n-2]
+				continue
 			case "--json-out", "--full-out":
 				if args[n-1] == "" || strings.HasPrefix(args[n-1], "--") || o.fullPath != "" {
 					return nil, o, fmt.Errorf("expected one unused output filename")
@@ -150,6 +158,9 @@ func parseOutput(args []string) ([]string, outputFlags, error) {
 		return nil, o, err
 	}
 	bad := fmt.Errorf("incompatible output options or arguments. Choose a single view (--format agent, --format json, --compact or --raw). Use --json-out NEW_FILE with --format agent, --full-out NEW_FILE with --compact")
+	if o.lockActor != "" && (len(args) < 2 || !commands.commands[args[1]].WithLock) {
+		return nil, o, fmt.Errorf("--with-lock ACTOR is only available for a single save, submit or import")
+	}
 	if len(args) > 1 && args[1] == "renew" && o.raw {
 		return nil, o, fmt.Errorf("renew --raw is unsupported. Set STUDIO_SESSION and run studio DIR renew without --raw. Keep the existing session")
 	}

@@ -243,6 +243,10 @@ func (s *session) finalize(r M, dry bool) M {
 			s.n++
 		}
 		return M{"previewId": proof, "target": target, "scope": f.Scope, "base": f.Revision, "baseHash": f.ObjectHash,
+			// Only carry the reviewed cut. Approval, reason and the new
+			// request identity must still come from the authorized caller.
+			"confirmInput": M{"target": target, "base": f.Revision, "baseHash": f.ObjectHash,
+				"expectedFormalVersion": len(list), "previewId": proof, "allowDraftDependencies": allow},
 			"confirmFields":         []string{"base", "baseHash", "expectedFormalVersion"},
 			"expectedFormalVersion": len(list), "nextFormalVersion": f.Number, "unchanged": unchanged,
 			"members": f.Members, "references": f.References, "manifestHash": f.ManifestHash, "warnings": warnings, "blockers": blockers}

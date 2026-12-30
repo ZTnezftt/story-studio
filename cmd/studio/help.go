@@ -88,7 +88,12 @@ func (r registry) help(path []string) (helpPage, error) {
 				if choices[p.Exclusive] == nil {
 					groups = append(groups, p.Exclusive)
 				}
-				choices[p.Exclusive] = append(choices[p.Exclusive], p.Name)
+				name := p.Name
+				if !strings.HasPrefix(name, "--") {
+					name = strings.ToUpper(name)
+				}
+				choices[p.Exclusive] = append(choices[p.Exclusive], name)
+				continue
 			}
 			if strings.HasPrefix(p.Name, "--") {
 				continue
@@ -116,13 +121,13 @@ func (p helpPage) text() string {
 		fmt.Fprintln(&b, "StoryStudio ·", p.Usage)
 		fmt.Fprintln(&b, "  studio help GROUP | COMMAND [ACTION]    --format json|agent")
 		fmt.Fprintln(&b, "  studio DIR    NDJSON (one request per line)")
-		fmt.Fprintln(&b, "  通用选项 --format json|agent  --json-out NEW_FILE（demo、serve 除外）")
+		fmt.Fprintln(&b, "  通用选项 --format json|agent  --json-out NEW_FILE（demo、serve 除外）\n  --json-out 和 --full-out 也可传已有的作品外目录 DIR/，自动取新文件名并在标准错误显示路径。")
 		fmt.Fprintln(&b, "  Agent 会话设置 STUDIO_FORMAT=agent，单次命令与帮助默认用标签。脚本取 JSON 用 --format json，NDJSON 逐行指定 view。")
 		for _, g := range p.Groups {
 			fmt.Fprintf(&b, "\n%s · %s\n  %s\n", g.Name, g.Description, strings.Join(g.Commands, "  "))
 		}
 		fmt.Fprintln(&b, "\nstudio help find    studio help asset uses")
-		fmt.Fprintln(&b, "写入前获取 STUDIO_SESSION。查询字段用 studio DIR describe。")
+		fmt.Fprintln(&b, "写入前获取 STUDIO_SESSION。单次 save、submit、import 也可用 --with-lock ACTOR。查询字段用 studio DIR describe。")
 		return b.String()
 	}
 	// Native commands share the JSON syntax on the index. Keep the positional
@@ -161,7 +166,7 @@ func (p helpPage) text() string {
 			fmt.Fprintf(&b, "输入文件示例\n%s\n", p.FileExample)
 		}
 		if p.Compact {
-			fmt.Fprintln(&b, "--compact [--full-out NEW_FILE]")
+			fmt.Fprintln(&b, "--compact [--full-out NEW_FILE|DIR/]")
 		}
 		if p.Raw {
 			fmt.Fprintln(&b, "--raw")
@@ -254,7 +259,7 @@ func handleHelp(args []string) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	if flags.raw || flags.compact || flags.fullPath != "" {
+	if flags.raw || flags.compact || flags.fullPath != "" || flags.lockActor != "" {
 		return true, fmt.Errorf("help accepts --format json or --format agent")
 	}
 	flags, err = flags.withDefault()

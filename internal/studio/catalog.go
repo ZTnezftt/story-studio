@@ -40,6 +40,11 @@ func (s *session) catalog(r M, at, limit int) M {
 	if target != "" || parent != "" {
 		ensure((target == "") != (parent == "") && kind == "" && typ == "", "use target, parent or filters separately")
 	}
+	// Keep the usual short-drama episode and board indexes in one page.
+	// A caller's explicit page size and all other collection defaults stand.
+	if r["limit"] == nil && (kind == "episode" || kind == "storyboard") {
+		limit = 100
+	}
 	objects := []*Object{}
 	switch {
 	case target != "":
@@ -56,6 +61,9 @@ func (s *session) catalog(r M, at, limit int) M {
 		o := s.find(parent, at, 0)
 		if o == nil || o.space() != "creative" || o.Kind == "type" {
 			fail("NOT_FOUND", "unknown parent")
+		}
+		if r["limit"] == nil && o.Kind == "screenplay" {
+			limit = 100
 		}
 		if offset < len(o.Children) {
 			ids := o.Children[offset:min(len(o.Children), offset+limit+1)]

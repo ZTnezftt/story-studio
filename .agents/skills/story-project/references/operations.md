@@ -8,7 +8,7 @@
 - 用 types 查看公开字段契约，assets 按类型读取正式数据。新的公开字段由人或 Agent 从资料中提取，复核后提交。不要把内部推测写成正式事实。内部文档可用 refs 指向资产，对外只发布确认过的 data。类型、资产和笔记可以一次提交。
 - 交还 Skill 产物时保留完整 basis（包括 snapshot）和已知 links。业务保存用 submit。正式版本先 review，带 reviewToken 逐页核对 project-diff，再查 impact，处理冲突或确认保留旧依据，最后用同一令牌与 confirm=true 执行 snapshot。用 backup 生成完整副本。命令示例见[文件和 API 指南](../../../../design/headless/asset-runtime.md)。
 
-全量 sync 因保护受阻时，按 protectedPaths 交回原作者，otherPaths 仅供另选文件重新预览，单个文件不能拆开确认。定稿时原样带回 previewId 和 plan.confirmFields 列出的三个值。
+全量 sync 因保护受阻时，按 protectedPaths 交回原作者，otherPaths 仅供另选文件重新预览，单个文件不能拆开确认。预览定稿后先核实目标、依赖和阻断项。`plan.confirmInput` 带回 previewId、三个版本前提与依赖选择。获准定稿的管理方另加 confirm、reason 和 requestId。
 
 交接记录写清 review 的 after、through、按同一令牌查到的唯一文件和对象数、未读页和变化引用的处置。若交付预览 at 晚于已审 through，用 change-summary 核对两者之间各集各稿的变化，再补审。只拿到令牌不能声称已审完。
 

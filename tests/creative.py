@@ -229,6 +229,13 @@ def check_local_edits(ep, board, block, shot):
     assert preview.returncode == 0, preview.stderr
     timing = json.loads(preview.stdout)["timing"]
     assert timing["differenceMs"] == -3000 and timing["dialogueChars"] == 29 and "timing" not in load(path)
+    candidate = tmp/"candidate-rebind.json"
+    result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
+                             shots, candidate, "--request-id", "rebind-option", "--candidate",
+                             "--reason", "核对对白变化", "--short-drama"], env=ENV, capture_output=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+    assert load(candidate)["asCandidate"] and load(candidate)["reason"] == "核对对白变化"
+    assert json.loads(result.stdout)["timing"]["pace"]["targetRange"] == [200,240]
     second = run("submit", mode="create", product=load(pinned)["data"]["product"],
                  basisFile=str(target), requestId="alternative")["data"]
     assert "--board" in review(ep) and "分镜 27000 毫秒" not in review(ep)

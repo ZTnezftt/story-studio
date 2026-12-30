@@ -248,11 +248,54 @@ func savePackage(path string, content []byte) (string, error) {
 	}
 }
 
+// A trailing separator opts into a unique sidecar. Resolve before joining
+// the name so an alias followed by ".." cannot redirect it into the project.
 func reserveOutput(project, path string) (*os.File, error) {
+	if path != "" && os.IsPathSeparator(path[len(path)-1]) {
+		dir, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, err
+		}
+		dir, err = filepath.Abs(dir)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkOutputDirectory(project, dir); err != nil {
+			return nil, err
+		}
+		return os.CreateTemp(dir, "studio-*.json")
+	}
 	if err := checkOutputPath(project, path); err != nil {
 		return nil, err
 	}
 	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}
+
+// Report only generated names. The operation's stdout and JSON contracts
+// stay identical even when the file name contains whitespace or newlines.
+func reportOutput(requested string, f *os.File) {
+	if f != nil && requested != f.Name() {
+		name, _ := json.Marshal(f.Name())
+		fmt.Fprintf(os.Stderr, "studio output %s\n", name)
+	}
+}
+
+// A scoped lease is held only for one explicitly requested local write.
+// Keep the bearer out of the original request, display and sidecar. Ordinary
+// authorization, edit preconditions and idempotency still run in Store.
+func runWithLock(s *studio.Store, request studio.M, actor string) (out studio.M, releaseFailed bool) {
+	acquired := s.Run(studio.M{"op": "lock", "actor": actor, "ttl": 120})
+	if acquired["ok"] != true {
+		return acquired, false
+	}
+	key := acquired["data"].(studio.M)["session"].(string)
+	defer func() {
+		unlocked := s.Run(studio.M{"op": "unlock", "session": key})
+		releaseFailed = unlocked["ok"] != true
+	}()
+	req := maps.Clone(request)
+	req["session"] = key
+	return s.Run(req), false
 }
 
 func main() {
@@ -296,6 +339,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		reportOutput(fullPath, stream)
 		outputErr, fullPath = err, ""
 	}
 	s := studio.Open(args[0])
@@ -345,8 +389,18 @@ func main() {
 		if e == nil {
 			e = outputErr
 		}
+		if e == nil && display.lockActor != "" {
+			if _, supplied := r["session"]; supplied || os.Getenv("STUDIO_SESSION") != "" {
+				e = fmt.Errorf("--with-lock cannot be combined with session or STUDIO_SESSION")
+			} else if r["preview"] == true {
+				e = fmt.Errorf("a preview does not require --with-lock")
+			} else if actor, present := r["actor"]; present && actor != display.lockActor {
+				e = fmt.Errorf("actor must match --with-lock")
+			}
+		}
+		var full *os.File
 		if e == nil && fullPath != "" {
-			e = checkOutputPath(args[0], fullPath)
+			full, e = reserveOutput(args[0], fullPath)
 		}
 		if e == nil && raw && dest != "" {
 			e = fmt.Errorf("choose output or --raw")
@@ -354,6 +408,13 @@ func main() {
 		var out studio.M
 		if e != nil {
 			out = studio.M{"api": 1, "ok": false, "error": studio.M{"code": "INVALID_REQUEST", "message": e.Error()}}
+		} else if display.lockActor != "" {
+			var failed bool
+			out, failed = runWithLock(s, r, display.lockActor)
+			if failed {
+				bad = true
+				fmt.Fprintln(os.Stderr, "短锁释放未确认，请查 lock-status，先核对本次回执再决定是否重试")
+			}
 		} else {
 			if key := os.Getenv("STUDIO_SESSION"); key != "" && r["session"] == nil && r["op"] != "lock" {
 				r["session"] = key
@@ -405,14 +466,22 @@ func main() {
 				}
 			}
 		}
-		if out["ok"] == true && fullPath != "" {
-			b, err := json.Marshal(out)
-			if err == nil {
-				_, err = savePackage(fullPath, append(b, '\n'))
+		if full != nil {
+			// A full checkout is usable only on success. A failed reservation
+			// above must prevent a write, a later I/O error must preserve its receipt.
+			var err error
+			if out["ok"] == true {
+				err = json.NewEncoder(full).Encode(out)
+			}
+			if closeErr := full.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil || out["ok"] != true {
+				_ = os.Remove(full.Name())
+			} else {
+				reportOutput(fullPath, full)
 			}
 			if err != nil {
-				// The operation may already be committed. Preserve its complete
-				// receipt and make the local output failure independently visible.
 				bad, short, agent = true, false, false
 				fmt.Fprintln(os.Stderr, "full output not saved:", err)
 			}

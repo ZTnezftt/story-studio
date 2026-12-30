@@ -139,6 +139,10 @@ def screenplay(raw, plan, report, timing, full):
     report.update(episodes=len(plan["episodes"]), sourceParagraphs=len(paras),
                   blocks=total, linkedBlocks=total - len(added), sourceLinks=len(links), episodeStats=stats,
                   linkedParagraphs=len(used), unlinkedBlocks=added)
+    if timing.get("short_drama"):
+        by_number = dict(enumerate(stats, 1))
+        report["paceWindows"] = [episode_timing.pace_window(by_number, n, min(n+9, len(stats)))
+                                 for n in range(1, len(stats)+1, 10)]
     return dict(product=dict(plan, format="screenplay/1"), links=links)
 
 
@@ -179,7 +183,7 @@ def storyboard(raw, plan, report, timing):
             extra["purpose"] = shot.pop("purpose")
         if "continuity" in shot:
             current = shot.pop("continuity")
-            require(isinstance(current, dict), "continuity 需要 in 和 out")
+            require(isinstance(current, dict), k + ' 的 continuity 需要 in 和 out，例如 {"in":{"门":"开"},"out":{"门":"关"}}')
             for side in ("in", "out"):
                 require(isinstance(current.get(side), dict), f"{k} 缺少 continuity.{side}")
             for name, value in current["in"].items():

@@ -2,7 +2,7 @@
 
 [项目入口](../../README.md) · [创作数据接口](content-api.md) · [存储和恢复](storage.md)
 
-预览的 `data.plan.confirmFields` 列出确认时要原样传回的 `base`、`baseHash`、`expectedFormalVersion`。还需核对阻断项、预览凭据、授权和理由。
+预览的 `data.plan.confirmFields` 列出确认时要原样传回的 `base`、`baseHash`、`expectedFormalVersion`。`data.plan.confirmInput` 已带上这些字段、目标、previewId 和 allowDraftDependencies。只含本次预览的输入，缺少确认、理由和请求号。获准确认前先核对阻断项、依赖选择与提示。
 
 ## 边界
 
@@ -34,13 +34,13 @@ t = pathlib.Path(sys.argv[1])
 board = json.loads((t/'seed.json').read_text())['data']['board']
 def run(op, **fields):
     return json.loads(subprocess.check_output(
-        ['bin/studio', t/'demo', op, json.dumps(fields)]))['data']
+        ['bin/studio', t/'demo', op, json.dumps(fields), '--format', 'json']))['data']
 preview = run('finalize', target=board)
 print(json.dumps(preview, ensure_ascii=False, indent=2))
 plan = preview['plan']
 if not plan['blockers'] and not plan['unchanged']:
-    req = {k: plan[k] for k in ('target', 'base', 'baseHash', 'expectedFormalVersion')}
-    req.update(previewId=preview['previewId'], confirm=True,
+    req = dict(plan['confirmInput'])
+    req.update(confirm=True,
                reason='已核对分镜和剧本依据', requestId='review-board-1')
     (t/'confirm.json').write_text(json.dumps(req))
 PY

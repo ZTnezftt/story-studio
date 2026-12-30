@@ -210,6 +210,55 @@ def signature(links):
     return sorted((r['kind'], r['target'], r.get('version', 0)) for r in links)
 
 
+def named(who, labels):
+    return any(who == x or who.startswith((x+'（', x+'(')) for x in labels)
+
+
+def cast_only(scene, labels):
+    return (any(named(person, labels) for person in scene.get('cast', []))
+            and not any(named(b.get('speaker',''), labels) or
+                        (b['kind']=='action' and any(x in b['text'] for x in labels))
+                        for b in scene['blocks']))
+
+
+def shot_evidence(shot, blocks, scene):
+    return dict(picture=[shot.get(k) or '' for k in ('visual','start','action','end')],
+                speaker=[c.get('speaker','') for c in shot.get('audio',[])],
+                audioText=[c.get('text','') for c in shot.get('audio',[])],
+                subtitleText=[c.get('text','') for c in shot.get('subtitles',[])],
+                action=[blocks[k]['text'] for k in shot.get('sources',[]) if blocks[k]['kind']=='action'],
+                cast=scene.get('cast',[]))
+
+
+def observe(labels, evidence):
+    return {field for field, values in evidence.items()
+            if any(named(v,labels) if field in ('speaker','cast') else
+                   any(label in v for label in labels) for v in values)}
+
+
+def discrepancies(hits, roles, kind):
+    reasons = []
+    if 'picture' in hits and not roles.intersection(('visible','screen')):
+        reasons.append('pictureWithoutVisible')
+    if 'visible' in roles and 'picture' not in hits:
+        if 'speaker' in hits:
+            reasons.append('speakerVisibleWithoutPicture')
+        elif hits.intersection(('audioText','subtitleText')) and 'action' not in hits:
+            reasons.append('mentionVisibleWithoutPicture')
+        else:
+            reasons.append('visibleWithoutPicture')
+    if kind=='character':
+        if 'speaker' in hits and 'voice' not in roles:
+            reasons.append('speakerWithoutVoice')
+        if 'voice' in roles and 'speaker' not in hits:
+            reasons.append('voiceWithoutSpeaker')
+        if 'action' in hits and 'cast' not in hits and 'screen' not in roles:
+            reasons.append('actionWithoutCast')
+        if 'action' in hits and 'picture' not in hits and not roles.intersection(('visible','screen','voice')):
+            reasons.append('actionWithoutVisible')
+    return reasons
+
+
 class Library:
     def __init__(self, call, edition=None, read_name=None, selection=None):
         self.call = call
@@ -479,44 +528,135 @@ class Library:
             result['groups'] = sorted(groups,key=lambda x:x['episode'])
         return result
 
-    def compare(self, term, literal, board, episode, summary):
-        """Compare independent observations, never fill in missing bindings."""
-        check_text(term, '名称')
-        key = None if literal else self.resolve(term)
-        labels = [term] if literal else [self.cards[key]['data']['name'], *self.cards[key]['data']['aliases']]
-        labels = {x.strip() for x in labels if x.strip()}
+    def comparison_boards(self, board=None, episode=None):
         selected = self.boards()
+        if self.selection:
+            selected = {ep['board']: selected[ep['board']] for ep in self.selection['episodeIndex']
+                        if not ep['missingBoard']}
         if episode is not None:
-            selected = {b:selected[b] for b in self.episode_boards(episode)}
+            if self.selection:
+                need(episode <= self.selection['episodes'], '所选剧本没有第 %d 集' % episode)
+            else:
+                self.episode_boards(episode)  # Validate the episode even if it has no board.
+            selected = {b:info for b,info in selected.items() if info['episode']==episode}
         if board:
-            need(board in selected, '指定的分镜不在范围内，请用 asset boards 核对')
+            need(board in selected, '指定的分镜不在范围内，请用 asset boards 核对入选稿')
             selected = {board:selected[board]}
-        links = {o['id']:o for o in self.rows(type=self.use,fields=['id','refs','data'])}
-        def mentions(text):
-            return any(label in (text or '') for label in labels)
-        def named(who):
-            # Distinguish a name from text that merely contains it.
-            return any(who == x or who.startswith((x+'（', x+'(')) for x in labels)
-        counts = Counter()
-        examples = defaultdict(list)
-        def flag(name, where):
-            counts[name] += 1
-            if not summary and len(examples[name]) < 8:
-                examples[name].append(where)
+        return selected
+
+    def observations(self, selected):
+        # The audio and the script must describe the SAME cut. A later rewrite
+        # may have changed a speaker, action or cast list without rebinding it.
         for bid, info in selected.items():
             view, = self.call('shot-context',target=bid,at=self.at,outline=True)['items']
             basis = view['basisAt']
             ep, = self.call('checkout',target=info['episodeId'],at=basis)['product']['episodes']
             scenes = {s['key']:s for s in ep['scenes']}
             blocks = {b['key']:b for s in ep['scenes'] for b in s['blocks']}
-            pos = dict(episode=info['episode'],board=bid,basisAt=basis)
+            yield dict(episode=info['episode'],board=bid,basisAt=basis), scenes, blocks, view['shots']
+
+    def compare_all(self, board=None, episode=None, *, links=None, summary=False, sample=None):
+        selected = self.comparison_boards(board, episode)
+        if links is None:
+            links = {o['id']:o for o in self.rows(type=self.use,fields=['id','refs','data'])}
+
+        # Collapse variants, never components. A costume change does not
+        # create a second speaker, nor does a character imply a visible prop.
+        roots = {}
+        labels = defaultdict(set)
+        owners = defaultdict(set)
+        for key in self.graph.order:
+            data = self.cards[key]['data']
+            if data['kind'] not in ('character','prop'):
+                continue
+            base = parent(self.cards[key])
+            root = roots[key] = roots[base] if base else key
+            for label in [data['name'], *data.get('aliases',[])]:
+                if label.strip():
+                    owners[label.strip()].add(root)
+        shared, ambiguous = set(), set()
+        for label, keys in owners.items():
+            if len(keys)==1:
+                labels[next(iter(keys))].add(label)
+            else:
+                shared.add(label)
+
+        findings, counts, cast_gaps = [], Counter(), []
+        scanned = skipped = suspects = total = 0
+        for pos, scenes, blocks, shots in self.observations(selected):
+            # Count a stray cast entry once per scene, never once per shot.
+            shown = {shot['scene'] for shot in shots}
+            silent = {scene_key: {root for root, names in labels.items()
+                                  if self.cards[root]['data']['kind']=='character' and cast_only(scene,names)}
+                      for scene_key,scene in scenes.items() if scene_key in shown}
+            for shot in shots:
+                link = links.get(usage(shot['id'],self.use))
+                if not link or link['data']['boardId']!=pos['board'] or (
+                        [r['target'] for r in refs(link,'of_shot')]!=[shot['id']]):
+                    skipped += 1
+                    silent[shot['scene']].clear()  # coverage is incomplete
+                    continue
+                scanned += 1
+                registered = defaultdict(list)
+                for ref in elements(link):
+                    if ref['target'] in roots:
+                        registered[roots[ref['target']]].append(ref)
+                evidence = shot_evidence(shot, blocks, scenes[shot['scene']])
+                for label in shared - ambiguous:
+                    if observe({label}, evidence):
+                        ambiguous.add(label)
+                flagged = False
+                for root, names in labels.items():
+                    hits = observe(names, evidence)
+                    bindings = registered.get(root, [])
+                    if bindings or hits.intersection(('picture','speaker')):
+                        silent[shot['scene']].discard(root)
+                    roles = {r['kind'] for r in bindings}
+                    reasons = discrepancies(hits, roles, self.cards[root]['data']['kind'])
+                    if not reasons:
+                        continue
+                    flagged = True
+                    total += 1
+                    counts.update(reasons)
+                    if not summary and (sample is None or len(findings)<sample):
+                        findings.append(dict(pos, no=shot['number'], key=shot['key'], asset=short(root),
+                            bindings=sorted(r['kind']+'='+short(r['target']) for r in bindings),
+                            evidence=sorted(hits), reasons=reasons))
+                suspects += int(flagged)
+            for scene_key, remaining in silent.items():
+                for root in sorted(remaining):
+                    cast_gaps.append(dict(pos,scene=scene_key,asset=short(root)))
+        result = dict(boardCount=len(selected), checkedFamilies=len(labels), checkedShots=scanned,
+                      skippedShots=skipped, suspectShots=suspects, findingCount=total, counts=dict(counts),
+                      ambiguousLabelCount=len(ambiguous), castGapCount=len(cast_gaps),
+                      notice='按已建人物和道具卡的名称与别名核对，合并派生，跳过重名词和无绑定镜。疑点请回看画面与声音。')
+        if not summary:
+            result.update(items=findings, omittedFindings=total-len(findings),
+                          ambiguousLabels=sorted(ambiguous)[:sample], castGaps=cast_gaps[:sample])
+        return result
+
+    def compare(self, term, literal, board, episode, summary):
+        """Compare independent observations, never fill in missing bindings."""
+        check_text(term, '名称')
+        key = None if literal else self.resolve(term)
+        labels = [term] if literal else [self.cards[key]['data']['name'], *self.cards[key]['data']['aliases']]
+        labels = {x.strip() for x in labels if x.strip()}
+        selected = self.comparison_boards(board, episode)
+        links = {o['id']:o for o in self.rows(type=self.use,fields=['id','refs','data'])}
+        counts = Counter()
+        examples = defaultdict(list)
+        def flag(name, where):
+            counts[name] += 1
+            if not summary and len(examples[name]) < 8:
+                examples[name].append(where)
+        for pos, scenes, blocks, shots in self.observations(selected):
+            bid = pos['board']
             for scene in scenes.values():
-                if any(named(person) for person in scene.get('cast',[])):
+                if any(named(person,labels) for person in scene.get('cast',[])):
                     counts['castScenes'] += 1
-                    if not any(named(b.get('speaker','')) or
-                               (b['kind']=='action' and mentions(b.get('text'))) for b in scene['blocks']):
-                        flag('castWithoutActionOrSpeech', dict(pos,scene=scene['key']))
-            for shot in view['shots']:
+                if cast_only(scene, labels):
+                    flag('castWithoutActionOrSpeech', dict(pos,scene=scene['key']))
+            for shot in shots:
                 counts['shots'] += 1
                 link = links.get(usage(shot['id'],self.use))
                 roles = set()
@@ -531,25 +671,18 @@ class Library:
                     flag('pendingReview',where)
                 for role in roles:
                     counts[role] += 1
-                picture = any(mentions(shot.get(k)) for k in ('visual','start','action','end'))
-                speaker = any(named(c.get('speaker','')) for c in shot.get('audio',[]))
-                speech = any(mentions(c.get('text')) for c in shot.get('audio',[]))
-                subtitle = any(mentions(c.get('text')) for c in shot.get('subtitles',[]))
-                action = any(blocks[k]['kind']=='action' and mentions(blocks[k].get('text')) for k in shot.get('sources',[]))
-                for name,hit in [('picture',picture),('speaker',speaker),('audioText',speech),
-                                 ('subtitleText',subtitle),('action',action)]:
-                    if hit:
-                        counts[name] += 1
-                if picture and 'visible' not in roles:
+                hits = observe(labels, shot_evidence(shot, blocks, scenes[shot['scene']]))
+                counts.update(sorted(hits-{'cast'}))
+                if 'picture' in hits and 'visible' not in roles:
                     flag('pictureWithoutVisible',where)
-                if 'visible' in roles and not picture:
+                if 'visible' in roles and 'picture' not in hits:
                     flag('visibleWithoutPicture',where)
-                if speaker and 'voice' not in roles:
+                if 'speaker' in hits and 'voice' not in roles:
                     flag('speakerWithoutVoice',where)
-                if 'voice' in roles and not speaker:
+                if 'voice' in roles and 'speaker' not in hits:
                     flag('voiceWithoutSpeaker',where)
-                if action and key and self.cards[key]['data']['kind']=='character':
-                    if not any(named(person) for person in scenes[shot['scene']].get('cast',[])):
+                if 'action' in hits and key and self.cards[key]['data']['kind']=='character':
+                    if 'cast' not in hits:
                         flag('actionWithoutCast',where)
                     if 'visible' not in roles:
                         flag('actionWithoutVisible',where)
@@ -560,13 +693,13 @@ class Library:
             result.update(examples=dict(examples),truncated=sorted(k for k,v in examples.items() if counts[k]>len(v)))
         return result
 
-    def location_candidates(self):
+    def location_candidates(self, used=None):
         # Exact aliases and nested location names are review leads only.
         # Compare root cards. Variants already express a known relationship.
         labels = []
         for key,card in self.cards.items():
             data = card['data']
-            if data['kind']=='location' and not parent(card):
+            if data['kind']=='location' and not parent(card) and (used is None or key in used):
                 names = {''.join(x.split()).casefold() for x in [data['name'], *data['aliases']]}
                 labels.append((short(key),names-{''}))
         for i,(a,names) in enumerate(labels):
@@ -577,7 +710,19 @@ class Library:
                          and (x in y or y in x or x[:2]==y[:2]) for x in names for y in other):
                     yield dict(keys=[b,a],reason='similarName')
 
-    def audit(self):
+    def location_summary(self, used=None, summary=False):
+        candidates = []
+        count = 0
+        for pair in self.location_candidates(used):
+            count += 1
+            if not summary and count <= 20:
+                candidates.append(pair)
+        result = dict(locationCandidateCount=count)
+        if not summary:
+            result['locationCandidates'] = candidates
+        return result
+
+    def audit(self, summary=False):
         issues, changes, coverage, used = [], [], [], set()
         review_shots = []
         assignments = list(self.rows(type=self.use, fields=['id', 'data', 'refs']))
@@ -629,7 +774,18 @@ class Library:
         if self.selection:
             # Do not mix in unused cards, other cuts or live worktree edges.
             issues.extend('orphan '+k for k,o in links.items() if o['data']['boardId'] in self.chosen)
-            return self.selection_audit(coverage, review_shots, issues)
+            result = self.selection_audit(coverage, review_shots, issues)
+            accuracy = self.compare_all(links={o['id']:o for o in assignments}, summary=summary, sample=8)
+            result['accuracy'] = accuracy
+            result['registrationStatus'] = result['status']
+            if result['status']=='registered' and any(accuracy[field] for field in
+                    ('suspectShots', 'castGapCount', 'ambiguousLabelCount')):
+                result['status'] = 'needsReview'
+            for key in reversed(self.graph.order):
+                if key in used and parent(self.cards[key]):
+                    used.add(parent(self.cards[key]))
+            result.update(self.location_summary(used, summary))
+            return result
         issues.extend('orphan '+k for k in links)
         for key in reversed(self.graph.order):
             if key in used:
@@ -661,13 +817,7 @@ class Library:
         pending_shots = {r['target'] for o in assignments
                          if any(e['target'] in pending_review for e in elements(o))
                          for r in refs(o,'of_shot')}
-        candidates = []
-        pairs = 0
-        for pair in self.location_candidates():
-            pairs += 1
-            if pairs <= 20:
-                candidates.append(pair)
-        return dict(locationCandidateCount=pairs,locationCandidates=candidates,
+        return dict(**self.location_summary(summary=summary),
                     pendingReview=sorted(short(k) for k in pending_review),
                     pendingReviewShotCount=len(pending_shots),pendingEdges=pending_edges,
                     directBindingShotCount=counts['binding'],reviewShotCount=counts['dependency'],
@@ -774,9 +924,9 @@ def plan(lib, spec):
     requested = {}
     for i,row in enumerate(rows,1):
         allowed_keys(row,{'key','kind','name',*GROUPS,'aliases','base','references','reason','evidence','baseHash'},
-                     required=('key','kind','name','visual','evidence'),where=f'第 {i} 张元素卡')
+                     required=('key','kind','name','visual'),where=f'第 {i} 张元素卡')
         key = asset(row['key'])
-        need(key not in requested,'重复元素 '+key)
+        need(key not in requested, f"重复元素 {key}。同一张卡只交一次，在各镜复用。不同资产请分别指定唯一 key")
         requested[key] = row
         data = dict(kind=row['kind'], name=row['name'])
         data['aliases'] = row.get('aliases',[])
@@ -793,7 +943,8 @@ def plan(lib, spec):
         aliases = data['aliases']
         need(isinstance(aliases,list) and all(isinstance(a,str) and a.strip() for a in aliases)
              and len(aliases)==len(set(aliases)), f'{short(key)} 的 aliases 应为不重复的非空文字数组')
-        need(isinstance(row['evidence'],list) and row['evidence'],f'{short(key)} 的 evidence 需要明确来源')
+        need(isinstance(row.get('evidence'),list) and row['evidence'],
+             f'{short(key)} 的 evidence 需要明确来源。填写已核实的对象 ID 数组，镜头用 asset shot 的 shotId，改卡可先用 asset read {short(key)} --for-plan')
         if 'base' in row:
             data['base'] = row['base']
         data['references'] = row.get('references',[])
@@ -807,7 +958,11 @@ def plan(lib, spec):
             if new['data']==old['data'] and signature(links)==signature(old['refs']):
                 return
             field = 'styleBaseHash' if key == STYLE_ID else 'baseHash'
-            need(supplied==old['hash'], f'已有数据不同，先核对后明确提供 {field} {key}')
+            if supplied!=old['hash']:
+                source = ('asset overview 的 data.styleInfo.hash' if key==STYLE_ID else
+                          'asset shot 的 data.hash' if key.startswith('assets/'+USE+'/') else
+                          'asset read 的顶层 hash')
+                raise ValueError(f'已有数据不同，先核对后明确提供 {field} {key}，取自 {source}')
         else:
             need(supplied is None,'更新目标不存在 '+key)
         edit = dict(target=key,base=old['version'] if old else 0,set=dict(data=new['data']),refs=links)
@@ -900,6 +1055,33 @@ def plan(lib, spec):
     return dict(mode='edit',requestId=spec['requestId'],edits=edits)
 
 
+def plan_template(lib, action, args):
+    """Prepare editable input, never an authorized edit or a version upgrade."""
+    need(lib.edition==EDITION, '旧版资产只读，不能生成 V3 修订底稿')
+    need(not lib.head.get('pendingFiles'), '先核对未同步文件')
+    spec = dict(project=lib.head['project'], at=lib.at, requestId='')
+    if action=='read':
+        card = lib.read(args['name'])
+        need(card['id'] not in lib.graph.review,
+             '卡片或其依赖的引用已有变化。请用 asset show 核对原来源和现行版本，再明确填写修订计划')
+        evidence = [r['target'] for r in refs(card,'evidence')]
+        spec['elements'] = [dict(card['data'], evidence=evidence, baseHash=card['hash'])]
+    else:
+        shot = lib.shot(args['episode'],args['number'],args.get('board'))
+        need(not shot['sourceChanges'], '镜头依据已有变化。请核对原场次、内容块和现行版本，再明确填写修订计划')
+        row = dict(setting=[])
+        if shot['linked']:
+            need(not shot['changes'] and not any(a['review'] for a in shot['assets']),
+                 '镜头或用料已有变化。请用 asset shot 核对旧绑定和现行版本，再明确填写修订计划')
+            row['baseHash'] = shot['hash']
+            if shot['detail']:
+                row['detail'] = shot['detail']
+            for item in shot['assets']:
+                row.setdefault(item['role'],[]).append(item['key'])
+        spec.update(board=shot['board'], shots={shot['key']:row})
+    return spec
+
+
 def read_batch(path):
     def unique(pairs):
         obj = dict(pairs)
@@ -911,7 +1093,7 @@ def read_batch(path):
 
 
 def audit_result(lib, summary):
-    result = lib.audit()
+    result = lib.audit(summary)
     if lib.selection:
         if summary:
             for key in ('coverage', 'issues', 'reviewShots', 'missingBoards'):
@@ -926,27 +1108,38 @@ def audit_result(lib, summary):
                              ('pendingReview', 'pendingReviewAssetCount'),
                              ('pendingEdges', 'pendingEdgeCount')]:
             result[count] = len(result.pop(field))
-        del result['locationCandidates']
         del result['reviewShots']  # totalReviewShotCount is already deduplicated.
     return result
 
 
 def run(call, action, args):
-    lib = Library(call, args.get('edition'), args['name'] if action == 'read' else None, args.get('selection'))
+    # A regular read may use the short-name fast path. Editable templates
+    # must also check revisions upstream of the directly referenced cards.
+    quick_read = action=='read' and not args.get('for-plan')
+    lib = Library(call, args.get('edition'), args['name'] if quick_read else None, args.get('selection'))
     if action == 'plan':
         return plan(lib, read_batch(args['file']))
+    if args.get('for-plan'):
+        return plan_template(lib, action, args)
     result = dict(project=lib.head['project'], at=lib.at, edition=lib.edition,
                   pendingFiles=bool(lib.head['pendingFiles']))
     if lib.selection:
         result.update(scope='selection', editHead=lib.selection['editHead'],
                       target=lib.selection['target'], currentThrough=lib.head['through'])
+    if action == 'compare':
+        if args.get('all'):
+            need(not args.get('literal'), '--literal 只配合单个待查文字，不能与 --all 同用')
+            data = lib.compare_all(args.get('board'),args.get('episode'),summary=args.get('summary'))
+        else:
+            need(args.get('name'), 'asset compare 需要卡名或 --all')
+            data = lib.compare(args['name'],args.get('literal'),args.get('board'),
+                               args.get('episode'),args.get('summary'))
+        return dict(result, data=data)
     if action == 'read':
         return dict(result, **lib.read(args['name'], args.get('version')))
     view = 'count' if args.get('count') else 'episodes' if args.get('episodes') else 'detail' if args.get('detail') else 'summary'
     ops = dict(overview=lib.overview, boards=lambda: list(lib.boards().values()),
                audit=lambda: audit_result(lib, args.get('summary')),
-               compare=lambda: lib.compare(args['name'],args.get('literal'),args.get('board'),
-                                           args.get('episode'),args.get('summary')),
                find=lambda: lib.find(args.get('text', ''), args.get('kind')),
                show=lambda: lib.show(args['name']),
                why=lambda: lib.why(args['name']),

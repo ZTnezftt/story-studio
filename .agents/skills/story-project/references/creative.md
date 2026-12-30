@@ -127,6 +127,10 @@ bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/ep
 
 ## 核对时长与覆盖
 
+离线单集草稿用 `prepare.py --draft-request 集号 --request-id 请求号` 仅准备内部笔记请求。项目内连续创作仍用 `episode.py context` 和 `save` 核对规划、采用范围及真实保存结果。
+
+定长对白短剧可在 prepare.py、逐集脚本和 rebind.py 加 `--short-drama`，参考值见[短剧复盘](episodes.md#短剧复盘)。分镜报告的 `pace.readGapMs` 是总镜长减实际声音片段估读，`pauseShots` 列出剩余超过 800 毫秒的有声镜。`oneBlockPerShot` 和 `repeatedPictures` 提醒回看机械拆镜与重复画面。它们不判断切点优劣，也不改变产物、时长或审批。
+
 prepare.py 生成草稿包时可加 `--target-ms` 指定每集目标毫秒数，按试读加 `--chars-per-second` 估算朗读时间。两项均可省略，不能用于 `--excerpt`。工具只写准备报告，不会把估算写入作品。剧本按全文统计，分镜按声音轨上引用的对白、旁白及实际片段统计，计入汉字、字母和数字，排除标点、空格、音效、字幕和未标类型的自写声音。外语、数字、重叠发声和留白需现场试读。
 
 分镜报告的 `durationMs` 为总镜长，`differenceMs` 为总镜长减目标，`timeline` 逐镜列出起止、字数与所需语速。单镜超过全集目标或达到一小时会提示核对单位。指定语速后检查能否说完，未指定且至少三镜有对白或旁白时，提醒所需语速超过本集中位数三倍的镜头。以上都只提示复核。核对漏块时一次列出全部尚未落镜或说明略过的块，错误声画分类或非法片段要先修正再查。

@@ -10,6 +10,19 @@ bin/studio "$P" asset find 值班室
 
 首次建卡可用[整卡读写练习](practice.md#整卡读写练习)。已有卡片见[只改一行人设](asset-cards.md#只改一行人设)或[只换总体美术风格](asset-cards.md#只换总体美术风格)。
 
+## 从现行登记开始
+
+已登记的 V3 卡片和镜头可先生成可编辑的批次底稿。下例每次只选择需要的一项，两个输出相互独立。
+
+```sh
+bin/studio "$P" asset read stairs --for-plan --format agent --json-out "$T/"
+bin/studio "$P" asset shot 1 8 --for-plan --format agent --json-out "$T/"
+```
+
+标准错误给出私有文件路径。回读后填入新的 `requestId`，核实并修改目标字段，再把文件交给 `asset plan`。卡片会带回全部分组、原始 `evidence` 和 `baseHash`。已有镜头保留各用途、`detail` 和登记的 `baseHash`。新镜头只给空 `setting`，需明确指定主空间。多稿用 `--board` 指定。不会自动把另一稿的登记套过来。
+
+不能与历史卡片 `--version` 或展开视图 `--expand` 同用。存在待同步文件、卡片依赖链上任一引用变化、镜头依据或绑定变化时，先用普通 `asset read`、`asset show` 或 `asset shot` 核对，再按下节准备批次。生成底稿不会预览、写项目或授权更新。
+
 ## 填写批次
 
 从同一份 `asset shot` 回执复制顶层 `project`、数字 `at` 和 `data.board`。`SHOT_ID` 取 `data.shotId`，`SHOT_KEY` 取 `data.key`。有待同步修改先停下核对。示例复用场景短名 `room`。替换实际值和新请求号后存为 `$T/batch.json`。

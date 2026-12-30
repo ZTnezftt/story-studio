@@ -100,6 +100,8 @@ func TestStudioQueryHTTP(t *testing.T) {
 func TestStudioOutputOptions(t *testing.T) {
 	for _, line := range []string{
 		"", "p --raw", "p --compact", "p save --raw", "p demo --format agent",
+		"p --with-lock a", "p lock --with-lock a", "p asset audit --with-lock a", "p read --with-lock a",
+		"p save --with-lock", "p save --with-lock a --with-lock b", "p save --with-lock --compact",
 		"p serve --json-out file", "p save --format", "p save --format text",
 		"p save --format agent --format json", "p get --compact --format agent",
 		"p read --raw --raw", "p read --raw --format json", "p --full-out x",
@@ -111,7 +113,8 @@ func TestStudioOutputOptions(t *testing.T) {
 		}
 	}
 	for _, line := range []string{
-		"p --json-out file", "p --format agent --json-out file", "p get {} --json-out file --format agent",
+		"p save --with-lock agent/test", "p import @file --with-lock agent/test --compact --full-out dir/",
+		"p submit {} --format agent --with-lock agent/test --json-out dir/", "p --json-out file", "p --format agent --json-out file", "p get {} --json-out file --format agent",
 		"p read --raw", "p read --compact --full-out file", "p lock {} --raw", "p get {} --format json",
 	} {
 		if _, _, err := parseOutput(strings.Fields(line)); err != nil {

@@ -87,7 +87,7 @@ func registerScripts(r *registry) {
 				panic("invalid script action: " + name + " " + a.Name)
 			}
 			seen[a.Name] = true
-			names := map[string]bool{"format": true, "json-out": true, "full-out": true, "raw": true, "compact": true, "help": true}
+			names := map[string]bool{"with-lock": true, "format": true, "json-out": true, "full-out": true, "raw": true, "compact": true, "help": true}
 			for _, arg := range slices.Concat(spec.Options, a.Arguments) {
 				key := strings.TrimPrefix(arg.Name, "--")
 				if key == "" || names[key] || (arg.Type != "" && arg.Type != "flag" && arg.Type != "positive") {
@@ -290,6 +290,24 @@ func scriptDisplay(result studio.M) studio.M {
 func assetDisplay(op string, fields studio.M) {
 	switch op {
 	case "audit":
+		if accuracy, ok := fields["accuracy"].(studio.M); ok {
+			fields["accuracy"] = fmt.Sprintf("按 %v 组角色与道具核对 %v 镜，跳过 %v 镜。%v 镜有 %v 条疑点。按同份选稿用 asset compare --all 复核",
+				accuracy["checkedFamilies"], accuracy["checkedShots"], accuracy["skippedShots"], accuracy["suspectShots"], accuracy["findingCount"])
+			fields["signals"] = accuracy["counts"]
+			for _, k := range []string{"ambiguousLabelCount", "ambiguousLabels", "castGapCount", "castGaps"} {
+				if v, ok := accuracy[k]; ok {
+					fields[k] = v
+				}
+			}
+			if samples, ok := accuracy["items"].([]any); ok {
+				for i, item := range samples {
+					row := item.(studio.M)
+					fields[fmt.Sprintf("check%d", i+1)] = fmt.Sprintf("第%v集 第%v镜 %v %v %v",
+						row["episode"], row["no"], row["key"], row["asset"], row["reasons"])
+				}
+				fields["omittedFindings"] = accuracy["omittedFindings"]
+			}
+		}
 		if items, ok := fields["coverage"].([]any); ok {
 			fields["items"] = items
 			delete(fields, "coverage")
@@ -302,6 +320,29 @@ func assetDisplay(op string, fields studio.M) {
 			}
 		}
 	case "compare":
+		// A selected single-card comparison carries both a cut scope and
+		// a matching scope. Keep both without hiding the rows under data.
+		if data, ok := fields["data"].(studio.M); ok && fields["scope"] == "selection" {
+			delete(fields, "data")
+			fields["matchScope"] = data["scope"]
+			for key, value := range data {
+				if key != "scope" {
+					fields[key] = value
+				}
+			}
+		}
+		for _, k := range []string{"castGaps", "ambiguousLabels"} {
+			if rows, ok := fields[k].([]any); ok && len(rows) > 8 {
+				fields[k] = rows[:8]
+				fields["more"] = "用 --json-out 另存完整清单"
+			}
+		}
+		// The same call can save all findings in JSON. Bound only the
+		// human preview and make any omissions explicit.
+		if items, ok := fields["items"].([]any); ok && len(items) > 20 {
+			fields["items"], fields["omittedFindings"] = items[:20], len(items)-20
+			fields["more"] = "按 --episode 或 --board 缩小范围，或用 --json-out 另存完整清单"
+		}
 		if examples, ok := fields["examples"].(studio.M); ok {
 			rows := []studio.M{}
 			for _, reason := range slices.Sorted(maps.Keys(examples)) {
@@ -325,6 +366,7 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 	var err error
 	if display.jsonOut {
 		stream, err = reserveOutput(dir, display.fullPath)
+		reportOutput(display.fullPath, stream)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

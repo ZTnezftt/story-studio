@@ -1,0 +1,210 @@
+"""Selected-cut accuracy checks use only synthetic text and an isolated project."""
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from agent_batch import populate
+from agent_receipts import run
+from docdb_common import ENV, STUDIO, Project, dump, read
+
+
+def verify(tmp):
+    p = Project(tmp/'project')
+    p.call('init', title='逐镜复核')
+    blocks = [dict(key='a', kind='action', text='小林放下钥匙。'),
+              dict(key='b', kind='dialogue', speaker='林秋', text='赵医生到了吗？'),
+              dict(key='c', kind='action', text='屏幕显示赵医生的照片。')]
+    scene = dict(key='s', location='北宅', time='日', setting='内景', cast=['林秋','值班员'], blocks=blocks)
+    ep = dict(key='e', title='来电', scenes=[scene])
+    with p.lock('agent/test'):
+        script = p.call('submit', mode='create', requestId='script',
+                        product=dict(format='screenplay/1', title='复核', episodes=[ep]))
+        eid = script['keys']['e']
+        basis = p.call('checkout', target=eid)['basis']
+
+        def cut(label):
+            shots = [dict(key='m'+str(n), scene='s', durationMs=3000, size='近景', angle='平视',
+                          move='固定', visual=text, sources=[blocks[n-1]['key']],
+                          audio=[dict(use='b')] if n==2 else [])
+                     for n,text in enumerate(('小林放下钥匙。', '电话指示灯亮起。', '屏幕显示赵医生的照片。'),1)]
+            return p.call('submit', mode='create', requestId=label, basis=basis,
+                          product=dict(format='storyboard/1', shots=shots))['id']
+
+        first, second = cut('first'), cut('second')
+
+    def card(key, kind, name, **extra):
+        return dict(key=key, kind=kind, name=name, visual='特点：清晰', evidence=[script['keys']['a']], **extra)
+
+    cards = [card('hall','location','北宅客厅'), card('room','location','北宅主楼客厅'),
+             card('lin','character','林秋', voice='音色：轻', aliases=['小林','小友']),
+             card('coat','character','秋装造型', base='lin', reason='同人换装'),
+             card('doctor','character','赵医生', voice='音色：低', aliases=['小友']),
+             card('key','prop','门钥', aliases=['钥匙']),
+             card('spare','prop','备用款',base='key',reason='备用同型号'),
+             card('tagged','prop','挂牌款',base='spare',reason='使用后挂牌')]
+
+    def assignment(board, correct):
+        return dict(board=board, shots={
+            'm1':dict(setting=['hall'], visible=['coat','key'] if correct else ['coat']),
+            'm2':dict(setting=['room'], voice=['lin']) if correct else
+                 dict(setting=['room'], visible=['lin','doctor']),
+            'm3':dict(setting=['room'], screen=['doctor'])})
+
+    def register(name, groups, elements):
+        info = p.call('brief')
+        path = tmp/'batch.json'
+        dump(path, dict(requestId=name, at=info['through'], project=info['project'],
+                        assignments=groups, elements=elements))
+        req = p.asset('plan', '@'+str(path))
+        with p.lock('agent/test'):
+            p.save(req)
+
+    def selection(board, label):
+        path = tmp/label
+        dump(path, p.request('export', format='zip', preview=True, episodeIndex=True,
+                             boardByEpisode={eid:board}))
+        return path
+
+    def selected(path, *args):
+        return p.asset(*args, '--selection-file', path)['data']
+
+    initial_shot = p.asset('shot',1,1,'--board',first,'--for-plan')
+    assert initial_shot['shots']==dict(m1=dict(setting=[]))
+    register('art', [assignment(first, False), assignment(second, True)], cards)
+    wrong, right = selection(first,'wrong.json'), selection(second,'right.json')
+    initial = p.call('brief')['through']
+    audit = selected(wrong,'audit')
+    assert audit['registrationStatus']=='registered' and audit['missingShotCount']==0
+    assert audit['status']=='needsReview' and audit['locationCandidateCount']==1
+    scan = selected(wrong, 'compare','--all')
+    assert scan==audit['accuracy'] and scan['suspectShots']==2 and scan['checkedShots']==3, scan
+    assert scan['ambiguousLabels']==[] and scan['findingCount']==3
+    assert scan['counts']==dict(pictureWithoutVisible=1, mentionVisibleWithoutPicture=1,
+                                speakerVisibleWithoutPicture=1, speakerWithoutVoice=1), scan
+    assert {i['asset'] for i in scan['items']}=={'lin','doctor','key'}
+    assert all(i['board']==first and i['episode']==1 and i['no'] in (1,2) for i in scan['items'])
+    assert selected(right,'audit')['status']=='registered'
+    assert selected(right,'compare','--all')['items']==[]
+    assert selected(wrong,'compare','key')['counts']['pictureWithoutVisible']==1
+    assert selected(right,'compare','key','--summary')['counts']['visible']==1
+    assert selected(right,'compare','钥匙','--literal')['counts']['picture']==1
+    assert selected(wrong,'compare','--all','--episode',1,'--board',first)==scan
+    assert 'items' not in selected(wrong,'audit','--summary')['accuracy']
+    assert 'items' not in selected(wrong,'compare','--all','--summary')
+    assert p.asset('compare','--all','--summary')['data']['checkedShots']==6
+    side = tmp/'all.json'
+    text = run(p,'asset','compare','--all','--selection-file',wrong,'--json-out',side)
+    assert 'pictureWithoutVisible' in text and read(side)['data']==scan
+    tags = run(p,'asset','audit','--selection-file',wrong)
+    assert 'needsReview' in tags and 'check1' in tags and 'pictureWithoutVisible' in tags
+    single = run(p,'asset','compare','key','--selection-file',wrong)
+    assert 'matchScope' in single and 'pictureWithoutVisible' in single and 'selection' in single
+    for opts in [(), ('--all','key'), ('--all','--literal'), ('--all','--board',second),
+                 ('key','--board',second), ('--all','--episode','2')]:
+        run(p,'asset','compare',*opts,'--selection-file',wrong,fail=True)
+    altered = read(wrong)
+    altered['data']['selection']['editHead']=altered['data']['editHead']='f'*64
+    dump(tmp/'fork.json',altered)
+    assert 'INPUT_CHANGED' in run(p,'asset','compare','--all','--selection-file',tmp/'fork.json',fail=True)
+    assert p.call('brief')['through']==initial
+    # Draft the repair from the saved inputs. Both evidence and version
+    # preconditions must survive, with no guessed request ID or new evidence.
+    assert p.asset('read','tagged','--for-plan')['elements'][0]['base']=='spare'
+    prepared = p.asset('read','key','--for-plan')
+    editable = prepared['elements'][0]
+    assert editable['baseHash']==p.asset('read','key')['hash'] and editable['evidence']==[script['keys']['a']]
+    assert not prepared['requestId'] and editable['aliases']==['钥匙']
+    dump(tmp/'edit.json',prepared)
+    assert 'requestId' in run(p,'asset','plan',tmp/'edit.json',fail=True)
+    prepared['requestId']='new-card'
+    editable['visual']='外观：两道划痕'
+    dump(tmp/'edit.json',prepared)
+    edit = p.asset('plan',tmp/'edit.json')
+    assert len(edit['edits'])==1 and edit['edits'][0]['baseHash']==editable['baseHash']
+    assert p.call('preview',**edit)['changes']==1
+    run(p,'asset','read','key','--version','1','--for-plan',fail=True)
+    run(p,'asset','shot','1','1','--board',first,'--expand','current','--for-plan',fail=True)
+    fix = dict(board=first, shots={})
+    for i in (1,2):
+        spec = p.asset('shot',1,i,'--board',first,'--for-plan')
+        assert spec['board']==first and spec['at']==initial and not spec['requestId']
+        fix['shots'].update(spec['shots'])
+    assert fix['shots']['m1']['visible']==['coat'] and fix['shots']['m1']['baseHash']
+    fix['shots']['m1']['visible'].append('key')
+    del fix['shots']['m2']['visible']
+    fix['shots']['m2']['voice']=['lin']
+    assert p.call('brief')['through']==initial
+    register('fix',[fix],[])
+    assert selected(selection(first,'fixed.json'),'audit')['status']=='registered'
+    assert selected(wrong,'audit')==audit
+    assert selected(wrong,'compare','--all')==scan
+    assert '项目或读取位置变化' in run(p,'asset','plan',tmp/'edit.json',fail=True)
+    with p.lock('agent/editor'):
+        p.save(edit)
+    assert '已有变化' in run(p,'asset','shot','1','1','--board',first,'--for-plan',fail=True)
+    # A changed grandparent must also block a derived card's editable template.
+    for key in ('spare', 'tagged'):
+        assert p.asset('show',key)['data']['review']
+        assert '引用已有变化' in run(p,'asset','read',key,'--for-plan',fail=True)
+    # At this later cut a card exists for a silent cast entry. Its name is
+    # absent from the whole scene, so there is one gap, not three.
+    info=p.call('brief')
+    dump(tmp/'extra.json',dict(at=info['through'], project=info['project'],requestId='extra',
+         elements=[card('staff','character','值班员',voice='音色：低'),
+                   card('one','prop','旧照片',aliases=['照片']),card('two','prop','新照片',aliases=['照片'])]))
+    with p.lock('agent/editor'):
+        p.save(p.asset('plan',tmp/'extra.json'))
+    detected = selected(selection(first,'extra-selection.json'),'audit')['accuracy']
+    assert detected['castGapCount']==1 and detected['castGaps'][0]['asset']=='staff', detected
+    assert detected['castGaps'][0]['scene']=='s' and detected['ambiguousLabels']==['照片']
+    assert selected(wrong,'compare','--all')==scan
+    # Even the first assignment on a new cut needs a current script.
+    with p.lock('agent/editor'):
+        blank = cut('blank')
+        sid = script['keys']['s']
+        src = p.call('read',target=sid)
+        p.save(dict(requestId='scene-change',mode='edit',edits=[dict(target=sid,
+                    base=src['object']['version'],baseHash=src['hash'],set={'location':'南宅'})]))
+    assert p.asset('shot',1,1,'--board',blank)['data']['sourceChanges']
+    assert '已有变化' in run(p,'asset','shot','1','1','--board',blank,'--for-plan',fail=True)
+    assert selected(wrong,'compare','--all')==scan
+    assert p.call('check')['verified']
+
+
+def check_samples(tmp):
+    p = Project(tmp/'sample-limit')
+    with subprocess.Popen([STUDIO,p.path], env=ENV, text=True, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as proc:
+        groups, picks, script = populate(proc, episode_count=2, shot_count=13)
+        proc.stdin.close()
+        assert proc.wait(timeout=30)==0
+    for group in groups:
+        for shot in group['shots'].values():
+            shot['visible'] = ['key']
+    info=p.call('brief')
+    cards=[dict(key=key, kind=kind, name=name, visual='外观：清晰', evidence=[script['keys']['a1']])
+           for key,kind,name in [('room','location','门厅'),('key','prop','钥匙')]]
+    dump(tmp/'many.json', dict(at=info['through'], project=info['project'], requestId='many',
+                               elements=cards, assignments=groups))
+    with p.lock('agent/editor'):
+        p.save(p.asset('plan','@'+str(tmp/'many.json')))
+    preview=tmp/'frozen.json'
+    dump(preview,p.request('export',format='zip',preview=True,episodeIndex=True,boardByEpisode=picks))
+    scope=['--selection-file',preview]
+    sample=p.asset('audit',*scope)['data']['accuracy']
+    assert sample['findingCount']==24 and len(sample['items'])==8 and sample['omittedFindings']==16
+    full=tmp/'full.json'
+    tag=run(p,'asset','compare','--all',*scope,'--json-out',full)
+    assert 'omittedFindings: 4' in tag and '--json-out' in tag, tag[:300]
+    result=read(full)['data']
+    assert len(result['items'])==result['suspectShots']==24 and result['omittedFindings']==0
+    assert result['items'][:8]==sample['items'] and result['checkedShots']==26
+    assert {x['board'] for x in result['items']}==set(picks.values())
+    assert p.asset('compare','--all','--summary')['data']['suspectShots']==36
+
+
+if __name__=='__main__':
+    with TemporaryDirectory() as folder:
+        verify(Path(folder))
+        check_samples(Path(folder))
+    print('Selected-cut accuracy, speaker, mention, variant, screen and historical checks OK')

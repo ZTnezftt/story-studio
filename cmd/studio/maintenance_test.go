@@ -420,6 +420,33 @@ func hasHeading(text, anchor string) bool {
 	return false
 }
 
+// Manager commands live outside the Studio registry. Check their long
+// options against the operational guides and CLI regressions as well.
+func TestMaintenanceProjectOptions(t *testing.T) {
+	repo := os.DirFS("../..")
+	collect := func(glob string) string {
+		names, err := fs.Glob(repo, glob)
+		if err != nil || len(names) == 0 {
+			t.Fatalf("missing %s: %v", glob, err)
+		}
+		var b strings.Builder
+		for _, name := range names {
+			b.WriteString(source(t, repo, name))
+			b.WriteByte('\n')
+		}
+		return b.String()
+	}
+	const root = ".agents/skills/story-project/"
+	docs, tests := collect(root+"references/*.md"), collect("tests/*.py")
+	flags := regexp.MustCompile(`\.add_argument\(\s*["'](--[a-z0-9-]+)["']`)
+	for _, match := range flags.FindAllStringSubmatch(collect(root+"scripts/*.py"), -1) {
+		arg := match[1]
+		if !exactWord(docs, arg) || !exactWord(tests, arg) {
+			t.Errorf("document %s in story-project/references and exercise it in tests", arg)
+		}
+	}
+}
+
 // Check each association, not just the presence of a shared name like
 // "version" somewhere in a guide. The table can group identical rows.
 func TestMaintenanceParameters(t *testing.T) {
@@ -433,6 +460,12 @@ func TestMaintenanceParameters(t *testing.T) {
 		}
 		for _, arg := range page.Parameters {
 			want[pair{arg, page.Name}] = true
+		}
+		if page.WithLock {
+			want[pair{"--with-lock", page.Name}] = true
+			if page.Permission != "write" || page.Handler != "native" || !strings.Contains(page.Note, "--with-lock") {
+				t.Errorf("%s: --with-lock needs a documented local write", page.Name)
+			}
 		}
 		if page.Raw {
 			want[pair{"--raw", page.Name}] = true

@@ -29,6 +29,8 @@ bin/studio "$P" export '{"format":"zip","at":7,"output":"/作品外已有目录/
 bin/studio "$P" export '{"format":"zip","preview":true,"episodeIndex":true}' --json-out "$T/review.json"
 # 只在委托逐镜用料时核对
 bin/studio "$P" asset audit --selection-file "$T/review.json"
+# 若有用途疑点，列出入选稿的逐镜依据
+bin/studio "$P" asset compare --all --selection-file "$T/review.json" --format agent --json-out "$T/"
 bin/studio "$P" export '{"selectionFile":"REVIEW_PATH"}'
 ```
 

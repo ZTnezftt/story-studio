@@ -28,7 +28,7 @@ bin/studio "$P" catalog '{"kind":"storyboard"}'
 
 ## 项目独占
 
-准备修改时，在读创作依据之前领取写权限。下面的括号让凭据仅存在于当前子 Shell。外部创作工具只需要输入和产物格式，向无关进程传参时不要附带 STUDIO_SESSION。
+短时、单笔、已核对的本地 `save`、`submit`、`import` 可以选[单次短锁](manual/save.md#已审查的单次保存) `--with-lock ACTOR`。如需在多个步骤间保持独占，在读创作依据之前领取写权限。下面的括号让凭据仅存在于当前子 Shell。外部创作工具只需要输入和产物格式，向无关进程传参时不要附带 STUDIO_SESSION。
 
 ```sh
 (

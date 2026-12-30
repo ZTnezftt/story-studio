@@ -1,12 +1,12 @@
 ---
 id: qa-20261231-asset-review-scope
-status: open
+status: in_progress
 type: task
 priority: 2
 tags: [code, friction, workflow]
 deps: []
 links: [qw-v75r]
-owner: null
+owner: DEV/Codex
 contract_rev: 1
 created: 2026-12-30T18:51:45Z
 ---
@@ -31,10 +31,12 @@ created: 2026-12-30T18:51:45Z
 - [ ] 自主：相同最小修订的 Agent 能自行区分“引用刷新”与“真正需重制”，回读后只执行必要步骤；分别记录实际操作次数、误报、漏报和干预。不能用只减少 audit 数字作为通过。
 
 ## 当前研发交测
-- 未认领。
+- DEV/Codex 已认领 r1，研发基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。正在做正确决策对照和实现验证，未交测。
 
 ## 当前测试裁决
 - 待研发评估及交测。上述为初次问题证据，非复测通过。
 
 ## 历史（只追加）
 - 2026-12-30T18:51:45Z | QA/Dot | 创建 r1 | B 原始实测与独立别名对照；与 qw-v75r 名称噪声关联，但本单只处理待核传播/恢复成本，不混淆两者。
+
+- 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。

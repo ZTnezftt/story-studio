@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: open
+status: in_progress
 contract_rev: 1
 owner: DEV/Codex
 deps: []
@@ -28,14 +28,7 @@ V2估时三显（targetMs/knownDurationMs/readMs）正确，但overrun 32/92镜�
 证据 attachments/accept-v2/report.md
 
 ## 当前研发交测（研发填写）
-
-- 认领人 / 开工基线　`DEV/Codex`，`dev@43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`。
-- 对应契约版本　旧单 `contract_rev` 未登记，引用 `qa@8b59d481e0e61330beab604c771c96588c3c515f` 中本单的 Acceptance Criteria 和 QA Notes。编号由 QA 维护。
-- 研发结论　`discuss`，请求 QA 复核设计变化及验收口径。
-- 已合入 `dev` 的修复提交　`1838a738596f0ec8d410b3e993169ea044ae6ed2`。分镜合入版本 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`。本轮交测版本 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`，修复提交至交测版本仅有研发流程文档变化。
-- 依据与取舍　[上轮报告](../attachments/accept-v2/report.md)按假定语速标出 32/92 镜，仅第 5 集全文换算超过目标，其余七集仍有 26 镜被标出。没有录音可核实实际声长。把同一公式前移到剧本保存或只调整提示仍会忽略停顿、抢话和动作。现去除字数换秒、默认语速与超限告警。编剧连读整集，导演逐镜检查对白、旁白、画外音及动作，必要时调整切点或交回编剧。仍保留导演填写的镜长、缺项和显式目标差额。
-- 研发定向验证　macOS arm64，Go 1.27.5，独立临时项目。交测版本重建 `bin/studio` 后，`go test -count=1 ./internal/studio -run '^Test(VoiceReviewPreservesWordsAndStructuralChecks|VoiceReviewSparseSourceLocations|RebindShowsChangedScriptWithoutScoringSpeech|RebindAndDeliveryKeepIndependentDialogue|ShotContextPreservesSpokenOrderAndCounts)$'` 和 `python3 -B tests/storyboard_v2.py` 通过。13 镜按填写值合计 36.5 秒，去掉两处镜长后仅报 11 镜已填、合计 31 秒，后续起止留空。第 10 镜缩至 1 秒后仍有 11 字原话可核，未生成估读及超限结论。
-- 未测与建议　旧超限率已停算，不能记为 0 或宣称达到 <5%。未试录，无法保证实际声画同步。请由 QA 预先标注明显说不完的镜头和正常对照，混入同镜多人、停顿后追问、短喊及静默，检查独立 Agent 是否指出具体镜头、自然调整且不擅删原话。 本轮未做 Muse 免费版独立盲测。建议见交测版本 `design/development/storyboard-v2.md` 的“交给 QA 的复测建议”。
+- DEV/Codex 已认领 r1，研发基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。正在做正确决策对照和实现验证，未交测。
 
 ## 历史（只追加）
 
@@ -58,3 +51,5 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 ## 历史（续记）
 
 - 2026-12-30T18:51:45Z | QA/Dot | r1 补登记（沿用原验收）并复测打回 awaiting_qa → open，needs-evidence；交测 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`、受测 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`，D 高密度 74.8/107.9s 未满足 60s，旧版对照及 A/C/B 证据见本次报告。先前 QA/DEV 记录保留。
+
+- 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。

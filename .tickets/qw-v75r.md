@@ -1,7 +1,7 @@
 ---
 id: qw-v75r
-status: open
-owner: null
+status: in_progress
+owner: DEV/Codex
 contract_rev: 1
 deps: []
 links: []
@@ -42,7 +42,7 @@ V2清零是样本差异非修复，关单过早。V3长流程（dev 8c4986e，8�
 沿用原 Acceptance Criteria 与最新 V3 重开 Notes 的要求（简称噪声趋近零且无泛称错认，不能仅靠分级），不改变验收。
 
 ## 当前研发交测
-尚未针对 V3 重开后要求交测；历史中的 d75dea0 交测及后续裁决保留。
+- DEV/Codex 已认领 r1，研发基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。正在做正确决策对照和实现验证，未交测。
 
 ## 当前测试裁决（QA · 2026-12-30T18:51:45Z）
 - 版本：实际构建 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`；当前 dev `57be4d6cb93824b6600ec9944656fb0c52d8d06c` 仅研发管理文档变化。Dot 原生默认执行者，正常产品使用及独立副本控制实验，未做 Muse 免费版复测。B 有旧 checklist 暴露，证据限于实际操作/输出。
@@ -102,3 +102,5 @@ bin/studio "$P" asset uses car --detail --selection-file "$T/review.json"
 - 把“车”登记为黑色宾利的别称。画面仅有“自行车经过”，错绑宾利时漏报，不绑时反而报 `pictureWithoutVisible`。
 - 黑白两辆宾利均登记“宾利”，`compare --all` 会在 `ambiguousLabels` 列出该词并跳过它。若仅黑车登记“宾利”，画面写“白色宾利驶入”且正确绑定白车，仍会误报黑车漏登。
 - 复用现有字段无需改存储。建卡时核对一次可减少事后换版的逐镜复核。自动从卡名截取短词还需处理同类资产、嵌套词和歧义，直接放宽包含匹配会掩盖错绑。建议先验证建卡环节能否主动收集明确别称，混入上述反例，分别记录误报和漏报。原长流程验收仍待验证。
+
+- 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。

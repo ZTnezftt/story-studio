@@ -40,7 +40,7 @@ python3 -B "$PICK" screenplay --project "$P" --use ferry-writer --save pick-writ
 1. 用 `bin/studio "$P" init '{"title":"作品暂名"}'` 建立新库，按[锁约定](cli.md)领取会话并核对 handoff。已有库跳过初始化，先读其现有配置与笔记。
 2. 先把创作配置存入 `workspace/创作配置.json`。已有等效记录可沿用。只填已知要求和[已选入口](#选择与保存)，创作假设另列，未定项留空。下例仅示范用户要求“60 集、每集 1 分钟、红果风格”的情况。创作配置是内部笔记，不改 docdb.json，也不将示例参数作为其他作品的默认值。
 3. 通过下方请求执行 preview、submit、read，解析回读的 fields.text 核对配置。用户改需求时先核对影响，按版本更新配置，保留旧依据。
-4. 有原著时用 novelFile 保留原件。纯文本首次导入须带 title，可传 `"shortKeys":true`，按非空行生成 p1、p2 等短名。有明确章界时同时传 productFile 和 novelFile，沿用结构化稿的 key。已有剧本按实际来源导入或直接检出。纯原创跳过小说导入和检出，按[逐集操作](episodes.md)用 `--original`。已有整份原生 screenplay/1 仍可直接预览、提交。检查回执和检出范围，再开始创作分析。
+4. 有原著时用 novelFile 保留原件。纯文本首次导入须带 title，可传 `"shortKeys":true`，按非空行生成 p1、p2 等短名。有明确章界时同时传 productFile 和 novelFile，沿用结构化稿的 key。已有剧本按实际来源导入或直接检出。没有小说直接进入[逐集创作](episodes.md)。素材与创作依据分开，重要取舍和原始出处先记入方案。已有整份原生 screenplay/1 仍可直接预览、提交。检查回执和检出范围，再开始创作分析。
 
 ```json
 {"mode":"edit","requestId":"config-1","edits":[{"target":"workspace/创作配置.json","base":0,"set":{"text":"{\"用户要求\":{\"交付\":\"漫剧剧本\",\"集数\":60,\"单集目标秒数\":60,\"风格\":\"红果风格\"},\"创作假设\":[],\"待定\":[]}"}}]}
@@ -73,7 +73,7 @@ python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$
 
 **一轮只推进当前需要的内容。**
 
-1. 读配置、相关设计、最近已保存正文和本轮原文。分析过程中，一旦确定影响后续的取舍，就把结论、出处、适用范围和未决项写入相应笔记，例如 `workspace/改编设计.md`、`workspace/分集规划.md`。分集规划按[逐集操作](episodes.md)用集号定位，先记各阶段的集数范围、素材落点和待补范围，再滚动更新。跨集事实用 `@约束` 指定下次需要核对的集。写第一集之前先保存已明确的方向和该集落点，不必预写全剧细纲。
+1. 读配置、相关设计和最近已保存正文，按需查素材。分析过程中，一旦确定影响后续的取舍，就把结论、出处、适用范围和未决项写入相应笔记，例如 `workspace/改编设计.md`、`workspace/分集规划.md`。分集规划按[逐集操作](episodes.md)用集号定位，先记各阶段的集数范围、素材落点和待补范围，再滚动更新。跨集事实用 `@约束` 指定下次需要核对的集。写第一集之前先保存已明确的方向和该集落点，不必预写全剧细纲。
 2. 回读后写当前集。出现改变后文的决定或长场次中断时先存有效片段和判断。完成本集就保存本集稿。已有设计笔记应按版本更新，避免在整稿 records 中重建同路径笔记。
 3. 从库里读回本集，复核人物知情、物件去向、节奏与下一集开场。发现偏差就修订相关稿件或计划并复核。没有新判断无需重复写总结。保存失败、依据变化或回读不符时先处理，不能跳到下一集。
 4. 以上一轮已核对的结果为输入继续。整稿汇总使用库内逐集稿，检查集序、缺集、重复 key、来源版本与未决问题，最后按授权提交并按需导出。
@@ -81,19 +81,19 @@ python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$
 **保存。** 沿用[写内部记忆](cli.md#三写内部记忆)的普通 edit。首次 base=0，续写前 read 并带回 base 和 baseHash。每次新写入用独立 requestId，同一请求重试才复用。先 preview 再 submit，核对回执并从项目读回本次内容。
 
 - 计划用自由 Markdown，记目标范围、已确定的取舍、未决信息和续写处。能从正文和历史看出的内容不必另建进度表。
-- 例如十集剧本写完第一集，把该集草稿存到 `workspace/drafts/剧本/01.json`。改编集保留原始 `data.basis`、选区及可重新拼装的草稿内容，包括全稿唯一的 key 和各块 from。用 JSON 序列化后放入 `set.text` 字符串，编辑请求顶层带同一 basis，笔记用 refs 指向原文对象及版本。原创集只记原创选区、草稿和规划依据，省略小说 basis 和 refs。不要存会话凭据、整本输入或临时目录路径。第二集另存，只更新确有改动的草稿。
+- 逐集草稿存到 `workspace/drafts/剧本/01.json` 等路径。逐集工具将规划及内部记忆的版本写入 planning，只有实际直引原文才保存小说依据和选区。审核采用前核对 素材、记忆和前后集是否仍一致。不要存会话凭据、整本输入或临时目录路径。
 - 新写分镜每集独立交回，核对场次、引用和计划时长后按授权提交。单集做到一半需要暂停时，同样保存内部片段，保留来源、声音切分位置和必要接戏状态。已有正式提交或候选的内容无需再抄一份。
 - 草稿用内部 edit，随新稿提交的 records 只接收新建的 Markdown。把多集初稿逐集 create 会产生多部独立剧本。整稿完成后按顺序汇总，检查短名、取材和集间衔接，按原委托提交一部剧本或候选。改已有正文仍走局部修订。
 
 连续写新稿时，使用[逐集创作与复盘](episodes.md)。context 提供本集选区和规划，save 新建、核对并回读。审阅通过再继续。assemble 可从库内逐集稿准备整稿包，随后按下节独立审查和提交。
 
-**恢复。** 用 handoff、overview 和 changes 查看两个工作区，按需通过 refs 找到相关笔记。用不带精简参数的 read 取回草稿，从 `data.object.fields.text` 解析 JSON。原创集核对规划和所用笔记。改编集依据保存的 target 与 at 重新 checkout，核对 snapshot，再与当前版本、人工修改和依赖笔记比较。依据变化先读差异，判断哪些内容要修订。保留原依据，不能直接换成新凭据。
+**恢复。** 用 handoff、overview 和 changes 查看两个工作区，按需通过 refs 找到相关笔记。用不带精简参数的 read 取回草稿，从 `data.object.fields.text` 解析 JSON。逐集核对规划和所用笔记。存在原文直引时再依据保存的 target 与 at 重新 checkout，核对 snapshot，再与当前版本、人工修改和依赖笔记比较。依据变化先读差异，判断哪些内容要修订。保留原依据，不能直接换成新凭据。
 
 查正式回执、候选与历史，优先确认哪些内容已经入库。若只有第一集内部草稿，接着写第二集，仍不能据此拆镜。若剧本已正式提交，旧草稿仅供追溯，可在同批新记录中用 uses 关联实际采用的草稿版本。提交结果不明时先查 receipt。进度只到最后一次核实过的写入，双区变化的读取位置另按实际读完的 through 处理。
 
 ## 交回单份新稿及其笔记
 
-草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。有检出时保留管理方自己的完整 checkout 文件。纯原创整稿用 `python3 -B "$PACK" --original "$T/script.draft.json" "$T/script.json"`，下方预览和提交省略 basisFile。逐集汇总包已准备好，直接审查，不再转换。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。
+草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。有检出时保留管理方自己的完整 checkout 文件。无原文直引的整稿用 `python3 -B "$PACK" "$T/script.draft.json" "$T/script.json"`，下方预览和提交省略 basisFile。逐集汇总包已准备好，直接审查，不再转换。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。
 
 ```sh
 python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --format screenplay/1 --chapters 1
@@ -103,7 +103,7 @@ bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/b
 
 正式提交前核对内容、记录和准备报告。换稿换请求号，原请求重试保持原号。仅提议时把两次 mode 都设为 candidate，不能拿临时 ID 继续生产。完整文件 script-receipt.json 的 data.keys 把本稿短名映射到项目对象，data.id 是根 ID，data.records 是内部文档回执。分镜要从正式回执或目录取得具体集 ID 重新 checkout。没有小说时可以直接从已采用的单集开始。
 
-准备报告按集列出 `episodeStats`。`blocks` 统计内容块，`linkedBlocks` 统计有取材的块，`sourceLinks` 统计去重后的块与原文段落组合。一个块连两段原文算一个关联块、两条引用。逐项复核 `unlinkedBlocks` 中的新增内容，不设统一取材比例。
+准备报告按集列出 `episodeStats`。`blocks` 统计内容块，`linkedBlocks` 统计有取材的块，`sourceLinks` 统计去重后的块与原文段落组合。一个块连两段原文算一个关联块、两条引用。`unlinkedBlocks` 只统计未直引原文的块，创作依据另按逐集规划和采用的记忆核对。
 
 ## 开始独立的分镜任务
 

@@ -15,11 +15,12 @@ var episodeHeading = regexp.MustCompile("^\\s*(?:(?:#{1,6}|[-*])\\s+)?第\\s*([0
 var draftName = regexp.MustCompile("^workspace/drafts/剧本/([0-9]+)\\.json$")
 
 type planSection struct {
-	text        string
-	lines       []int
-	numbered    bool
-	constraints []string
-	issue       string
+	text            string
+	lines           []int
+	numbered        bool
+	constraints     []string
+	constraintLines []int
+	issue           string
 }
 
 func appliesTo(scope string, n int) (bool, bool) {
@@ -63,6 +64,7 @@ func selectPlan(text string, n int, requested []int) planSection {
 			}
 			if match {
 				result.constraints = append(result.constraints, line)
+				result.constraintLines = append(result.constraintLines, i+1)
 			}
 			continue
 		}
@@ -122,6 +124,8 @@ type draftPlanning struct {
 	Version int
 	Lines   []int
 	Inputs  map[string]int
+	Notes   []string
+	Scopes  map[string][]string
 }
 
 func draftNumber(id string) int {
@@ -279,6 +283,136 @@ func (s *session) planProgress(limit int) M {
 	}
 	if len(excess) > 0 {
 		sampleRows(out, "outOfRange", "outOfRangeCount", excess, limit)
+	}
+	return out
+}
+
+// These links are deliberately read from the private draft and the original
+// assembly receipt, never from the public screenplay's noteRefs.
+func (s *session) creativeBasis(draft *Object) M {
+	n := draftNumber(draft.ID)
+	d := readContextDraft(draft)
+	if n == 0 || d == nil || d.Planning == nil {
+		return nil
+	}
+	review := s.draftReview(draft, n)
+	if review["untracked"] == true {
+		return nil
+	}
+	p := d.Planning
+	for _, path := range p.Notes {
+		if p.Inputs[path] < 1 {
+			return nil
+		}
+	}
+	var section planSection
+	if plan := s.find(p.Plan, draft.Commit, p.Version); plan != nil {
+		section = selectPlan(str(plan.Fields, "text"), n, p.Lines)
+	}
+	return M{"lines": section.lines, "constraintLines": section.constraintLines,
+		"draft": draft.ID, "draftVersion": draft.Version, "number": n,
+		"plan": p.Plan, "planVersion": p.Version, "inputs": p.Inputs, "notes": p.Notes,
+		"scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
+}
+
+// A short key is unique only within its product. Pair the actual episode ID
+// in the assembly record with the draft version used in that same transaction.
+func (s *session) eachAssembly(target string, visit func(ep, draft *Object)) {
+	at := 0
+	if target != "" {
+		at = s.log.versions[target][0].seq
+	}
+	for _, id := range s.log.order {
+		first := s.log.versions[id][0]
+		if first.Kind != "note" || at != 0 && first.seq != at || !isWorkspaceNote(id) {
+			continue
+		}
+		record := s.find(id, first.seq, 1)
+		episodes := map[string]*Object{}
+		for _, link := range record.Refs {
+			if link.Kind != "about" || target != "" && link.Target != target {
+				continue
+			}
+			if item := s.revision(link.Target, record.Commit, 1); item != nil && item.Kind == "episode" && item.seq == record.Commit {
+				ep := s.get(link.Target, record.Commit)
+				episodes[ep.Key] = ep
+			}
+		}
+		if len(episodes) == 0 {
+			continue
+		}
+		for _, link := range record.Refs {
+			if link.Kind != "uses" || draftNumber(link.Target) == 0 {
+				continue
+			}
+			draft := s.find(link.Target, link.At, link.Version)
+			if draft != nil {
+				if d := readContextDraft(draft); d != nil && episodes[d.Episode.Key] != nil {
+					visit(episodes[d.Episode.Key], draft)
+				}
+			}
+		}
+	}
+}
+
+// A board is listed for inspection, not asserted to have changed. Only
+// explicit board-to-episode bindings count, even when several cuts coexist.
+func (s *session) memoryUses(path string, offset, limit int) M {
+	ensure(strings.HasPrefix(path, "workspace/") && notePath(path), "memory requires a workspace note")
+	ensure(offset >= 0, "negative offset")
+	note := s.get(path, s.at)
+	ensure(note.Kind == "note", "memory requires a workspace note")
+	boards := map[string][]string{}
+	for _, id := range s.log.order {
+		if s.log.versions[id][0].Kind == "storyboard" {
+			if b := s.get(id, s.at).Basis; b != nil {
+				boards[b.Target] = append(boards[b.Target], id)
+			}
+		}
+	}
+	rows := []M{}
+	add := func(ep, draft *Object) {
+		d := readContextDraft(draft)
+		if d == nil || d.Planning == nil {
+			return
+		}
+		p := d.Planning
+		v := p.Inputs[path]
+		if path == p.Plan {
+			v = p.Version
+		}
+		if v == 0 {
+			return
+		}
+		n := draftNumber(draft.ID)
+		review := s.draftReview(draft, n)
+		changed, ok := review["changed"].([]string)
+		if !ok {
+			return
+		}
+		row := M{"number": n, "draft": draft.ID, "draftVersion": draft.Version,
+			"version": v, "needsReview": slices.Contains(changed, path)}
+		if keys := p.Scopes[path]; len(keys) != 0 {
+			row["keys"] = keys
+		}
+		if ep != nil {
+			row["episode"], row["screenplay"] = ep.ID, ep.Root
+			row["boards"] = append([]string{}, boards[ep.ID]...)
+		}
+		rows = append(rows, row)
+	}
+	for _, id := range s.log.order {
+		if draftNumber(id) > 0 {
+			add(nil, s.get(id, s.at))
+		}
+	}
+	s.eachAssembly("", add)
+	out := M{"at": s.at, "memory": path, "currentVersion": note.Version, "pending": s.dirty(path), "total": len(rows)}
+	start := min(offset, len(rows))
+	end := start + min(limit, len(rows)-start)
+	out["items"] = rows[start:end]
+	if end < len(rows) {
+		out["nextOffset"] = end
 	}
 	return out
 }

@@ -47,7 +47,7 @@
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |
 | `limit` | `find`、`context`、`refs`、`aggregate`、`catalog`、`list`、`search`、`types`、`assets`、`handoff`、`brief`、`overview`、`status`、`changes`、`graph`、`impact`、`episode-context`、`history`、`formal-versions`、`formal-diff`、`versions`、`tree-history`、`project-diff`、`batch-refs`、`change-summary`、`shot-context` |
-| `offset` | `refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff`、`change-summary`、`shot-context` |
+| `offset` | `episode-context`、`refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff`、`change-summary`、`shot-context` |
 | `cursor`、`maxBytes` | `find`、`context`、`refs`、`aggregate`、`graph`、`impact`、`versions`、`tree-history`、`project-diff` |
 | `direction` | `refs`、`graph`、`batch-refs` |
 | `depth` | `refs`、`graph` |
@@ -80,7 +80,7 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `number` | `asset shot`、`episode-context` |
-| `config`、`plan`、`planLines`、`textLimit` | `episode-context` |
+| `memory`、`config`、`plan`、`planLines`、`textLimit` | `episode-context` |
 | `reviewToken` | `project-diff`、`snapshot` |
 | `message` | `snapshot` |
 | `destination` | `backup`、`rebuild` |

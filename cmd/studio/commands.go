@@ -180,7 +180,7 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"project", "impact", "read", "统计直接取材变化和待确认影响", "", `{"collection":"shots","locate":true}`, "locate 定位镜头，groupBy=episode 按集去重，二者不能混用。"},
 	{"project", "evidence", "read", "核对工作稿的原始取材", "target source kind workspace version", `{"target":"USER_ID","source":"SOURCE_ID"}`, ""},
 	{"project", "shot-context", "read", "按分镜依据展开剧本、声音、邻镜和修改前后，检查覆盖与制作疑点", "", `{"after":3,"at":7,"selection":"affected","neighbors":1,"charsPerSecond":4}`, "target 指镜头、分镜、单集或剧本。分镜可加 shotKey 定位短名。只传 after 按区间找受影响的分镜。selection 为 all、changed 或 affected，outline=true 仅看镜头画面、声音、字幕与提示，summaryOnly 省去正文。每页按分镜计，检查覆盖整份分镜。"},
-	{"project", "episode-context", "read", "提取单集规划和来源", "target number config plan planLines textLimit after limit workspace", `{"target":"EPISODE_ID","planLines":[2,3]}`, "已有集传 target。草稿传 number，按第01集等标题定位并带上 @约束。先查 plan.issue 和 current.draftReview。"},
+	{"project", "episode-context", "read", "提取单集规划和来源", "target number config plan planLines textLimit after limit workspace memory offset", `{"target":"EPISODE_ID","planLines":[2,3]}`, "已有集传 target。草稿传 number，按第01集等标题定位并带上 @约束。current.creativeBasis 给出私有创作依据。单传 memory 笔记路径反查草稿、采用集和关联分镜，用 offset 翻页。"},
 	{"project", "sync", "write", "预览或确认外部手改", "paths" + confirmation, "", "先预览，再持锁发送相同 paths、previewId、confirm=true 和 requestId。"},
 	{"version", "history", "read", "查看单项或子树修改历史", "", `{"target":"ID","scope":"tree"}`, "按提交倒序返回。"},
 	{"version", "diff", "read", "比较同一对象的两次修订", "target from to at", `{"target":"ID","from":1,"to":2}`, ""},

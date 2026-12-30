@@ -1,4 +1,4 @@
 interface:
   display_name: "小说转剧本"
   short_description: "按人物选择和剧情转折创作原创或改编剧本，保留真实出处"
-  default_prompt: "用 $novel-to-screenplay 按项目要求写首集，原创按规划与设定写，改编保留实际取材关系。"
+  default_prompt: "用 $novel-to-screenplay 按项目已存方案与记忆写首集，按需参考素材，保留实际采用的创作依据。"

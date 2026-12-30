@@ -19,6 +19,17 @@ bin/studio "$P" find '{"workspace":"internal","collection":"notes","select":["id
 
 Markdown 笔记用 `id` 定位。集合 `notes` 没有镜头的 `key` 或剧集的 `title`。取正文可按同一 `at` 筛选目标 `id`，在 `select` 中加入 `text`。遇到 `UNKNOWN_FIELD` 时，用相同的 `workspace`、`collection` 和读取时点查 `describe`，按 `data.fields` 的键修正。笔记里的时间和范围还需与保存记录核对。
 
+## 人物设定修改后要复核哪些集？
+
+```sh
+bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20}'
+bin/studio "$P" episode-context '{"number":1}'
+```
+
+本机按笔记路径反查。结果按草稿和通过逐集汇总采用的剧集分别列出。`version` 是采用时的笔记版本，`needsReview` 针对这份笔记。未限定 `keys` 时按整集核对。`boards` 列出绑定该集的分镜，是否要改还需逐镜判断。翻页将 `nextOffset` 传回 `offset`，核对各页 `at` 一致。
+
+按集号查草稿或用 `target` 查已采用集时，查看 `current.creativeBasis` 中的规划、记忆版本和范围。此处的 `needsReview` 汇总本集各项创作依据的变化。只有明确直引的小说段落才出现在取材列表中。
+
 ## 哪些镜头超过 3 秒？全稿多长？
 
 ```sh

@@ -17,6 +17,13 @@ func (s *session) episodeBrief(r M, limit int) M {
 	}
 	ensure(maxText >= 1 && maxText <= 10000, "textLimit 1..10000")
 	ensure(limit <= 100, "episode-context limit 1..100")
+	if r["memory"] != nil {
+		for _, key := range []string{"target", "number", "plan", "config", "planLines", "after", "textLimit"} {
+			ensure(r[key] == nil, "memory cannot be combined with "+key)
+		}
+		return s.memoryUses(need(r, "memory"), integer(r, "offset"), limit)
+	}
+	ensure(r["offset"] == nil, "offset requires memory")
 	after := integer(r, "after")
 	ensure(after >= 0 && after <= s.at, "after outside history")
 	target, number := str(r, "target"), integer(r, "number")
@@ -238,6 +245,11 @@ func (s *session) episodeBrief(r M, limit int) M {
 				}
 			}
 			visit(current)
+			s.eachAssembly(target, func(ep, draft *Object) {
+				if basis := s.creativeBasis(draft); basis != nil {
+					row["creativeBasis"] = basis
+				}
+			})
 			// A board is an independent root. Include its hand edits and
 			// proposals without folding other drafts' notes into this episode.
 			boards := []M{}
@@ -259,6 +271,9 @@ func (s *session) episodeBrief(r M, limit int) M {
 			sampleRows(out, "boards", "boardCount", boards, limit)
 		} else {
 			row["draftReview"] = s.draftReview(current, number)
+			if basis := s.creativeBasis(current); basis != nil {
+				row["creativeBasis"] = basis
+			}
 			s.draftSources(current, row, add)
 		}
 	}
@@ -296,9 +311,9 @@ func contextBlock(key string, fields M) M {
 // Internal notes are free-form. A partial or unrelated JSON note at a
 // conventional draft path must not break the rest of the context query.
 type contextDraft struct {
-	Basis     *checkoutBasis
-	Selection M
-	Episode   *struct {
+	Basis    *checkoutBasis
+	Planning *draftPlanning
+	Episode  *struct {
 		Key, Title string
 		Scenes     []struct{ Blocks []M }
 	}
@@ -314,9 +329,9 @@ func readContextDraft(o *Object) *contextDraft {
 
 func (s *session) draftSources(o *Object, row M, add func(*Object, string, string, int)) {
 	d := readContextDraft(o)
-	if d != nil && d.Selection["original"] == true {
+	if d != nil && d.Basis == nil && d.Planning != nil {
 		row["title"], row["key"] = d.Episode.Title, d.Episode.Key
-		if len(d.Selection) != 1 || d.Basis != nil || len(o.Refs) > 0 {
+		if len(o.Refs) > 0 {
 			row["invalidBasis"] = true
 			return
 		}
@@ -330,7 +345,6 @@ func (s *session) draftSources(o *Object, row M, add func(*Object, string, strin
 				}
 			}
 		}
-		row["original"] = true
 		return
 	}
 	if d == nil || d.Basis == nil || d.Basis.Snapshot == "" {

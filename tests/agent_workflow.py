@@ -114,7 +114,7 @@ def measure(tmp, p):
                                planning=dict(plan="workspace/分集规划.md", version=1, inputs=dependencies))
         assert obj["refs"] == [dict(kind="about", target=root["id"], version=1, at=2)]
         assert review.splitlines()[1] == ep["title"] and "snapshot" not in review
-        assert review.count("+△") == len(report["unlinkedBlocks"])
+        assert "+△" not in review and "规划 v1" in review
         seq = review.splitlines()[2:]
         for scene in ep["scenes"]:
             heading = seq.pop(0)

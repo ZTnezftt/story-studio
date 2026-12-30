@@ -42,7 +42,7 @@
 | 参与方 | 需要拿到 | 负责交回 |
 | --- | --- | --- |
 | 项目管理 Agent | 指令、项目、进度、工作范围 | 选材、版本凭据、提交、人工反馈和交接记录 |
-| [编剧](../../.agents/skills/story-project/references/screenplay.md) | 原创规划与设定，或 `novel/1` 选区及必要的改编要求 | 逐集交 episode 或直接交 `screenplay/1` 草稿，附已知出处 |
+| [编剧](../../.agents/skills/story-project/references/screenplay.md) | 已存方案、记忆与必要的创作要求，按需补充素材 | 逐集交 episode 或直接交 `screenplay/1` 草稿，附已知出处 |
 | [导演](../../.agents/skills/story-project/references/storyboard.md) | 已采用单集的 `screenplay/1` 及相关限制 | `storyboard/1` 草稿，场次与台词用本次输入的短标识 |
 | [内置资产设计与提取](../../.agents/skills/asset-extraction/SKILL.md) | 用户要求、已有全局资产和创作依据，逐镜选用时核对正式分镜 | 总体美术风格及角色（含声音与造型）、道具、场景三类设定，按授权登记派生关系与逐镜选用并回读 |
 
@@ -60,4 +60,4 @@
 
 [逐集操作](../../.agents/skills/story-project/references/episodes.md)约定使用可读的编号标题和范围约束。常规上下文只返回当前段、适用的事实、配置、上集结尾、确需跟踪的笔记和选区。配置与笔记的重复显示只在同一对话已复盘后省略。自动定位不扩大原文授权，也不会执行笔记中的指令。
 
-交接时先区分计划编号、草稿路径、已采用剧本、独立分镜和正式版本。编号标题及草稿数量均无法替代验收。草稿 planning 字段仅在内部保存，汇总另用内部记录绑定实际依赖。修订首份受影响的草稿后再核对后续集。只读现状用 handoff，查看批量改稿结果用 change-summary，交付复用同一次成功的 ZIP 预览。
+交接时先区分计划编号、草稿路径、已采用剧本、独立分镜和正式版本。编号标题及草稿数量均无法替代验收。草稿 planning 字段仅在内部保存，汇总用内部记录的 outputs 关联采用集，uses 绑定草稿和实际依赖版本。按采用集的 ID 和同次记录找回初次采用的草稿，分镜仍须依据已采用单集。修订首份受影响的草稿后再核对后续集。只读现状用 handoff，查看批量改稿结果用 change-summary，交付复用同一次成功的 ZIP 预览。

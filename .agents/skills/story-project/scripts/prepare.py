@@ -1,4 +1,4 @@
-"""Assemble a human/agent-authored draft against a StoryStudio checkout.
+"""Assemble a screenplay draft, optionally citing a novel, or a storyboard against a checked-out episode.
 
 Offline. No CLI execution, session access, inference, or project writes.
 """
@@ -108,7 +108,7 @@ def screenplay(raw, plan, report, timing, full):
                 count += 1
                 key = key_of(block, keys)
                 origins = block.pop("from", [])
-                require(raw is not None or not origins, f"原创集的 {key} 不能引用原文，from 应留空")
+                require(raw is not None or not origins, f"{key} 未选择原文素材，请省略 from 或先选章段核实引用")
                 if not origins:
                     added.append(key)
                 for source in dict.fromkeys(origins):
@@ -235,7 +235,7 @@ def storyboard(raw, plan, report, timing):
 def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timing=None):
     if checkout is None:
         require(expected == "screenplay/1" and chapters is None and paragraphs is None,
-                "原创只用于剧本，不指定章节或段落")
+                "不提供检出文件时只接受剧本，不指定章节或段落")
         raw = None
         output, body, optional = PRODUCTS["novel/1"]
     else:
@@ -270,7 +270,7 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timi
             records[0]["text"] += "\n\n## 本版未拍内容\n\n" + "\n".join(
                 f"- {k}　{reason}" for k, reason in notes.items())
             records[0]["sources"] = list(dict.fromkeys(records[0].get("sources", []) + list(notes)))
-    if checkout is not None:
+    if output == "storyboard/1" or result["links"] or any(r.get("sources") for r in records):
         result["sourceBasis"] = checkout["data"]["basis"]
     if records:
         result["records"] = records
@@ -323,8 +323,8 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, t
     path = f"workspace/drafts/剧本/{number:02}.json"
     edit = dict(target=path, base=0)
     request = dict(mode="edit", requestId=request_id, edits=[edit])
-    if checkout is None:
-        payload = {"selection": {"original": True}, "episode": episode}
+    if not report["sourceLinks"]:
+        payload = {"episode": episode}
     else:
         source = checkout["data"]
         root = source["object"]
@@ -339,45 +339,45 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, t
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("checkout", type=Path, help="原检出文件。--original 时此位置直接填草稿文件")
-    parser.add_argument("draft", nargs="?", type=Path)
-    parser.add_argument("output", nargs="?", type=Path)
+    parser.add_argument("files", nargs="+", type=Path, metavar="文件",
+                        help="[检出文件] 草稿文件 新输出路径。仅取摘录时只传检出文件")
     parser.add_argument("--format", choices=[p[0] for p in PRODUCTS.values()],
                         help="期望交回的产物格式，省略时按检出输入推断")
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--chapters", help="按章序号选区，例如 1-3,6")
     choice.add_argument("--paragraphs", help="按全书段序选区，例如 2-45,50")
-    choice.add_argument("--original", action="store_true", help="原创剧本，只传草稿文件和新输出路径")
     parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
     parser.add_argument("--draft-request", type=int, metavar="集号", help="用单集 episode 生成新建内部草稿的请求")
     parser.add_argument("--request-id", help="本次草稿保存的唯一请求号")
     episode_timing.options(parser)
     args = parser.parse_args()
     try:
-        if args.original:
-            require(not args.excerpt and args.draft and not args.output and args.format in (None, "screenplay/1"),
-                    "原创剧本用 --original 草稿文件 新输出路径，无检出或原文摘录")
-            args.draft, args.output = args.checkout, args.draft
+        if args.excerpt:
+            require(len(args.files) == 1, "选区模式只需提供 checkout 和选区信息")
+        else:
+            require(len(args.files) in (2, 3), "请提供 [检出文件] 草稿文件 新输出路径")
+        if len(args.files) == 2:
+            require(args.format in (None, "screenplay/1"), "分镜必须提供单集检出")
             args.format = "screenplay/1"
             checkout = None
         else:
-            checkout = read(args.checkout)
+            checkout = read(args.files[0])
             require(checkout is not None, "请提供原始 checkout 回执")
         timing = episode_timing.settings(args)
         require(args.draft_request is not None or args.request_id is None, "--request-id 只用于逐集草稿")
         if args.excerpt:
-            require(args.draft is None and args.output is None and args.draft_request is None
+            require(args.draft_request is None
                     and not any(timing.values()), "选区模式只需提供 checkout 和选区信息")
             print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.format), ensure_ascii=False, separators=(",", ":")))
             return
-        require(args.draft and args.output, "请给出草稿与新输出路径")
+        draft, output = args.files[-2:]
         if args.draft_request is not None:
             require(args.format in (None, "screenplay/1"), "逐集草稿只接受剧本")
-            result, report = draft_request(checkout, read(args.draft), args.draft_request, args.request_id,
+            result, report = draft_request(checkout, read(draft), args.draft_request, args.request_id,
                                            args.chapters, args.paragraphs, timing)
         else:
-            result, report = prepare(checkout, read(args.draft), args.chapters, args.paragraphs, args.format, timing)
-        with args.output.open("x", encoding="utf-8") as out:
+            result, report = prepare(checkout, read(draft), args.chapters, args.paragraphs, args.format, timing)
+        with output.open("x", encoding="utf-8") as out:
             json.dump(result, out, ensure_ascii=False, indent=2)
             out.write("\n")
         print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))

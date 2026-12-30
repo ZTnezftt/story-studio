@@ -412,7 +412,41 @@ func (s *session) syncFiles(r M) M {
 		result["files"] = relevant
 	}
 	if len(edits) > 0 {
+		s.checkSyncProtection(edits, changed)
 		result["plan"] = s.edit(M{"op": r["op"], "edits": edits}, false, false)
 	}
 	return result
+}
+
+// A selected file is the smallest unit of sync. Never offer to apply the
+// unprotected edits in a file containing a protected edit.
+func (s *session) checkSyncProtection(edits []M, paths []string) {
+	blocked := map[string]bool{}
+	var first M
+	for _, edit := range edits {
+		o := s.find(str(edit, "target"), s.at, 0)
+		if o == nil || s.canEdit(o) {
+			continue
+		}
+		path := s.revision(o.ID, s.at, 0).Path
+		blocked[path] = true
+		if first == nil {
+			first = s.protectionRow(o)
+			first["path"] = path
+		}
+	}
+	if first == nil {
+		return
+	}
+	protected, other := []string{}, []string{}
+	for _, path := range paths {
+		if blocked[path] {
+			protected = append(protected, path)
+		} else {
+			other = append(other, path)
+		}
+	}
+	sampleRows(first, "protectedPaths", "protectedPathCount", protected, 10)
+	sampleRows(first, "otherPaths", "otherPathCount", other, 10)
+	fail("PROTECTED", "受保护的手改需原作者复核。同一文件不能拆开同步。可用 paths 选择其他文件重新预览，核对后带相同 paths 和新的 previewId 确认。", first)
 }

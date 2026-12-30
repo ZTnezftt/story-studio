@@ -2,6 +2,8 @@
 
 已有对象少量字段用 [`save`](save.md)，资产用 [`asset plan`](asset-plan.md)。以下三种请求都先 `preview`，按授权[领锁](save.md)、重读、复核后 `submit`。
 
+对照预览和提交的[本次写入摘要](save.md#本次写入摘要)。只需交换两镜时用[分镜根的 swap](save.md#两镜换序)。整批 `edits` 换序要给分镜根的 `order` 传全部镜头对象 ID。给单镜填写顺序会报错。
+
 ## 按 ID 批改
 
 `bin/studio "$P" read '{"target":"SHOT_ID"}'` 返回 `data.object.version` 和 `data.hash`，分别填入 `base` 和 `baseHash`。每项使用自己的凭据。保存到 `$T/request.json`。

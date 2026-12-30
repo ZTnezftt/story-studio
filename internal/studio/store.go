@@ -435,11 +435,17 @@ func (s *session) transact(op string, r M, public bool) M {
 	}
 	if dry {
 		out := M{"preview": true, "changes": s.n, "plan": data}
+		if op != "finalize" {
+			out["summary"] = s.writeSummary(data["mode"] == "candidate")
+		}
 		if op == "sync" || op == "restore" || op == "finalize" {
 			out["previewId"] = data["previewId"]
 			delete(data, "previewId")
 		}
 		return reply(s.at, out)
+	}
+	if op != "finalize" && op != "release" {
+		data["summary"] = s.writeSummary(s.event.Proposal != nil)
 	}
 	result := reply(s.seq, data)
 	s.event.Receipt = result

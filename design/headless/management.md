@@ -49,6 +49,8 @@ bin/studio "$P" lock-status
 - 本机锁约束遵守本协议的调用方。actor 是本机声明的身份。持有项目文件写权限的用户、旧二进制或外部编辑器可以绕过 CLI。请统一使用新版客户端。
 - 新领锁的 actor 不能带首尾空白或换行，最多 160 字节。身份按完整标签区分，历史记录不会合并。人同步的手改由该人续改，Agent 代同步的外部手改归 `human/files`。先核实授权，不能自动借用或切换身份。
 
+Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单次程序调用用 `--format json`。先看[写入摘要](manual/save.md#本次写入摘要)，同一成功回执无需再查。结果不明、交接或判断是否仍是现行版时再查保存记录。
+
 ## 修改与接手
 
 读完整产物时，`read` 或 `checkout` 可用 `as` 指定匹配的格式，例如 `{"target":"单集ID","as":"screenplay/1"}`。保留返回的 `product` 和 `basis`。`save`、`submit`、`adopt`、`reject`、`release` 等保存请求可用 `reason` 记录本次决定，重试时保持原值。
@@ -92,6 +94,8 @@ bin/studio "$P" lock-status
 2. 在写会话中运行 `bin/studio "$P" sync`。检查 data.plan 中的文件摘要和正文差异，记录 data.previewId。未带版本的 Markdown 无法证明外部编辑器最初读的是哪一版，需特别核对新增内容是否被删掉。
 3. 确认时提交 `{"confirm":true,"previewId":"预览回执中的值","requestId":"sync-1"}`。改动范围、文件内容或项目提交号发生变化时重新预览。已成功请求可以用原请求重试。
 4. 一批中有损坏的文件时，保留原件。根据错误定位文件，可在两次调用中都传相同的 `paths` 数组，只处理独立的有效变更。关联文件在同一批确认。watch 只提示待处理变化，默认关闭。
+
+同步报 `PROTECTED` 时，`details.path` 指向第一个受阻文件。`protectedPaths` 和 `otherPaths` 各最多列 10 条，超出时按总数和截断标记回到 `status` 核对。后者仅供选择，仍需用 `paths` 重新预览。相同文件内的修改不能拆开同步。
 
 ## 换版并修订已有分镜
 
@@ -171,6 +175,8 @@ bin/studio "$P" versions
 `project-diff` 默认比较上次正式版本与磁盘工作稿。指定 `{"from":"v1","to":"v2"}` 比较两个版本。省略 workspace 或指定 both 时检查全项目。creative 和 internal 分别只看对应范围内的对象与文件，不能与 reviewToken 混用。`tree-history` 追踪含子对象变化的正式版本。`history` 和 `changes` 查询更细的业务保存。请勿混用这两组序号。
 
 确认同步、批次恢复、手改保护及本地 DocDB 适配范围见[存储设计](storage.md)。
+
+核对 `review` 里的基线 `base` 和保存区间 `(after, through]`。即使 `hasMore=false`，汇总也没有读过任何差异页。用同一令牌从第一页查 `project-diff`，分别累计唯一文件和对象数并与 `fileCount`、`objectCount` 对比。Agent 显示的 `pageFiles`、`pageObjects` 仅为单页返回数。另查双区 `impact` 并记录处置。两类查询都要沿 `next` 续读到结束。遇到 `incomplete` 或未读页，写明待核范围。交付保存号变化后用 `change-summary` 补核新增区间。
 
 ## 前端写接口
 

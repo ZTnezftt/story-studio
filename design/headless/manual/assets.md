@@ -33,6 +33,20 @@ bin/studio "$P" asset audit
 
 `data.coverage[].missing` 列出漏登记的镜号，`reviewShots` 列待核原因。未登记不能证明未出场。[补登记](asset-plan.md)前核对 `pendingFiles`。`asset why` 的内部说明勿对外交付。
 
+## 只核交付所选的稿
+
+按[导出与核对](export.md#让检查和交付使用同一批稿)保存 `episodeIndex=true` 的 ZIP 预览。以下命令不写作品。
+
+```sh
+bin/studio "$P" asset audit --selection-file "$T/review.json" --summary
+bin/studio "$P" asset audit --selection-file "$T/review.json"
+bin/studio "$P" asset uses 门厅 --role setting --selection-file "$T/review.json" --episodes
+```
+
+不带 `--selection-file` 时，全库查询会把同集的不同稿分别统计。带文件时，程序复核保存号、历史摘要、剧本和选稿，在预览的 `at` 读取卡片、镜头顺序与登记。`currentThrough` 和 `pendingFiles` 提示当前项目状态。不要用新稿的登记倒推旧版交付齐全。
+
+核对 `missingBoards`、每稿 `coverage` 的 `missing`、`invalid` 和 `review`。数字为该保存点从 1 起的镜号。`excludedBoardCount` 是这个项目未选入的稿数。`incomplete` 表示缺稿、漏登或登记有误，`needsReview` 表示存在需复核的绑定、依赖或来源版本。`registered` 仅说明查到的登记通过这些检查，仍需按画面和声音核实。修订入选稿后重新预览、复核并用新文件打包。用料结果留在管理方，文字交付可独立进行。
+
 ## 用料和正文各说了什么
 
 ```sh

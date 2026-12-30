@@ -562,14 +562,21 @@ func TestMaintenanceDocDB(t *testing.T) {
 // nor session values belong to publishable test documentation.
 var trialCredential = regexp.MustCompile("(?i)(?:STUDIO_SESSION|session|sessionToken)[\x22' =:]+[a-f0-9]{64}\\b")
 
+// lock --raw has no field name. Match a standalone value even in copied
+// console output, while allowing labelled digests and redacted examples.
+var rawTrialSession = regexp.MustCompile(`(?im)^[ \t]*(?:[>|][ \t]*)?(?:stdout[ :=\t]+)?["']?[a-f0-9]{64}["']?[ \t\r]*$`)
+
 func privateTrialData(name string, content []byte) bool {
 	base := strings.ToLower(path.Base(name))
-	return strings.HasSuffix(base, "calls.log") || strings.HasPrefix(base, "calls-") && strings.HasSuffix(base, ".log") || base == "events.jsonl" || trialCredential.Match(content)
+	return strings.HasSuffix(base, "calls.log") || strings.HasPrefix(base, "calls-") && strings.HasSuffix(base, ".log") || base == "events.jsonl" ||
+		trialCredential.Match(content) || rawTrialSession.Match(content)
 }
 
 func TestMaintenanceTrialPrivacy(t *testing.T) {
 	for _, bad := range []struct{ name, value string }{
 		{"sample-calls.log", ""}, {"raw/calls-project-a-rounds40.log", ""}, {"events.jsonl", ""},
+		{"renamed.txt", "log\n" + strings.Repeat("a", 64) + "\r\nnext"},
+		{"report.md", "> stdout: " + strings.Repeat("B", 64)},
 		{"README.md", "STUDIO_SESSION=" + strings.Repeat("a", 64)},
 		{"README.md", `{"session":"` + strings.Repeat("b", 64) + `"}`},
 	} {
@@ -577,8 +584,10 @@ func TestMaintenanceTrialPrivacy(t *testing.T) {
 			t.Errorf("ignored private trial data in %s", bad.name)
 		}
 	}
-	if privateTrialData("README.md", []byte("STUDIO_SESSION=REDACTED")) {
-		t.Fatal("placeholder flagged")
+	for _, safe := range []string{"STUDIO_SESSION=REDACTED", "sha256=" + strings.Repeat("a", 64), "session count 28"} {
+		if privateTrialData("README.md", []byte(safe)) {
+			t.Fatal("placeholder or aggregate flagged")
+		}
 	}
 	repo := os.DirFS("../..")
 	for _, root := range []string{"docs", "design"} {
@@ -592,8 +601,8 @@ func TestMaintenanceTrialPrivacy(t *testing.T) {
 			if d.IsDir() || !d.Type().IsRegular() {
 				return nil
 			}
-			switch path.Ext(name) {
-			case ".log", ".jsonl", ".md", ".json", ".txt":
+			switch strings.ToLower(path.Ext(name)) {
+			case ".log", ".jsonl", ".ndjson", ".md", ".json", ".txt", ".csv", ".tsv":
 				b, err := fs.ReadFile(repo, name)
 				if err != nil {
 					return err

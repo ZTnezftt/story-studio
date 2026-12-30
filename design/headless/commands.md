@@ -30,9 +30,9 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 
 `read` 表示查询或试算，`write` 表示能保存业务变更，`manage` 涉及建项、写锁、维护、快照或本地服务。写命令的预览与确认条件见单项帮助。权限由 Studio 核心执行。HTTP 继续使用公开查询和保存各自的白名单，无法通过命令名运行脚本或访问内部笔记。详见[查询与保存](language.md)和[资产登记](asset-extraction.md)。
 
-查询与业务命令默认输出 JSON。使用 `--format agent --json-out NEW_FILE` 可同时查看标签和保存本次 JSON，新文件必须位于作品目录外。读取退出状态后再消费文件，失败时文件可能是错误回执。`asset plan` 的成功 JSON 可直接交给 `preview`。`--raw`、`--compact` 及其配套选项只用于单项帮助中列出的命令。
+查询与业务命令默认输出 JSON。Agent 直接阅读时在本次 Shell 设置 `export STUDIO_FORMAT=agent`，单次命令、业务脚本的终端输出和帮助就默认用 Agent 标签。显式 `--format json`、`--format agent`、`--raw`、`--compact` 或请求的 `view` 优先，同一调用内仍须满足互斥规则。可设 `STUDIO_FORMAT=json` 或 `unset STUDIO_FORMAT`。NDJSON、HTTP、demo 和 serve 不继承显示偏好，NDJSON 仍可逐行指定 view。使用 `--format agent --json-out NEW_FILE` 可同时查看标签和保存本次 JSON，新文件必须位于作品目录外。读取退出状态后再消费文件，失败时文件可能是错误回执。`asset plan` 的成功 JSON 可直接交给 `preview`。`--raw`、`--compact` 及其配套选项只用于单项帮助中列出的命令。
 
-`asset` 子操作在本地 CLI 运行，脚本内部用原生 NDJSON 查询。用户侧不要把 `asset uses`、`asset plan` 作为 op 发送。跨稿登记可用[多稿 assignments](manual/asset-plan.md#只改卡和跨稿批量登记)，查询差异用 `asset compare`。ZIP 的 `selectionFile` 仅读本地成功预览的选版字段。程序处理原始 JSON 时无需指定显示格式。
+`asset` 子操作在本地 CLI 运行，脚本内部用原生 NDJSON 查询。用户侧不要把 `asset uses`、`asset plan` 作为 op 发送。跨稿登记可用[多稿 assignments](manual/asset-plan.md#只改卡和跨稿批量登记)，查询差异用 `asset compare`。ZIP 的 `selectionFile` 仅读本地成功预览的选版字段。在 Agent 会话里给程序传输出时显式加 `--format json`。不要按 actor、会话凭据或是否重定向猜测接收方。
 
 ## 新增业务命令
 

@@ -15,6 +15,9 @@ func approvalRequest(t *testing.T, s *Store, target string, allow bool) M {
 	t.Helper()
 	p := rawOK(t, s, M{"op": "finalize", "target": target, "allowDraftDependencies": allow})
 	plan := as[M](p["plan"])
+	if enc(plan["confirmFields"]) != enc([]string{"base", "baseHash", "expectedFormalVersion"}) {
+		t.Fatal("missing version preconditions", plan)
+	}
 	return M{"op": "finalize", "target": target, "requestId": id(), "previewId": p["previewId"], "base": plan["base"], "baseHash": plan["baseHash"], "expectedFormalVersion": plan["expectedFormalVersion"], "reason": "审查通过", "allowDraftDependencies": allow, "confirm": true}
 }
 func approve(t *testing.T, s *Store, target string) M {

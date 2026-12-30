@@ -106,4 +106,5 @@
 | `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset compare`、`asset audit`、`asset plan` |
 | `--version` | `asset read`、`asset resolve` |
 | `--exact`、`--related`、`--role`、`--episodes`、`--detail`、`--count` | `asset uses` |
+| `--selection-file` | `asset uses`、`asset audit` |
 | `--summary` | `asset uses`、`asset compare`、`asset audit` |

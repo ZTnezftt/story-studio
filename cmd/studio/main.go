@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -27,6 +29,50 @@ func parseRequestArg(arg string) (studio.M, error) {
 		return load(path)
 	}
 	return studio.Parse([]byte(arg))
+}
+
+// Both delivery and local asset checks consume the same six allowlisted
+// fields. Never forward paths, credentials or arbitrary preview fields.
+func readSelection(path string) (studio.M, error) {
+	preview, err := load(path)
+	if err != nil {
+		return nil, err
+	}
+	data, _ := preview["data"].(studio.M)
+	pick, _ := data["selection"].(studio.M)
+	index, indexed := data["episodeIndex"].([]any)
+	boards, ok := pick["boardByEpisode"].(studio.M)
+	if preview["ok"] != true || !indexed || !ok || data["format"] != "zip" || pick["format"] != "zip" ||
+		pick["at"] == nil || pick["at"] == "current" || pick["target"] == nil || pick["checklist"] == nil || pick["editHead"] == nil || len(pick) != 6 {
+		return nil, fmt.Errorf("selectionFile requires the --json-out result of a ZIP preview with episodeIndex=true")
+	}
+	for _, k := range []string{"format", "at", "target", "boardByEpisode", "checklist", "editHead"} {
+		if !reflect.DeepEqual(pick[k], data[k]) {
+			return nil, fmt.Errorf("selectionFile differs from preview for %s", k)
+		}
+	}
+	if data["episodes"] != json.Number(strconv.Itoa(len(index))) {
+		return nil, fmt.Errorf("selectionFile has an incomplete episodeIndex")
+	}
+	seen := map[string]bool{}
+	selected := 0
+	for i, item := range index {
+		row, _ := item.(studio.M)
+		ep, _ := row["episode"].(string)
+		board, chosen := boards[ep]
+		if ep == "" || seen[ep] || row["number"] != json.Number(strconv.Itoa(i+1)) ||
+			row["missingBoard"] != !chosen || !reflect.DeepEqual(board, row["board"]) {
+			return nil, fmt.Errorf("selectionFile differs from episodeIndex")
+		}
+		seen[ep] = true
+		if chosen {
+			selected++
+		}
+	}
+	if selected != len(boards) {
+		return nil, fmt.Errorf("selectionFile has an incomplete episodeIndex")
+	}
+	return pick, nil
 }
 
 func prepare(op, arg string) (studio.M, error) {
@@ -70,23 +116,11 @@ func prepare(op, arg string) (studio.M, error) {
 				return nil, fmt.Errorf("selectionFile cannot be combined with %s. Create a new preview to change the selection", key)
 			}
 		}
-		preview, err := load(path)
+		pick, err := readSelection(path)
 		if err != nil {
 			return nil, err
 		}
-		data, _ := preview["data"].(studio.M)
-		pick, _ := data["selection"].(studio.M)
-		_, indexed := data["episodeIndex"].([]any)
-		if preview["ok"] != true || !indexed || data["format"] != "zip" || pick["format"] != "zip" ||
-			pick["at"] == nil || pick["at"] == "current" || pick["target"] == nil || pick["boardByEpisode"] == nil || pick["checklist"] == nil || pick["editHead"] == nil || len(pick) != 6 {
-			return nil, fmt.Errorf("selectionFile requires the --json-out result of a ZIP preview with episodeIndex=true")
-		}
-		for _, k := range []string{"format", "at", "target", "boardByEpisode", "checklist", "editHead"} {
-			if !reflect.DeepEqual(pick[k], data[k]) {
-				return nil, fmt.Errorf("selectionFile differs from preview for %s", k)
-			}
-			r[k] = pick[k]
-		}
+		maps.Copy(r, pick)
 		delete(r, "selectionFile")
 	}
 	for _, k := range []string{"product", "basis"} {
@@ -128,7 +162,7 @@ func prepare(op, arg string) (studio.M, error) {
 		path, ok := v.(string)
 		isZip := r["format"] == "zip" || r["format"] == nil && r["target"] == nil
 		if !ok || path == "" || op != "export" || !isZip || r["preview"] == true {
-			return nil, fmt.Errorf("output requires a ZIP export and an unused filename")
+			return nil, fmt.Errorf("output requires a ZIP export and an unused filename. 单项导出请去掉 output，用 studio DIR export '{\"target\":\"ID\",\"format\":\"md\"}' --raw 读取正文")
 		}
 	}
 	if path, ok := r["novelFile"].(string); ok {
@@ -236,8 +270,16 @@ func main() {
 		os.Exit(2)
 	}
 	var entry command
+	explicit := display
 	if len(args) > 1 {
 		entry = commands.commands[args[1]]
+		if len(entry.Formats) > 1 {
+			display, flagErr = display.withDefault()
+			if flagErr != nil {
+				fmt.Fprintln(os.Stderr, flagErr)
+				os.Exit(2)
+			}
+		}
 		if entry.Handler == "script" {
 			os.Exit(commands.executeScript(entry, args[0], args[2:], display))
 		}
@@ -294,7 +336,11 @@ func main() {
 		delete(r, "output")
 		short, agent := false, display.format == "agent"
 		if e == nil {
-			short, agent, e = display.view(r)
+			view := display
+			if _, ok := r["view"]; ok {
+				view = explicit
+			}
+			short, agent, e = view.view(r)
 		}
 		if e == nil {
 			e = outputErr

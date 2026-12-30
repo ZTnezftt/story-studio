@@ -58,7 +58,7 @@ bin/studio "$P" import '{"novelFile":"小说.txt","title":"作品暂名","shortK
 
 ```sh
 PACK=.agents/skills/story-project/scripts/prepare.py
-bin/studio "$P" checkout '{"target":"小说根ID"}' > "$T/book.json"
+bin/studio "$P" checkout '{"target":"小说根ID"}' --format json > "$T/book.json"
 # 仅在需要向外部创作方提供结构化选区时执行
 python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$T/selected.json"
 ```

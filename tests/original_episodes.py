@@ -40,7 +40,10 @@ def pure(p, tmp):
     run(p, *save, "--cite", "bad", NOTE, error="没有短名")
     run(p, *save, "--cite", "s1", ref, error="--note")
     assert "采用记忆1" in run(p, *save, "--out", proof)
-    assert "已核回执" in run(p, *save)
+    assert "已核回执" in run(p, *save, "--format", "agent")
+    verified = json.loads(run(p, *save, "--format", "json"))
+    assert verified == json.loads(proof.read_text())
+    assert verified["summary"]["status"] == "notesOnly" and verified["summary"]["requestId"] == "draft1"
     data = p.call("read", target=FIRST)["object"]
     body = json.loads(data["fields"]["text"])
     assert "selection" not in body and ref not in body["planning"]["inputs"] and "basis" not in body and not data.get("refs")

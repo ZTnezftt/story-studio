@@ -83,6 +83,8 @@ func saveKeys(d M, path, keys string) {
 	}
 }
 
+const shotOrderHint = "镜头顺序由分镜根保存。用本地 save 更新分镜根 id 和 ifMatch，传 swap:[\"m2\",\"m3\"] 互换两个短名，或在分镜根传全部镜头 ID 的 order。"
+
 // Check patch names before a null can erase an unknown field and make
 // an invalid edit look like a successful no-op.
 func checkPatch(kind string, fields M, path string) {
@@ -90,6 +92,8 @@ func checkPatch(kind string, fields M, path string) {
 	props, _ := schema["properties"].(M)
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
 		switch {
+		case kind == "shot" && (k == "order" || k == "swap"):
+			panic(&docdb.RequestError{Code: "UNKNOWN_FIELD", Path: keyPath(path, k), Message: shotOrderHint})
 		case kind == "type" || kind == "asset":
 			if k == "data" {
 				continue
@@ -151,6 +155,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			edit["set"] = data
 		}
 		if swap, ok := item["swap"]; ok {
+			ensure(kind != "shot", shotOrderHint)
 			ensure(kind == "storyboard" && item["order"] == nil, "swap requires a storyboard update without order")
 			keys := as[[]string](swap)
 			ensure(len(keys) == 2 && keys[0] != "" && keys[1] != "" && keys[0] != keys[1], "swap requires two distinct shot keys from the same board")
@@ -169,6 +174,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			edit["order"] = order
 		}
 		if order, ok := item["order"]; ok {
+			ensure(kind != "shot", shotOrderHint)
 			edit["order"] = as[[]string](order)
 		}
 		if refs, ok := item["refs"]; ok {

@@ -12,7 +12,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'bin/studio'
-ENV = {k:v for k,v in os.environ.items() if k not in ('STUDIO_TOKEN','STUDIO_SESSION','STUDIO_ORIGIN')}
+ENV = {k:v for k,v in os.environ.items() if k not in ('STUDIO_TOKEN','STUDIO_SESSION','STUDIO_ORIGIN','STUDIO_FORMAT')}
 ENV['PATH'] = os.environ['PATH']  # DocDB initializes a dedicated Git repository.
 client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 

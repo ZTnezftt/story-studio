@@ -19,7 +19,7 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 
 `asset` 是[本地业务命令](commands.md)。构建时嵌入[操作声明](../../cmd/studio/scripts/asset.json)和[资产脚本](../../cmd/studio/scripts/asset.py)。查看帮助无需 Python。执行时使用 Python 3.9+ 标准库，通过同一个 Studio 进程的 NDJSON 接口读取。
 
-查询默认返回紧凑 JSON，包含 `project`、`at`、`edition`、`pendingFiles` 和 `data`。其中 `at` 是本次读取的业务保存号。查询可加 `--format agent`，要保留同次 JSON 再加 `--json-out 项目外新文件`。只有 `plan` 直接返回编辑请求。预览和提交使用完整 JSON。通用 `assets`、HTTP 和 NDJSON 的操作集保持原样。
+未设置 STUDIO_FORMAT 时查询默认返回紧凑 JSON，包含 `project`、`at`、`edition`、`pendingFiles` 和 `data`。其中 `at` 是本次读取的业务保存号。查询可加 `--format agent`，要保留同次 JSON 再加 `--json-out 项目外新文件`。只有 `plan` 直接返回编辑请求。预览和提交使用完整 JSON。通用 `assets`、HTTP 和 NDJSON 的操作集保持原样。
 
 `asset read 短名` 一次返回一张设定卡。`data` 里有 `key` 和这张卡保存的全部字段。`id`、`version`、`hash`、`protected`、`refs` 与 `data` 同级。按短名、精确名称或别名读取，重名先查 `find` 再指定短名。`--version N` 读取这张卡的指定修订。需要原作摘录、直接关联时用 `show`，要连基础卡和部件一起读时用 `resolve`。
 
@@ -226,7 +226,7 @@ bin/studio "$P" catalog '{"kind":"paragraph","at":12,"limit":100}'
 ```sh
 bin/studio "$P" asset overview
 bin/studio "$P" asset boards
-bin/studio "$P" asset plan @"$T/batch.json" > "$T/request.json"
+bin/studio "$P" asset plan @"$T/batch.json" --format json > "$T/request.json"
 bin/studio "$P" preview @"$T/request.json"
 bin/studio "$P" submit @"$T/request.json"
 bin/studio "$P" asset audit
@@ -249,6 +249,8 @@ bin/studio "$P" asset audit
 | audit | kinds 仅统计基础卡，variants 单列派生数。selections 统计逐镜用途条数。包括分集覆盖、孤立映射、未用资产、直连版本变化、需要查看的依赖路径、最大深度和组合引用数 |
 
 review 只提示存在版本差异。复核时区分旧版依据、现行组合和直接出镜。旧镜头没有自动重绑，程序也不会改写上游。工具仅校验 plan 的业务结构，直接绕过它写入通用接口时，JSON Schema 和 CLI 负责通用校验，跨对象语义需再经 audit 核对。
+
+交付逐镜用料时，将 `export` 的带索引预览交给 `asset audit --selection-file 预览.json`，反查同批稿件用 `asset uses 短名 --selection-file 预览.json`。按[逐稿结果](manual/assets.md#只核交付所选的稿)处理缺稿、漏登和待核项，另用全库 audit 处理未使用卡与外部改动。
 
 ## 外部改动
 

@@ -90,6 +90,9 @@ func (s *session) resolveEditKeys(r M, edits []M, trial bool) {
 	ensure(policy != "pinned", "key edits require current inputs")
 	idx := s.checkoutKeys(b)
 	for _, edit := range edits {
+		if o := idx[str(edit, "key")]; o != nil && o.Kind == "shot" && edit["order"] != nil {
+			fail("INVALID_REQUEST", shotOrderHint)
+		}
 		for _, name := range []string{"target", "base", "baseHash", "order"} {
 			_, supplied := edit[name]
 			ensure(!supplied, "key edits cannot mix explicit targets, versions or order")

@@ -211,10 +211,18 @@ def signature(links):
 
 
 class Library:
-    def __init__(self, call, edition=None, read_name=None):
+    def __init__(self, call, edition=None, read_name=None, selection=None):
         self.call = call
         self.head = self.call('brief', limit=1)
         self.at = self.head['through']
+        self.selection = None
+        if selection is not None:
+            # Recheck history and ownership in Studio. Only its fresh index
+            # supplies board IDs, positions and counts for this saved cut.
+            self.selection = call('export', **selection, preview=True, episodeIndex=True)
+            need(self.selection['selection'] == selection, '选稿与保存点不符，请重新预览')
+            self.at = self.selection['at']
+            self.chosen = set(self.selection['boardByEpisode'].values())
         self.edition = edition or EDITION
         self.cards = {}
         for candidate in ([edition] if edition else [EDITION, 'v2', 'v1']):
@@ -418,14 +426,18 @@ class Library:
     def uses(self, term, role, ep, exact, related, view):
         key = self.resolve(term)
         selected = set(self.episode_boards(ep)) if ep is not None else None
+        if self.selection:
+            if ep is not None:
+                need(ep <= self.selection['episodes'], '所选剧本没有第 %d 集' % ep)
+            selected = self.chosen if selected is None else selected & self.chosen
         detail = view == 'detail'
         paths = {key:[]} if exact else self.graph.consumers(key, related, with_paths=detail and related)
         found = defaultdict(dict)
         for item in self.rows(type=self.use, fields=['id', 'data', 'refs']):
             bid = item['data']['boardId']
-            need(bid in self.boards(), f'{item["id"]} 的 boardId 无匹配分镜，请用 asset boards 核对')
             if selected is not None and bid not in selected:
                 continue
+            need(bid in self.boards(), f'{item["id"]} 的 boardId 无匹配分镜，请用 asset boards 核对')
             used = [r for r in elements(item) if r['target'] in paths and (not role or role==r['kind'])]
             if used:
                 bindings = refs(item,'of_shot')
@@ -459,6 +471,8 @@ class Library:
             episodes[ep_id]['count'] += len(g['shots'])
             episodes[ep_id]['boards'] += 1
         result = dict(key=short(key),count=sum(len(x['shots']) for x in groups),episodeCount=len(episodes))
+        if self.cards[key]['data']['kind'] == 'location' and role != 'setting':
+            result['hint'] = '主拍摄空间请查 --role setting，屏内出现请查 --role screen。'
         if view == 'episodes':
             result['episodes'] = sorted(episodes.values(), key=lambda e:(e['episode'],e['episodeId']))
         elif view != 'count':
@@ -569,15 +583,21 @@ class Library:
         assignments = list(self.rows(type=self.use, fields=['id', 'data', 'refs']))
         links = {o['id']:o for o in assignments}
         def seen(obj):
+            if self.selection:
+                return
             for r in changed(obj):
                 changes.append(dict(owner=obj['id'],**r))
-        for o in self.cards.values():
-            seen(o)
-            if not refs(o,'evidence'):
-                issues.append('no evidence '+o['id'])
+        if not self.selection:
+            for o in self.cards.values():
+                seen(o)
+                if not refs(o,'evidence'):
+                    issues.append('no evidence '+o['id'])
         for b,info in self.boards().items():
+            if self.selection and b not in self.chosen:
+                continue
             seen(self._board_rows[b])
             missing = []
+            reviews, invalid = [], []
             for i,s in enumerate(self.shots(b, 'key', 'refs'),1):
                 seen(s)
                 o = links.pop(usage(s['id'],self.use),None)
@@ -586,9 +606,11 @@ class Library:
                     continue
                 reasons = review_reasons(s,o,self.graph)
                 if reasons:
+                    reviews.append(i)
                     review_shots.append(dict(episode=info['episode'],board=b,no=i,key=s['key'],
                                              id=s['id'],reasons=reasons))
                 seen(o)
+                previous_issues = len(issues)
                 ids = [r['target'] for r in refs(o,'of_shot')]
                 if ids!=[s['id']] or o['data']['boardId']!=b:
                     issues.append('wrong binding '+o['id'])
@@ -596,9 +618,18 @@ class Library:
                     check_roles(elements(o),self.cards)
                 except ValueError as err:
                     issues.append(o['id']+' '+str(err))
+                if len(issues) > previous_issues:
+                    invalid.append(i)
                 for r in elements(o):
                     used.add(r['target'])
-            coverage.append(dict(episode=info['episode'],board=b,total=info['shots'],missing=missing))
+            row = dict(episode=info['episode'],board=b,total=info['shots'],missing=missing)
+            if self.selection:
+                row.update(review=reviews, invalid=invalid)
+            coverage.append(row)
+        if self.selection:
+            # Do not mix in unused cards, other cuts or live worktree edges.
+            issues.extend('orphan '+k for k,o in links.items() if o['data']['boardId'] in self.chosen)
+            return self.selection_audit(coverage, review_shots, issues)
         issues.extend('orphan '+k for k in links)
         for key in reversed(self.graph.order):
             if key in used:
@@ -650,6 +681,27 @@ class Library:
                     review=sorted(short(k) for k in self.graph.review),
                     mapped=sum(e['total']-len(e['missing']) for e in coverage),issues=issues,
                     unused=sorted(short(k) for k in set(self.cards)-used),changes=changes)
+
+    def selection_audit(self, coverage, review_shots, issues):
+        by_board = {row['board']:row for row in coverage}
+        rows = []
+        missing_boards = []
+        for ep in self.selection['episodeIndex']:
+            if ep['missingBoard']:
+                missing_boards.append(ep['number'])
+                continue
+            row = by_board[ep['board']]
+            need(row['episode']==ep['number'] and row['total']==ep['shots'] and
+                 self.boards()[ep['board']]['episodeId']==ep['episode'], '入选分镜与交付索引不符')
+            rows.append(dict(row, episodeId=ep['episode'], boardVersion=ep['boardVersion']))
+        missing = sum(len(row['missing']) for row in rows)
+        shots = self.selection['shots']
+        status = 'incomplete' if missing or missing_boards or issues else 'needsReview' if review_shots else 'registered'
+        return dict(status=status, boardCount=len(rows), excludedBoardCount=len(self.boards())-len(rows),
+                    missingBoards=missing_boards, missingBoardCount=len(missing_boards),
+                    shotCount=shots, mapped=shots-missing, missingShotCount=missing, coverage=rows,
+                    totalReviewShotCount=len(review_shots), reviewShots=review_shots,
+                    issueCount=len(issues), issues=issues)
 
 
 def check_roles(links,cards,where='镜头'):
@@ -860,6 +912,11 @@ def read_batch(path):
 
 def audit_result(lib, summary):
     result = lib.audit()
+    if lib.selection:
+        if summary:
+            for key in ('coverage', 'issues', 'reviewShots', 'missingBoards'):
+                del result[key]
+        return result
     if summary:
         boards = result.pop('coverage')
         result['boardCount'] = len(boards)
@@ -875,11 +932,14 @@ def audit_result(lib, summary):
 
 
 def run(call, action, args):
-    lib = Library(call, args.get('edition'), args['name'] if action == 'read' else None)
+    lib = Library(call, args.get('edition'), args['name'] if action == 'read' else None, args.get('selection'))
     if action == 'plan':
         return plan(lib, read_batch(args['file']))
     result = dict(project=lib.head['project'], at=lib.at, edition=lib.edition,
                   pendingFiles=bool(lib.head['pendingFiles']))
+    if lib.selection:
+        result.update(scope='selection', editHead=lib.selection['editHead'],
+                      target=lib.selection['target'], currentThrough=lib.head['through'])
     if action == 'read':
         return dict(result, **lib.read(args['name'], args.get('version')))
     view = 'count' if args.get('count') else 'episodes' if args.get('episodes') else 'detail' if args.get('detail') else 'summary'

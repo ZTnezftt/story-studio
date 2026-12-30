@@ -12,6 +12,7 @@ import (
 // A numbered section is anchored by its episode, never by an old line offset.
 // Directives contain plain text, not paths to open or instructions to execute.
 var episodeHeading = regexp.MustCompile("^\\s*(?:(?:#{1,6}|[-*])\\s+)?第\\s*([0-9]+)\\s*集")
+var actHeading = regexp.MustCompile(`^#{1,6}\s+第\s*[0-9零〇一二三四五六七八九十百千两]+\s*(幕|阶段|篇|卷|单元|段)(?:[\s（(：:·—-]|$)`)
 var draftName = regexp.MustCompile("^workspace/drafts/剧本/([0-9]+)\\.json$")
 
 type planSection struct {
@@ -91,7 +92,14 @@ func selectPlan(text string, n int, requested []int) planSection {
 		if start < 0 {
 			return bad(fmt.Sprintf("未找到第%d集规划，请先补写这一集", n))
 		}
-		for end > start+1 && (strings.TrimSpace(lines[end-1]) == "" || strings.HasPrefix(strings.TrimSpace(lines[end-1]), "@约束")) {
+		// A standalone act heading immediately before the next episode
+		// belongs to the outline. Keep ordinary headings and prose intact.
+		hasNext := end < len(lines)
+		for end > start+1 {
+			line := strings.TrimSpace(lines[end-1])
+			if line != "" && !strings.HasPrefix(line, "@约束") && !(hasNext && actHeading.MatchString(line)) {
+				break
+			}
 			end--
 		}
 		if len(requested) > 0 && !slices.Equal(requested, []int{start + 1, end}) {

@@ -35,7 +35,7 @@ bin/studio "$P" asset plan "@$T/batch.json" --format agent --json-out "$T/reques
 bin/studio "$P" preview "@$T/request.json"
 ```
 
-大批次可以先用 `T=$(mktemp -d)` 为本次运行创建私有目录，把默认 JSON 写进新文件。用 `bin/studio "$P" asset plan "@$BATCH" --json-out "$T/request.json" > /dev/null` 避免把全批重复送入会话。BATCH 指向事先核对好的批次。预览同样可留存到独立文件，按稿件逐项核对后再决定提交。出错先查回执，切勿在旧文件上重试。
+大批次可以先用 `T=$(mktemp -d)` 为本次运行创建私有目录，把完整 JSON 写进新文件。用 `bin/studio "$P" asset plan "@$BATCH" --json-out "$T/request.json" > /dev/null` 避免把全批重复送入会话。BATCH 指向事先核对好的批次。预览同样可留存到独立文件，按稿件逐项核对后再决定提交。出错先查回执，切勿在旧文件上重试。
 
 逐条检查退出码。核对 `data.plan.written` 的卡片、`evidence`、`of_shot` 和用途。只要求预览就到此为止。
 

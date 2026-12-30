@@ -77,6 +77,36 @@ func TestAgentSyncProtectsExternalWork(t *testing.T) {
 	}
 }
 
+func TestSyncProtectedFileOffersSeparatePreview(t *testing.T) {
+	s := project(t)
+	a := seed(t, s, false)
+	call(t, s, "submit", withActor(edit(a.b9, 1, "text", "保留原话")))
+	path, raw := rawPath(t, s, a.ep)
+	var rows []M
+	decode(string(raw), &rows)
+	for _, row := range rows {
+		if row["id"] == a.b9 || row["id"] == a.b8 {
+			row["fields"].(M)["text"] = "待审"
+		}
+	}
+	putFile(t, s, path, enc(rows))
+	const note = "workspace/独立记录.md"
+	putFile(t, s, note, "一条独立记录")
+	out := s.Run(M{"op": "sync"})
+	err := as[M](out["error"])
+	detail := as[M](err["details"])
+	if err["code"] != "PROTECTED" || detail["path"] != path || detail["id"] != a.b9 ||
+		enc(detail["otherPaths"]) != enc([]string{note}) || integer(detail, "protectedPathCount") != 1 {
+		t.Fatal(err)
+	}
+	rawFail(t, s, "PROTECTED", M{"op": "sync", "paths": []string{path}})
+	saved := call(t, s, "sync", M{"confirm": true, "paths": []string{note}})
+	if as[M](saved["summary"])["status"] != "notesOnly" || read(t, s, note).Version != 1 ||
+		read(t, s, a.b9).Fields["text"] != "保留原话" || read(t, s, a.b8).Version != 1 {
+		t.Fatal(saved)
+	}
+}
+
 func TestMalformedWorktreeKeepsAcceptedViewAndBlocksSnapshot(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, true)

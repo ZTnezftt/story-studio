@@ -1,6 +1,6 @@
 # 10　读整张资产卡、改人设和换画风
 
-以“青年穿蓝外套，拿手电走进旧楼梯间，开口问话”为例。在仓库根目录执行，`P` 指向作品。新项目可先跑[整卡读写练习](practice.md#整卡读写练习)，用打印出的目录继续查询。命令默认输出 JSON，下面用 `jq` 展示换行或挑出要核对的内容。
+以“青年穿蓝外套，拿手电走进旧楼梯间，开口问话”为例。在仓库根目录执行，`P` 指向作品。新项目可先跑[整卡读写练习](practice.md#整卡读写练习)，用打印出的目录继续查询。以下示例给程序传 JSON，用 `jq` 展示换行或挑出要核对的内容。
 
 ## 从分镜找到设定
 
@@ -27,8 +27,8 @@ bin/studio "$P" asset read stairs
 ```
 
 ```sh
-bin/studio "$P" asset read stairs | jq -r '.data.visual'
-bin/studio "$P" asset read youth | jq -r '.data | .profile, .visual, .voice'
+bin/studio "$P" asset read stairs --format json | jq -r '.data.visual'
+bin/studio "$P" asset read youth --format json | jq -r '.data | .profile, .visual, .voice'
 ```
 
 `jq -r` 把 JSON 里的 `\n` 显示为换行。每组是一段文本，中文标签由创作者安排。读楼梯间时可以一次看清空间、墙面和采光。DocDB 可以选取 `data.visual`，其中的“空间结构”只是一行文字。
@@ -55,7 +55,7 @@ bin/studio "$P" asset read youth | jq -r '.data | .profile, .visual, .voice'
 (
   set -eu
   T=$(mktemp -d)
-  bin/studio "$P" asset read youth > "$T/card.json"
+  bin/studio "$P" asset read youth --format json > "$T/card.json"
   jq -e '.pendingFiles == false and .protected == false and
          (.data.visual | contains("短下巴")) and
          all(.refs[]; .version == .observedVersion)' "$T/card.json"
@@ -63,7 +63,7 @@ bin/studio "$P" asset read youth | jq -r '.data | .profile, .visual, .voice'
     .data + {baseHash:.hash,evidence:[.refs[] | select(.kind=="evidence") | .target]}
     | .visual |= sub("短下巴";"下巴较长")
   ]}' "$T/card.json" > "$T/batch.json"
-  bin/studio "$P" asset plan "@$T/batch.json" > "$T/request.json"
+  bin/studio "$P" asset plan "@$T/batch.json" --format json > "$T/request.json"
   bin/studio "$P" preview "@$T/request.json" --format agent
 )
 ```
@@ -78,12 +78,12 @@ bin/studio "$P" asset read youth | jq -r '.data | .profile, .visual, .voice'
 (
   set -eu
   T=$(mktemp -d)
-  bin/studio "$P" asset overview > "$T/overview.json"
+  bin/studio "$P" asset overview --format json > "$T/overview.json"
   jq -e '.pendingFiles == false and .data.styleInfo.hash != null' "$T/overview.json"
   jq '{project,at,requestId:"revise-style-01",styleBaseHash:.data.styleInfo.hash,
        style:"渲染方式：写实三维渲染。\n光影表现：明暗沿曲面连续过渡，接触处阴影最深。"}' \
        "$T/overview.json" > "$T/batch.json"
-  bin/studio "$P" asset plan "@$T/batch.json" > "$T/request.json"
+  bin/studio "$P" asset plan "@$T/batch.json" --format json > "$T/request.json"
   bin/studio "$P" preview "@$T/request.json" --format agent
 )
 ```

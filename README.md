@@ -250,6 +250,7 @@ python3 -B tests/command_registry.py
 python3 -B tests/shot_context.py
 python3 -B tests/studio_language.py
 python3 -B tests/agent_io.py
+python3 -B tests/agent_receipts.py
 python3 -B tests/delivery.py
 python3 -B tests/agent_scale.py --batch
 python3 -B tests/agent_scale.py

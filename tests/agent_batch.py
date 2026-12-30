@@ -8,7 +8,7 @@ from time import monotonic
 from docdb_common import ENV, STUDIO, Project, cmd, dump
 
 
-def populate(stream):
+def populate(stream, episode_count=60, shot_count=15):
     token = None
     def call(op, **params):
         if token:
@@ -22,7 +22,7 @@ def populate(stream):
     call('init',title='整季登记验证')
     token = call('lock',actor='agent/verify',ttl=900)['session']
     episodes = []
-    for i in range(1,61):
+    for i in range(1,episode_count+1):
         scene = dict(key=f's{i}',location='门厅',time='日',setting='内景',cast=['甲'],blocks=[
             dict(key=f'a{i}',kind='action',text='乙拿走钥匙。'),
             dict(key=f'b{i}',kind='dialogue',text='你回来啦。',speaker='甲')])
@@ -31,14 +31,14 @@ def populate(stream):
     script = call('submit',mode='create',requestId='script',product=product)
     groups = []
     picks = {}
-    for i in [*range(1,61),2]:
+    for i in [*range(1,episode_count+1),2]:
         ep = script['keys'][f'e{i}']
         basis = call('checkout',target=ep)['basis']
-        other = len(groups)==60
+        other = len(groups)==episode_count
         shots = [dict(key=f'm{j}',scene=f's{i}',durationMs=2222 if other else 2000,size='中景',
                       angle='平视',move='固定',visual='乙握着钥匙。' if j==1 else '空门厅',
                       sources=[f'a{i}'],audio=[dict(use=f'b{i}')] if j==2 else [])
-                 for j in range(1,16)]
+                 for j in range(1,shot_count+1)]
         board = call('submit',mode='create',requestId=f'board-{len(groups)}',basis=basis,
                      product=dict(format='storyboard/1',shots=shots))
         picks[ep] = board['id']

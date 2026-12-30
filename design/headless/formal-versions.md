@@ -2,6 +2,8 @@
 
 [项目入口](../../README.md) · [创作数据接口](content-api.md) · [存储和恢复](storage.md)
 
+预览的 `data.plan.confirmFields` 列出确认时要原样传回的 `base`、`baseHash`、`expectedFormalVersion`。还需核对阻断项、预览凭据、授权和理由。
+
 ## 边界
 
 每个稳定对象 ID 从 V1 独立编号。一次 `submit` 可以修改多个对象，共享一个业务保存号。每次 `finalize` 只确认一个目标当前已保存的内容，产生一个业务事件，不改正文、对象修订、其他对象的正式编号或 Git 快照。定稿后仍可编辑。

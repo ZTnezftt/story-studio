@@ -15,7 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 DRAFTS = ROOT / "examples/creative"
 TOOL = ROOT / ".agents/skills/story-project/scripts/prepare.py"
-ENV = {k: v for k, v in os.environ.items() if k != "STUDIO_SESSION"}
+ENV = {k: v for k, v in os.environ.items() if k not in ("STUDIO_SESSION", "STUDIO_FORMAT")}
 
 
 def load(file):

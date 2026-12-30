@@ -245,7 +245,8 @@ func (s *session) formal(op string, r M) M {
 		if op == "snapshot" && str(r, "reviewToken") != "" {
 			fail("PREVIEW_CHANGED", "reviewed work is no longer pending")
 		}
-		return M{"created": false, "version": status.Git.Version, "git": status.Git.Head, "changedReferences": s.impactCount()}
+		return M{"created": false, "version": status.Git.Version, "git": status.Git.Head, "changedReferences": s.impactCount(),
+			"after": s.at, "through": s.at, "fileCount": 0}
 	}
 	if op == "review" {
 		review, e := s.db.Review()
@@ -258,6 +259,10 @@ func (s *session) formal(op string, r M) M {
 		out := as[M](review)
 		out["changedReferences"] = s.impactCount()
 		out["base"] = status.Git.Version
+		out["after"], out["through"] = s.reviewBase(status.Git.Version), s.at
+		out["fileCount"] = review.Added + review.Modified + review.Deleted
+		// Review is a summary. Even hasMore=false does not consume page one.
+		out["expand"] = []string{"project-diff", "impact"}
 		return out
 	}
 	if str(r, "reviewToken") == "" || r["confirm"] != true {
@@ -273,6 +278,23 @@ func (s *session) formal(op string, r M) M {
 		out["warning"] = res.Warning
 	}
 	return out
+}
+
+// A Git version is not a business save number. Verify its project head
+// belongs to the same history before suggesting a change-summary range.
+func (s *session) reviewBase(version string) int {
+	if version == "" {
+		return 0
+	}
+	view, err := s.db.WorktreeAt(version)
+	must(err)
+	raw, err := view.Read(pointer)
+	must(err)
+	h := parseProjectHead(raw)
+	if h.UID != s.uid || h.Seq > s.at || h.Head != s.editHead(h.Seq) {
+		fail("VERSION_CONFLICT", "formal baseline differs from saved history")
+	}
+	return h.Seq
 }
 
 // Rebuild uses only DocDB files. Verify all object revisions and the

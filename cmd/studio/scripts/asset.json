@@ -39,7 +39,8 @@
         {"name": "name", "description": "短名、精确名称或别名"},
         {"name": "--exact", "type": "flag", "exclusive": "scope", "description": "仅直接选用"},
         {"name": "--related", "type": "flag", "exclusive": "scope", "description": "加入组合依赖，不推定配件可见"},
-        {"name": "--role", "choices": ["setting", "visible", "screen", "voice", "sound", "effect"], "description": "限定直接登记的用途"},
+        {"name": "--role", "choices": ["setting", "visible", "screen", "voice", "sound", "effect"], "description": "主拍摄空间用 setting，屏内场景用 screen。限定直接登记的用途"},
+        {"name": "--selection-file", "description": "只统计 ZIP 预览保存号及所选分镜，文件由 episodeIndex=true 和 --json-out 生成"},
         {"name": "--episode", "type": "positive", "description": "限定集号，从 1 开始"},
         {"name": "--count", "type": "flag", "exclusive": "view", "description": "只看去重集数与镜数"},
         {"name": "--episodes", "type": "flag", "exclusive": "view", "description": "按单集 ID 统计镜数和独立稿数，省去镜号"},
@@ -56,7 +57,11 @@
         {"name": "--summary", "type": "flag", "description": "只看统计"}
       ]},
     {"name": "audit", "description": "检查漏登、版本变化、近名场景和待核镜头", "example": "--summary",
-      "arguments": [{"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"}]},
+      "note": "默认查全库。交付前用 --selection-file 预览.json 按选稿核对登记、缺稿和待核镜头。未委托用料时可单独交付文字稿。",
+      "arguments": [
+        {"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"},
+        {"name": "--selection-file", "description": "读取 export 的 ZIP 选稿预览，需 episodeIndex=true 和 --json-out"}
+      ]},
     {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
       "note": "只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜需一张 setting。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
       "fileExample": {

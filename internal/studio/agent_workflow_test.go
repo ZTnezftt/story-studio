@@ -182,6 +182,21 @@ func TestStoryboardSwap(t *testing.T) {
 	}
 }
 
+func TestPlanActHeadingBoundary(t *testing.T) {
+	for _, heading := range []string{"# 第二幕", "## 第 3 阶段 （夜）", "### 第四篇：转折"} {
+		s := selectPlan("第1集 开场\n\n"+heading+"\n@约束 1 保留决定\n第2集 后果", 1, nil)
+		if s.issue != "" || s.text != "第1集 开场" || len(s.constraints) != 1 || s.lines[1] != 1 {
+			t.Fatal(heading, s)
+		}
+	}
+	for _, text := range []string{"第二幕也要出现", "## 隐线", "## 第二幕\n仍有本集细节"} {
+		before := "第1集 开场\n" + text
+		if s := selectPlan(before+"\n第2集 后果", 1, nil); s.text != before {
+			t.Fatal("lost plan content", s)
+		}
+	}
+}
+
 func TestCoverageBeforeAnyDraft(t *testing.T) {
 	s := project(t)
 	const path = "workspace/分集规划.md"

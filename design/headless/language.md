@@ -1,6 +1,6 @@
 # Studio 查询与保存
 
-使用 `bin/studio` 访问作品。程序消费 JSON，Agent 可用 `--format agent` 阅读紧凑标签。作品的身份、字段、顺序、修订和访问权限由 Studio 确定。筛选、搜索、图遍历、统计和分页共用 DocDB 的请求引擎。
+使用 `bin/studio` 访问作品。程序消费 JSON。Agent 会话用 `export STUDIO_FORMAT=agent` 默认阅读标签，单次可选 `--format json` 或 `--format agent`。输出规则见[命令接入](commands.md)。作品的身份、字段、顺序、修订和访问权限由 Studio 确定。筛选、搜索、图遍历、统计和分页共用 DocDB 的请求引擎。
 
 ## 一分钟试用
 
@@ -103,7 +103,7 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
   STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/example","ttl":300}' --raw)
   export STUDIO_SESSION
   trap 'bin/studio "$P" unlock >/dev/null' EXIT
-  bin/studio "$P" find '{"collection":"shots","where":{"key":"m8"}}' > "$T/target.json"
+  bin/studio "$P" find '{"collection":"shots","where":{"key":"m8"}}' --format json > "$T/target.json"
   SHOT=$(python3 -c 'import json,sys; rows=json.load(open(sys.argv[1]))["data"]["items"]; assert len(rows)==1; print(rows[0]["id"])' "$T/target.json")
   bin/studio "$P" get "{\"id\":\"$SHOT\"}" --format agent --json-out "$T/input.json"
   python3 - "$T" <<'PY'

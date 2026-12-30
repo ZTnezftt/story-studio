@@ -9,6 +9,7 @@
 ```sh
 (
   set -eu
+  export STUDIO_FORMAT=json
   unset STUDIO_SESSION
   T=$(mktemp -d)
   P="$T/demo"
@@ -45,6 +46,7 @@
 ```sh
 (
   set -eu
+  export STUDIO_FORMAT=json
   unset STUDIO_SESSION
   T=$(mktemp -d)
   P="$T/demo"
@@ -72,6 +74,7 @@
 ```sh
 (
   set -eu
+  export STUDIO_FORMAT=json
   unset STUDIO_SESSION STUDIO_TOKEN
   T=$(mktemp -d)
   P="$T/demo"

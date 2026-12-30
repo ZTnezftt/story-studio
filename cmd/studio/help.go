@@ -117,6 +117,7 @@ func (p helpPage) text() string {
 		fmt.Fprintln(&b, "  studio help GROUP | COMMAND [ACTION]    --format json|agent")
 		fmt.Fprintln(&b, "  studio DIR    NDJSON (one request per line)")
 		fmt.Fprintln(&b, "  通用选项 --format json|agent  --json-out NEW_FILE（demo、serve 除外）")
+		fmt.Fprintln(&b, "  Agent 会话设置 STUDIO_FORMAT=agent，单次命令与帮助默认用标签。脚本取 JSON 用 --format json，NDJSON 逐行指定 view。")
 		for _, g := range p.Groups {
 			fmt.Fprintf(&b, "\n%s · %s\n  %s\n", g.Name, g.Description, strings.Join(g.Commands, "  "))
 		}
@@ -255,6 +256,10 @@ func handleHelp(args []string) (bool, error) {
 	}
 	if flags.raw || flags.compact || flags.fullPath != "" {
 		return true, fmt.Errorf("help accepts --format json or --format agent")
+	}
+	flags, err = flags.withDefault()
+	if err != nil {
+		return true, err
 	}
 	page, err := commands.help(path)
 	if err != nil {

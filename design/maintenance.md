@@ -55,11 +55,11 @@ Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3
 
 ### 输出与批量调用
 
-JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐行 `view` 的支持范围须和帮助、速查页一致。输出选择不能改变业务摘要。验证目标已存在、作品内路径、预览与原文冲突，以及流中一行失败后下一行仍可读。 核对精简 read 的 hash、资产分集分行显示、视图互斥、侧存防覆盖与只含统计的试验记录。原始日志与会话值由 TestMaintenanceTrialPrivacy 检查，不能靠忽略规则掩盖已跟踪文件。
+JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐行 `view` 的支持范围须和帮助、速查页一致。输出选择不能改变业务摘要。验证目标已存在、作品内路径、预览与原文冲突，以及流中一行失败后下一行仍可读。 核对精简 read 的 hash、资产分集分行显示、视图互斥、侧存防覆盖与只含统计的试验记录。原始日志与会话值由 TestMaintenanceTrialPrivacy 检查，不能靠忽略规则掩盖已跟踪文件。 Agent 会话由 STUDIO_FORMAT 指定直接输出偏好，显式选项和 view 优先。验证帮助、脚本、错误与侧存，NDJSON、HTTP、demo 和 serve 保持原协议。脱敏检查覆盖改名后无标签的单行会话值。用 STUDIO_FORMAT=agent 跑验收，显式验证独立脚本仍读取 JSON。
 
-- 实现 `cmd/studio/view.go` `cmd/studio/shot_view.go` `cmd/studio/script.go` `cmd/studio/main.go` `internal/studio/view.go` `cmd/studio/maintenance_test.go` `.gitignore`
-- 说明 `design/headless/commands.md` `.agents/skills/story-project/references/cli.md` `design/headless/cli-agent-findings.md` `design/headless/continuous-creation.md`
-- 验证 `internal/studio/view_test.go` `tests/shot_context.py` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py` `tests/review_trial.py` `cmd/studio/maintenance_test.go`
+- 实现 `cmd/studio/view.go` `cmd/studio/shot_view.go` `cmd/studio/script.go` `cmd/studio/main.go` `internal/studio/view.go` `cmd/studio/maintenance_test.go` `.gitignore` `cmd/studio/help.go`
+- 说明 `design/headless/commands.md` `.agents/skills/story-project/references/cli.md` `design/headless/cli-agent-findings.md` `design/headless/continuous-creation.md` `design/headless/manual/practice.md`
+- 验证 `internal/studio/view_test.go` `tests/shot_context.py` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py` `tests/review_trial.py` `cmd/studio/maintenance_test.go` `tests/agent_receipts.py`
 
 ### 建项与示例
 
@@ -100,7 +100,7 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 接手、进度和单集上下文
 
-改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。本机 episode-context 用 memory 和 offset 分页反查草稿、采用集和绑定分镜。creativeBasis 从同次汇总的 outputs、uses 还原各集创作依据。核对版本、范围、隐私与规划局部变化。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。
+改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。本机 episode-context 用 memory 和 offset 分页反查草稿、采用集和绑定分镜。creativeBasis 从同次汇总的 outputs、uses 还原各集创作依据。核对版本、范围、隐私与规划局部变化。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。 单独的 Markdown 分幕标题紧接下一集时不计入前集。验证保留正文、约束和已写稿依据。
 
 - read `brief` `handoff` `changes` `episode-context`
 - 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `.agents/skills/story-project/scripts/episode.py` `internal/studio/planning.go`
@@ -118,22 +118,22 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 局部保存
 
-从最新 `get` 取得 `ifMatch`。核对创建、修改、顺序和引用，CLI 的 `requires` 与公开写入分开。和整稿编辑共用事务校验，预览及重试不能多增版本。 本地 swap 从同分镜两镜短名生成完整顺序。确认根对象版本、审查、重试、手改保护和 HTTP 边界。
+从最新 `get` 取得 `ifMatch`。核对创建、修改、顺序和引用，CLI 的 `requires` 与公开写入分开。和整稿编辑共用事务校验，预览及重试不能多增版本。 本地 swap 从同分镜两镜短名生成完整顺序。确认根对象版本、审查、重试、手改保护和 HTTP 边界。 按暂存的最终版本计算 data.summary，区分改镜、移位与元数据，误在单镜填顺序时给出根对象操作。
 
 - write `save`
-- 实现 `internal/studio/save.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/language_model.go`
+- 实现 `internal/studio/save.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/language_model.go` `internal/studio/write_summary.go`
 - 说明 `design/headless/language.md` `design/headless/manual/save.md`
-- 验证 `internal/studio/language_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `internal/studio/agent_workflow_test.go`
+- 验证 `internal/studio/language_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `internal/studio/agent_workflow_test.go` `tests/agent_receipts.py`
 
 ### 导入、交稿与回执
 
-小说原件和工作本分开。整稿、局部编辑、块插入、顺序、证据和随稿记录在同一事务校验。核对文件展开、预检、试算、真实提交、手改保护和 `requestId`，重发或丢回执时比对保存号和完整内容。
+小说原件和工作本分开。整稿、局部编辑、块插入、顺序、证据和随稿记录在同一事务校验。核对文件展开、预检、试算、真实提交、手改保护和 `requestId`，重发或丢回执时比对保存号和完整内容。 试算和落库按同一口径汇总，保存时连同请求号写入原回执。验证候选、采用、笔记、隐式换版、重发及后续覆盖，现行状态仍从 change-summary 查询。
 
 - read `original` `preview` `validate` `receipt`
 - write `import` `submit`
-- 实现 `cmd/studio/main.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/insert.go` `internal/studio/ledger.go`
-- 说明 `design/headless/management.md` `design/headless/manual/submit.md` `design/headless/delivery.md` `.agents/skills/story-project/references/cli.md`
-- 验证 `internal/studio/studio_test.go` `internal/studio/records_test.go` `internal/studio/assets_test.go` `tests/agent_io.py` `tests/creative.py`
+- 实现 `cmd/studio/main.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/insert.go` `internal/studio/ledger.go` `internal/studio/write_summary.go` `internal/studio/keys.go`
+- 说明 `design/headless/management.md` `design/headless/manual/submit.md` `design/headless/delivery.md` `.agents/skills/story-project/references/cli.md` `design/headless/manual/save.md`
+- 验证 `internal/studio/studio_test.go` `internal/studio/records_test.go` `internal/studio/assets_test.go` `tests/agent_io.py` `tests/creative.py` `tests/agent_receipts.py`
 
 ### 候选与手改保护
 
@@ -166,11 +166,11 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 项目管理与连续创作
 
-匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方脚本、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 默认按规划，--note 采用记忆，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。
+匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方脚本、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 默认按规划，--note 采用记忆，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。episode.py save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/scripts/episode.py` `.agents/skills/story-project/scripts/episode_timing.py` `.agents/skills/story-project/scripts/prepare.py` `internal/studio/planning.go`
 - 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py`
+- 验证 `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py`
 
 ### 编剧、导演与交稿转换
 
@@ -207,31 +207,31 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 制作资产查询与逐镜选用
 
-同一次查询固定保存号并取完分页。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。近名与文字匹配只列疑点。
+同一次查询固定保存号并取完分页。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。近名与文字匹配只列疑点。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
 
 - read `asset` `asset overview` `asset boards` `asset find` `asset read` `asset show` `asset why` `asset resolve` `asset shot` `asset uses` `asset compare` `asset audit`
-- 实现 `cmd/studio/scripts/asset.json` `cmd/studio/scripts/asset.py` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go`
-- 说明 `design/headless/manual/assets.md` `design/headless/manual/query.md` `design/headless/manual/asset-cards.md` `design/headless/asset-extraction.md`
-- 验证 `tests/asset_extraction.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py`
+- 实现 `cmd/studio/scripts/asset.json` `cmd/studio/scripts/asset.py` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`
+- 说明 `design/headless/manual/assets.md` `design/headless/manual/query.md` `design/headless/manual/asset-cards.md` `design/headless/asset-extraction.md` `design/headless/manual/export.md`
+- 验证 `tests/asset_extraction.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py`
 
 ### 资产登记和整卡修订
 
-生成计划只读。批次模板、类型定义、整卡保留字段和引用须一致。核对 `at`、项目、镜头、卡片摘要、用途、依据与理由。持锁后重读、预览、提交、回读和审计，检查旧卡片及绑定版本仍可追溯。 多稿 assignments 同一批原子保存，避免为单卡变动捏造镜头。补查跨页和错误时无部分写入。
+生成计划只读。批次模板、类型定义、整卡保留字段和引用须一致。核对 `at`、项目、镜头、卡片摘要、用途、依据与理由。持锁后重读、预览、提交、回读和审计，检查旧卡片及绑定版本仍可追溯。 多稿 assignments 同一批原子保存，避免为单卡变动捏造镜头。补查跨页和错误时无部分写入。 脚本取编辑计划显式选择 JSON。跨稿无效版本须整批拒绝，核对重放。
 
 - read `asset plan`
 - 实现 `cmd/studio/scripts/asset.json` `cmd/studio/scripts/asset.py` `.agents/skills/asset-extraction/SKILL.md`
 - 说明 `design/headless/manual/asset-plan.md` `design/headless/manual/asset-cards.md` `design/headless/manual/practice.md` `design/headless/asset-extraction.md`
-- 验证 `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py`
+- 验证 `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py`
 
 ### 单项导出、打包与签发
 
-单项渲染和 ZIP 共用固定依据。核对原件、逐集选稿、对话与时长、被引用笔记和媒体、警告、清单、目标拒绝覆盖。核对 `render.go` 的 Markdown 和八列 CSV、`interchange.go` 的 shotlist 和 ZIP 内十九列 CSV，分别断言表头与行。下载凭据只允许导出。签发要确认，修改现稿后仍能取回原字节。 整季预览和导出沿用同一时点与稿件，用 editHead 拒绝从备份分叉的同号异稿。核对预览索引、HTTP 参数边界、默认目录和重名保护。
+单项渲染和 ZIP 共用固定依据。核对原件、逐集选稿、对话与时长、被引用笔记和媒体、警告、清单、目标拒绝覆盖。核对 `render.go` 的 Markdown 和八列 CSV、`interchange.go` 的 shotlist 和 ZIP 内十九列 CSV，分别断言表头与行。下载凭据只允许导出。签发要确认，修改现稿后仍能取回原字节。 整季预览和导出沿用同一时点与稿件，用 editHead 拒绝从备份分叉的同号异稿。核对预览索引、HTTP 参数边界、默认目录和重名保护。 与资产核查共用选稿文件校验，拒绝选集索引与入选稿不符。内部用料明细不进入 ZIP。
 
 - read `export` `released`
 - write `release`
 - 实现 `internal/studio/render.go` `internal/studio/interchange.go` `internal/studio/delivery.go` `internal/studio/delivery_selection.go` `internal/studio/keys.go` `internal/studio/release.go` `cmd/studio/download.go` `cmd/studio/export.html` `cmd/studio/main.go` `cmd/studio/view.go` `internal/studio/options.go`
-- 说明 `design/headless/delivery.md` `design/headless/manual/export.md` `.agents/skills/story-project/references/cli.md` `design/headless/management.md`
-- 验证 `internal/studio/delivery_test.go` `internal/studio/delivery_scope_test.go` `internal/studio/release_test.go` `cmd/studio/download_test.go` `tests/delivery.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py`
+- 说明 `design/headless/delivery.md` `design/headless/manual/export.md` `.agents/skills/story-project/references/cli.md` `design/headless/management.md` `design/headless/manual/assets.md`
+- 验证 `internal/studio/delivery_test.go` `internal/studio/delivery_scope_test.go` `internal/studio/release_test.go` `cmd/studio/download_test.go` `tests/delivery.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_receipts.py`
 
 ## 历史、存储与服务
 
@@ -247,7 +247,7 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 对象定稿
 
-管理方核对依赖、覆盖成员、版本前提和理由。独立保存定稿事件，核对 `formalVersion` 在查询、取材、历史、恢复、导出和备份中的含义。审批 HTTP 入口另有开关。
+管理方核对依赖、覆盖成员、版本前提和理由。独立保存定稿事件，核对 `formalVersion` 在查询、取材、历史、恢复、导出和备份中的含义。审批 HTTP 入口另有开关。 confirmFields 提醒带回三项版本前提，授权与确认条件不变。
 
 - read `formal-versions` `formal-diff`
 - write `finalize`
@@ -257,12 +257,12 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 手改、文件与同步
 
-检查登记文件、媒体、未确认变更和损坏内容。区分磁盘与已保存读取。核对路径选择、仅排版变化、确认期间外改、手改保护、受管目录和状态提示。 整包预览切换子集时必须按相同 paths 重新预览。
+检查登记文件、媒体、未确认变更和损坏内容。区分磁盘与已保存读取。核对路径选择、仅排版变化、确认期间外改、手改保护、受管目录和状态提示。 整包预览切换子集时必须按相同 paths 重新预览。 保护错误按文件列出受阻路径和其余待预览路径。同文件不得部分确认。
 
 - read `status`
 - write `sync`
 - manage `track`
-- 实现 `internal/studio/files.go` `internal/studio/snapshot.go` `internal/studio/assets.go` `internal/studio/restore.go`
+- 实现 `internal/studio/files.go` `internal/studio/snapshot.go` `internal/studio/assets.go` `internal/studio/restore.go` `internal/studio/write_summary.go`
 - 说明 `design/headless/storage.md` `design/headless/asset-runtime.md` `design/headless/management.md`
 - 验证 `internal/studio/docdb_test.go` `internal/studio/management_test.go` `internal/studio/assets_test.go` `tests/management.py`
 
@@ -277,13 +277,13 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 项目快照与审查
 
-核验完整差异及取材影响。带审查令牌翻完每页后由管理方持锁确认，文件或基线变动须重新审查。快照保留已有定稿。测试范围过滤、Git 版本回读和审查失效。
+核验完整差异及取材影响。带审查令牌翻完每页后由管理方持锁确认，文件或基线变动须重新审查。快照保留已有定稿。测试范围过滤、Git 版本回读和审查失效。 review 标出正式基线与业务保存区间，project-diff 标签列本页文件与对象数。检查审查后再次保存、令牌失效和翻页，返回数量不能代替内容审核。
 
 - read `versions` `tree-history` `project-diff` `review`
 - manage `snapshot`
-- 实现 `internal/studio/snapshot.go` `internal/studio/ledger.go`
+- 实现 `internal/studio/snapshot.go` `internal/studio/ledger.go` `cmd/studio/view.go`
 - 说明 `design/headless/storage.md` `design/headless/management.md`
-- 验证 `internal/studio/agent_test.go` `internal/studio/assets_test.go` `internal/studio/formal_test.go` `internal/studio/finder_test.go` `tests/docdb_integrity.py`
+- 验证 `internal/studio/agent_test.go` `internal/studio/assets_test.go` `internal/studio/formal_test.go` `internal/studio/finder_test.go` `tests/docdb_integrity.py` `tests/agent_receipts.py`
 
 ### 事务、完整性与灾后恢复
 

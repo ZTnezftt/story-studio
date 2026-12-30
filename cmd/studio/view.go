@@ -89,6 +89,20 @@ type outputFlags struct {
 	compact, raw, jsonOut bool
 }
 
+// Only the direct CLI and its help use the Agent session preference. Actor
+// names describe write ownership and are also used by JSON clients.
+func (o outputFlags) withDefault() (outputFlags, error) {
+	if o.format == "" && !o.compact && !o.raw {
+		o.format = os.Getenv("STUDIO_FORMAT")
+		switch o.format {
+		case "", "agent", "json":
+		default:
+			return o, fmt.Errorf("STUDIO_FORMAT must be agent or json")
+		}
+	}
+	return o, nil
+}
+
 func splitOutput(args []string) ([]string, outputFlags, error) {
 	var o outputFlags
 	if len(args) > 2 && commands.commands[args[1]].Script != nil && slices.Contains(args[2:], "--") {
@@ -202,9 +216,38 @@ func writeAgent(w io.Writer, r, out studio.M) error {
 	}
 	if op == "shot-context" {
 		out = agentShots(out)
-	} else if op == "save" {
-		out = studio.CompactReply(r, out)
-		agentSave(out["data"].(studio.M))
+	} else if op == "project-diff" || op == "review" || op == "impact" {
+		out = maps.Clone(out)
+		data := maps.Clone(out["data"].(studio.M))
+		out["data"] = data
+		if op == "review" && data["token"] != nil {
+			data["hint"] = "仅汇总。用 token 作为 reviewToken 逐页查 project-diff，另查双区 impact。"
+		} else if op == "project-diff" {
+			files, _ := data["files"].([]any)
+			objects, _ := data["objects"].([]any)
+			data["pageFiles"], data["pageObjects"] = len(files), len(objects)
+		}
+		if op != "review" && data["hasMore"] == true {
+			data["hint"] = "还有未返回的内容。保留原条件，把 next 传给 cursor 继续。"
+		}
+	} else if op == "save" || op == "submit" || op == "preview" || op == "validate" ||
+		op == "import" || op == "adopt" || op == "reject" || op == "restore" || op == "sync" {
+		if op == "save" {
+			out = studio.CompactReply(r, out)
+		} else {
+			out = maps.Clone(out)
+			out["data"] = maps.Clone(out["data"].(studio.M))
+		}
+		data := out["data"].(studio.M)
+		if op == "save" || data["written"] != nil {
+			agentSave(data)
+		}
+		if summary, ok := data["summary"].(studio.M); ok {
+			data["summary"] = agentSummary(summary, data["preview"] == true)
+			if id, ok := summary["requestId"]; ok {
+				data["requestId"] = id
+			}
+		}
 	} else if op == "get" {
 		out = maps.Clone(out)
 		data := maps.Clone(out["data"].(studio.M))
@@ -229,6 +272,39 @@ func writeAgent(w io.Writer, r, out studio.M) error {
 		result.ID, _ = r["id"].(string)
 	}
 	return (docdb.Output{Format: "agent"}).Write(w, result)
+}
+
+func agentSummary(s studio.M, preview bool) string {
+	line := "已保存"
+	if preview {
+		line = "预览未保存"
+	}
+	switch s["status"] {
+	case "candidate":
+		return line + "，仅候选，现行稿未变"
+	case "noRevision":
+		return line + "，没有对象修订"
+	case "notesOnly":
+		line += "，仅内部笔记"
+	case "metadataOnly":
+		line += "，仅元数据变动"
+	}
+	if _, ok := s["shotsChanged"]; ok {
+		if n, ok := s["episodeNumber"]; ok {
+			line += fmt.Sprintf("，第%v集", n)
+		} else {
+			line += fmt.Sprintf("，合计 %v 稿", s["boardCount"])
+		}
+		line += fmt.Sprintf("，新增 %v 镜，修改 %v 镜，改时长 %v 镜，改画面 %v 镜，移位 %v 镜",
+			s["shotsCreated"], s["shotsChanged"], s["durationChanged"], s["pictureChanged"], s["shotsMoved"])
+	}
+	if s["orderChanged"] == true {
+		line += "，顺序有变"
+	} else {
+		line += "，顺序未变"
+	}
+	return line + fmt.Sprintf("。共 %v 个对象，新增 %v，仅元数据 %v，改引用 %v",
+		s["objectCount"], s["created"], s["metadataOnly"], s["referencesChanged"])
 }
 
 // Only the rendered preview drops unchanged fields. JSON still contains

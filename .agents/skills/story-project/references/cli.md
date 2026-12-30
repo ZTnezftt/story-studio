@@ -4,7 +4,9 @@
 
 ## 写入约定
 
-`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 save、import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。脚本解析默认 JSON。`--format agent` 供阅读，需要完整 JSON 时加 `--json-out 新文件`，不能再加 `--compact`。`checkout` 精简正文和原始检出结构不同，下一步只传完整回执。`read --compact` 保留 `data.hash`。
+`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 save、import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。Agent 直接阅读在本次 Shell 设置 `export STUDIO_FORMAT=agent`。脚本显式 `--format json`，NDJSON 默认 JSON。`--format agent` 可单次选择标签，需要完整 JSON 时加 `--json-out 新文件`，不能再加 `--compact`。`checkout` 精简正文和原始检出结构不同，下一步只传完整回执。`read --compact` 保留 `data.hash`。
+
+`save` 和 `submit` 的 `data.summary` 直接列出本次实际变动。对照[回执字段](../../../../design/headless/manual/save.md#本次写入摘要)与任务，正常保存无需再查同一 receipt。换序用分镜根的 id、ifMatch 和 `"swap":["m2","m3"]`，或对根传完整 order。时长改动不能证明已换序。
 
 先用 handoff 判断项目状态。写任务开始前领取独占权，工作时段内用同一凭据。长时间离开前交锁，重新持锁后核对变化。过期前用 `renew` 续期，ttl 为 1 至 3600 秒，保留原凭据，按返回的 expiresAt 判断下次续期。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
 

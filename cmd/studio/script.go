@@ -289,6 +289,11 @@ func scriptDisplay(result studio.M) studio.M {
 // original grouped reply for scripts and --json-out.
 func assetDisplay(op string, fields studio.M) {
 	switch op {
+	case "audit":
+		if items, ok := fields["coverage"].([]any); ok {
+			fields["items"] = items
+			delete(fields, "coverage")
+		}
 	case "uses":
 		for _, name := range []string{"groups", "episodes"} {
 			if items, ok := fields[name].([]any); ok {
@@ -326,6 +331,10 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 		}
 	}
 	op, args, runErr := c.Script.parse(argv)
+	if file, ok := args["selection-file"].(string); ok && c.Name == "asset" && runErr == nil {
+		args["selection"], runErr = readSelection(file)
+		delete(args, "selection-file")
+	}
 	var result studio.M
 	code, status := "SCRIPT_ERROR", 1
 	if runErr == nil {

@@ -32,6 +32,20 @@ bin/studio "$P" get '{"id":"SHOT_ID"}'
 
 回执丢失先查 `receipt '{"requestId":"NEW_ID"}'`。冲突时重读并比较，勿直接替换凭据重试。需要撤回时用[历史恢复](restore.md)。
 
+## 本次写入摘要
+
+`save`、`submit`、`import`、`adopt`、`reject` 以及有改动的 `sync`、`restore` 在成功回执的 `data.summary` 给出本次结果。`preview`、`validate` 和相应试算在相同位置给预计结果，仍以 `data.preview=true` 区分。下例在 Agent 会话中显示标签，同时留存完整 JSON，执行前确保目标文件不存在。
+
+```sh
+export STUDIO_FORMAT=agent
+bin/studio "$P" save "@$T/edit.json" --json-out "$T/saved.json"
+```
+
+- 成功保存后，核实外层 `commit`、摘要的 `requestId` 和对应的目标及版本。局部修改的明细在 `written`。`status` 为 `changed`、`notesOnly`、`metadataOnly`、`candidate` 或 `noRevision`。后四者分别表示只写内部笔记、字段顺序及引用均未变、仅存候选、未生成对象修订。采用候选后另看采用回执。
+- `objectCount` 统计本次修订的对象，含 `created` 和 `metadataOnly`。`referencesChanged` 按既有对象计，更换依据或固定引用版本也计入。`orderChanged` 表示已有容器的顺序确实重排。插入内容另算。
+- 涉及分镜时查看 `boardCount`，仅一稿时含 `episodeNumber`。`shotsCreated` 与 `shotsChanged` 分别为新镜和发生变化的原有镜头数。`durationChanged`、`pictureChanged` 按镜分别统计时长和画面变更，同镜可同时命中。`shotsMoved` 数移位的镜头，互换两镜会得到 2，单改时长为 0。检查画面是否合意仍要看正文。
+- 回执描述这次保存。重发同一请求仍得原结果。结果不明用 `receipt` 找回，跨轮交接或确认是否已被覆盖用 `change-summary` 加 `requestIds`。输入有误或提交失败时先核对错误，不把预览当成完成。
+
 ## 释放自己的锁
 
 长任务到期前 `renew`。正常结束或中途放弃都需解锁。[练习](practice.md)演示自动清理。

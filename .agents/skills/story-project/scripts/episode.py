@@ -466,8 +466,10 @@ def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citat
         row, = plan["plan"]["written"]
         verify_row(row, path, version)
         require(row["after"] == after and row["before"] == before, "预览内容或引用不符，未提交")
+        summary = plan["summary"]
+        require(summary["status"] == "notesOnly" and summary["objectCount"] == 1, "预览包含其他写入，未提交")
         result = call("submit", **req)
-        require(call("receipt", requestId=request_id)["data"]["record"] == result, "提交回执不符")
+        require(result["data"]["summary"] == dict(summary, requestId=request_id), "提交回执与预览不符")
     commit = result["commit"]
     saved, = result["data"]["written"]
     verify_row(saved, path, version)
@@ -505,6 +507,8 @@ def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citat
     if timing and any(timing.values()):
         header += " " + episode_timing.summary(report["episodeStats"][0])
     proof = dict(project=ctx["project"], number=n, commit=commit, hash=data["hash"], marks=marks)
+    if "summary" in result["data"]:
+        proof["summary"] = result["data"]["summary"]
     return header + "\n" + render(parsed["episode"], keys), proof
 
 
@@ -656,6 +660,8 @@ def main():
     s.add_argument("context", type=Path)
     s.add_argument("episode", type=Path)
     s.add_argument("--request-id", required=True)
+    s.add_argument("--format", choices=("agent", "json"), default="agent",
+                   help="默认显示核验和库内正文。json 仅输出与 --out 相同的核验回执")
     s.add_argument("--out", type=Path, help="供下一集显式复用的核验回执")
     s.add_argument("--keys", action="store_true")
     s.add_argument("--cite", nargs=2, action="append", default=[], metavar=("KEY", "PATH"),
@@ -701,7 +707,7 @@ def main():
                 text, value = assemble(call, load(args.book) if args.book else None, args.count, args.title, args.record)
         if dest:
             write_new(dest, value)
-        print(text)
+        print(encode(value) if args.command == "save" and args.format == "json" else text)
     except (ValueError, OSError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"{args.command} 失败　{exc}", file=sys.stderr)
         if args.command == "save":

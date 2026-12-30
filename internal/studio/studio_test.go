@@ -308,7 +308,12 @@ func TestExplicitRebind(t *testing.T) {
 	call(t, s, "submit", edit(a.m8, 1, "size", "中景"))
 	bad(t, s, "VERSION_CONFLICT", "submit", req)
 	req["baseAt"] = 4
-	call(t, s, "submit", req)
+	summary := as[M](call(t, s, "submit", req)["summary"])
+	// The board and one implicit shot changed input, without a picture edit.
+	if integer(summary, "referencesChanged") != 2 || integer(summary, "shotsChanged") != 1 ||
+		integer(summary, "pictureChanged") != 0 || summary["orderChanged"] != false {
+		t.Fatal(summary)
+	}
 	if !strings.Contains(str(call(t, s, "export", M{"target": a.board}), "content"), "改稿九。") {
 		t.Fatal("new dialogue missing")
 	}

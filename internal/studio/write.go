@@ -211,6 +211,14 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		before := as[M](obj.Fields)
 		oldOrder, oldRefs := obj.Children, obj.Refs
 		set := as[M](edit["set"])
+		if obj.Kind == "shot" {
+			_, order := set["order"]
+			_, swap := set["swap"]
+			ensure(!order && !swap && edit["order"] == nil, shotOrderHint)
+		}
+		if _, swap := edit["swap"]; swap {
+			fail("INVALID_REQUEST", shotOrderHint)
+		}
 		ensure(len(set) > 0 || edit["refs"] != nil || edit["order"] != nil, "empty edit")
 		if p, ok := set["blocks"]; ok && obj.Kind == "scene" {
 			ensure(edit["order"] == nil, "cannot reorder and insert together")

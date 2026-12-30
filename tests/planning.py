@@ -29,10 +29,17 @@ def check(p, tmp):
     dump(tmp/"bad", broken)
     error = run(p, "save", tmp/"first", tmp/"bad", "--request-id", "bad", error="超出选区")
     assert "--paragraphs 3" in error and "p404" in error and "p999" in error and "不存在" in error
-    newer = "# 新增标题\n" + initial.replace("开门", "换锁")
+    newer = "# 新增标题\n" + initial.replace("开门", "换锁").replace("第2集", "## 第二幕 · 出发\n\n第2集")
     note(p, PLAN, newer, "ep3-changed", 2)
+    assert p.call("episode-context", number=1)["plan"]["text"] == "第01集 取钥匙"
     do_save = ["save", tmp/"first", tmp/"draft", "--request-id", "first"]
-    assert "已核 1" in run(p, *do_save)
+    operations = []
+    def recorded(op, **args):
+        operations.append(op)
+        return p.request(op, **args)
+    text, _ = workflow.save(recorded, read(tmp/"first"), read(tmp/"draft"), "first")
+    assert "已核 1" in text and operations.count("submit") == 1 and "receipt" not in operations
+    assert operations[operations.index("submit")+1:].count("read") >= 2
     assert "已核回执" in run(p, *do_save)
     one = p.call("read", target=FIRST)
     assert one["draftReview"]["changed"] == []

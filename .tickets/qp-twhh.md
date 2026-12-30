@@ -1,6 +1,6 @@
 ---
 id: qp-twhh
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-30T09:11:12Z
@@ -28,3 +28,7 @@ lock --raw 用来取得令牌，renew 续用会话，unlock 只报告释放状�
 **2026-12-30T10:34:38Z**
 
 研发补测通过。持有效会话误加 --raw 调用 renew 和 unlock 均失败且仍持原锁，按提示去掉后续期和释放均成功。
+
+**2026-12-30T10:55:51Z**
+
+验收复测通过（test/clean合并dev 9b8f63f，accept-1逐项实测）。关单。

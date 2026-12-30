@@ -33,3 +33,5 @@ tags分类：code/skill/agent + hard/friction/polish。证据写description（�
 ## 从源码构建
 
 复测前在独立测试副本核对受测提交，按该版本的[维护清单](design/maintenance.md)和构建说明重建 `bin/studio`。工单记录实际受测的代码版本，避免误用 qa 分支的代码或上轮二进制。
+
+discuss/wontfix 裁决规则：研发推论不能只靠论证成立。凡研发要求测试方补证据的，研发也须补自己推论的证据（复现、数据、对照），双方证据齐了才裁决；不能因为研发说得有道理就直接关单。证据不足保持 in_progress。

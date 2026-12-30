@@ -1,6 +1,6 @@
 ---
 id: qp-4kjz
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-30T09:11:12Z
@@ -28,3 +28,7 @@ manual补换序示例
 **2026-12-30T10:34:38Z**
 
 单镜传换序参数属于定向复测。独立盲测只给换序目标，不提示任何参数，观察实际走法。
+
+**2026-12-30T10:55:51Z**
+
+换序盲测通过：不查手册help save直接写明swap用法，实测换序成功。认可wontfix，关单。

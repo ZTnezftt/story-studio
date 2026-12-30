@@ -28,3 +28,7 @@ lease.go:79硬编码，长任务续期，异常未释放靠复制续跑。
 **2026-12-30T10:34:38Z**
 
 TestProjectLeaseAndRecovery 已覆盖原进程关闭、过期前拒绝接手、过期后新会话取得锁及旧凭据无法再提交或解锁。尚缺真实环境中超过 expiresAt 仍阻塞的证据。
+
+**2026-12-30T11:27:10Z**
+
+盲测证据（evidence-1 ttl60实测）：过期接手正常、旧凭据全SESSION_INVALID未误释放。真卡点是PROJECT_LOCKED不带expiresAt/owner，等待方不知道等多久。工单改向：锁冲突响应带expiresAt与owner，ttl上限维持。

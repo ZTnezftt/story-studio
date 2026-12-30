@@ -435,7 +435,7 @@ def draft_window(call, n, at, timing):
             try:
                 ep = decode(row["text"])["episode"]
                 prepare.validate_episode(ep)
-                rows[paths[row["id"]]] = episode_timing.estimate(ep, **timing)
+                rows[paths[row["id"]]] = episode_timing.stats(ep, **timing)
             except (KeyError, ValueError, TypeError, AttributeError, IndexError):
                 continue
         if not page.get("next"):
@@ -591,7 +591,7 @@ def review(call, number, target, keys, board=None, timing=None, sources=False):
     if ctx["sourceCount"] > len(ctx["sources"]) or any(
             s.get("pending") or s.get("stale") or s.get("truncated") for s in ctx["sources"]):
         rows.append("取材有变化或未展开，请查 episode-context 和 impact")
-    rows[0] += " 剧本 " + episode_timing.summary(episode_timing.estimate(ep, **timing))
+    rows[0] += " 剧本 " + episode_timing.summary(episode_timing.stats(ep, **timing))
     if number and timing.get("short_drama"):
         rows.append(episode_timing.window_summary(draft_window(call, number, ctx["at"], timing)))
     if target and not board:
@@ -610,7 +610,7 @@ def review(call, number, target, keys, board=None, timing=None, sources=False):
         if board_basis["snapshot"] != data["basis"]["snapshot"]:
             rows.append(f"分镜沿用旧依据 @{board_basis['at']}，按分镜实际对白复核")
             source, = call("checkout", target=target, at=board_basis["at"])["data"]["product"]["episodes"]
-        stats = episode_timing.estimate(source, episode_timing.board_shots(selected["product"]), **timing)
+        stats = episode_timing.stats(source, episode_timing.board_shots(selected["product"]), **timing)
         rows.append(board + " " + episode_timing.summary(stats))
     rows.append(render(ep, keys or sources))
     if sources and basis:
@@ -681,15 +681,8 @@ def assemble(call, supplied, count, title, record, timing=None, tail_from=None):
     require(check["commit"] == status["commit"], "汇总期间项目已变动，请复核")
     summary = (f"{count}集 总块数{report['blocks']} 直接引用小说{report['sourceLinks']}处 "
                f"预览通过，尚未提交" + ("，提交带原 basisFile" if cited else "，提交省略 basisFile"))
-    if timing and any(timing.values()):
-        stats = report["episodeStats"]
-        if "targetMs" in stats[0]:
-            summary += f"\n单集目标 {stats[0]['targetMs']} 毫秒"
-        if "readMs" in stats[0]:
-            summary += f"\n全稿估读 {sum(row['readMs'] for row in stats)} 毫秒"
-        flagged = [str(i) for i, row in enumerate(stats, 1) if row["warnings"]]
-        if flagged:
-            summary += "\n逐集复核第" + "、".join(flagged) + "集的对白、动作和停顿"
+    if timing and timing.get("target_ms") is not None:
+        summary += f"\n单集目标 {timing['target_ms']} 毫秒"
     for window in report.get("paceWindows", []):
         summary += "\n" + episode_timing.window_summary(window)
     if tail_from is not None:

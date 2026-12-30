@@ -4,13 +4,6 @@ import json
 from pathlib import Path
 
 
-def length(block):
-    if block["kind"] == "sound":
-        return 1500
-    chars = len(block["text"])
-    return min(10000, max(2000, 500 * (1 + (chars + 1) // 2)))
-
-
 def convert(product):
     if product.get("format") != "screenplay/1" or len(product["episodes"]) != 1:
         raise ValueError("请检出单集 screenplay/1")
@@ -24,10 +17,9 @@ def convert(product):
             kind, key = block["kind"], block["key"]
             if previous == "action" and kind in ("dialogue","narration","sound","subtitle"):
                 shot = shots[-1]
-                shot["duration"] = max(shot["duration"], length(block)/1000)
             else:
                 number += 1
-                shot = dict(key=f"m{number}", duration=length(block)/1000, angle="平视",
+                shot = dict(key=f"m{number}", angle="平视",
                             size="全景" if i == 0 else "中景", move="固定",
                             links=[dict(kind="scene",target=scene["key"])])
                 shots.append(shot)

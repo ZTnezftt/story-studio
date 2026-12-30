@@ -52,4 +52,4 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 提交后用 `asset boards` 和 `checkout` 回读，释放自己的锁。
 
-prepare.py 校验失败时标准错误输出 JSON，error.code 为 INVALID_REQUEST，文件系统错误为 PREPARE_IO。按 error.path 定位场、镜、声音项或手工关联。按语速估时的 overrunShots 列出 key、number 与 excessMs，局部超时可让反应镜承接后半句，整集超时先核对台词量。
+prepare.py 校验失败时标准错误输出 JSON，error.code 为 INVALID_REQUEST，文件系统错误为 PREPARE_IO。按 error.path 定位场、镜、声音项或手工关联。成功时按[声音复核](../../../.agents/skills/story-project/references/storyboard.md#声音复核)逐镜试读、逐场对照。`--target-ms` 只和填齐的镜长合计比较。

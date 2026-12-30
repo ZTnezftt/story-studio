@@ -42,7 +42,7 @@
 | `groupBy` | `aggregate`、`impact` |
 | `countOnly`、`locate` | `impact` |
 | `before` | `context` |
-| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`outline`、`charsPerSecond`、`targetMs` | `shot-context` |
+| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`outline`、`targetMs` | `shot-context` |
 | `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |

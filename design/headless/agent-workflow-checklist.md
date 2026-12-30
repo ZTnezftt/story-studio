@@ -68,7 +68,7 @@
 工作流起点 `f4e0f96`，对照 `0cfc1b8`。延续上述主线和外测口径。以下用例只在新建临时项目运行。
 
 - A1、A3、E3 运行 `tests/agent_accuracy.py`。同一预览选两集两稿，共 26 镜，24 镜含疑点。纳入未选稿会变成 36 镜。审计先列 8 条，批量比对的 Agent 视图列 20 条，同次 JSON 可取全。另查单独发声、只被提及、屏内、别名与派生、场次名单、编辑输入和历史重放。登记完整和用途需复核允许同时成立。
-- P1、P2、Q2 运行 `tests/agent_pacing.py` 和 `tests/creative.py`。短剧复盘可选。十集样稿均值 180 字触发提示，修订后 192 字，原时点仍为 180 字。缺稿不平均，收尾另看，静默镜不按语速推断。检查 15% 的临界值、重复画面和一块一镜。是否需要增补事件或重新设计镜头由编剧、导演复核。
+- P1、P2、Q2 运行 `tests/agent_pacing.py` 和 `tests/creative.py`。十集样稿均值为 180 字，修订后 192 字，按原保存号回读仍为 180 字。缺稿不平均，收尾另看，未指定目标不补时。核对静默、同镜多人、极短镜、重复画面、首个镜长缺项和实际目标差额。字数只供对照，逐镜能否自然说完、逐场是否遗漏由创作 Agent 复核。
 - Q4、U1、U2、E4 运行 `tests/agent_session.py`。集与分镜索引默认 100 项，另核对显式分页和通常类型。对照目录自动取名、重复路径、单次锁、竞争、失败释放与重放。硬中断无法保证主动释放，仍按租期处理。定稿输入用 `TestFormal` 系列核对权限、预览一致性与重试。
 - 原报告中的作品副本、外部 Agent 长篇执行和主观质量不在上述验证内。此次未安排真实整季复测。
 
@@ -77,7 +77,7 @@
 - 开工时与提交前均已核对，本地 main、origin/main 和开工基线同为 `6807ee492e19cb3a01f2d2359a0552169e7484e9`。git log 与 git diff 均无新增差异。工作区独立，原测试分支和用户暂存区保持不动。
 - 基线 go test、go vet 通过。首轮 tests/planning.py、agent_workflow_edges.py 和 agent_workflow.py 通过。合成 60 集核对到 64 次保存，逐集上下文示例从 86,272 字符到 17,293 字符，分别为完整响应和日常紧凑呈现。未测模型输入，不能作为本次修复前后的性能对比。
 - TestChangeSummaryReceipts、TestEpisodeImpactAndShotLocations 通过。查不到请求含无权限、预览或未提交等可能性，需原响应判断原因。按请求核验只能证明变更事实，仍要比对用户要求的字段。
-- tests/delivery.py、tests/shot_context.py、TestLocatedSearchAndFrozenDelivery 通过。相同八镜样例的完整与 outline 模式 data 分别为 6,148、2,583 UTF-8 字节（紧凑 JSON），核对了覆盖、提示、依据和展开对白。未测模型 token。
+- tests/delivery.py、tests/shot_context.py、TestLocatedSearchAndFrozenDelivery 核对缺项、提示、采用依据和展开对白。相同八镜样例的完整与 outline 模式 data 分别为 8,017、4,273 UTF-8 字节（紧凑 JSON）。未测模型 token。
 - 资产旧回归与单卡独立提交通过。新增批量输入沿用同一个 project、at、requestId 及预览提交事务，不改变既有锁和保护。
 - tests/asset_extraction.py、TestStoryboardSwap 和 TestCandidateAndConflict 通过。故意让第二项引用不存在的旧版本触发 NOT_FOUND，保存号不变，第一项没有写入。随后同一批次提交重发一次，未新增修订。
 - DocDB 临时项目写到第 1 个文件时终止进程。保留外部手改并解决冲突后恢复，600 条笔记全数核对，重发仍只有一次保存。12 个 CLI 竞争者仅一人持锁，HTTP 竞争被拒。正式版六处故障为注入测试。tests/skill_adapter.py 通过。

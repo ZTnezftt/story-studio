@@ -19,7 +19,7 @@ var commandOptions = map[string][]string{
 	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
 	"change-summary": {"requestIds", "workspace", "target", "after", "through", "offset", "limit"},
-	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "charsPerSecond", "targetMs", "offset", "limit", "summaryOnly", "outline"},
+	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline"},
 	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates"},
 	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
@@ -79,9 +79,8 @@ func checkOptions(op string, r M) {
 		case "preview", "confirm", "scan", "countOnly", "checklist", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
-		case "targets", "charsPerSecond":
-			// Nested reference selectors and the decimal rate are checked
-			// in their respective readers.
+		case "targets":
+			// The batch reader validates nested reference selectors.
 		case "boardByEpisode":
 			var ids map[string]string
 			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &ids) == nil && ids != nil, "boardByEpisode must map episode IDs to board IDs")

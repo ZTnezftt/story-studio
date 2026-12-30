@@ -16,6 +16,9 @@ def verify(tmp):
         help_info = cmd(STUDIO, 'help', op, '--format', 'json')
         assert help_info['permission'] == 'read' and help_info['handler'] == 'native'
         p.request(op, error='INVALID_REQUEST', typo=True)
+        if op == 'shot-context':
+            assert 'targetMs' in help_info['parameters'] and 'charsPerSecond' not in json.dumps(help_info)
+            p.request(op, error='INVALID_REQUEST', target=ids['board'], charsPerSecond=4)
     assert isinstance(p.call('describe', collection='shots')['fields'], dict)
     notes = dict(workspace='internal', collection='notes')
     fields = p.call('describe', **notes)['fields']
@@ -46,7 +49,7 @@ def verify(tmp):
     assert [g['commit'] for g in summary['items']] == [9, 8]
     assert summary['items'][1]['boards'][0]['shots'] == dict(refsOnly=['m7'])
     assert [g['op'] for g in p.call(**summary['next'])['items']] == ['submit', 'restore']
-    params = dict(at=9, after=7, neighbors=0, selection='changed', charsPerSecond=4)
+    params = dict(at=9, after=7, neighbors=0, selection='changed')
     out = tmp/'full.json'
     text = subprocess.check_output([STUDIO, p.path, 'shot-context', json.dumps(params),
                                     '--format', 'agent', '--json-out', out], text=True, env=ENV)
@@ -57,10 +60,12 @@ def verify(tmp):
     assert 'audio b9 v2@7' in text
     assert '<result>' not in text and text.count('</result>') == 1
     assert full == p.call('shot-context', **params)
+    for old in ('估读', 'charsPerSecond', 'coverageIssues', 'reviewAudio', 'unmatchedDialogue', 'readMs'):
+        assert old not in text and old not in json.dumps(full)
     item, = full['items']
     outline = p.call('shot-context', outline=True, **params)
     light, = outline['items']
-    assert all(light[k] == item[k] for k in ('hints','coverageIssues','counts','basisAt'))
+    assert all(light[k] == item[k] for k in ('hints','review','counts','basisAt'))
     assert 'script' not in light and 'related' not in light
     assert [s['key'] for s in light['shots']] == ['m7', 'm8']
     assert light['shots'][0]['audio'][0]['text'] == '对白九。'
@@ -76,7 +81,9 @@ def verify(tmp):
     assert b['key'] == 'm8' and b['before']['action'] == '画面8' and '<result>' in b['action']
     assert a['key'] == 'm7' and a['changedFields'] == [] and a['change'] == 'refsOnly'
     assert a['before']['audio'][0]['text'] == '对白九。' and a['audio'][0]['text'] == '对白九。'
-    assert a['readMs'] == 750 and a['matches'][0]['status']=='changed' and item['counts']['directShots'] == 1
+    assert a['spokenChars'] == 3 and 'readMs' not in a and item['counts']['directShots'] == 1
+    assert a['matches'][0]['status']=='confirmed' and 'ranges' not in a['matches'][0]
+    assert not item['review'] and 'coverageIssues' not in item
     batch = p.call('batch-refs', targets=[a['id'], dict(target=ids['dialogue'], version=1), 'missing'])
     assert batch['missingCount'] == 1 and batch['items'][0]['sources'] == a['refs']
     assert batch['items'][1]['users'] == [] and batch['items'][2]['error'] == 'NOT_FOUND'

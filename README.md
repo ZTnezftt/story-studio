@@ -94,7 +94,7 @@ bin/studio "$P" asset audit --summary
 每次只调用负责当前正文的创作 Skill。仅改分镜就只改镜头。若用户希望从小说得到分镜，先完成剧本并正式提交，再检出具体集，之后才开始独立拆镜。允许同一 Agent 连续执行两次，也允许编剧释放写锁后由另一位 Agent 只凭项目接手。双方可以留下 Markdown 判断，不共用同时包含剧本与分镜设计的中间稿。
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
-- [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 按[文字分镜 V2](design/headless/formats.md#4-文字分镜-storyboard2)规划机位、切点和预估秒数，核对实际声音与画面文字。
+- [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 按[文字分镜 V2](design/headless/formats.md#4-文字分镜-storyboard2)规划机位、切点和镜长，逐镜试读、逐场对照原稿。
 - [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
@@ -210,8 +210,8 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 | 查关系和笔记 | refs 带 id 和 direction 沿图查找，basis 取回原始依据。refs 带 target 查看指定修订的依据与使用者。search 带 q 搜文字，可指定 kind 或 root。workspace 可用 creative、internal 或 both，默认 creative |
 | 局部修改 | save 的 ops 可批量创建独立记录、更新字段和调整顺序。传 preview=true 先看计划，确认后用相同操作和 requestId 保存 |
 | 写稿 | preview / validate 只做内存预演。submit 写入，mode 为 create、edit、candidate、rebind。actor 默认取当前持有者，requestId 必填，原请求重试复用原号。receipt 可按 requestId 取回回执 |
-| 核对分镜 | `handoff` 和 `change-summary` 定位最近的保存区间。`shot-context` 按各稿实际依据对照剧本、对白、邻镜、覆盖和制作疑点。`batch-refs` 批量核对准确引用 |
-| 分镜换版 | [同稿联合修订](design/headless/management.md#换版并修订已有分镜)用 rebind 加可选 edits，一次预览并保存新依据和相关镜头。检查 coverageChanges 后复核切点和接戏 |
+| 核对分镜 | `handoff` 和 `change-summary` 定位最近的保存区间。`shot-context` 按各稿实际依据对照剧本、对白和邻镜，列出结构缺项与制作疑点。`batch-refs` 批量核对准确引用 |
+| 分镜换版 | [同稿联合修订](design/headless/management.md#换版并修订已有分镜)用 rebind 加可选 edits，一次预览并保存新依据和相关镜头。检查 scriptChanges 的原句和影响范围，逐镜试读、逐场串读并核对接戏 |
 | 管理候选 | 用 proposal 加 target 查候选。adopt / reject 加 candidate、actor 和 requestId，采用另需 confirm=true。采用按原基准复核，不能越过旧版本冲突 |
 | 交付 | export 给 target 和 format，支持 md、json，分镜另支持 text 逐镜稿、csv 简表、shotlist 制作表。release 加 confirm=true、actor 和 requestId。released 按签发 ID 返回文件与清单 |
 | 备份 | backup 带 destination，选择另一个全新目录。经核验的备份包含内部资料、原件、业务版本、签发和 Git 正式版本 |

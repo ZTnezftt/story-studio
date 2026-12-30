@@ -1,0 +1,81 @@
+package studio
+
+// The cut itself is sufficient for saving and exporting. Only a requested
+// script comparison needs to resolve source locations.
+type cutReview struct {
+	rows   []M
+	issues []M
+	timing M
+}
+
+func (s *session) shotsAt(board *Object, at int) []*Object {
+	shots := make([]*Object, len(board.Children))
+	for i, id := range board.Children {
+		shots[i] = s.get(id, at)
+	}
+	return shots
+}
+
+func (s *session) boardReviewAt(board *Object, at int) *cutReview {
+	return reviewCut(board, s.shotsAt(board, at))
+}
+
+func reviewCut(board *Object, shots []*Object) *cutReview {
+	cut := &cutReview{rows: make([]M, 0, len(shots)), issues: []M{}}
+	elapsed, timed, spoken, voiced := 0, 0, 0, 0
+	clock := true
+	for sceneIndex, sc := range as[[]M](board.Fields["scenes"]) {
+		if integer(sc, "count") == 0 {
+			cut.issues = append(cut.issues, M{"issue": "emptyScene", "scene": sc["scene"], "sceneKey": sc["key"]})
+		}
+		for range integer(sc, "count") {
+			n := len(cut.rows) + 1
+			shot := shots[n-1]
+			row := shotRow(shot, n)
+			row["scene"], row["sceneKey"], row["sceneNumber"] = sc["scene"], sc["key"], sceneIndex+1
+			issue := func(kind string, detail M) {
+				detail["issue"], detail["shot"], detail["key"] = kind, n, shot.Key
+				cut.issues = append(cut.issues, detail)
+			}
+			if visualText(row) == "" {
+				issue("missingPicture", M{})
+			}
+			if ms := integer(row, "durationMs"); ms > 0 {
+				if ms > maxDurationMs-elapsed {
+					failAt("INVALID_FORMAT", boardShotPath(board, n)+"/duration", "total duration exceeds exact millisecond range")
+				}
+				if clock {
+					row["startMs"], row["endMs"] = elapsed, elapsed+ms
+				}
+				elapsed += ms
+				timed++
+			} else {
+				clock = false
+				issue("missingDuration", M{})
+			}
+			spoken += integer(row, "spokenChars")
+			audio, _ := row["audio"].([]M)
+			if len(audio) > 0 {
+				voiced++
+			}
+			for j, cue := range audio {
+				if str(cue, "speaker") == "" {
+					issue("unknownSpeaker", M{"cue": j, "text": cue["text"]})
+				}
+			}
+			cut.rows = append(cut.rows, row)
+		}
+	}
+	cut.timing = timingSummary(len(shots), timed, elapsed, voiced)
+	cut.timing["spokenChars"] = spoken
+	return cut
+}
+
+// estimatedShots counts durations actually supplied by the director.
+func timingSummary(count, timed, ms, voiced int) M {
+	result := M{"shots": count, "estimatedShots": timed, "missingDurations": count - timed, "knownDurationMs": ms, "voicedShots": voiced}
+	if timed == count && count > 0 {
+		result["durationMs"] = ms
+	}
+	return result
+}

@@ -315,7 +315,7 @@ func TestExplicitRebind(t *testing.T) {
 		t.Fatal(summary)
 	}
 	cut := call(t, s, "export", M{"target": a.board})
-	if !strings.Contains(str(cut, "content"), "对白九。") || strings.Contains(str(cut, "content"), "改稿九。") || !strings.Contains(enc(cut["coverageIssues"]), "改稿九。") {
+	if !strings.Contains(str(cut, "content"), "对白九。") || strings.Contains(str(cut, "content"), "改稿九。") || !strings.Contains(enc(oneBoard(t, s, M{"target": a.board})["script"]), "改稿九。") || cut["review"] != nil {
 		t.Fatal("rebind replaced dialogue or hid the new source", cut)
 	}
 	if !strings.Contains(str(call(t, s, "export", M{"target": a.board, "at": 2}), "content"), "对白九。") {

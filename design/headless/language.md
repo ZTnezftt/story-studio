@@ -16,7 +16,7 @@ bin/studio "$P" find '{"collection":"shots","where":{"durationMs":{">":3000}},"s
 bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":{"shots":{"count":true},"ms":{"sum":"durationMs"}}}'
 ```
 
-分镜根 `boards.scenes` 按场记录标题、短名和镜头数，镜头 `shots` 用 `parent` 和 `position` 定位。查同名场和预估起止可用 `shot-context`。镜长可缺，核对完整性用每稿的 `timing`，不要将聚合值当作已估完整的证明。
+分镜根 `boards.scenes` 按场记录标题、短名和镜头数，镜头 `shots` 用 `parent` 和 `position` 定位。查同名场和计划起止可用 `shot-context`。镜长可缺，核对完整性用每稿的 `timing`，仅有合计不表示每镜都已填写。
 
 演示项目中筛选出 m3 和 m5，各 4000 毫秒。整份分镜有 8 镜，共 24000 毫秒。标签和留存的 JSON 来自同一个结果。留存文件包含这次请求的投影和这一页，路径必须在作品目录之外且尚未占用。脚本可用 `@请求文件`，也可启动 `bin/studio "$P"` 逐行发送 NDJSON。每行带 `op`，需要标签的行加 `"view":"agent"`。流式命令也支持整体使用 `--format agent --json-out 新文件`。
 

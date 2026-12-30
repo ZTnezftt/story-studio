@@ -44,17 +44,17 @@ func TestStoryboardV2ScenesAndPictures(t *testing.T) {
 		t.Fatal(scenes)
 	}
 	board := str(result, "id")
-	view := oneBoard(t, s, M{"target": board, "targetMs": 60000, "charsPerSecond": 4})
+	view := oneBoard(t, s, M{"target": board, "targetMs": 60000})
 	timing := as[M](view["timing"])
-	if integer(timing, "estimatedShots") != 7 || integer(timing, "knownDurationMs") != 7 || timing["durationMs"] != nil || timing["differenceMs"] != nil || integer(timing, "readMs") != 250 || integer(timing, "targetMs") != 60000 {
+	if integer(timing, "estimatedShots") != 7 || integer(timing, "knownDurationMs") != 7 || timing["durationMs"] != nil || timing["differenceMs"] != nil || integer(timing, "voicedShots") != 1 || integer(timing, "spokenChars") != 1 || integer(timing, "targetMs") != 60000 {
 		t.Fatal(timing)
 	}
 	for _, issue := range []string{"emptyScene", "missingPicture", "missingDuration", "unknownSpeaker"} {
-		if !strings.Contains(enc(view["coverageIssues"]), issue) {
+		if !strings.Contains(enc(view["review"]), issue) {
 			t.Fatal(issue, view)
 		}
 	}
-	if strings.Contains(enc(view["coverageIssues"]), "灯亮了") {
+	if strings.Contains(enc(view["review"]), "灯亮了") {
 		t.Fatal("unlinked actions should not trigger dialogue checks")
 	}
 	for _, badTarget := range []any{0, -1, false, 1.5, "60"} {
@@ -104,7 +104,7 @@ func TestStoryboardV2Decisions(t *testing.T) {
 	rows := review()
 	match := func(row M, i int) M { return as[[]M](row["matches"])[i] }
 	for _, n := range []int{0, 1, 3, 4} {
-		if m := match(rows[n], 0); m["status"] != "pending" || len(as[[]string](m["candidates"])) == 0 || m["ranges"] != nil || len(as[[]Link](rows[n]["refs"])) > 0 {
+		if len(as[[]M](rows[n]["matches"])) != 0 || len(as[[]Link](rows[n]["refs"])) > 0 || len(as[[]M](rows[n]["audio"])) == 0 {
 			t.Fatal(rows[n])
 		}
 	}
@@ -322,7 +322,8 @@ func TestStoryboardV2MultiBoardDurationLimit(t *testing.T) {
 	s := project(t)
 	basis, _ := v2Script(t, s)
 	create := func() string {
-		result := call(t, s, "submit", M{"basis": basis, "product": v2Product(M{"scene": "门厅", "shots": []M{{"duration": 1}, {"duration": 0.001}}})})
+		shots := []M{{"duration": 1}, {"duration": 0.001, "audio": []M{{"text": "甲"}, {"text": "乙"}, {"text": "丙"}, {"text": "丁"}}}}
+		result := call(t, s, "submit", M{"basis": basis, "product": v2Product(M{"scene": "门厅", "shots": shots})})
 		return str(as[[]M](result["shots"])[0], "id")
 	}
 	a, b := create(), create()
@@ -338,7 +339,7 @@ func TestStoryboardV2MultiBoardDurationLimit(t *testing.T) {
 	}
 	summary := as[M](call(t, s, "submit", batch(maxDurationMs-1))["summary"])
 	issues := as[[]M](summary["review"])
-	if integer(summary, "reviewCount") < 10 || len(issues) != 10 || issues[0]["board"] == nil || summary["timing"] != nil {
+	if integer(summary, "reviewCount") != 11 || len(issues) != 10 || issues[0]["board"] == nil || summary["timing"] != nil {
 		t.Fatal(summary)
 	}
 	out := oneBoard(t, s, M{"target": b})

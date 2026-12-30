@@ -157,7 +157,7 @@ bin/studio "$P" preview "{\"mode\":\"candidate\",\"basisFile\":\"$T/episode.json
 短名写入只查原检出树，自动核对当时的保存历史、ID、版本、内容摘要以及当前顺序。保留完整 basis 中的 editHead 和 snapshot。旧凭据缺少 editHead 时重新检出并比较。不能与 target、base、baseHash、order 或 pinned 混用。提交时补 requestId，采用候选时会再核对依据。出现 INPUT_CHANGED 先读差异。需要跨范围、重排或保留旧输入时继续走显式 ID 流程。
 
 - 局部编辑使用上面的 edits，把 target 换成实际对象 ID，base 换成目标版本，同时传 baseHash，set 只写改动字段。未获准覆盖、手改保护或需人决定时用 mode=candidate。若候选还依赖一份剧本或分镜，在请求顶层附上该输入的 basis。采用前会再次核对声明范围，避免使用陈旧依据。未采用前，计划和人物笔记不要将其写成事实。
-- 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。可同时传同稿现有镜头的 edits。先 preview 检查 updatedShots、written、coverageChanges，核对授权与内容后传 confirm=true 提交。`scriptChanges` 给出范围，自动匹配和候选须结合 `shot-context` 复核。见[换版与局部修订](rebind.md)。
+- 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。可同时传同稿现有镜头的 edits。先 preview 检查 updatedShots、written、scriptChanges，核对授权与内容后传 confirm=true 提交。使用 `shot-context` 核对定位到的镜头，并逐场检查没有定位的变化。见[换版与局部修订](rebind.md)。
 - 已看到但未解决的事情写入进度或相关笔记。已决定沿用时记明理由和依据。项目查询不触发处理。
 
 ## 查询与局部保存

@@ -106,7 +106,7 @@ func spokenLength(text string) int {
 	return count
 }
 
-func (x *shotScript) shot(o *Object, number int, rate float64) M {
+func shotRow(o *Object, number int) M {
 	row := maps.Clone(o.Fields)
 	row["id"], row["key"], row["number"], row["version"], row["commit"] = o.ID, o.Key, number, o.Version, o.Commit
 	row["refs"] = o.Refs
@@ -119,8 +119,5 @@ func (x *shotScript) shot(o *Object, number int, rate float64) M {
 		row["audio"] = cues
 	}
 	row["spokenChars"] = spoken
-	if rate > 0 {
-		row["readMs"] = readTime(spoken, rate)
-	}
 	return row
 }

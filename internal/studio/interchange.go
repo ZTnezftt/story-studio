@@ -139,11 +139,12 @@ func safeCell(t string) string {
 }
 
 type shotTable struct {
-	b         strings.Builder
-	w         *csv.Writer
-	shots     int
-	ms        int
-	estimated int
+	b      strings.Builder
+	w      *csv.Writer
+	shots  int
+	ms     int
+	timed  int
+	voiced int
 }
 
 func newShotTable() *shotTable {
@@ -181,5 +182,6 @@ func (s *session) addShots(t *shotTable, board *Object, cut *cutReview, number i
 	ms := integer(cut.timing, "knownDurationMs")
 	ensure(ms <= maxDurationMs-t.ms, "total duration exceeds exact millisecond range")
 	t.ms += ms
-	t.estimated += integer(cut.timing, "estimatedShots")
+	t.timed += integer(cut.timing, "estimatedShots")
+	t.voiced += integer(cut.timing, "voicedShots")
 }

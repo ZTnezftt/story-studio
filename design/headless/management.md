@@ -120,17 +120,7 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 
 先 `preview`，检查 `plan.written` 的显式编辑、`updatedShots` 的实际修订镜头 ID，以及 `scriptChanges` 中的旧文、新文和影响范围。`scope` 为 `shots` 时看镜号，无法精确定位则按 `scene` 或 `episode` 复核。用 `shot-context` 查看原镜和邻镜。没有明确改动 `audio` 时，换版保留本镜台词。
 
-`coverageChanges` 只列此次新增的疑点。交付时查 ZIP 预览或单份分镜导出的 `coverageIssues`，包括此前留下的问题。按集号、镜号、短名或 `cue` 定位，集号和镜号从 1 起，声音下标从 0 起。
-
-| issue | 含义 |
-| --- | --- |
-| unmatchedDialogue | 原对白或旁白没有可定位的声音片段，需要对读 |
-| reviewAudio | 本稿声音待确认、未关联或与确认的原句不同 |
-| gap / overlap | 同一来源块出现缺口或重叠，span 按 Unicode 码点从 0 计，右端不含 |
-| outOfOrder | 同一块的播放起点早于上一段，`previousShot`、`previousStart`、`shot` 和 `span` 定位切点 |
-| emptyScene / missingPicture / unknownSpeaker / missingDuration | 空场、无画面、发声者未定或未估时 |
-
-动作和情绪可通过多镜呈现，不要求逐块登记。对读句意、字音、反应和前后镜，保留有意的留白与重播。
+核对旧稿与新稿的原句，同时查看计划保留的镜头。对照新的单集逐场串读，特别查改词、换人、整句遗漏、误重复及跨镜切点。未定位到镜头的新增内容也要检查。逐镜试读有声段落，结合反应和动作检查镜长。按[声音与剧本对照](shot-audio.md)区分原文变动与导演安排。`review` 仅列空场、缺画面、缺镜长和发声者未明，不能证明台词已核实。
 
 有意省略或重播可在预览请求中填写 `reason`。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
 

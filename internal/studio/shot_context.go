@@ -3,7 +3,6 @@ package studio
 import (
 	"cmp"
 	"maps"
-	"math"
 	"slices"
 	"strings"
 )
@@ -13,7 +12,6 @@ type shotReview struct {
 	at, after, neighbors, targetMs int
 	compare, summary, outline      bool
 	focus, selection               string
-	rate                           float64
 	related                        map[string][]M
 	cast                           map[*revision][]string
 }
@@ -42,10 +40,6 @@ func (s *session) shotContext(r M, at, limit int) M {
 		q.targetMs = integer(r, "targetMs")
 		ensure(q.targetMs > 0 && q.targetMs <= maxDurationMs, "targetMs must be a positive integer in the exact millisecond range")
 	}
-	if v, ok := r["charsPerSecond"]; ok {
-		q.rate = as[float64](v)
-		ensure(q.rate > 0 && !math.IsInf(1000/q.rate, 0), "charsPerSecond must be a positive finite number")
-	}
 	out := M{"at": at, "selection": q.selection, "worktreePending": len(s.status()), "worktreeDiagnostics": len(s.view.Diagnostics())}
 	if q.outline {
 		ensure(!q.summary, "choose outline or summaryOnly")
@@ -53,9 +47,6 @@ func (s *session) shotContext(r M, at, limit int) M {
 	}
 	if q.compare {
 		out["after"] = q.after
-	}
-	if q.rate > 0 {
-		out["charsPerSecond"] = q.rate
 	}
 	if r["formalVersion"] != nil {
 		out["formalVersion"] = r["formalVersion"]
@@ -273,8 +264,7 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	outstanding, pending := scriptDelta(current, head, !q.summary && !q.outline)
 	out["basisChanges"], out["pendingScriptChanges"] = applied, outstanding
 	shots := s.shotsAt(board, q.at)
-	cut := current.reviewCut(board, shots, q.rate)
-	coverage := cut.coverage
+	cut := current.locateCut(board, shots)
 	if q.targetMs > 0 {
 		cut.timing["targetMs"] = q.targetMs
 		if ms, ok := cut.timing["durationMs"].(int); ok {
@@ -283,9 +273,9 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	}
 	out["timing"] = cut.timing
 	out["scenes"] = board.Fields["scenes"]
-	var oldCut *cutReview
+	var oldCut *cutSources
 	if oldBoard != nil {
-		oldCut = previous.reviewCut(oldBoard, s.shotsAt(oldBoard, q.after), q.rate)
+		oldCut = previous.locateCut(oldBoard, s.shotsAt(oldBoard, q.after))
 	}
 	counts := map[string]int{"boards": 1, "shots": len(shots), "revisedShots": 0, "directShots": 0, "pendingShots": 0}
 	for _, change := range outstanding {
@@ -294,19 +284,28 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	for _, change := range applied {
 		cut.locateChange(change, oldCut)
 	}
-	issues := append(cut.issues, current.coverageIssues(coverage, bound, counts)...)
+	for _, node := range current.ordered {
+		if node.Kind != "block" {
+			continue
+		}
+		kind := str(node.Fields, "kind")
+		counts[kind+"Blocks"]++
+		if bound[node.ID] {
+			counts["changed"+strings.ToUpper(kind[:1])+kind[1:]+"Blocks"]++
+		}
+	}
 	if q.summary {
-		for _, issue := range issues {
+		for _, issue := range cut.issues {
 			delete(issue, "text")
 		}
 	}
-	counts["coverageIssues"] = len(issues)
-	out["coverageIssues"] = issues
+	counts["reviewCount"] = len(cut.issues)
+	out["review"] = cut.issues
 	rows := []M{}
 	focus := map[int]bool{}
 	changes := map[string][]string{}
 	movedKeys := []M{}
-	hints := q.castHints(current, board.Basis.At, shots, cut.rows, coverage)
+	hints := q.castHints(current, board.Basis.At, shots, cut.rows, cut.byBlock)
 	for i, shot := range shots {
 		row := cut.rows[i]
 		var old *Object
@@ -360,7 +359,6 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	if len(movedKeys) > 0 {
 		out["orderChanges"] = movedKeys
 	}
-	hints = append(hints, current.lineOrder(rows)...)
 	out["shotChanges"], out["hints"], out["counts"] = changes, hints, counts
 	counts["hints"] = len(hints)
 	if !q.summary {
@@ -391,7 +389,7 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 		}
 		if q.outline {
 			light := M{}
-			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "spokenChars", "readMs"} {
+			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "spokenChars"} {
 				if v, ok := row[key]; ok {
 					light[key] = v
 				}
@@ -404,11 +402,9 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 			relevant[script.byKey[key].ID] = true
 		}
 		for _, match := range row["matches"].([]M) {
-			for _, k := range []string{"targets", "candidates"} {
-				for _, key := range as[[]string](match[k]) {
-					n := script.byKey[key]
-					relevant[n.ID], relevant[n.Parent] = true, true
-				}
+			for _, key := range as[[]string](match["targets"]) {
+				n := script.byKey[key]
+				relevant[n.ID], relevant[n.Parent] = true, true
 			}
 		}
 		refs := row["refs"].([]Link)
@@ -433,33 +429,4 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 		}
 	}
 	out["shots"], out["script"] = selected, sources
-}
-
-func (current *shotScript) coverageIssues(coverage map[string]*blockCoverage, bound map[string]bool, counts map[string]int) []M {
-	issues := []M{}
-	for _, key := range slices.Sorted(maps.Keys(coverage)) {
-		block := current.byKey[key]
-		kind := str(block.Fields, "kind")
-		counts[kind+"Blocks"]++
-		c := coverage[key]
-		if kind == "dialogue" && len(c.cueShots) > 1 {
-			counts["splitDialogue"]++
-			if bound[block.ID] {
-				counts["splitChangedDialogue"]++
-			}
-		}
-		if bound[block.ID] {
-			counts["changed"+strings.ToUpper(kind[:1])+kind[1:]+"Blocks"]++
-		}
-		for _, issue := range c.issues(key) {
-			issue["scene"] = current.byID[block.Parent].Key
-			issue["text"] = block.Fields["text"]
-			if len(c.shots) > 0 {
-				issue["shots"] = c.shots
-			}
-			issues = append(issues, issue)
-		}
-	}
-	counts["coverageIssues"] = len(issues)
-	return issues
 }

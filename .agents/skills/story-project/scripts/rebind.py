@@ -64,7 +64,7 @@ def main():
             req["reason"] = a.reason.strip()
         preview = call("preview", **req)["data"]
     if any(timing.values()):
-        preview["timing"] = episode_timing.estimate(episode["data"]["product"]["episodes"][0], shots, **timing)
+        preview["timing"] = episode_timing.stats(episode["data"]["product"]["episodes"][0], shots, **timing)
     write_new(path, req)
     print(encode(preview))
 

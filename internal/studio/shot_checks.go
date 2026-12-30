@@ -10,8 +10,8 @@ import (
 
 // Look for literal names known to this screenplay at this board's basis.
 // A mention, voice-over or a picture on a screen need not be a performer
-// on set. These are leads, kept separate from verifiable coverage issues.
-func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, rows []M, coverage map[string]*blockCoverage) []M {
+// on set. Keep these leads separate from missing fields.
+func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, rows []M, byBlock map[string][]int) []M {
 	known := map[string]bool{}
 	for _, id := range q.s.log.order {
 		v := q.s.revision(id, at, 0)
@@ -61,7 +61,7 @@ func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, rows
 				speaker := f["kind"] == "dialogue" && f["speaker"] == name && str(f, "delivery") == ""
 				if speaker || f["kind"] == "action" && strings.Contains(text[id], name) {
 					blocks = append(blocks, block.Key)
-					for _, n := range coverage[block.Key].shots {
+					for _, n := range byBlock[block.Key] {
 						hits[n] = true
 					}
 				}
@@ -79,8 +79,7 @@ func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, rows
 	return hints
 }
 
-// Keep the triggering words in the result. A hand movement, a cut or a
-// screen appearance has no assumed duration. Only voiced text is timed.
+// Surface the actions and words together without assigning them a duration.
 var quotedText = regexp.MustCompile("「[^」]*」|“[^”]*”|『[^』]*』|\"[^\"]*\"")
 var screenWords = regexp.MustCompile("手机|屏幕|竖屏|横屏|输入框|消息框|对话框|聊天|键盘|显示器|平板")
 var screenSteps = regexp.MustCompile("转向|转过|转回|翻到|翻回|划到|滑到|滑动|滚动|定位|跳转|搜索|输入|键入|打字|敲下|打出|补上|删除|发送|发出|点开|打开|解锁|停住|停在|读完|看清|展示")
@@ -96,9 +95,6 @@ func productionHints(row M) []M {
 			h["durationMs"] = row["durationMs"]
 		}
 		hints = append(hints, h)
-	}
-	if row["durationMs"] != nil && integer(row, "readMs") > integer(row, "durationMs") {
-		add("speechOverrun", M{"spokenChars": row["spokenChars"], "readMs": row["readMs"]})
 	}
 	text := visualText(row)
 	_, action, _ := shotParts(row)
@@ -119,32 +115,6 @@ func productionHints(row M) []M {
 	if integer(row, "spokenChars") > 0 && cameraMove.MatchString(str(row, "move")) {
 		if verbs := moves.FindAllString(text, -1); len(verbs) > 0 {
 			add("speechAndMovement", M{"move": row["move"], "actions": verbs, "spokenChars": row["spokenChars"]})
-		}
-	}
-	return hints
-}
-
-// Compare unique spoken matches inside the same script scene.
-func (x *shotScript) lineOrder(rows []M) []M {
-	type point struct {
-		key  string
-		shot int
-	}
-	order := map[string]int{}
-	for i, b := range x.ordered {
-		order[b.Key] = i
-	}
-	last := map[string]point{}
-	hints := []M{}
-	for i, row := range rows {
-		for _, match := range row["matches"].([]M) {
-			for _, key := range as[[]string](match["targets"]) {
-				scene := x.byID[x.byKey[key].Parent].Key
-				if prev, ok := last[scene]; ok && order[key] < order[prev.key] {
-					hints = append(hints, M{"issue": "lineOrder", "channel": "audio", "scene": scene, "previousBlock": prev.key, "previousShot": prev.shot, "block": key, "shot": i + 1})
-				}
-				last[scene] = point{key, i + 1}
-			}
 		}
 	}
 	return hints

@@ -25,9 +25,9 @@ bin/studio "$P" checkout "{\"target\":\"$E\"}" --compact --full-out "$T/episode.
 python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json" "$T/board.json" "$T/shots.json" "$T/request.json" --request-id "$RID"
 ```
 
-工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots、scriptChanges 和 coverageChanges。对照旧文、新文及现有分镜。换依据保留本镜台词，按需在同一请求明确修改 audio 和人工 links。增删镜头、换序和受保护手改需另行处理。
+工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots 和 scriptChanges。对照旧文、新文及现有分镜。换依据保留本镜台词，按需在同一请求明确修改 audio 和人工 links。增删镜头、换序和受保护手改需另行处理。
 
-unmatchedDialogue 和 reviewAudio 提示复核未匹配的原文和实际声音。未匹配不能证明没有表现。按 gap 和 overlap 给出的 Unicode 区间检查新增对白与跨镜切点。`outOfOrder` 表示同一块按镜头和栏内顺序播放时起点倒退，核对前一段和当前段。保留创作上有意的省略或重播时可传 `--reason '审阅理由'`。提交后查导出预览的 coverageIssues，它包含沿用的缺口和分步改镜留下的问题。
+按 [声音复核](storyboard.md#声音复核)逐场对照新剧本，特别查新增、删去的整句和没有定位到镜头的变化。逐镜重读受影响的声音与相邻反应，确认自然拆句、有意省略和回放。保留有意改动时可传 `--reason` 说明。提交后读完整 `shot-context` 确认绑定和实际台词。
 
 若报 PROTECTED，核对 details.blockers 中的镜头、修订和归属。代同步的外部手改归 human/files，不能自行切换身份。获得授权后可加 `--candidate` 重做预览，核对 plan.proposed.protectedTargets。以新请求号提交该候选文件，不加 confirm。用 proposal 的 target 查询返回的 candidate ID，核对原件、conflicts 和保护对象。经授权审阅后再用另一请求号 adopt，填写 candidate、confirm=true 和 reason。若版本已变，重读并重新准备，旧候选可保留。
 
@@ -40,4 +40,4 @@ bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact
 
 检查单集回执、绑定的剧本版本、镜头数与顺序、听到的对白和画面文字、接戏和预计时长。用 history 的 tree 范围确认换版和改镜同一提交、每镜至多一个新修订。最后重新查 impact 与导出预览。零条差异只能说明已登记的引用跟上了，不能证明表演和语义正确。
 
-换版准备时可给 rebind.py 加 `--target-ms` 或 `--chars-per-second`。预览中的 `timing` 按新依据和拟采用的全部镜头计算，[时长提示](creative.md#核对时长与覆盖)只供复盘，不写入换版请求。
+换版准备时可给 rebind.py 加 `--target-ms` 或 `--short-drama`。预览中的 `timing` 汇总拟采用的镜长与字数，[试读与核对](creative.md#逐镜试读与逐场核对)结果只供复盘，不写入换版请求。

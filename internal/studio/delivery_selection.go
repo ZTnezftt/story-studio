@@ -100,7 +100,7 @@ func (s *session) boardReview(board *Object, at, number int, current bool, cut *
 		issue["episode"] = number
 	}
 	if len(issues) > 0 {
-		warnings = append(warnings, fmt.Sprintf("第 %d 集有 %d 处画面、估时或对白关联需要核对。", number, len(issues)))
+		warnings = append(warnings, fmt.Sprintf("第 %d 集有 %d 处空场或画面、镜长、发声者缺项。", number, len(issues)))
 	}
 	return warnings, issues
 }

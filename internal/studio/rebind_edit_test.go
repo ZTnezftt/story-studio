@@ -35,7 +35,9 @@ func TestRebindEditsAtomic(t *testing.T) {
 	bad(t, s, "INVALID_REQUEST", "submit", req)
 	req["confirm"] = true
 	result := call(t, s, "submit", req)
-	if enc(result["coverageChanges"]) != enc(plan["coverageChanges"]) {
+	noSpeechVerdict(t, plan)
+	noSpeechVerdict(t, result)
+	if enc(result["updatedShots"]) != enc(plan["updatedShots"]) {
 		t.Fatal(result)
 	}
 	now := read(t, s, a.board)
@@ -99,7 +101,8 @@ func TestRebindShorterLineAcrossShots(t *testing.T) {
 	call(t, s, "submit", edit(a.b9, 1, "text", "走吧。"))
 	req := M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 5, "confirm": true}
 	preview := call(t, s, "preview", as[M](req))
-	if !strings.Contains(enc(preview), "unmatchedDialogue") || read(t, s, left).Version != 2 || read(t, s, a.board).Version != 1 {
+	noSpeechVerdict(t, preview)
+	if !strings.Contains(enc(as[M](preview["plan"])["scriptChanges"]), "走吧。") || read(t, s, left).Version != 2 || read(t, s, a.board).Version != 1 {
 		t.Fatal(preview)
 	}
 	patch := func(id, text string) M {
@@ -108,7 +111,8 @@ func TestRebindShorterLineAcrossShots(t *testing.T) {
 	}
 	req["edits"] = []M{patch(left, "走"), patch(right, "吧。")}
 	plan := as[M](compactWrite(call(t, s, "preview", req), false)["plan"])
-	if enc(plan["coverageChanges"]) != "[]" || len(as[[]M](plan["written"])) != 2 {
+	noSpeechVerdict(t, plan)
+	if len(as[[]M](plan["written"])) != 2 {
 		t.Fatal(plan)
 	}
 	call(t, s, "submit", req)

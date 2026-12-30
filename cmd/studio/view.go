@@ -312,7 +312,7 @@ func agentSummary(s studio.M, preview bool) string {
 		line += fmt.Sprintf("，新增 %v 镜，修改 %v 镜，改时长 %v 镜，改画面 %v 镜，移位 %v 镜",
 			s["shotsCreated"], s["shotsChanged"], s["durationChanged"], s["pictureChanged"], s["shotsMoved"])
 		if timing, ok := s["timing"].(studio.M); ok {
-			line += fmt.Sprintf("，已估 %v/%v 镜，已知 %v 毫秒，待核 %v 项", timing["estimatedShots"], timing["shots"], timing["knownDurationMs"], s["reviewCount"])
+			line += fmt.Sprintf("，含台词 %v 镜，已填镜长 %v/%v 镜，已知 %v 毫秒，待核 %v 项", timing["voicedShots"], timing["estimatedShots"], timing["shots"], timing["knownDurationMs"], s["reviewCount"])
 		} else if n, ok := s["reviewCount"]; ok {
 			line += fmt.Sprintf("，待核 %v 项", n)
 		}

@@ -124,7 +124,7 @@ def screenplay(raw, plan, report, timing, full):
                         continue
                     links.append(dict(owner=key, kind="adapted_from", target=source))
                     used.add(source)
-        row = episode_timing.estimate(ep, **timing)
+        row = episode_timing.stats(ep, **timing)
         row.update(blocks=count, linkedBlocks=count - (len(added) - missing), sourceLinks=len(links) - before)
         stats.append(row)
     if outside:
@@ -241,7 +241,7 @@ def storyboard(raw, plan, report, timing):
                       pos+"/kind", "整镜新增或解除不能与其他关联混用")
                 decisions[cue] = decision
     shots = episode_timing.board_shots(plan)
-    report.update(episode_timing.estimate(episode, shots, **timing), issues=issues)
+    report.update(episode_timing.stats(episode, shots, **timing), issues=issues)
     return dict(product=dict(plan, format="storyboard/2"))
 
 

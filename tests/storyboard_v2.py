@@ -5,6 +5,7 @@ import copy
 import csv
 import io
 import json
+import subprocess
 import sys
 import zipfile
 
@@ -39,12 +40,24 @@ def test(tmp):
         ep = script["keys"]["ep"]
         checkout = p.request("checkout",target=ep)
         dump(tmp/"ep",checkout)
+        demo = PREPARE.parents[2]/"demo-screenplay-to-storyboard/scripts/convert.py"
+        subprocess.run([sys.executable,"-B",demo,tmp/"ep",tmp/"demo"],check=True)
+        demo_product = json.loads((tmp/"demo").read_text())["product"]
+        demo_shots = demo_product["scenes"][0]["shots"]
+        blocks = screenplay()["episodes"][0]["scenes"][0]["blocks"]
+        assert [s["audio"][0]["text"] for s in demo_shots]==[b["text"] for b in blocks]
+        assert all("duration" not in s for s in demo_shots)
+        preview = p.call("preview",mode="create",basisFile=str(tmp/"ep"),product=demo_product)
+        assert preview["summary"]["timing"]["missingDurations"]==len(blocks)
         scene = example()
         dump(tmp/"draft",scene)
-        timing = cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"draft",tmp/"product","--short-drama")
+        timing = cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"draft",tmp/"product","--short-drama","--target-ms","60000")
         assert (timing["durationMs"], timing["estimatedShots"], timing["targetMs"]) == (36500,13,60000)
-        assert (timing["spokenChars"], timing["readMs"]) == (79,19750)
-        assert not timing.get("overrunShots")
+        assert timing["spokenChars"]==79 and timing["voicedShots"]==sum(bool(s.get("audio")) for s in scene["shots"])
+        assert not {"readMs","overrunShots","requiredCharsPerSecond"} & timing.keys()
+        plain = cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"draft",tmp/"plain")
+        assert "targetMs" not in plain and "differenceMs" not in plain
+        assert (tmp/"plain").read_bytes()==(tmp/"product").read_bytes()
         result = p.save(dict(mode="create",basisFile=str(tmp/"ep"),productFile=str(tmp/"product"),requestId="cut"))
         board = result["id"]
         assert result["summary"]["reviewCount"]==0, result["summary"]
@@ -52,9 +65,10 @@ def test(tmp):
         assert all(r["version"]==1 and r["key"] and r["id"] for r in result["shots"])
         scene_key = result["scenes"][0]["key"]
         shot3 = result["shots"][2]
-        view, = p.call("shot-context",target=board,charsPerSecond=4,targetMs=60000,outline=True)["items"]
-        assert view["timing"]["durationMs"]==36500 and view["counts"]["splitDialogue"]==2
-        for key in ("targetMs","differenceMs","estimatedShots","knownDurationMs","readMs","spokenChars"):
+        view, = p.call("shot-context",target=board,targetMs=60000,outline=True)["items"]
+        assert view["timing"]["durationMs"]==36500 and not view["review"]
+        assert "coverageIssues" not in view and "splitDialogue" not in view["counts"]
+        for key in ("targetMs","differenceMs","estimatedShots","knownDurationMs","voicedShots","spokenChars"):
             assert view["timing"][key]==timing[key]
         for i,(row,source) in enumerate(zip(view["shots"],scene["shots"])):
             assert row["sceneKey"]==scene_key and row["number"]==i+1
@@ -151,7 +165,7 @@ def test(tmp):
         for n in (6,13):
             variant["shots"][n-1].pop("duration")
         dump(tmp/"variant",variant)
-        timing=cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"variant",tmp/"partial","--short-drama")
+        timing=cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"variant",tmp/"partial","--short-drama","--target-ms","60000")
         assert timing["estimatedShots"]==11 and timing["knownDurationMs"]==31000
         assert "durationMs" not in timing and "differenceMs" not in timing
         assert all("startMs" not in r and "endMs" not in r for r in timing["timeline"][5:])
@@ -162,17 +176,18 @@ def test(tmp):
         assert all(row[4:6]==["",""] for row in rows[6:]) and rows[6][6]=="" and rows[7][6]=="4"
         assert p.call("check")["verified"]
 
-        # One obvious local conflict, a missing estimate and a silent shot.
-        # The reading rate should not rewrite dialogue or the director's duration.
+        # The reviewer needs the complete long line and the one-second shot side by side.
         variant["shots"][9]["duration"] = 1
         dump(tmp/"fast",variant)
-        fast=cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"fast",tmp/"fast_product","--chars-per-second","4")
-        assert fast["overrunShots"] == [dict(key="#10",number=10,excessMs=1750)]
+        fast=cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"fast",tmp/"fast_product","--short-drama")
+        assert fast["timeline"][9]["spokenChars"]==11 and fast["timeline"][9]["durationMs"]==1000
+        assert not {"targetMs","readMs","overrunShots","requiredCharsPerSecond"} & fast.keys()
         target10=alt["shots"][9]["id"]
         update(target10,"time-conflict",dict(duration=1))
-        review, = p.call("shot-context",target=alt["id"],charsPerSecond=4,targetMs=60000)["items"]
-        overrun, = [h for h in review["hints"] if h["issue"]=="speechOverrun"]
-        assert (overrun["shot"],overrun["durationMs"],overrun["readMs"]) == (10,1000,2750)
+        review, = p.call("shot-context",target=alt["id"],targetMs=60000)["items"]
+        assert all(h["issue"]!="speechOverrun" for h in review["hints"])
+        assert review["shots"][9]["durationMs"]==1000 and "readMs" not in review["shots"][9]
+        assert [r["shot"] for r in review["review"] if r["issue"]=="missingDuration"]==[6,13]
         assert review["timing"]["knownDurationMs"]==28000 and "differenceMs" not in review["timing"]
         assert "startMs" not in review["shots"][9]
         assert review["shots"][9]["audio"]==scene["shots"][9]["audio"]

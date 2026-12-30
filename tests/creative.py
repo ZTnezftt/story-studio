@@ -65,14 +65,14 @@ def check_metrics(book, episode):
     blocks[0]["from"] = ["p1", "p2", "p1"]
     source = tmp / "metrics.json"
     save(source, script)
-    opts = ["--target-ms", "20000", "--chars-per-second", "1"]
+    opts = ["--target-ms", "20000"]
     metrics = prepare(book, source, tmp / "sparse.json", *opts)
     assert (metrics["blocks"], metrics["linkedBlocks"], metrics["sourceLinks"]) == (12, 1, 2)
     assert len(metrics["unlinkedBlocks"]) == 11
     row, = metrics["episodeStats"]
-    assert (row["dialogueChars"], row["narrationChars"], row["readMs"]) == (21, 4, 25000)
-    assert row["targetMs"] == 20000 and row["warnings"] and "durationMs" not in row
-    for key, bad in [("--target-ms", "0"), ("--chars-per-second", "0"),
+    assert (row["dialogueChars"], row["narrationChars"], row["spokenChars"]) == (21, 4, 25)
+    assert row["targetMs"] == 20000 and not row["warnings"] and "durationMs" not in row and "readMs" not in row
+    for key, bad in [("--target-ms", "0"), ("--chars-per-second", "4"),
                      ("--chars-per-second", "nan"), ("--chars-per-second", "inf")]:
         prepare(book, source, tmp / "invalid-time.json", key, bad, fails=key)
         assert not (tmp / "invalid-time.json").exists()
@@ -81,9 +81,9 @@ def check_metrics(book, episode):
     save(source, draft)
     metrics = prepare(episode, source, tmp / "timed.json", *opts)
     assert metrics["durationMs"] == 26000 and metrics["differenceMs"] == 6000
-    assert metrics["spokenChars"] == 25 and metrics["readMs"] == 25000
+    assert metrics["spokenChars"] == 25 and "readMs" not in metrics
     assert [r["dialogueChars"] for r in metrics["timeline"][:2]] == [6, 5]
-    assert metrics["overrunShots"][0]["key"] == "m1" and any("目标" in w for w in metrics["warnings"])
+    assert "overrunShots" not in metrics and any("目标" in w for w in metrics["warnings"])
     fast = load(episode)
     fast["data"]["product"]["episodes"][0]["scenes"][0]["blocks"][4]["text"] = "长台词。" * 25
     save(tmp / "fast.json", fast)
@@ -92,12 +92,12 @@ def check_metrics(book, episode):
     draft["shots"][2]["audio"][0]["text"]="长台词。" * 25
     save(source,draft)
     metrics=prepare(episode, source, tmp/"fast-shot.json")
-    assert any("m3 " in w and "试读" in w for w in metrics["warnings"])
+    assert not metrics["warnings"] and metrics["timeline"][2]["spokenChars"] == 75
     draft["shots"][0]["duration"] = 99999.999
     save(source, draft)
     metrics = prepare(episode, source, tmp / "long-take.json")
     assert metrics["longShots"] == ["m1"] and any("m1 " in w for w in metrics["warnings"])
-    print("关联块与多条引用分开统计，跨镜对白估读、长镜和目标时长复核通过")
+    print("关联块与多条引用分开统计，跨镜正文、长镜和目标时长复核通过")
 
 
 def review(ep, *args, fails=None):
@@ -242,7 +242,13 @@ def check_local_edits(ep, board, block, shot):
                              "--reason", "核对对白变化", "--short-drama"], env=ENV, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
     assert load(candidate)["asCandidate"] and load(candidate)["reason"] == "核对对白变化"
-    assert json.loads(result.stdout)["timing"]["pace"]["targetRange"] == [200,240]
+    timing = json.loads(result.stdout)["timing"]
+    assert set(timing["pace"]) == {"repeatedPictures"} and not {"targetMs", "readMs"} & timing.keys()
+    rejected = tmp/"rate-rebind.json"
+    result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
+                             shots, rejected, "--request-id", "rate", "--chars-per-second", "4"],
+                            env=ENV, capture_output=True, timeout=20)
+    assert result.returncode and b"--chars-per-second" in result.stderr and not rejected.exists()
     second = run("submit", mode="create", product=load(pinned)["data"]["product"],
                  basisFile=str(target), requestId="alternative")["data"]
     assert "--board" in review(ep) and "分镜 27000 毫秒" not in review(ep)
@@ -370,8 +376,8 @@ def exercise(out, handoff):
     assert board_note in str(run("proposal", target=candidate, workspace="both"))
     adopted = run("adopt", candidate=candidate, confirm=True, requestId="adopt")["data"]
     at = run("status")["commit"]
-    result = review(ep, "--board", adopted["id"], "--target-ms", "20000", "--chars-per-second", "1")
-    assert all(term in result for term in ("分镜 26000 毫秒", "目标 20000 毫秒", "估读 25000 毫秒", "对白 21 字"))
+    result = review(ep, "--board", adopted["id"], "--target-ms", "20000")
+    assert all(term in result for term in ("分镜 26000 毫秒", "目标 20000 毫秒", "对白 21 字")) and "估读" not in result
     assert "旧依据" not in result
     review(ep, "--board", ep, fails="分镜")
     assert run("status")["commit"] == at

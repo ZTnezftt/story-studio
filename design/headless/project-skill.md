@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | 项目管理 Agent | 指令、项目、进度、工作范围 | 选材、版本凭据、提交、人工反馈和交接记录 |
 | [编剧](../../.agents/skills/story-project/references/screenplay.md) | 已存方案、记忆与必要的创作要求，按需补充素材 | 逐集交 episode 或直接交 `screenplay/1` 草稿，附已知出处 |
-| [导演](../../.agents/skills/story-project/references/storyboard.md) | 已采用单集的 `screenplay/1` 及相关限制 | 单场或多场 `storyboard/2` 草稿，交回实际画面、台词与预估秒数，管理方保留单集凭据 |
+| [导演](../../.agents/skills/story-project/references/storyboard.md) | 已采用单集的 `screenplay/1` 及相关限制 | 单场或多场 `storyboard/2` 草稿，交回实际画面、台词与可选镜长，逐镜试读、逐场对照，管理方保留单集凭据 |
 | [内置资产设计与提取](../../.agents/skills/asset-extraction/SKILL.md) | 用户要求、已有全局资产和创作依据，逐镜选用时核对正式分镜 | 总体美术风格及角色（含声音与造型）、道具、场景三类设定，按授权登记派生关系与逐镜选用并回读 |
 
 一次调用只写或改一类正文。单独改剧本时保留现有分镜，单独改分镜时保留剧本。需要两者时结束上一步，再从项目检出已采用的单集，才开始下一步的镜头设计。避免从一份临时母稿分别生成剧本和分镜。一个 Agent 可在持锁期间完成两次调用。两位 Agent 可通过项目顺序接力。

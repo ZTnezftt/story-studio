@@ -52,7 +52,7 @@ func TestShotContextUsesEachBoardsBasis(t *testing.T) {
 		before := as[M](cur["before"])
 		cue := as[[]M](cur["audio"])[0]
 		if cur["change"] != "refsOnly" || cur["basisChanged"] != true || cue["text"] != "对白九。" || cue["speaker"] != "角色丙" || cue["note"] != "录音" ||
-			!strings.Contains(enc(board["basisChanges"]), text) || as[[]M](cur["matches"])[0]["status"] != "changed" ||
+			!strings.Contains(enc(board["basisChanges"]), text) || as[[]M](cur["matches"])[0]["status"] != "confirmed" || as[[]M](cur["matches"])[0]["ranges"] != nil ||
 			enc(before["audio"]) != enc(cur["audio"]) ||
 			integer(as[M](board["counts"]), "directShots") != 1 || enc(cur["changedFields"]) != "[]" {
 			t.Fatal(cur)
@@ -108,7 +108,7 @@ func TestShotContextInsertedBlockAndAlternateCuts(t *testing.T) {
 	}
 	call(t, s, "submit", M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 4, "confirm": true})
 	board := oneBoard(t, s, M{"after": 4})
-	if !strings.Contains(enc(board["basisChanges"]), "门开了") || strings.Contains(enc(board["coverageIssues"]), "unused") ||
+	if !strings.Contains(enc(board["basisChanges"]), "门开了") || len(as[[]M](board["review"])) != 0 ||
 		enc(board["pendingScriptChanges"]) != "[]" {
 		t.Fatal(board)
 	}
@@ -162,7 +162,7 @@ func TestShotContextOrderRestoreFormalAndHints(t *testing.T) {
 	}
 }
 
-func TestShotContextSpanOrderAndTiming(t *testing.T) {
+func TestShotContextPreservesSpokenOrderAndCounts(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	board := read(t, s, a.board)
@@ -176,39 +176,33 @@ func TestShotContextSpanOrderAndTiming(t *testing.T) {
 	plan := as[M](call(t, s, "preview", req)["plan"])
 	result := call(t, s, "submit", req)
 	for _, r := range []M{plan, result, call(t, s, "export", M{"preview": true})} {
-		data := r["coverageChanges"]
-		if data == nil {
-			data = r["coverageIssues"]
-		}
-		issues := as[[]M](data)
-		if len(issues) != 1 || issues[0]["issue"] != "outOfOrder" || integer(issues[0], "previousShot") != 7 || integer(issues[0], "shot") != 8 {
-			t.Fatal(data)
-		}
+		noSpeechVerdict(t, r)
 	}
-	out := oneBoard(t, s, M{"target": a.board, "charsPerSecond": 0.5})
+	out := oneBoard(t, s, M{"target": a.board})
+	noSpeechVerdict(t, out)
 	shots := as[[]M](out["shots"])
 	if as[[]M](shots[6]["audio"])[0]["text"] != "乙1" || as[[]M](shots[7]["audio"])[0]["text"] != "月🌙" ||
-		integer(shots[6], "spokenChars") != 2 || integer(shots[6], "readMs") != 4000 || integer(shots[7], "readMs") != 2000 ||
-		!strings.Contains(enc(out["hints"]), "speechOverrun") || integer(as[M](out["counts"]), "splitDialogue") != 1 {
+		integer(shots[6], "spokenChars") != 2 || integer(shots[7], "spokenChars") != 1 || len(as[[]M](out["review"])) != 0 {
 		t.Fatal(out)
 	}
 	call(t, s, "submit", edit(board.Children[6], 2, "audio", []M{{"speaker": "角色丙", "text": "月🌙"}}))
 	call(t, s, "submit", edit(a.m8, 2, "audio", []M{{"speaker": "角色丙", "text": "乙1"}}))
-	if issues := oneBoard(t, s, M{"target": a.board})["coverageIssues"]; enc(issues) != "[]" {
-		t.Fatal(issues)
-	}
-	// Reversals inside one shot are also visible without editor-supplied offsets.
+	noSpeechVerdict(t, oneBoard(t, s, M{"target": a.board}))
+	// Preserve the chosen order, even inside a single shot. The director
+	// sees the original and the cut, including a deliberate reversal.
 	call(t, s, "submit", edit(a.m8, 3, "audio", []M{{"speaker": "角色丙", "text": "1"}, {"speaker": "角色丙", "text": "乙"}}))
-	issues := as[[]M](oneBoard(t, s, M{"target": a.board})["coverageIssues"])
-	if len(issues) != 1 || issues[0]["issue"] != "outOfOrder" || integer(issues[0], "previousShot") != 8 {
-		t.Fatal(issues)
+	reversed := oneBoard(t, s, M{"target": a.board})
+	noSpeechVerdict(t, reversed)
+	cues := as[[]M](as[[]M](reversed["shots"])[7]["audio"])
+	if len(cues) != 2 || cues[0]["text"] != "1" || cues[1]["text"] != "乙" || !strings.Contains(enc(reversed["script"]), "月🌙乙1") {
+		t.Fatal(reversed)
 	}
 }
 
 func TestShotContextStrictSelectors(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	for _, args := range []M{{"neighbors": -1}, {"neighbors": 51}, {"after": 3}, {"after": -1}, {"charsPerSecond": 0}, {"charsPerSecond": nil},
+	for _, args := range []M{{"neighbors": -1}, {"neighbors": 51}, {"after": 3}, {"after": -1}, {"charsPerSecond": 4}, {"charsPerSecond": nil},
 		{"charsPerSecond": "4"}, {"summaryOnly": "false"}, {"selection": "changed"}, {"selection": "alll"}, {"at": "work"}, {"at": 0, "formalVersion": 1}, {"unknown": 1}} {
 		r := maps.Clone(args)
 		r["target"] = a.board
@@ -247,9 +241,8 @@ func TestShotKeyAndCrossBlockOrder(t *testing.T) {
 	ids[2], ids[4] = ids[4], ids[2]
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "order": ids}}})
 	out := oneBoard(t, s, M{"target": a.board, "summaryOnly": true, "after": 4})
-	hints := as[[]M](out["hints"])
-	if len(hints) != 1 || hints[0]["issue"] != "lineOrder" || hints[0]["previousBlock"] != "b6" ||
-		hints[0]["block"] != "b4" || len(as[[]M](out["orderChanges"])) != 2 || strings.Contains(enc(out["coverageIssues"]), "lineOrder") {
+	noSpeechVerdict(t, out)
+	if len(as[[]M](out["orderChanges"])) != 2 || len(as[[]M](out["review"])) != 0 {
 		t.Fatal(out)
 	}
 }

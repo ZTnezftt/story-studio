@@ -26,7 +26,7 @@ bin/studio 作品目录 serve '{"port":0}'
 
 当前剧本或分镜有外部修改待同步时，导出已保存的稿件，预览和回执给出提示。分镜的依据落后于剧本时也会提示。单对象或 ZIP 使用 `--raw` 时，提示写入标准错误，无需从正文剔除。`checklist:true` 可在 ZIP 中附核对清单，不含内部笔记路径或对象 ID。文件序号按实际交付顺序连续排列。
 
-ZIP 预览、导出回执和单份分镜导出会用 `coverageIssues` 列出成稿仍有的空场、缺画面、未估时、发声者不明、待核对白、重复或来源块内倒序。`outOfOrder` 提示 `previousShot`、`previousStart` 以及当前 `shot`、`span`。详见[分镜对照](manual/shot-context.md)。按 `episode`、`shots`、`key` 定位，`span` 以 Unicode 字符计，含左端、不含右端。换版时的 `coverageChanges` 只列本次新增的差异。两处都不改动原稿，有意省略或重播可在审阅理由中说明。
+ZIP 预览、导出回执和单份分镜导出在有结构缺项时返回 `review`，包括空场、缺画面、缺镜长和发声者未明。按 `episode`、`shot`、`key` 或 `sceneKey` 定位。`episodeIndex` 中已选分镜的 `reviewCount` 为缺项数。交付前按同一保存号和选稿读[分镜对照](manual/shot-context.md)，逐场对照原文、逐镜试读台词，另核对换版、版本和资产疑点。
 
 `release` 只签发一个对象。清单 `manifest.source` 标明 `work` 工作稿、`historical` 指定保存点或 `formal` 指定正式版。`hasDraft` 表示所选内容尚未定稿，`openCandidateCount` 和 `staleReferenceCount` 分别统计所选范围在当时的未决编辑候选和仍用旧修订的引用。`warnings` 与文件一起冻结，候选内容不会自动写入。工作稿仍可送审。用 `released` 的 `target` 传签发回执里的 `id`，可回读原文件和清单。重试提交沿用原请求号、身份和参数。
 
@@ -80,7 +80,7 @@ bin/studio 作品目录 import '{"productFile":"分章小说.json","novelFile":"
 集号,场号,镜号,场次,预估开始秒,预估结束秒,预估时长秒,景别,机位,运镜,起幅,动作,落幅,对白 / 旁白,声音,备注,接戏入,接戏出
 ```
 
-每集从零开始累加。缺镜长的该镜和之后所有镜头留空起止，后续有估时的镜长仍保留。回执中 `estimatedShots`、`missingDurations`、`knownDurationMs` 分别为已估镜数、缺项数、已知合计。全部镜头已估时才有 `durationMs`。整季缺某集分镜时不报全季总时长。按集查看可用 ZIP 预览的 `episodeIndex`。空场按标题在文字稿和 Markdown 中保留，表格不补造镜头。
+每集从零开始累加导演填写的计划镜长。表头“预估”表示拍摄安排，程序不根据台词填秒数。首个缺项及后续镜头留空起止，后面各镜已填的镜长照常保留。`estimatedShots`、`missingDurations`、`knownDurationMs` 分别是已填镜数、缺项数和已知合计。`voicedShots` 是含对白或旁白的镜数。镜长齐全才有 `durationMs`，整季缺某集分镜时不报全季总时长。按集查看可用 ZIP 预览的 `episodeIndex`。空场按标题在文字稿和 Markdown 中保留，表格不补造镜头。
 
 ## 本地 HTTP
 

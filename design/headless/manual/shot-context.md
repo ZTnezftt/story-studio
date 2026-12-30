@@ -1,6 +1,6 @@
 # 对照最近修改的分镜
 
-每稿 `timing` 给出 `estimatedShots`、`missingDurations`、`knownDurationMs` 和 `spokenChars`。可传正整数 `targetMs`（每集目标毫秒数）及正数 `charsPerSecond`（每秒试读字数）。`readMs` 按实际发声文字估读。全部已估时才有 `durationMs` 和相对目标的 `differenceMs`。
+每稿 `timing` 给出已填镜长的镜数 `estimatedShots`、缺项数 `missingDurations`、已知合计 `knownDurationMs`、含台词或旁白的镜数 `voicedShots` 和正文字数 `spokenChars`。可传正整数 `targetMs` 表示单集目标毫秒数。镜长齐全才有 `durationMs`，同时指定目标才有 `differenceMs`（总镜长减目标）。字数不换算成时长。
 
 本地只读，适用于 CLI 和 NDJSON。把 P 换成作品目录，T 指向作品外的私有临时目录。命令读取业务保存记录，不领锁、不写批注、不切换剧本、不签发版本。
 
@@ -20,7 +20,7 @@ bin/studio "$P" change-summary '{"workspace":"both","limit":20}'
 ```sh
 bin/studio "$P" change-summary '{"workspace":"both","after":5,"through":8}'
 bin/studio "$P" shot-context '{"after":5,"at":8,"summaryOnly":true}'
-bin/studio "$P" shot-context '{"after":5,"at":8,"selection":"affected","neighbors":1,"charsPerSecond":4}' --format agent --json-out "$T/shots.json"
+bin/studio "$P" shot-context '{"after":5,"at":8,"selection":"affected","neighbors":1}' --format agent --json-out "$T/shots.json"
 ```
 
 只想确认上一轮分镜或恢复前的差异时，先用同一范围的 `summaryOnly:true` 核对涉及的稿件和镜号，按需用 `target` 和 `shotKey` 展开。需要看内部修订说明时，按[接手与查询](query.md#查内部笔记)先查笔记的 `id` 和 `commit`。
@@ -39,9 +39,9 @@ bin/studio "$P" shot-context '{"target":"SHOT_ID","neighbors":2}' --format agent
 bin/studio "$P" shot-context '{"target":"BOARD_ID","formalVersion":1}'
 ```
 
-逐稿看 `previousBasisAt` 与 `basisAt`。每稿独立解析，不套用一个共同的集取材点。`basisChanges` 比较两端分镜各自采用的剧本，`pendingScriptChanges` 比较所选稿的依据与 `at` 时剧本，覆盖新增、无引用块和顺序变化。`script` 按原序给出已采用的集、场次及块。`scenes` 按出现顺序列出场次标题、短名和镜头数。同名场按 `sceneKey` 区分。`shots` 保留已有的画面、机位、预估毫秒数、`audio` 原话、`sound` 音效、`notes` 公开说明和 `refs`。`sources` 仅列明示的剧本块来源。`before` 取旧镜和旧依据。`scriptChanges` 见[换版预览](../management.md#换版并修订已有分镜)，按 `scope` 核对受影响的镜头、场次或整集。
+逐稿看 `previousBasisAt` 与 `basisAt`。每稿独立解析，不套用一个共同的集取材点。`basisChanges` 比较两端分镜各自采用的剧本，`pendingScriptChanges` 比较所选稿的依据与 `at` 时剧本，覆盖新增、无引用块和顺序变化。`script` 按原序给出已采用的集、场次及块。`scenes` 按出现顺序列出场次标题、短名和镜头数。同名场按 `sceneKey` 区分。`shots` 保留已有的画面、机位、已填镜长毫秒数、`audio` 原话、`sound` 音效、`notes` 公开说明和 `refs`。`sources` 仅列明示的剧本块来源。`before` 取旧镜和旧依据。`scriptChanges` 见[换版预览](../management.md#换版并修订已有分镜)，按 `scope` 核对受影响的镜头、场次或整集。
 
-`matches` 按从 0 起的 `cue` 对应每条声音。`confirmed` 是人工确认，`automatic` 为比对唯一，`pending` 有待核候选，`unlinked` 未关联，`added` 导演新增，`changed` 表示确认的原句或发声者已不能唯一对齐。`ranges` 中 `span` 是程序计算的原文码点区间，左闭右开。比对可忽略空白和标点，不改写实际文字。`scriptScenes` 给出本镜核对范围。详见[比对规则](../shot-audio.md)。
+`matches` 只列手工决定或能唯一定位的声音项。按从 0 起的 `cue` 找 `audio` 原话，不能用数组位置一一对齐。`confirmed` 表示手工指定来源，`added` 和 `unlinked` 表示主动标为新增或不关联。`automatic` 是在 `scriptScenes` 范围内找到的唯一位置。能唯一定位时才有 `ranges`，其中 `span` 为原文码点区间，左闭右开。例如第一句“等等”有多处同文，第二句“听，门外”只出现一次，`matches` 可只有 `cue:1` 这一项。位置只供导航，详见[定位规则](../shot-audio.md)。
 
 `--format agent` 按原文、旧镜、现镜逐行显示，镜头和剧本块用稿内短名。镜头的 `v2@8` 表示修订 2 在保存 8 写入。后面各来源的 `v1@5` 表示采用修订 1，读取位置是保存 5。来源没有变化时可能保留早于整稿取材点的引用。标签的 `returned` 统计展示行，稿数看 `boardCount`。需要对象 ID、逐字段值或机器核对时读默认 JSON 或同次 `--json-out`。
 
@@ -51,15 +51,15 @@ bin/studio "$P" shot-context '{"target":"BOARD_ID","formalVersion":1}'
 
 ## 分开看结构与制作疑点
 
-`coverageIssues` 按整稿检查空场、占位、发声者未明、镜长缺项、未匹配对白、区间缺口与重叠，以及同一来源块的起点在实际播放时倒退 `outOfOrder`。故意重播或倒叙需人工复核。`splitDialogue` 按同一对白块有声音出现在多镜来计数，`splitChangedDialogue` 只数其中换过依据的块。不同块之间的剧情顺序仍须对读。
+`review` 只列空场 `emptyScene`、缺画面 `missingPicture`、发声者未明 `unknownSpeaker` 和缺镜长 `missingDuration`。`counts.reviewCount` 为整稿缺项数。摘要不返回声音正文。
+
+整集核对时指定分镜根，保留 `selection:"all"`，展开完整内容。逐场按镜号和 `audio` 顺序串读，对照 `script`，从原句反查遗漏、改词、错人、误重复和顺序变化。结合上下镜识别有意的拆句、回放和画外声。逐镜按语气、停顿、动作和反应检查是否明显说不完。只读 `review` 或 `matches` 无法判断台词是否正确。
 
 `hints` 是供人复核的线索，不会阻止提交和导出。
 
 | 线索 | 证据与限制 |
 |---|---|
-| `lineOrder` | 同一场的不同对白或旁白块在已定位的音轨中逆序。音效、无定位的声音和跨场交错不参与。检查是否有意调序 |
 | `castMention` | 同剧本场次表里出现过的姓名或本集对白人，出现在场次表以外的发言、动作或画面中。常见成对引号内的人名不单独触发。物件署名、提及、画外音可能无需列入，别名与未登记群众可能漏掉 |
-| `speechOverrun` | 显式提供正数 `charsPerSecond` 后，按本镜 `audio[].text` 的字母、数字和汉字计数，向上取整到毫秒。`readMs` 超过 `durationMs` 才提醒。示例每秒 4 字仅是试读假设。未匹配的原话也计入，音效、动作和读屏另核对 |
 | `screenSequence` | 屏幕场景匹配多次操作或带引文的输入。`steps` 是命中的词，`quotedChars` 是输入引文中的字数。核对方向、实际输入、定位、发送和留给观众的时间 |
 | `speechAndMovement` | 同镜有人声、走位或取放动作词和机位运动。核对先后、能否并行、道具位置和前后镜衔接 |
 

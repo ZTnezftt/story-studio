@@ -133,11 +133,11 @@ func (s *session) rebind(r M, proposal bool) M {
 			refs = refs || row["referencesChanged"] == true
 		}
 		previewChanges(result, content, refs)
-	}
-	before := s.boardReviewAt(s.get(board.ID, s.at), s.at)
-	after := s.boardReviewAt(board, s.seq)
-	result["coverageChanges"] = coverageChanges(before, after)
-	if str(r, "op") == "preview" {
+		// Use both pinned scripts and shot identities to locate an upstream
+		// change even when the new wording no longer matches the cut.
+		old := s.get(board.ID, s.at)
+		before := s.shotScript(old.Basis).locateCut(old, s.shotsAt(old, s.at))
+		after := s.shotScript(board.Basis).locateCut(board, s.shotsAt(board, s.seq))
 		changes, _ := scriptDelta(before.script, after.script, true)
 		for _, delta := range changes {
 			after.locateChange(delta, before)

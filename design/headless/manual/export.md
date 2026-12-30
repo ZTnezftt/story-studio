@@ -9,10 +9,10 @@ bin/studio "$P" export '{"target":"BOARD_ID","format":"md"}'
 bin/studio "$P" export '{"target":"BOARD_ID","at":7,"format":"md"}' --raw > "$T/board.md"
 ```
 
-先查 `data.content`、`durationMs`、`warnings`、`coverageIssues`。把 7 换成 `data.at`，输出到新文件。`--raw` 将正文写到标准输出，警告或错误写到标准错误，核对退出码后使用文件。
+先查 `data.content`、`durationMs`、`warnings`、`review`。把 7 换成 `data.at`，输出到新文件。`--raw` 将正文写到标准输出，警告或错误写到标准错误，核对退出码后使用文件。
 
 - 剧本更新后，分镜仍按[采用版](sources.md)导出。
-- `reviewAudio` 和 `unmatchedDialogue` 要对读实际声音和原话。`missingPicture`、`emptyScene`、`unknownSpeaker`、`missingDuration` 分别提示制作缺项。时长不齐时只报 `estimatedShots`、`missingDurations`、`knownDurationMs`，后续起止留空。
+- `review` 有缺项才返回。`missingPicture`、`emptyScene`、`unknownSpeaker`、`missingDuration` 分别提示缺画面、空场、发声者未明、缺镜长。镜长不齐时查看 `estimatedShots`、`missingDurations`、`knownDurationMs`，后续起止留空。按同一选稿读完整 [shot-context](shot-context.md)，逐场核对原话并逐镜试读。
 
 ## 项目 ZIP
 
@@ -36,6 +36,6 @@ bin/studio "$P" asset compare --all --selection-file "$T/review.json" --format a
 bin/studio "$P" export '{"selectionFile":"REVIEW_PATH"}'
 ```
 
-先替换 REVIEW_PATH 为实际文件路径。首次返回 AMBIGUOUS 时，使用错误详情的 episodes[].episode 和该集 boards[].id 填 `boardByEpisode`，重新预览并换新的输出文件。集号和 e2 这样的短名不能当键。`episodeIndex` 逐集列出选稿、依据、镜数、时长、缺稿和覆盖问题数。还要查看 warnings 和 coverageIssues。全季检查不能代替逐镜复盘。
+先替换 REVIEW_PATH 为实际文件路径。首次返回 AMBIGUOUS 时，使用错误详情的 episodes[].episode 和该集 boards[].id 填 `boardByEpisode`，重新预览并换新的输出文件。集号和 e2 这样的短名不能当键。`episodeIndex` 逐集列出选稿、依据、镜数、时长、缺稿和结构缺项数 `reviewCount`。还要查看 warnings 和 review。全季检查不能代替逐镜复盘。
 
 `selectionFile` 只用于本地 CLI，读取上述成功预览的完整回执，可额外指定新文件 `output`。它复用保存号、剧本、分镜选择和 checklist，并按 `editHead` 校验该保存号的历史。备份分叉后即使保存号和对象 ID 相同也要重新核对。要纳入后续修改就重新预览。预览与索引留在管理方。省略 output 时在作品外的当前目录创建 `deliveries/StoryStudio.zip`，后续自动编号。

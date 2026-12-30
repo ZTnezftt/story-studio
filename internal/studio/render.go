@@ -164,7 +164,7 @@ func (s *session) board(root *Object, review *cutReview, format string) string {
 			b.WriteString("# ")
 		}
 		fmt.Fprintf(&b, "《%s》第 %d 集　%s　文字分镜\n", script.Fields["title"], position(script, ep.ID), ep.Fields["title"])
-		fmt.Fprintf(&b, "\n已估 %d/%d 镜　｜　已知 %s\n", review.timing["estimatedShots"], len(root.Children), length(integer(review.timing, "knownDurationMs")))
+		fmt.Fprintf(&b, "\n已填镜长 %d/%d 镜　｜　已知 %s\n", review.timing["estimatedShots"], len(root.Children), length(integer(review.timing, "knownDurationMs")))
 	}
 	i := 0
 	for _, sc := range as[[]M](root.Fields["scenes"]) {
@@ -268,7 +268,7 @@ func (s *session) export(r M, freeze bool) M {
 		alerts, issues := s.boardReview(o, at, position(s.get(ep.Parent, at), ep.ID), current, cut)
 		warnings = append(warnings, alerts...)
 		if len(issues) > 0 {
-			data["coverageIssues"] = issues
+			data["review"] = issues
 		}
 	}
 	if len(notes) > 0 {

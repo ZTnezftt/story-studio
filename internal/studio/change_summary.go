@@ -3,6 +3,7 @@ package studio
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // This is only a discovery aid. Neither matching actions nor an uninterrupted
@@ -152,7 +153,104 @@ func (s *session) summarizeSave(e *event, changes []change) M {
 			row[field] = list
 		}
 	}
+	if kinds["note"] > 0 && kinds["note"] == len(changes) {
+		row["notesOnly"] = true
+	}
 	return row
+}
+
+// Reconcile expected writes with actual receipts. A missing row is deliberately
+// indistinguishable from a hidden change. Neither proves an operation failed.
+func (s *session) reconcile(r M, space string, scope *revision) M {
+	ids := as[[]string](r["requestIds"])
+	ensure(len(ids) > 0 && len(ids) <= 100, "requestIds requires 1..100 distinct request IDs")
+	for _, k := range []string{"after", "through", "limit", "offset"} {
+		ensure(r[k] == nil, "requestIds checks the current state, omit "+k)
+	}
+	seen := map[string]bool{}
+	rows := []M{}
+	current := 0
+	for _, id := range ids {
+		ensure(strings.TrimSpace(id) != "" && !seen[id], "requestIds contains a blank or duplicate ID")
+		seen[id] = true
+		row := M{"requestId": id, "status": "notFound"}
+		rows = append(rows, row)
+		e := s.log.byRequest[id]
+		if e == nil || str(r, "actor") != "" && e.Actor != r["actor"] {
+			continue
+		}
+		objects := []M{}
+		visible, pending, superseded, changed, notes := false, false, false, 0, 0
+		for _, c := range e.Changes {
+			if space != "both" && c.Space != space {
+				continue
+			}
+			visible = true
+			if c.After == 0 || scope != nil && c.ID != r["target"] && s.ancestor(c.ID, scope.Kind, e.Seq) != r["target"] {
+				continue
+			}
+			cur := s.get(c.ID, e.Seq)
+			old := s.find(c.ID, e.Seq-1, 0)
+			kind := shotChange(old, cur)
+			if old != nil && (!slices.Equal(old.Children, cur.Children) || enc(old.Basis) != enc(cur.Basis)) {
+				kind = "content"
+			}
+			if kind != "metadataOnly" {
+				changed++
+			}
+			if c.Kind == "note" {
+				notes++
+			}
+			version := len(s.log.versions[c.ID])
+			item := M{"id": c.ID, "kind": c.Kind, "version": c.After, "currentVersion": version, "change": kind}
+			if cur.Key != "" {
+				item["key"] = cur.Key
+			}
+			if s.dirty(c.ID) {
+				pending = true
+				item["pending"] = true
+			}
+			if version != c.After {
+				superseded = true
+				now := s.get(c.ID, s.at)
+				if old != nil && shotChange(old, now) == "metadataOnly" && slices.Equal(old.Children, now.Children) && enc(old.Basis) == enc(now.Basis) {
+					item["backToBefore"] = true
+				}
+			}
+			objects = append(objects, item)
+		}
+		if !visible {
+			continue
+		}
+		row["commit"], row["op"] = e.Seq, e.Op
+		sampleRows(row, "objects", "objectCount", objects, 12)
+		switch {
+		case e.Proposal != nil:
+			if scope != nil && !slices.ContainsFunc(s.proposalTargets(e.Proposal), func(t proposalTarget) bool {
+				return t.id == r["target"] || s.ancestor(t.id, scope.Kind, e.Seq) == r["target"]
+			}) {
+				row["status"] = "noTargetWrite"
+				break
+			}
+			row["status"], row["candidate"], row["decision"] = "candidate", e.Proposal.ID, s.proposalState(e.Proposal.ID, s.at)
+		case len(objects) == 0 && scope != nil:
+			row["status"] = "noTargetWrite"
+		case len(objects) == 0:
+			row["status"] = "noRevision"
+		case notes == len(objects):
+			row["status"] = "notesOnly"
+		case pending:
+			row["status"] = "pending"
+		case superseded:
+			row["status"] = "superseded"
+		case changed == 0:
+			row["status"] = "metadataOnly"
+		default:
+			row["status"] = "current"
+			current++
+		}
+	}
+	return M{"through": s.at, "workspace": space, "items": rows, "currentWrites": current}
 }
 
 // Page in whole saves, newest first. This endpoint deliberately does not
@@ -172,6 +270,9 @@ func (s *session) changeSummary(r M, space string, limit int) M {
 		if root == nil || space != "both" && space != root.Space {
 			fail("NOT_FOUND", "unknown content")
 		}
+	}
+	if r["requestIds"] != nil {
+		return s.reconcile(r, space, root)
 	}
 	out := M{"after": after, "through": through, "workspace": space}
 	rows := []M{}

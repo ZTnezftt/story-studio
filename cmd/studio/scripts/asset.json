@@ -41,14 +41,24 @@
         {"name": "--related", "type": "flag", "exclusive": "scope", "description": "加入组合依赖，不推定配件可见"},
         {"name": "--role", "choices": ["setting", "visible", "screen", "voice", "sound", "effect"], "description": "限定直接登记的用途"},
         {"name": "--episode", "type": "positive", "description": "限定集号，从 1 开始"},
-        {"name": "--count", "type": "flag", "exclusive": "view", "description": "只看镜数"},
+        {"name": "--count", "type": "flag", "exclusive": "view", "description": "只看去重集数与镜数"},
+        {"name": "--episodes", "type": "flag", "exclusive": "view", "description": "按单集 ID 统计镜数和独立稿数，省去镜号"},
         {"name": "--summary", "type": "flag", "exclusive": "view", "description": "镜号列表（默认）"},
         {"name": "--detail", "type": "flag", "exclusive": "view", "description": "含用途、待核原因，配合 --related 查看路径"}
       ]},
-    {"name": "audit", "description": "检查漏登、版本变化和待核镜头", "example": "--summary",
+    {"name": "compare", "description": "对照名字在画面、声音、场次名单、动作与逐镜登记的差异", "example": "长剑 --episode 2",
+      "note": "默认只查该卡直接登记。画面提及不代表出镜，声音不代表现场。每个疑点最多显示 8 条，按集或按稿缩小范围。--literal 搜索没有卡片的词，此时不匹配任何登记。",
+      "arguments": [
+        {"name": "name", "description": "卡片短名、名称、别名或待查文字"},
+        {"name": "--episode", "type": "positive", "description": "限定集号"},
+        {"name": "--board", "description": "限定分镜对象 ID"},
+        {"name": "--literal", "type": "flag", "description": "只搜文字，不要求存在卡片"},
+        {"name": "--summary", "type": "flag", "description": "只看统计"}
+      ]},
+    {"name": "audit", "description": "检查漏登、版本变化、近名场景和待核镜头", "example": "--summary",
       "arguments": [{"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"}]},
     {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
-      "note": "从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
+      "note": "只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜需一张 setting。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
       "fileExample": {
         "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
         "elements":[

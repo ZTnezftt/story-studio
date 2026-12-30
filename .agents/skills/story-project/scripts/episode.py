@@ -49,7 +49,7 @@ def output_path(project, dest):
     require(dest.name not in ("", ".", "..") and parent.is_dir(), "请使用已有私有临时目录下的新文件")
     require(not any(p.samefile(project) for p in (parent, *parent.parents)), "输出文件不能放在作品中")
     path = parent / dest.name
-    require(not os.path.lexists(path), "输出文件已存在，请另选新文件路径")
+    require(not os.path.lexists(path), f"输出文件已存在，请另选新文件路径，例如 {dest.name}.2。保存结果不明先查 receipt")
     return path
 
 
@@ -178,7 +178,7 @@ def references(book):
 def draft(data, book, n):
     obj = data["object"]
     payload = decode(obj["fields"]["text"])
-    require(set(payload) == {"basis", "selection", "episode"} and payload["basis"] == book["data"]["basis"]
+    require(set(payload) - {"planning"} == {"basis", "selection", "episode"} and payload["basis"] == book["data"]["basis"]
             and references(book)[0] in obj.get("refs", []), f"第{n}集的原始依据或引用不符，请核对原检出")
     region = payload["selection"]
     require(region == {"all": True} or set(region) in ({"chapters"}, {"paragraphs"}) and
@@ -188,7 +188,7 @@ def draft(data, book, n):
     return ep
 
 
-def alerts(ctx):
+def alerts(ctx, explicit=()):
     rows = []
     for k, label in (("pendingCount", "待同步"), ("diagnosticCount", "诊断"), ("openCount", "全库候选")):
         if ctx[k]:
@@ -196,7 +196,19 @@ def alerts(ctx):
     for k, total in (("candidates", "relatedOpenCount"), ("humanChanges", "humanChangeCount"),
                      ("notes", "noteCount")):
         if ctx[total]:
-            rows.append(f"{k} {len(ctx[k])}/{ctx[total]} " + encode(ctx[k]))
+            sample = ctx[k][:8]
+            if k == "notes":
+                sample = [dict(item) for item in sample]
+                for item in sample:
+                    if item["id"] in explicit:
+                        item.pop("text", None)
+                    elif len(item.get("text", "")) > 120:
+                        item.update(text=item["text"][:120], truncated=True)
+                if any(item.get("truncated") for item in sample):
+                    rows.append("相关笔记有摘录，请核对原文，内部笔记可用 --note 路径")
+            rows.append(f"{k} {len(sample)}/{ctx[total]} " + encode(sample))
+            if len(sample) < ctx[total]:
+                rows.append(f"{k} 未列完，按 episode-context、changes 和 refs 核对")
     return rows
 
 
@@ -221,15 +233,23 @@ def inputs(call, book, spec):
             pins[ref["path"]] = dict(target=ref["path"], version=ref["version"], hash=ref["hash"])
         return data
 
+    plan_refs = []
     for key in ("config", "plan"):
         row = ctx[key]
         require(not row.get("missing") and not row.get("pending"), f"{row['id']} 尚未保存或有外部修改")
+        require(not row.get("issue"), row.get("issue"))
         saved = material(row["id"])
+        if key == "plan":
+            plan_refs = saved["object"].get("refs", [])
+            require(not row.get("constraintsTruncated"),
+                    "本集约束超过 10000 字，先核对完整规划，将长资料移到按需 --note 的笔记并精简范围")
         if row.get("truncated"):
             text = saved["object"]["fields"]["text"]
             if row.get("lines"):
                 lo, hi = row["lines"]
                 text = "\n".join(text.split("\n")[lo-1:hi])
+            if key == "plan":
+                text = "\n".join(s for s in text.split("\n") if not s.strip().startswith("@约束"))
             row["text"] = text
         require(row["text"].strip(), f"{row['id']} 所选内容为空")
     if spec["notes"]:
@@ -245,9 +265,14 @@ def inputs(call, book, spec):
         draft(prev, book, n-1)
     marks = dict(config=digest(ctx["config"]), plan=digest({k: ctx["plan"][k] for k in ("id", "version", "commit")}),
                  notes={k: v["hash"] for k, v in notes.items()}, previous=prev and prev["hash"])
-    # Bind the range, full plan excerpt and relevant decisions, not unrelated saves.
-    card = dict(spec=spec, requires=list(pins.values()),
-                guard=digest([spec, pins, marks, ctx["plan"], ctx["notes"], ctx["candidates"]]))
+    # Only numbered plans can be rechecked across unrelated section changes.
+    # The actual write still pins the complete latest plan atomically.
+    plan = ctx["plan"]
+    scoped = plan.get("numbered", False)
+    stable = {k: v for k, v in pins.items() if not scoped or k != spec["plan"]}
+    section = [plan["text"], plan.get("constraints", []), plan_refs]
+    card = dict(spec=spec, requires=list(pins.values()), numbered=scoped,
+                guard=digest([spec, stable, section, ctx["notes"], ctx["candidates"]]))
     return ctx, notes, prev, marks, card
 
 
@@ -257,13 +282,28 @@ def context(call, supplied, spec, seen=None):
     selected = prepare.extract(book, spec["chapters"], spec["paragraphs"], expected="screenplay/1")
     ctx, notes, prev, marks, card = inputs(call, book, spec)
     n = spec["number"]
-    require(ctx["current"].get("missing"), f"第{n}集已有稿，请 read 后按版本修订")
+    rev = spec.get("revise")
+    if rev is not None:
+        require(rev > 0 and ctx["current"].get("version") == rev, "请先 read 核对要修订的草稿版本")
+        current = read_note(call, draft_path(n), ctx["at"])
+        draft(current, book, n)
+        old = decode(current["object"]["fields"]["text"]).get("planning", {})
+        prior_notes = set(old.get("notes", []))
+        kept = set(spec["notes"])
+        dropped = set(spec.get("dropNotes", []))
+        require(not kept & dropped and dropped <= prior_notes, "--drop-note 只用于本次不再采用的原稿笔记")
+        missing = sorted(prior_notes-kept-dropped)
+        require(not missing, "原稿笔记未核对，请用 --note 继续跟踪，确认不再使用时显式 --drop-note " + "、".join(missing))
+        card["baseHash"] = current["hash"]
+    else:
+        require(not spec.get("dropNotes"), "--drop-note 仅用于 --revise")
+        require(ctx["current"].get("missing"), f"第{n}集已有稿，请 read 后按版本修订")
     # Reuse is explicit and only for the preceding verified read in this conversation.
     known = {}
     if (seen and prev and seen.get("basis") == spec["basis"] and seen.get("number") == n-1
             and seen.get("hash") == prev["hash"] and seen.get("commit") == prev["object"]["commit"]):
         known = seen["marks"]
-    rows = [f"第{n}集 @{ctx['at']}", *alerts(ctx)]
+    rows = [f"第{n}集 @{ctx['at']}", *alerts(ctx, notes)]
     if known.get("config") != marks["config"]:
         rows.append("配置 " + ctx["config"]["text"])
     if prev and not known:
@@ -273,62 +313,114 @@ def context(call, supplied, spec, seen=None):
         if known.get("notes", {}).get(path) != data["hash"]:
             rows.append(path + " " + data["object"]["fields"]["text"])
     if known and known["plan"] != marks["plan"]:
-        rows.append("规划已更新，请复核行号和跨集约束")
+        rows.append("规划已更新，请复核本集内容和跨集约束")
+    if rev is not None:
+        if spec.get("dropNotes"):
+            rows.append("本次不再跟踪 " + "、".join(spec["dropNotes"]))
+        rows.append(f"待修订 v{rev} " + render(draft(current, book, n), keys=True))
+    if n > 1 and ctx["previous"].get("draftReview", {}).get("needsReview"):
+        rows.append(f"第{n-1}集依据有变化，请核对 episode-context 的 previous.draftReview")
     rows.append("规划 " + ctx["plan"]["text"])
+    rows.extend(ctx["plan"].get("constraints", []))
+    length = sum(len(c["paragraphs"]) for c in selected["chapters"])
+    total = sum(len(c["paragraphs"]) for c in book["data"]["product"]["chapters"])
+    if length >= 100 and length * 2 >= total:
+        rows.append(f"本集选取 {length}/{total} 段，请核对范围。跨段可用 --paragraphs 2-8,21")
     rows.append(excerpt(selected))
     return "\n".join(rows), card
 
 
-def verify_row(row, path):
-    require(row["id"] == path and row["version"] == 1 and type(row["protected"]) is bool and not row.get("warning"),
+def verify_row(row, path, version=1):
+    require(row["id"] == path and row["version"] == version and type(row["protected"]) is bool and not row.get("warning"),
             f"{path} 写入目标、版本或保护状态异常 {row.get('warning', '')}")
 
 
-def save(call, card, ep, request_id, keys=False, timing=None):
+def bind_inputs(req, card):
+    """Keep private versions available to a successor without publishing note links."""
+    spec = card["spec"]
+    pins = {p["target"]: p["version"] for p in card["requires"]}
+    planning = dict(plan=spec["plan"], version=pins.pop(spec["plan"]), inputs=pins)
+    if spec["notes"]:
+        planning["notes"] = spec["notes"]
+    if not card["numbered"] and spec["lines"]:
+        planning["lines"] = spec["lines"]
+    edit = req["edits"][0]
+    body = decode(edit["set"]["text"])
+    edit["set"]["text"] = encode(dict(body, planning=planning))
+    req["requires"] = card["requires"]
+
+
+def save(call, card, ep, request_id, keys=False, timing=None, revise=None):
     spec = card["spec"]
     n = spec["number"]
+    require(spec.get("revise") == revise and (revise is None or revise > 0),
+            "修订时 context 与 save 须明确指定相同的 --revise 原版本号")
+    version = (revise or 0) + 1
     book = original(call, spec["basis"], None)
     req, report = prepare.draft_request(book, ep, n, request_id, spec["chapters"], spec["paragraphs"], timing)
     path = report["target"]
-    expected = req["edits"][0]["set"]["text"]
     refs = references(book)
     ctx, _, _, marks, checked = inputs(call, book, spec)
-    require(checked == card, "创作依据或选区变化，请重新加载本集上下文并核对差异")
-    req["requires"] = checked["requires"]
-    replay = not ctx["current"].get("missing")
+    require(checked["guard"] == card["guard"] and checked["numbered"] == card["numbered"],
+            "创作依据或选区变化，请重新加载本集上下文并核对差异")
+    replay = ctx["current"].get("version", 0) == version
+    # A lost receipt refers to the original pins, even if a later unrelated
+    # planning section changed. Never reissue an edit to recover a receipt.
+    bind_inputs(req, checked)
+    edit = req["edits"][0]
+    expected = edit["set"]["text"]
     if replay:
-        # Never retry an edit on an existing target. Only an exact, still-current
-        # read of the original receipt can recover a previously successful save.
         result = call("receipt", requestId=request_id)["data"]["record"]
     else:
+        before, after = dict(refs=None), dict(text=expected, refs=refs)
+        if revise:
+            old = read_note(call, path, ctx["at"])
+            require(old["object"]["version"] == revise and old["hash"] == card["baseHash"],
+                    "草稿已变化，请重新 read 后核对")
+            require(old["object"].get("refs") == refs, "已有其他关联，请按原稿显式修订")
+            edit.update(base=revise, baseHash=old["hash"])
+            del edit["refs"]
+            before, after = old["object"]["fields"], dict(text=expected)
+        else:
+            require(ctx["current"].get("missing"), "草稿已有其他修订，请先 read")
         plan = call("preview", **req)["data"]
         require(plan["preview"] is True and plan["changes"] == 1, "预览包含意外变更")
         row, = plan["plan"]["written"]
-        verify_row(row, path)
-        require(row["after"] == dict(text=expected, refs=refs) and row["before"] == dict(refs=None),
-                "预览内容或引用不符，未提交")
+        verify_row(row, path, version)
+        require(row["after"] == after and row["before"] == before, "预览内容或引用不符，未提交")
         result = call("submit", **req)
         require(call("receipt", requestId=request_id)["data"]["record"] == result, "提交回执不符")
     commit = result["commit"]
     saved, = result["data"]["written"]
-    verify_row(saved, path)
+    verify_row(saved, path, version)
     require(replay or saved["protected"] == row["protected"], "保护状态变化")
     data = read_note(call, path, commit)
     obj = data["object"]
-    require(obj["version"] == 1 and obj["commit"] == commit and obj["root"] == path
+    if replay and checked["numbered"]:
+        # The commit can sit between two edits of unrelated sections. Validate
+        # the stored revision at its own time and keep its original version.
+        payload = decode(expected)
+        payload["planning"]["version"] = read_note(call, spec["plan"], commit)["object"]["version"]
+        expected = encode(payload)
+    require(obj["version"] == version and obj["commit"] == commit and obj["root"] == path
             and obj.get("protected", False) == saved["protected"] and obj["fields"] == {"text": expected}
             and obj.get("refs") == refs, f"{path} @{commit} 回读与本次请求不符")
     current, _, _, _, now = inputs(call, book, spec)
     live = current["current"]
     check_current_source(call, book)
-    require(now == checked and live.get("version") == 1 and live.get("commit") == commit
+    current_read = read_note(call, path)
+    require(now == checked and live.get("version") == version and live.get("commit") == commit
             and not live.get("invalidBasis") and not live.get("invalidSources")
-            and read_note(call, path) == data, f"{path} 或依据已变化，请核对现行稿")
+            and not live["draftReview"].get("needsReview")
+            and current_read["hash"] == data["hash"] and current_read["object"] == obj,
+            f"{path} 或依据已变化，请核对现行稿")
     # Always render the persisted copy, never the draft file.
     parsed = decode(obj["fields"]["text"])
     require(digest(parsed["episode"]) == digest(ep), "单集回读不符")
     label = "已核回执" if replay else "已核"
-    header = f"{label} {n} v1@{commit}" + (" 受保护" if saved["protected"] else "")
+    header = f"{label} {n} v{version}@{commit}" + (" 受保护" if saved["protected"] else "")
+    if report["sourceParagraphs"] >= 100 and report["linkedParagraphs"] * 4 < report["sourceParagraphs"]:
+        header += f" 已引{report['linkedParagraphs']}/{report['sourceParagraphs']}段，请复核取材是否过宽"
     if report["unlinkedBlocks"]:
         header += f" +无取材{len(report['unlinkedBlocks'])}"
     if timing and any(timing.values()):
@@ -337,10 +429,12 @@ def save(call, card, ep, request_id, keys=False, timing=None):
     return header + "\n" + render(parsed["episode"], keys), proof
 
 
-def review(call, number, target, keys, board=None, timing=None):
+def review(call, number, target, keys, board=None, timing=None, sources=False):
     require(board is None or (target and board.strip()), "--board 请配合 --target 指定已采用单集和分镜 ID")
     timing = timing or {}
     args = dict(target=target) if target else dict(number=number)
+    if sources:
+        args.update(limit=100, textLimit=160)
     ctx = call("episode-context", **args)["data"]
     cur = ctx["current"]
     require(not cur.get("missing"), "没有已保存的单集")
@@ -352,6 +446,16 @@ def review(call, number, target, keys, board=None, timing=None):
         payload = decode(data["object"]["fields"]["text"])
         ep = payload["episode"]
     rows = [f"已保存 v{cur['version']}@{cur['commit']}", *alerts(ctx)]
+    if cur.get("draftReview", {}).get("needsReview"):
+        rows.append("依据已变，请重核 " + "、".join(cur["draftReview"]["changed"]))
+    if cur.get("draftReview", {}).get("untracked"):
+        rows.append("未登记规划依据，汇总前按当前版本核对并修订")
+    if number:
+        planning = payload.get("planning", {})
+        if keys and planning.get("notes"):
+            rows.append("原稿笔记 " + "、".join(planning["notes"]))
+        if keys:
+            rows.append("原选区 " + encode(payload.get("selection")))
     flags = {k: v for k, v in cur.items() if v is True}
     if flags:
         rows.append(encode(flags))
@@ -377,7 +481,13 @@ def review(call, number, target, keys, board=None, timing=None):
             source, = call("checkout", target=target, at=basis["at"])["data"]["product"]["episodes"]
         stats = episode_timing.estimate(source, selected["product"]["shots"], **timing)
         rows.append(board + " " + episode_timing.summary(stats))
-    rows.append(render(ep, keys, not target))
+    rows.append(render(ep, keys or sources, not target))
+    if sources:
+        rows.append(f"原依据摘录 {len(ctx['sources'])}/{ctx['sourceCount']} 段，按首次引用列出")
+        for src in ctx["sources"]:
+            flags = [k for k in ("pending","stale","truncated","viaStale") if src.get(k)]
+            rows.append(f"{src['key']} v{src['version']} ← {src['via']} {src['text']}" +
+                        (" [" + ",".join(flags) + "]" if flags else ""))
     return "\n".join(rows)
 
 
@@ -388,13 +498,27 @@ def assemble(call, supplied, count, title, record):
     status = call("status")
     require(not status["data"]["diagnostics"], "请核对项目诊断")
     pending = {f["path"] for f in status["data"]["files"]}
-    episodes, uses = [], []
+    episodes, uses, issues, dependencies = [], [], [], {}
     for n in range(1, count+1):
         path = draft_path(n)
         require(path not in pending, f"{path} 有未同步修改")
         data = read_note(call, path, status["commit"])
         episodes.append(draft(data, book, n))
         uses.append(pin(data))
+        review = data.get("draftReview", {})
+        if review.get("needsReview") or review.get("untracked") or not review:
+            issues.append(f"第{n}集 " + "、".join(review.get("changed", ["未登记规划依据"])))
+        else:
+            planning = decode(data["object"]["fields"]["text"])["planning"]
+            for key in [planning["plan"], *planning["inputs"]]:
+                if key not in dependencies:
+                    dependencies[key] = pin(read_note(call, key, status["commit"]))
+    # Report duplicate keys and invalid structure even when a plan is stale.
+    if issues:
+        prepare.prepare(book, dict(title=title, episodes=episodes), expected="screenplay/1")
+        raise ValueError("汇总前请核对依据，按版本 --revise 修订或确认沿用原文：" + "；".join(issues))
+    linked = {x["target"] for x in uses}
+    uses.extend(v for k, v in dependencies.items() if k not in linked)
     note = dict(path=record, text=f"《{title}》按集号汇总第 1 至 {count} 集，所用内部草稿版本见引用。", uses=uses)
     package, report = prepare.prepare(book, dict(title=title, episodes=episodes, records=[note]), expected="screenplay/1")
     check = call("preview", mode="create", basis=book["data"]["basis"], **package)
@@ -418,10 +542,13 @@ def main():
     c.add_argument("--config", default="workspace/创作配置.json")
     c.add_argument("--plan", default="workspace/分集规划.md")
     c.add_argument("--note", action="append", default=[])
+    c.add_argument("--drop-note", action="append", default=[], help="仅修订时明确放弃一份原笔记")
     c.add_argument("--after", type=int, default=0)
     c.add_argument("--seen", type=Path, help="仅同一对话刚复盘过的上集 save 回执")
     c.add_argument("--out", type=Path, required=True)
-    s = commands.add_parser("save", help="仅新建本集内部草稿，核对后回读")
+    c.add_argument("--revise", type=int, help="已核对的内部草稿版本，修订时才传")
+    s = commands.add_parser("save", help="保存本集内部草稿并核对，默认仅新建")
+    s.add_argument("--revise", type=int, help="修订时再次确认原版本号")
     s.add_argument("context", type=Path)
     s.add_argument("episode", type=Path)
     s.add_argument("--request-id", required=True)
@@ -433,6 +560,7 @@ def main():
     which.add_argument("--number", type=int)
     which.add_argument("--target")
     r.add_argument("--keys", action="store_true")
+    r.add_argument("--sources", action="store_true", help="按原依据抽查引用段落，标出待核和截断")
     r.add_argument("--board", help="明确选用本集的一份分镜 ID")
     episode_timing.options(r)
     a = commands.add_parser("assemble", help="按集号组装并预览，不提交")
@@ -449,13 +577,13 @@ def main():
                 book = load(args.book)
                 spec = dict(number=args.number, basis=book["data"]["basis"], chapters=args.chapters,
                             paragraphs=args.paragraphs, lines=args.plan_lines, after=args.after,
-                            config=args.config, plan=args.plan, notes=args.note)
+                            config=args.config, plan=args.plan, notes=args.note, revise=args.revise, dropNotes=args.drop_note)
                 text, value = context(call, book, spec, load(args.seen) if args.seen else None)
             elif args.command == "save":
                 text, value = save(call, load(args.context), load(args.episode), args.request_id, args.keys,
-                                   episode_timing.settings(args))
+                                   episode_timing.settings(args), args.revise)
             elif args.command == "read":
-                text = review(call, args.number, args.target, args.keys, args.board, episode_timing.settings(args))
+                text = review(call, args.number, args.target, args.keys, args.board, episode_timing.settings(args), args.sources)
             else:
                 text, value = assemble(call, load(args.book), args.count, args.title, args.record)
         if dest:

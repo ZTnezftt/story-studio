@@ -4,9 +4,9 @@
 
 ## 写入约定
 
-`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 save、import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。
+`--compact` 和 NDJSON 的 `"view":"compact"` 仅用于 save、import、preview、validate、submit、adopt、reject、receipt、read、checkout、locate、catalog、changes、brief、status、handoff、episode-context。init、export、search 和 impact 等使用完整响应。`--full-out` 配合 `--compact` 保存完整回执。逐集工具 `context --out` 另存过渡文件，两者都要用项目外的新路径，重复执行时换文件名。脚本解析默认 JSON。`--format agent` 供阅读，需要完整 JSON 时加 `--json-out 新文件`，不能再加 `--compact`。`checkout` 精简正文和原始检出结构不同，下一步只传完整回执。`read --compact` 保留 `data.hash`。
 
-先用 handoff 判断项目状态。写任务开始前领取独占权，整个工作时段保留同一个凭据。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
+先用 handoff 判断项目状态。写任务开始前领取独占权，工作时段内用同一凭据。长时间离开前交锁，重新持锁后核对变化。过期前用 `renew` 续期，ttl 为 1 至 3600 秒，保留原凭据，按返回的 expiresAt 判断下次续期。每次操作的 actor 要和领取时一致，省略时按持有者处理。以下命令在同一 Shell 中使用。
 
 ```sh
 STUDIO_SESSION=$(bin/studio "$P" lock '{"actor":"agent/editor"}' --raw)
@@ -52,7 +52,7 @@ bin/studio "$P" impact '{"collection":"shots","locate":true}'
 
 `formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 带 `target` 时，version 省略或填 0 查所选保存点的现行对象及引用其各版的使用者，正数只查指定修订及其使用者。定稿版本另用 formalVersion。
 
-交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。即使只取了几行，也要用 `workspace=both` 的 changes 核对整份规划的修订。
+交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。接班先看 `draftProgress` 与 `draftReview` 标出的集，按 `workspace=both` 分页核对变更。编号规划可按集号重取，行号仅适合已核实的自由规划。核对多笔写入用 `change-summary` 的 `requestIds`，详见[改稿核对](../../../../design/headless/manual/shot-context.md#按请求号核对改稿)。
 
 `search` 默认只查 `creative`，内部资料用 `internal`，双区用 `both`。查询按原文匹配，区分大小写，外部修改需同步后才可检索。摘要最多 120 个 Unicode 字符，优先显示命中的草稿正文。只匹配 ID 时显示 ID。
 

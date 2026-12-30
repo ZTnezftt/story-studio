@@ -43,10 +43,10 @@ func selectBoards(script *Object, boards map[string][]*Object, at int, requested
 		}
 	}
 	if len(requested) != used {
-		fail("INVALID_REFERENCE", "boardByEpisode 含所选剧本以外的单集。")
+		fail("INVALID_REFERENCE", "boardByEpisode 的键需填写本剧本的单集对象 ID，值填写分镜对象 ID。请从预览的 episodes[].episode 和 boards[].id 取值，集号和短名无效。")
 	}
 	if len(ambiguous) > 0 {
-		fail("AMBIGUOUS", "存在多份独立分镜，请用 boardByEpisode 逐集指定采用稿。", M{"target": script.ID, "at": at, "episodes": ambiguous})
+		fail("AMBIGUOUS", "存在多份独立分镜，请用 boardByEpisode 逐集指定采用稿。键取 episodes[].episode，值取该集 boards[].id。", M{"target": script.ID, "at": at, "episodes": ambiguous})
 	}
 	return selected
 }

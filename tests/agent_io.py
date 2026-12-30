@@ -39,6 +39,13 @@ def small(tmp):
     call("init", dict(title="CLI test"))
     env["STUDIO_SESSION"] = call("lock", dict(actor="agent/test"), "--raw")
     try:
+        test_renew = subprocess.run([STUDIO,p,'renew','--raw'],capture_output=True,env=env)
+        assert test_renew.returncode and b'STUDIO_SESSION' in test_renew.stderr and env['STUDIO_SESSION'].encode() not in test_renew.stderr
+        call("renew", dict(ttl=3601),error="INVALID_REQUEST")
+        assert call("renew",dict(ttl=3600))["data"]["expiresAt"]
+        mixed = subprocess.run([STUDIO,p,'episode-context','{"number":1}','--compact','--format','agent'],capture_output=True,env=env)
+        assert mixed.returncode and b'--json-out' in mixed.stderr
+        assert call("episode-context",dict(number=1),"--compact")["data"]["draftNumber"]==1
         source = tmp / "novel.txt"
         source.write_bytes("标题\r\n\n正文。\r\n".encode())
         req = dict(novelFile=str(source), title="原文", shortKeys=True, requestId="novel")
@@ -61,6 +68,8 @@ def small(tmp):
         assert not (p/"bad").exists()
         call("import", dict(req, requestId="new", view="bad"), error="INVALID_REQUEST")
         assert read(full) == novel and call("brief")["commit"] == 1
+        for_raw = dict(target=imported["data"]["id"])
+        assert call("read",for_raw,"--compact")["data"]["hash"]==call("read",for_raw)["data"]["hash"]
         book = tmp / "book.json"
         body = call("checkout", dict(target=imported["data"]["id"]), "--compact", "--full-out", book)
         assert "basis" not in body["data"] and read(book)["data"]["basis"]["snapshot"]

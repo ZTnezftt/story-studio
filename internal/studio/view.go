@@ -89,6 +89,11 @@ func compactChanges(data M) {
 func compactRead(data M) M {
 	obj := data["object"].(*Object)
 	out := M{"id": obj.ID, "kind": obj.Kind, "version": obj.Version, "protected": obj.Protected}
+	for _, k := range []string{"hash", "draftReview"} {
+		if value, ok := data[k]; ok {
+			out[k] = value
+		}
+	}
 	if obj.Key != "" {
 		out["key"] = obj.Key
 	}

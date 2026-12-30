@@ -76,7 +76,7 @@ func (s *session) manageLease(op string, r M, key string) M {
 	if r["ttl"] != nil {
 		seconds = integer(r, "ttl")
 	}
-	ensure(seconds >= 1 && seconds <= 3600, "ttl must be 1..3600 seconds")
+	ensure(seconds >= 1 && seconds <= 3600, "ttl must be 1..3600 seconds. Use renew before expiresAt with the existing STUDIO_SESSION, or unlock between writing phases")
 	opts := docdb.SessionOptions{TTLSeconds: seconds}
 	if op == "renew" {
 		info, err := docdb.RenewSession(dir, key, opts)

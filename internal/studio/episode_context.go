@@ -81,7 +81,33 @@ func (s *session) episodeBrief(r M, limit int) M {
 		if name == "plan" {
 			lines := strings.Split(text, "\n")
 			row["lineCount"] = len(lines)
-			if len(planLines) > 0 {
+			if number > 0 {
+				section := selectPlan(text, number, planLines)
+				if section.issue != "" {
+					row["issue"] = section.issue
+				}
+				row["numbered"] = section.numbered
+				if len(section.lines) > 0 {
+					row["lines"] = section.lines
+				}
+				if len(section.constraints) > 0 {
+					// A long list of global facts must not bypass the text budget.
+					remaining := maxText
+					facts := []string{}
+					for _, fact := range section.constraints {
+						remaining -= len([]rune(fact))
+						if remaining < 0 {
+							break
+						}
+						facts = append(facts, fact)
+					}
+					row["constraints"], row["constraintCount"] = facts, len(section.constraints)
+					if len(facts) < len(section.constraints) {
+						row["constraintsTruncated"] = true
+					}
+				}
+				text = section.text
+			} else if len(planLines) > 0 {
 				ensure(planLines[1] <= len(lines), "planLines exceeds saved plan")
 				text = strings.Join(lines[planLines[0]-1:planLines[1]], "\n")
 				row["lines"] = planLines
@@ -154,6 +180,9 @@ func (s *session) episodeBrief(r M, limit int) M {
 				pickText(block, str(block, "text"))
 			}
 			row["lastBlocks"] = tail
+		}
+		if number > 1 {
+			row["draftReview"] = s.draftReview(previous, number-1)
 		}
 		out["previous"] = row
 	}
@@ -229,6 +258,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 			}
 			sampleRows(out, "boards", "boardCount", boards, limit)
 		} else {
+			row["draftReview"] = s.draftReview(current, number)
 			s.draftSources(current, row, add)
 		}
 	}

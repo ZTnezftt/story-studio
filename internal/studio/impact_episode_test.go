@@ -62,7 +62,7 @@ func TestEpisodeImpactAndShotLocations(t *testing.T) {
 	a := seed(t, s, false)
 	call(t, s, "submit", edit(a.b9, 1, "text", "第二份剧本。"))
 	p := call(t, s, "impact", M{"groupBy": "episode", "limit": 1, "maxBytes": 1024})
-	if integer(p, "total") != 2 || p["hasMore"] != true || len(enc(p))+1 > 1024 {
+	if integer(p, "total") != 2 || p["unit"] != "episode" || integer(p, "totalShots") != 6 || p["hasMore"] != true || len(enc(p))+1 > 1024 {
 		t.Fatal(p)
 	}
 	next := call(t, s, "impact", M{"groupBy": "episode", "limit": 1, "maxBytes": 1024, "cursor": p["next"]})
@@ -97,6 +97,43 @@ func TestImpactLocationRespectsProjectVersion(t *testing.T) {
 		rows := as[[]M](out["items"])
 		if len(rows) != 1 || integer(as[M](rows[0]["location"]), "shotNumber") != want {
 			t.Fatalf("wrong location for %s: %v", version, out)
+		}
+	}
+}
+
+func TestImpactPageBudgetIncludesSummaries(t *testing.T) {
+	s := project(t)
+	for i := 0; i < 6; i++ {
+		a := seed(t, s, false)
+		call(t, s, "submit", edit(a.b9, 1, "text", "手改台词。"))
+	}
+	call(t, s, "submit", edit("workspace/drafts/剧本/01.json", 0, "text", "{}"))
+	for _, grouped := range []bool{false, true} {
+		q := M{"workspace": "both"}
+		if grouped {
+			q["groupBy"] = "episode"
+		}
+		all := call(t, s, "impact", as[M](q))
+		budget := len(enc(all)) // One byte less than the complete page including LF.
+		if budget < 1024 || all["hasMore"] == true {
+			t.Fatal("fixture must fill more than 1KiB", all)
+		}
+		q["maxBytes"] = budget
+		p := call(t, s, "impact", as[M](q))
+		if p["hasMore"] != true || len(enc(p))+1 > budget {
+			t.Fatal("first page over budget", p)
+		}
+		if !grouped && p["draftProgress"] == nil {
+			t.Fatal("missing progress")
+		}
+		if grouped && integer(p, "totalShots") != 6 {
+			t.Fatal("missing shot count")
+		}
+		q["cursor"] = p["next"]
+		next := call(t, s, "impact", as[M](q))
+		if next["hasMore"] == true || len(enc(next))+1 > budget || next["draftProgress"] != nil ||
+			enc(append(as[[]M](p["items"]), as[[]M](next["items"])...)) != enc(all["items"]) {
+			t.Fatal("page boundary lost a row", next)
 		}
 	}
 }

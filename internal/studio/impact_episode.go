@@ -181,7 +181,11 @@ func (l *impactLocator) episodes(q docdb.Query, key string) M {
 	}
 	q.Collection = "episodes"
 	q.Filter = M{"id": M{"$in": ids}}
-	return dbResult(l.reader.FindMapped(q, key, func(item docdb.Doc) (docdb.Doc, error) {
+	totalShots := 0
+	for _, g := range groups {
+		totalShots += len(g.shots)
+	}
+	return impactPage(l.reader, q, key, M{"unit": "episode", "totalShots": totalShots}, func(item docdb.Doc) (docdb.Doc, error) {
 		g := groups[str(item, "id")]
 		row := g.row
 		row["boardCount"], row["shotCount"] = len(g.boards), len(g.shots)
@@ -195,5 +199,5 @@ func (l *impactLocator) episodes(q docdb.Query, key string) M {
 			row[reason] = n
 		}
 		return row, nil
-	}))
+	})
 }

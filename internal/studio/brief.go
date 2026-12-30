@@ -79,6 +79,12 @@ func sampleGit(out M, state docdb.GitState, limit int) {
 func (s *session) handoff(r M, limit int) M {
 	out := s.brief(limit)
 	sampleBrief(out, limit)
+	if plan := s.planProgress(limit); plan != nil {
+		out["planProgress"] = plan
+	}
+	if drafts := s.draftProgress(limit); drafts != nil {
+		out["draftProgress"] = drafts
+	}
 	if hint := s.recentBoards(); hint != nil {
 		out["recentBoardHint"] = hint
 	}

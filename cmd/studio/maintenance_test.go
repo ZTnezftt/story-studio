@@ -557,3 +557,55 @@ func TestMaintenanceDocDB(t *testing.T) {
 		t.Errorf("stale EMBEDDED.sha256 entry %s", name)
 	}
 }
+
+// Reports may include reviewed aggregate counters. Neither raw invocations
+// nor session values belong to publishable test documentation.
+var trialCredential = regexp.MustCompile("(?i)(?:STUDIO_SESSION|session|sessionToken)[\x22' =:]+[a-f0-9]{64}\\b")
+
+func privateTrialData(name string, content []byte) bool {
+	base := strings.ToLower(path.Base(name))
+	return strings.HasSuffix(base, "calls.log") || strings.HasPrefix(base, "calls-") && strings.HasSuffix(base, ".log") || base == "events.jsonl" || trialCredential.Match(content)
+}
+
+func TestMaintenanceTrialPrivacy(t *testing.T) {
+	for _, bad := range []struct{ name, value string }{
+		{"sample-calls.log", ""}, {"raw/calls-project-a-rounds40.log", ""}, {"events.jsonl", ""},
+		{"README.md", "STUDIO_SESSION=" + strings.Repeat("a", 64)},
+		{"README.md", `{"session":"` + strings.Repeat("b", 64) + `"}`},
+	} {
+		if !privateTrialData(bad.name, []byte(bad.value)) {
+			t.Errorf("ignored private trial data in %s", bad.name)
+		}
+	}
+	if privateTrialData("README.md", []byte("STUDIO_SESSION=REDACTED")) {
+		t.Fatal("placeholder flagged")
+	}
+	repo := os.DirFS("../..")
+	for _, root := range []string{"docs", "design"} {
+		if _, err := fs.Stat(repo, root); os.IsNotExist(err) {
+			continue
+		}
+		err := fs.WalkDir(repo, root, func(name string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !d.Type().IsRegular() {
+				return nil
+			}
+			switch path.Ext(name) {
+			case ".log", ".jsonl", ".md", ".json", ".txt":
+				b, err := fs.ReadFile(repo, name)
+				if err != nil {
+					return err
+				}
+				if privateTrialData(name, b) {
+					t.Errorf("%s: keep raw logs private and redact session values", name)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}

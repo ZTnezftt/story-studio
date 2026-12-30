@@ -285,6 +285,36 @@ func scriptDisplay(result studio.M) studio.M {
 	return view
 }
 
+// Feed one row per board or episode to the table renderer. Keep the
+// original grouped reply for scripts and --json-out.
+func assetDisplay(op string, fields studio.M) {
+	switch op {
+	case "uses":
+		for _, name := range []string{"groups", "episodes"} {
+			if items, ok := fields[name].([]any); ok {
+				fields["items"] = items
+				delete(fields, name)
+			}
+		}
+	case "compare":
+		if examples, ok := fields["examples"].(studio.M); ok {
+			rows := []studio.M{}
+			for _, reason := range slices.Sorted(maps.Keys(examples)) {
+				group, _ := examples[reason].([]any)
+				for _, value := range group {
+					if item, ok := value.(studio.M); ok {
+						row := maps.Clone(item)
+						row["reason"] = reason
+						rows = append(rows, row)
+					}
+				}
+			}
+			fields["items"] = rows
+			delete(fields, "examples")
+		}
+	}
+}
+
 func (r registry) executeScript(c command, dir string, argv []string, display outputFlags) int {
 	var stream *os.File
 	var err error
@@ -321,6 +351,9 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 		view := result
 		if runErr == nil {
 			view = scriptDisplay(result)
+			if c.Name == "asset" {
+				assetDisplay(op, view["data"].(studio.M))
+			}
 		}
 		err = writeAgent(os.Stdout, studio.M{"op": c.Name + " " + op}, view)
 	} else if runErr != nil && display.format == "" {

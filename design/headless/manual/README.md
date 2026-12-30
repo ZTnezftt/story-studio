@@ -8,6 +8,8 @@
 | [追溯原著](sources.md) | [改稿与写锁](save.md) | [交稿与候选](submit.md) |
 | [反查与漏登](assets.md) | [历史与恢复](restore.md) | [临时练习](practice.md) |
 
+**长篇接手**　[按集规划、取材、补读和修订](../../../.agents/skills/story-project/references/episodes.md) · [按请求核对改稿](shot-context.md#按请求号核对改稿) · [两镜换序](save.md#两镜换序)
+
 **分镜对照**　[从保存范围查到新旧镜头、剧本依据与批量引用](shot-context.md)
 
 **全局资产**　[读整张卡、改人设和换画风](asset-cards.md) · [登记一镜并核对回执](practice.md#整卡读写练习)

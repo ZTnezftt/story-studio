@@ -91,7 +91,7 @@ def measure(tmp, p):
         # Same content, paths, request ID, save number and selection for both outputs.
         rid = f"draft-{n}"
         req, report = prepare.draft_request(book, ep, n, rid, None, region)
-        req["requires"] = read(card)["requires"]
+        workflow.bind_inputs(req, read(card))
         assert len(req["requires"]) == (3 if n > 1 else 2)
         preview = p.request("preview", view="compact", **req)
         dump(local, ep)
@@ -106,8 +106,12 @@ def measure(tmp, p):
         obj = data["object"]
         assert data["hash"] == read(proof)["hash"] and obj["commit"] == n+3 and obj["version"] == 1
         assert obj["fields"] == req["edits"][0]["set"]
-        assert json.loads(obj["fields"]["text"]) == dict(
-            basis=book["data"]["basis"], selection=dict(paragraphs=region), episode=ep)
+        payload = json.loads(obj["fields"]["text"])
+        dependencies = {"workspace/创作配置.json": 1}
+        if n > 1:
+            dependencies[workflow.draft_path(n-1)] = 1
+        assert payload == dict(basis=book["data"]["basis"], selection=dict(paragraphs=region), episode=ep,
+                               planning=dict(plan="workspace/分集规划.md", version=1, inputs=dependencies))
         assert obj["refs"] == [dict(kind="about", target=root["id"], version=1, at=2)]
         assert review.splitlines()[1] == ep["title"] and "snapshot" not in review
         assert review.count("+△") == len(report["unlinkedBlocks"])
@@ -138,8 +142,8 @@ def measure(tmp, p):
     expected, _ = prepare.prepare(book, dict(title="测试样本", episodes=episodes))
     bundle = read(package)
     provenance, = bundle.pop("records")
-    assert expected == bundle and len(provenance["uses"]) == 60
-    assert [item["hash"] for item in provenance["uses"]] == [read(tmp/f"proof{n}")["hash"] for n in range(1, 61)]
+    assert expected == bundle and len(provenance["uses"]) == 62
+    assert [item["hash"] for item in provenance["uses"][:60]] == [read(tmp/f"proof{n}")["hash"] for n in range(1, 61)]
     args = dict(mode="create", productFile=str(package), basisFile=str(tmp/"book.json"), requestId="full")
     saved = p.request("submit", **args)
     assert saved["commit"] == 64 and p.call("receipt", requestId="full")["record"] == saved

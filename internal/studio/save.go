@@ -126,7 +126,11 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			ensure(item["set"] != nil, "create requires set")
 			edit["base"] = 0
 		case "update":
-			saveKeys(item, path, "op id ifMatch set refs order")
+			if public {
+				saveKeys(item, path, "op id ifMatch set refs order")
+			} else {
+				saveKeys(item, path, "op id ifMatch set refs order swap")
+			}
 			edit["base"], edit["baseHash"] = parseMatch(item, path)
 			rev := s.revision(target, s.at, 0)
 			if rev == nil {
@@ -145,6 +149,24 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			ensure(len(data) > 0, "empty set")
 			checkPatch(kind, data, path+"/set")
 			edit["set"] = data
+		}
+		if swap, ok := item["swap"]; ok {
+			ensure(kind == "storyboard" && item["order"] == nil, "swap requires a storyboard update without order")
+			keys := as[[]string](swap)
+			ensure(len(keys) == 2 && keys[0] != "" && keys[1] != "" && keys[0] != keys[1], "swap requires two distinct shot keys from the same board")
+			order := s.get(target, s.at).Children
+			left, right := -1, -1
+			for i, id := range order {
+				switch s.get(id, s.at).Key {
+				case keys[0]:
+					left = i
+				case keys[1]:
+					right = i
+				}
+			}
+			ensure(left >= 0 && right >= 0, "unknown shot key in swap. Check shot-context with this board ID and outline=true")
+			order[left], order[right] = order[right], order[left]
+			edit["order"] = order
 		}
 		if order, ok := item["order"]; ok {
 			edit["order"] = as[[]string](order)

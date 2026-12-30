@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage and measure an opt-in, local read-only review. No model API required."""
+"""Stage and measure an opt-in, local trial. Read-only unless --edit-copy is requested. No model API required."""
 import argparse
 from collections import Counter
 import hashlib
@@ -44,7 +44,7 @@ def show(data):
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
-def prepare(project, dest):
+def prepare(project, dest, edit_copy=False):
     root = Path(__file__).resolve().parents[1]
     if project.is_symlink():
         raise ValueError("Do not stage a symlink")
@@ -67,14 +67,17 @@ def prepare(project, dest):
     def help_json(*path):
         return json.loads(subprocess.check_output([engine, 'help', *path, '--format', 'json']))
 
-    allowed = sorted(c['name'] for g in help_json()['groups']
-                     for c in help_json(g['name'])['commands'] if c['permission'] == 'read')
+    permissions = {c['name']:c['permission'] for g in help_json()['groups']
+                   for c in help_json(g['name'])['commands']}
+    allowed = sorted(name for name,permission in permissions.items() if permission == 'read'
+                     or edit_copy and (permission == 'write' or name in ('lock','unlock','renew','sync','recover')))
+    asset_actions = [c['name'] for c in help_json('asset')['commands']]
     # Include the actual source, manuals and selected Skill files, never
     # untracked reports, worktree metadata, ignored projects or prior runs.
     paths = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).split(b'\0')
     for name in filter(None, paths):
         rel = Path(os.fsdecode(name))
-        if rel.parts[0] in ('projects', 'bin', '.agent-runs') or rel.name.endswith('-review-findings.md'):
+        if rel.parts[0] in ('projects', 'bin', '.agent-runs', 'deliveries') or rel.name.endswith(('-review-findings.md', '.log')):
             continue
         p = root/rel
         if not p.is_file() or p.resolve() != p:
@@ -90,7 +93,8 @@ def prepare(project, dest):
     wrapper.parent.mkdir()
     shutil.copyfile(__file__, wrapper)
     wrapper.chmod(0o700)
-    state = dict(project=src.name, initial=before, allowed=allowed,
+    state = dict(project=src.name, initial=before, allowed=allowed, editCopy=edit_copy,
+                 permissions=permissions, assetActions=asset_actions,
                  binary=hashlib.sha256(engine.read_bytes()).hexdigest(),
                  head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
                  source=source)
@@ -104,10 +108,14 @@ def observe(args):
     meta = json.loads((base/'trial.json').read_bytes())
     project = base/'review/projects'/meta['project']
     pid = os.getpid()
-    log = os.open(base/'events.jsonl', os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+    log = os.open(base/'events.jsonl', os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    phase = os.environ.get('TRIAL_PHASE')
+    if phase not in ('start','continuous','resume','revision','query','handoff','failure'):
+        phase = 'unspecified'
+    probe = os.environ.get('TRIAL_PROBE') == '1'
 
     def record(event, **values):
-        data = dict(event=event, pid=pid, ns=trial_clock_ns(), **values)
+        data = dict(event=event, pid=pid, ns=trial_clock_ns(), phase=phase, probe=probe, **values)
         os.write(log, json.dumps(data).encode()+b'\n')
 
     def op_name(op):
@@ -125,11 +133,17 @@ def observe(args):
         op = 'help'
     else:
         op = op_name(args[1])
+    if op == 'asset':
+        idx = 4 if args[2:3] == ['--edition'] else 2
+        if len(args)>idx and args[idx] in meta['assetActions']:
+            op += ' '+args[idx]
     record('start', op=op)
     if op == 'denied':
         record('end', code=2, size=0)
-        sys.exit("Only read operations on the staged project are available")
+        sys.exit("Only permitted operations on the staged project are available")
     env = {k: v for k, v in os.environ.items() if not k.startswith(('STUDIO_', 'DOCDB_', 'GIT_'))}
+    if meta.get('editCopy') and 'STUDIO_SESSION' in os.environ:
+        env['STUDIO_SESSION'] = os.environ['STUDIO_SESSION']
     proc = subprocess.Popen([base/'engine/bin/studio', *args], env=env,
                             stdin=subprocess.PIPE if stream else None, stdout=subprocess.PIPE, bufsize=0)
 
@@ -167,11 +181,29 @@ def observe(args):
     if stream:
         threading.Thread(target=pump, daemon=True).start()
     count = 0
+    # Parse only the NDJSON status bit. Never log an error, body, argument,
+    # path, session, user-supplied operation or request ID.
+    responses = failures = malformed = 0
+    pending = bytearray()
     try:
         while True:
             raw = memoryview(os.read(proc.stdout.fileno(), 65536))
             if not raw:
                 break
+            if stream:
+                pending.extend(raw)
+                start = 0
+                while (end := pending.find(b'\n', start)) >= 0:
+                    try:
+                        success = json.loads(pending[start:end])['ok']
+                        if type(success) is not bool:
+                            raise ValueError()
+                        responses += 1
+                        failures += int(not success)
+                    except (ValueError, KeyError, TypeError, RecursionError):
+                        malformed += 1
+                    start = end+1
+                del pending[:start]
             while raw:
                 n = os.write(1, raw)
                 count += n
@@ -180,7 +212,7 @@ def observe(args):
         proc.terminate()
     finally:
         code = proc.wait()
-        record('end', code=code, size=count)
+        record('end', code=code, size=count, responses=responses, failures=failures, malformed=malformed+bool(pending))
         os.close(log)
     return code
 
@@ -195,13 +227,32 @@ def summary(dest, project=None):
     ends = [e for e in events if e['event'] == 'end']
     reads = Counter(e['op'] for e in [*starts, *(x for x in events if x['event'] == 'request')])
     help_count, streams, denied = (reads.pop(k, 0) for k in ('help', 'stream', 'denied'))
+    probes = Counter(e['op'] for e in events if e.get('probe') and e['event'] in ('start','request')
+                     and e['op'] not in ('stream','denied','help'))
+    phases = {}
+    for e in events:
+        bucket = phases.setdefault(e.get('phase','unspecified'), Counter())
+        if e['event']=='end':
+            bucket['processes'] += 1
+            bucket['stdoutBytes'] += e['size']
+            bucket['failedProcesses'] += int(e['code']!=0)
+            bucket['failedStreamRequests'] += e.get('failures',0)
+        elif e['op'] not in ('stream','denied','help'):
+            bucket['commands'] += 1
+            bucket['probes'] += int(e.get('probe',False))
     scripts = [p for p in (review/'scratch').rglob('*.py') if p.is_file() and not p.is_symlink()]
     actual_binary = hashlib.sha256((dest/'engine/bin/studio').read_bytes()).hexdigest()
     result = dict(binary=state['binary'], head=state['head'], source=state['source'], initial=state['initial'],
                   binaryUnchanged=actual_binary == state['binary'],
                   copyUnchanged=after == state['initial'], starts=len(starts), finished=len(ends),
                   failedProcesses=sum(e['code'] != 0 for e in ends), streams=streams, helps=help_count,
-                  denied=denied, reads=sum(reads.values()), operations=dict(sorted(reads.items())),
+                  denied=denied, reads=sum(n for k,n in reads.items() if state['permissions'][k.split()[0]]=='read'),
+                  commands=sum(reads.values()), probes=dict(probes), phases=phases, editCopy=state['editCopy'],
+                  operations=dict(sorted(reads.items())), failedProbeProcesses=sum(e['code']!=0 and e.get('probe',False) for e in ends),
+                  streamResponses=sum(e.get('responses',0) for e in ends),
+                  streamRequests=sum(e['event']=='request' for e in events),
+                  malformedStreamResponses=sum(e.get('malformed',0) for e in ends),
+                  failedStreamRequests=sum(e.get('failures',0) for e in ends),
                   stdoutBytes=sum(e['size'] for e in ends), pythonFiles=len(scripts),
                   pythonLines=sum(len(p.read_bytes().splitlines()) for p in scripts))
     if starts and ends:
@@ -209,7 +260,8 @@ def summary(dest, project=None):
     if project is not None:
         result['sourceUnchanged'] = fingerprint(project) == state['initial']
     show(result)
-    if not (result['copyUnchanged'] and result['binaryUnchanged'] and
+    if not ((state['editCopy'] or result['copyUnchanged']) and result['binaryUnchanged'] and
+            not result['malformedStreamResponses'] and result['streamRequests']==result['streamResponses'] and
             result.get('sourceUnchanged', True) and len(starts) == len(ends)):
         raise SystemExit(1)
 
@@ -222,11 +274,12 @@ if __name__ == '__main__':
     prep = actions.add_parser('prepare')
     prep.add_argument('project', type=Path)
     prep.add_argument('dest', type=Path)
+    prep.add_argument('--edit-copy', action='store_true', help='Allow creation and revision only in the private copy')
     report = actions.add_parser('summary')
     report.add_argument('dest', type=Path)
     report.add_argument('--project', type=Path)
     args = parser.parse_args()
     if args.action == 'prepare':
-        prepare(args.project, args.dest)
+        prepare(args.project, args.dest, args.edit_copy)
     else:
         summary(args.dest, args.project)

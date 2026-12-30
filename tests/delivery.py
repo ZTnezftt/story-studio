@@ -29,7 +29,23 @@ def output_options(folder, project):
         assert p.returncode == 0, p.stdout
         with zipfile.ZipFile(folder / json.loads(p.stdout)["data"]["output"]) as z:
             assert not z.testzip()
-    assert len(list(folder.glob("*.zip"))) == 2
+    assert len(list(folder.glob("*.zip"))) == 1
+    assert (folder / "deliveries/StoryStudio.zip").is_file()
+    indexed = run("export", '{"format":"zip","preview":true,"episodeIndex":true}', "--json-out", "review.json")
+    assert indexed.returncode == 0, indexed
+    rows = json.loads((folder / "review.json").read_bytes())["data"]["episodeIndex"]
+    assert rows and rows[0]["shots"] and rows[0]["durationMs"]
+    replay = run("export", '{"selectionFile":"review.json"}')
+    assert replay.returncode == 0, replay
+    saved = json.loads(replay.stdout)["data"]
+    assert saved["output"] == "deliveries/StoryStudio-2.zip"
+    assert saved["boardByEpisode"][rows[0]["episode"]] == rows[0]["board"]
+    for opts in ({"selectionFile":"review.json","at":1},{"selectionFile":"review.json","target":"other"},
+                 {"episodeIndex":True}, {"output":str(project.path / "in-project.zip")}):
+        p = run("export", json.dumps(opts))
+        assert p.returncode and not (project.path / "in-project.zip").exists(), (opts, p.stdout)
+    p = subprocess.run([STUDIO, project.path, "export"], cwd=project.path, capture_output=True, env=ENV, timeout=30)
+    assert p.returncode and not (project.path / "deliveries").exists()
     path = folder / "named.zip"
     original = path.read_bytes()
     p = run("export", '{"output":"named.zip"}')

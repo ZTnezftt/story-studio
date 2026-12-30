@@ -96,18 +96,24 @@ func (s *session) query(op string, r M) M {
 			out["items"] = rows
 			return out
 		}
-		ensure(at == s.at, "historical reads require a specific target")
-		q := ""
-		if op == "search" {
-			q = need(r, "q")
-		}
+		ensure(op == "search" || at == s.at, "historical reads require a specific target")
 		offset := integer(r, "offset")
 		ensure(offset >= 0, "offset")
+		q := ""
+		var locations *searchLocations
+		if op == "search" {
+			out["at"] = at
+			locations = &searchLocations{s, at, map[string]*Object{}, map[string]int{}}
+			if r["duplicates"] == true {
+				return locations.duplicates(r, out, space, offset, limit)
+			}
+			q = need(r, "q")
+		}
 		rows := []M{}
 		skipped := 0
 		for _, id := range s.log.order {
 			c := s.log.versions[id][0]
-			if space != "both" && space != c.Space || op != "search" && c.Parent != "" || str(r, "kind") != "" && str(r, "kind") != c.Kind || str(r, "root") != "" && str(r, "root") != c.Root {
+			if c.seq > at || space != "both" && space != c.Space || op != "search" && c.Parent != "" || str(r, "kind") != "" && str(r, "kind") != c.Kind || str(r, "root") != "" && str(r, "root") != c.Root {
 				continue
 			}
 			o := s.get(id, at)
@@ -128,6 +134,14 @@ func (s *session) query(op string, r M) M {
 			out["nextOffset"] = offset + limit
 			rows = rows[:limit]
 		}
+		if locations != nil {
+			for _, row := range rows {
+				if loc := locations.locate(s.get(str(row, "id"), at)); len(loc) > 0 {
+					row["location"] = loc
+				}
+			}
+			locations.linkShots(rows)
+		}
 		out["items"] = rows
 		return out
 	case "read", "checkout":
@@ -140,6 +154,9 @@ func (s *session) query(op string, r M) M {
 			at = o.Commit
 		}
 		out := M{"object": o, "hash": o.Hash()}
+		if n := draftNumber(o.ID); n > 0 && at == s.at && r["formalVersion"] == nil {
+			out["draftReview"] = s.draftReview(o, n)
+		}
 		if r["formalVersion"] != nil {
 			out["formalVersion"], out["at"] = r["formalVersion"], at
 			if shape[o.Kind] != "" {

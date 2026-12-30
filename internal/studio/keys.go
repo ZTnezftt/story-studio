@@ -3,7 +3,7 @@ package studio
 // A backup can evolve independently to the same save number with the same
 // visible text but different object IDs, references or protection. The
 // original ledger head binds a short key to the exact checkout history.
-// Only the checkout carries this extra guard. Product Basis stays unchanged.
+// Checkouts and ZIP selection receipts carry this guard. Product Basis stays unchanged.
 type checkoutBasis struct {
 	Basis
 	EditHead string `json:"editHead"`

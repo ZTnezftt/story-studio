@@ -34,14 +34,15 @@
 
 | 参数 | 命令与子操作 |
 |---|---|
-| `q` | `search` |
+| `q`、`duplicates` | `search` |
+| `requestIds` | `change-summary` |
 | `select` | `get`、`find`、`context` |
 | `where`、`search`、`link`、`sort` | `find`、`aggregate` |
 | `metrics` | `aggregate` |
 | `groupBy` | `aggregate`、`impact` |
 | `countOnly`、`locate` | `impact` |
 | `before` | `context` |
-| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`charsPerSecond` | `shot-context` |
+| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`outline`、`charsPerSecond` | `shot-context` |
 | `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |
@@ -87,7 +88,7 @@
 | `ttl` | `lock`、`renew` |
 | `port`、`watch`、`allowFinalize` | `serve` |
 | `format` | `schema`、`export`、`release` |
-| `checklist`、`boardByEpisode`、`output` | `export` |
+| `checklist`、`boardByEpisode`、`episodeIndex`、`selectionFile`、`editHead`、`output` | `export` |
 | `--compact` | `save`、`catalog`、`read`、`checkout`、`locate`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`handoff`、`brief`、`status`、`changes`、`episode-context` |
 | `--raw` | `read`、`original`、`lock`、`export`、`released` |
 
@@ -95,11 +96,14 @@
 
 | 参数 | 命令与子操作 |
 |---|---|
-| `episode`、`--board`、`--expand` | `asset shot` |
-| `name` | `asset read`、`asset show`、`asset why`、`asset resolve`、`asset uses` |
+| `episode`、`--expand` | `asset shot` |
+| `--board` | `asset shot`、`asset compare` |
+| `--episode` | `asset uses`、`asset compare` |
+| `--literal` | `asset compare` |
+| `name` | `asset read`、`asset show`、`asset why`、`asset resolve`、`asset uses`、`asset compare` |
 | `text`、`--kind` | `asset find` |
 | `file` | `asset plan` |
-| `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset audit`、`asset plan` |
+| `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset compare`、`asset audit`、`asset plan` |
 | `--version` | `asset read`、`asset resolve` |
-| `--exact`、`--related`、`--role`、`--episode`、`--detail`、`--count` | `asset uses` |
-| `--summary` | `asset uses`、`asset audit` |
+| `--exact`、`--related`、`--role`、`--episodes`、`--detail`、`--count` | `asset uses` |
+| `--summary` | `asset uses`、`asset compare`、`asset audit` |

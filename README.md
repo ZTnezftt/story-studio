@@ -17,6 +17,8 @@ bin/studio "$P" check
 
 ## 按需查看命令
 
+接手长篇先看[按集取材与修订](.agents/skills/story-project/references/episodes.md)。复测从[长项目工作清单](design/headless/agent-workflow-checklist.md)核对范围。
+
 第一次使用可打开 [Studio 操作手册](design/headless/manual/README.md)。按任务查[来源追溯](design/headless/manual/sources.md)、[分镜对照与批量取材](design/headless/manual/shot-context.md)、[资产批次 JSON](design/headless/manual/asset-plan.md)、[恢复确认](design/headless/manual/restore.md)和[分镜导出](design/headless/manual/export.md)，也可以用[临时样例](design/headless/manual/practice.md)试一遍。
 
 从目录进入一组命令，或直接查一项操作。帮助不打开作品，也不启动 Python。
@@ -59,7 +61,7 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 ## 导出作品
 
-`bin/studio 作品目录 export` 在当前目录生成 ZIP。浏览器用户运行 `bin/studio 作品目录 serve` 后打开回执里的 `exportURL`，点击「导出 ZIP」。已有稿件合并为小说原文 TXT、剧本 Fountain、分镜 CSV，缺稿和原件缺失会提示。详见[导入原文与导出作品](design/headless/delivery.md)。
+`bin/studio 作品目录 export` 在当前目录的 `deliveries/` 下生成 ZIP，重名自动编号。整季先用 `export '{"preview":true,"episodeIndex":true}' --json-out 预览.json` 核对，再用 `export '{"selectionFile":"预览.json"}'` 复用同一保存号和选版。浏览器用户运行 `bin/studio 作品目录 serve` 后打开回执里的 `exportURL`，点击「导出 ZIP」。已有稿件合并为小说原文 TXT、剧本 Fountain、分镜 CSV，缺稿和原件缺失会提示。详见[导入原文与导出作品](design/headless/delivery.md)。
 
 交付前用 `export '{"preview":true}'` 核对文件与提醒。多稿可用 `format:"zip"`、剧本 `target` 和 `boardByEpisode` 按集选分镜，按预览的 `at` 下载，`checklist:true` 可附核对清单。只传 `target` 导出单对象 Markdown。签发后用 `released` 和签发 ID 回看当时稿件及清单。
 

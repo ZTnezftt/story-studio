@@ -76,7 +76,7 @@ bin/studio "$P" lock-status
 
 同一个项目换 Agent 时，从 handoff、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
 
-交接写明 `(after, through]`、已审集和镜头、候选及待处理项。`handoff` 指定 after 后可见默认规划和创作配置的修改摘要。`episode-context` 按剧本单集 ID 补充相关分镜的手改和候选。`planLines` 只截取正文，若 `changedSinceAfter` 为真请核对完整差异。用 `changes` 的 `workspace=both` 补读规划、内部笔记和未抽样的记录。`search` 区分大小写，默认查 `creative`，可选 `internal` 或 `both`。仅搜索已保存内容。
+交接写明 `(after, through]`、已审集和镜头、候选及待处理项。`handoff` 指定 after 后可见默认规划和创作配置的修改摘要。`episode-context` 按剧本单集 ID 补充相关分镜的手改和候选。`number` 按集号提取编号规划和适用约束，`planLines` 若与编号范围不一致会返回 plan.issue。若 `changedSinceAfter` 为真请核对变更影响。用 `changes` 的 `workspace=both` 补读规划、内部笔记和未抽样的记录。`search` 区分大小写，默认查 `creative`，可选 `internal` 或 `both`。仅搜索已保存内容。
 
 `proposal` 的 `target` 使用候选 ID。审阅时核对 `proposedBy`、`protectedTargets` 和相对查询保存点的 `conflicts`。冲突检查是提示，采用时还会核查基准、输入和外部文件。允许保留旧基准的候选。`adopt` 需要独立请求号、`candidate` 和 `confirm:true`，请用 `reason` 记录结论。处理后可查 `resolvedBy`、`resolvedAt`，管理方用 `workspace=both` 回看理由。受信任本机允许同一身份明确采用，项目另有复核要求时仍须遵循。
 
@@ -193,3 +193,11 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 423 表示项目被占用，403 表示写会话无效，428 表示缺少基准摘要，409 表示保护或版本冲突。HTTP 的 Bearer 口令与写会话凭据作用不同。退出编辑时主动释放写权限。
 
 除 `POST /v1/query` 外，公开读取使用 GET。可查 types、assets、objects、changes、catalog、history、diff、refs、schema、formal-versions、formal-diff 和 export。未提供 HEAD 读取。候选审阅、采用、驳回、换版与签发仍由管理方通过 CLI 办理。未知路径返回 404，未支持的方法返回 405，未知或重复查询参数返回 400。JSON 错误含 `ok:false`、`error.code` 和 `error.message`。HEAD 响应只读状态码。
+
+## 草稿依据与改稿核验
+
+`handoff` 对默认路径的编号规划给出 `planProgress`。`numbered` 计不同正整数标题，`duplicates`、`gaps`、`outOfRange` 及 `invalidLines` 均为有限样本。`gaps` 用包含首尾的区间。优先读取配置里数字型的 `用户要求.集数`，其次读顶层 `集数`。没有明确正整数时，只在已见编号内报告缺口。不会将自由文本解释成集数。`pending` 表示规划或配置还有待同步改动。`draftProgress` 只表示草稿路径和依据状态，不能证明已采用或已完成。
+
+`episode-context` 的 `number` 选取草稿和“第01集”一类编号段。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
+
+`change-summary` 传 `requestIds` 时按现状核对，保留工作区和操作者过滤，只能证明已存改动。`shot-context` 的 `outline` 用于按画面和声音定位，回看原依据与新旧镜的完整对照时省略它。详见[核验流程](manual/shot-context.md#按请求号核对改稿)。

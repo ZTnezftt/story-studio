@@ -83,10 +83,20 @@ def extract(checkout, chapters=None, paragraphs=None, expected=None):
     return p
 
 
-def screenplay(raw, plan, report, timing):
+def paragraph_ranges(numbers):
+    spans = []
+    for n in sorted(set(numbers)):
+        if spans and spans[-1][1] + 1 == n:
+            spans[-1][1] = n
+        else:
+            spans.append([n, n])
+    return ",".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in spans)
+
+
+def screenplay(raw, plan, report, timing, full):
     paras = {p["key"] for c in raw["chapters"] for p in c["paragraphs"]}
     used, keys, links = set(), set(), []
-    added, stats = [], []
+    added, stats, outside = [], [], {}
     text(plan, "title")
     for ep in plan["episodes"]:
         validate_episode(ep)
@@ -101,12 +111,29 @@ def screenplay(raw, plan, report, timing):
                 if not origins:
                     added.append(key)
                 for source in dict.fromkeys(origins):
-                    require(source in paras, f"{key} 取材超出选区或段落不存在 {source}")
+                    if source not in paras:
+                        outside.setdefault(source, []).append(key)
+                        continue
                     links.append(dict(owner=key, kind="adapted_from", target=source))
                     used.add(source)
         row = episode_timing.estimate(ep, **timing)
         row.update(blocks=count, linkedBlocks=count - (len(added) - missing), sourceLinks=len(links) - before)
         stats.append(row)
+    if outside:
+        positions = {p["key"]: i for i, p in enumerate(
+            (p for c in full["chapters"] for p in c["paragraphs"]), 1)}
+        missing = [k for k in outside if k not in positions]
+        more = [k for k in outside if k in positions]
+        errors = []
+        if missing:
+            errors.append("段落不存在，核对原检出短名 " + "、".join(
+                f"{k}（{','.join(outside[k])}）" for k in missing))
+        if more:
+            errors.append("取材超出选区 " + "、".join(
+                f"{k}（{','.join(outside[k])}）" for k in more))
+            errors.append("确认授权后只补读 --paragraphs " + paragraph_ranges(positions[k] for k in more)
+                          + "，核对后合并原范围重取 context。勿直接扩到全书")
+        raise ValueError("。".join(errors))
     total = sum(r["blocks"] for r in stats)
     report.update(episodes=len(plan["episodes"]), sourceParagraphs=len(paras),
                   blocks=total, linkedBlocks=total - len(added), sourceLinks=len(links), episodeStats=stats,
@@ -225,7 +252,7 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timi
         for record in records:
             refs = record.get("sources", [])
             require(isinstance(refs, list) and set(refs) <= allowed, "笔记引用了选区外的章节或段落")
-        result = screenplay(raw, plan, report, timing or {})
+        result = screenplay(raw, plan, report, timing or {}, checkout["data"]["product"])
     else:
         result = storyboard(raw, plan, report, timing or {})
         if report["omitted"]:

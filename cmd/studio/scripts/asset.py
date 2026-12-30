@@ -450,10 +450,118 @@ class Library:
                         shot_list[-1]['via'] = {short(r['target']):paths[r['target']] for r in used}
             need(len(shot_list)==len(by_id),'关联镜头不在分镜中 '+b)
             groups.append(dict(episode=self.boards()[b]['episode'],board=b,shots=shot_list))
-        result = dict(key=short(key),count=sum(len(x['shots']) for x in groups))
-        if view != 'count':
+        episodes = {}
+        for g in groups:
+            info = self.boards()[g['board']]
+            ep_id = info['episodeId']
+            if ep_id not in episodes:
+                episodes[ep_id] = dict(episode=info['episode'],episodeId=ep_id,count=0,boards=0)
+            episodes[ep_id]['count'] += len(g['shots'])
+            episodes[ep_id]['boards'] += 1
+        result = dict(key=short(key),count=sum(len(x['shots']) for x in groups),episodeCount=len(episodes))
+        if view == 'episodes':
+            result['episodes'] = sorted(episodes.values(), key=lambda e:(e['episode'],e['episodeId']))
+        elif view != 'count':
             result['groups'] = sorted(groups,key=lambda x:x['episode'])
         return result
+
+    def compare(self, term, literal, board, episode, summary):
+        """Compare independent observations, never fill in missing bindings."""
+        check_text(term, '名称')
+        key = None if literal else self.resolve(term)
+        labels = [term] if literal else [self.cards[key]['data']['name'], *self.cards[key]['data']['aliases']]
+        labels = {x.strip() for x in labels if x.strip()}
+        selected = self.boards()
+        if episode is not None:
+            selected = {b:selected[b] for b in self.episode_boards(episode)}
+        if board:
+            need(board in selected, '指定的分镜不在范围内，请用 asset boards 核对')
+            selected = {board:selected[board]}
+        links = {o['id']:o for o in self.rows(type=self.use,fields=['id','refs','data'])}
+        def mentions(text):
+            return any(label in (text or '') for label in labels)
+        def named(who):
+            # Distinguish a name from text that merely contains it.
+            return any(who == x or who.startswith((x+'（', x+'(')) for x in labels)
+        counts = Counter()
+        examples = defaultdict(list)
+        def flag(name, where):
+            counts[name] += 1
+            if not summary and len(examples[name]) < 8:
+                examples[name].append(where)
+        for bid, info in selected.items():
+            view, = self.call('shot-context',target=bid,at=self.at,outline=True)['items']
+            basis = view['basisAt']
+            ep, = self.call('checkout',target=info['episodeId'],at=basis)['product']['episodes']
+            scenes = {s['key']:s for s in ep['scenes']}
+            blocks = {b['key']:b for s in ep['scenes'] for b in s['blocks']}
+            pos = dict(episode=info['episode'],board=bid,basisAt=basis)
+            for scene in scenes.values():
+                if any(named(person) for person in scene.get('cast',[])):
+                    counts['castScenes'] += 1
+                    if not any(named(b.get('speaker','')) or
+                               (b['kind']=='action' and mentions(b.get('text'))) for b in scene['blocks']):
+                        flag('castWithoutActionOrSpeech', dict(pos,scene=scene['key']))
+            for shot in view['shots']:
+                counts['shots'] += 1
+                link = links.get(usage(shot['id'],self.use))
+                roles = set()
+                if not link:
+                    counts['unregisteredShots'] += 1
+                else:
+                    need(link['data']['boardId']==bid and [r['target'] for r in refs(link,'of_shot')]==[shot['id']],
+                         '登记与镜头绑定不符，请先核对 asset audit')
+                    roles = {r['kind'] for r in elements(link) if r['target']==key}
+                where = dict(pos,no=shot['number'],key=shot['key'],roles=sorted(roles))
+                if shot.get('scriptChanged') or link and changed(link):
+                    flag('pendingReview',where)
+                for role in roles:
+                    counts[role] += 1
+                picture = any(mentions(shot.get(k)) for k in ('visual','start','action','end'))
+                speaker = any(named(c.get('speaker','')) for c in shot.get('audio',[]))
+                speech = any(mentions(c.get('text')) for c in shot.get('audio',[]))
+                subtitle = any(mentions(c.get('text')) for c in shot.get('subtitles',[]))
+                action = any(blocks[k]['kind']=='action' and mentions(blocks[k].get('text')) for k in shot.get('sources',[]))
+                for name,hit in [('picture',picture),('speaker',speaker),('audioText',speech),
+                                 ('subtitleText',subtitle),('action',action)]:
+                    if hit:
+                        counts[name] += 1
+                if picture and 'visible' not in roles:
+                    flag('pictureWithoutVisible',where)
+                if 'visible' in roles and not picture:
+                    flag('visibleWithoutPicture',where)
+                if speaker and 'voice' not in roles:
+                    flag('speakerWithoutVoice',where)
+                if 'voice' in roles and not speaker:
+                    flag('voiceWithoutSpeaker',where)
+                if action and key and self.cards[key]['data']['kind']=='character':
+                    if not any(named(person) for person in scenes[shot['scene']].get('cast',[])):
+                        flag('actionWithoutCast',where)
+                    if 'visible' not in roles:
+                        flag('actionWithoutVisible',where)
+        result = dict(key=short(key) if key else None,labels=sorted(labels),boardCount=len(selected),
+                      counts=dict(counts),scope='literal' if literal else 'direct',
+                      notice='画面、动作与声音按当前卡名和别名匹配，剧本用分镜原依据。登记只算本卡直接绑定。差异仅供逐镜复核。')
+        if not summary:
+            result.update(examples=dict(examples),truncated=sorted(k for k,v in examples.items() if counts[k]>len(v)))
+        return result
+
+    def location_candidates(self):
+        # Exact aliases and nested location names are review leads only.
+        # Compare root cards. Variants already express a known relationship.
+        labels = []
+        for key,card in self.cards.items():
+            data = card['data']
+            if data['kind']=='location' and not parent(card):
+                names = {''.join(x.split()).casefold() for x in [data['name'], *data['aliases']]}
+                labels.append((short(key),names-{''}))
+        for i,(a,names) in enumerate(labels):
+            for b,other in labels[:i]:
+                if names & other:
+                    yield dict(keys=[b,a],reason='sameNameOrAlias')
+                elif any(len(x)>=3 and len(y)>=3 and x[:1]==y[:1] and x[-2:]==y[-2:]
+                         and (x in y or y in x or x[:2]==y[:2]) for x in names for y in other):
+                    yield dict(keys=[b,a],reason='similarName')
 
     def audit(self):
         issues, changes, coverage, used = [], [], [], set()
@@ -522,7 +630,14 @@ class Library:
         pending_shots = {r['target'] for o in assignments
                          if any(e['target'] in pending_review for e in elements(o))
                          for r in refs(o,'of_shot')}
-        return dict(pendingReview=sorted(short(k) for k in pending_review),
+        candidates = []
+        pairs = 0
+        for pair in self.location_candidates():
+            pairs += 1
+            if pairs <= 20:
+                candidates.append(pair)
+        return dict(locationCandidateCount=pairs,locationCandidates=candidates,
+                    pendingReview=sorted(short(k) for k in pending_review),
                     pendingReviewShotCount=len(pending_shots),pendingEdges=pending_edges,
                     directBindingShotCount=counts['binding'],reviewShotCount=counts['dependency'],
                     sourceChangedShotCount=counts['source'],totalReviewShotCount=len(review_shots),
@@ -566,8 +681,21 @@ def check_text(value, where):
 def plan(lib, spec):
     """Compile the agent's explicit decisions to an ordinary transaction. No inference."""
     need(lib.edition == EDITION, '旧版资产只读。请在新作品中使用 V3。')
-    allowed_keys(spec, {'project','at','requestId','board','style','styleBaseHash','elements','shots'},
+    allowed_keys(spec, {'project','at','requestId','board','style','styleBaseHash','elements','shots','assignments'},
                  required=('project','at','requestId'))
+    if 'assignments' in spec:
+        need('shots' not in spec and 'board' not in spec,'assignments 与顶层 board、shots 二选一')
+        batches = spec['assignments']
+        need(isinstance(batches,list) and batches, 'assignments 应为非空数组，每组填写 board 与 shots')
+        seen_boards = set()
+        for i, group in enumerate(batches,1):
+            allowed_keys(group, {'board','shots'}, required=('board','shots'), where=f'第 {i} 组登记')
+            board = group['board']
+            need(isinstance(board,str) and board, f'第 {i} 组需填写 board 对象 ID')
+            need(board not in seen_boards, '重复分镜，请合并同稿的 shots '+board)
+            seen_boards.add(board)
+    else:
+        batches = [spec] if 'shots' in spec else []
     need('styleBaseHash' not in spec or 'style' in spec, 'styleBaseHash 需要同时填写 style')
     need(spec['project']==lib.head['project'] and spec['at']==lib.at,'项目或读取位置变化，请重读再判断')
     need(not lib.head.get('pendingFiles'),'先核对未同步文件')
@@ -580,7 +708,7 @@ def plan(lib, spec):
         if 'nextOffset' not in page:
             break
         offset = page['nextOffset']
-    schemas = dict(SCHEMAS) if spec.get('elements') or 'shots' in spec else {}
+    schemas = dict(SCHEMAS) if spec.get('elements') or batches else {}
     if 'style' in spec:
         schemas[STYLE] = STYLE_SCHEMA
     for name,schema in schemas.items():
@@ -658,7 +786,7 @@ def plan(lib, spec):
         need(isinstance(reason,str),'派生理由须为文字')
         derived = parent(new)
         if derived and (not old or parent(old)!=derived):
-            need(reason.strip(),'新增或更换派生来源需要理由 '+key)
+            need(reason.strip(),'新增或更换派生来源需要理由 reason，写明沿用关系 '+key)
         need(derived or not reason,'基础资产无需派生理由 '+key)
         for r in new['refs']:
             bind(r)
@@ -678,15 +806,15 @@ def plan(lib, spec):
                               base=0, set=dict(text=text), refs=[dict(kind='about',target=key)]))
     retyped = {k for k in requested if k in lib.cards
                and staged[k]['data']['kind'] != lib.cards[k]['data']['kind']}
-    if 'shots' in spec or retyped:
+    if batches or retyped:
         existing = {o['id']:o for o in lib.rows(type=USE)}
-    if 'shots' in spec:
-        board = spec.get('board')
+    for batch in batches:
+        board = batch.get('board')
         need(isinstance(board,str) and board, '填写 shots 时须提供 board，请用 asset boards 取得分镜 ID')
         by_key = {s['key']:(no,s) for no,s in enumerate(lib.shots(board, 'key', 'version'),1)}
         episode = lib.boards()[board]['episode']
-        need(isinstance(spec['shots'],dict) and spec['shots'],f'第 {episode} 集的 shots 应至少包含一个镜头短名及其 setting')
-        for skey,row in spec['shots'].items():
+        need(isinstance(batch['shots'],dict) and batch['shots'],f'第 {episode} 集的 shots 应至少包含一个镜头短名及其 setting。只改卡时省略 board 和 shots')
+        for skey,row in batch['shots'].items():
             need(skey in by_key,f'第 {episode} 集的分镜 {board} 无镜头 {skey}，请用 asset shot 核对短名')
             no,shot = by_key[skey]
             where = f'第 {episode} 集第 {no} 镜 {skey}'
@@ -715,7 +843,7 @@ def plan(lib, spec):
         for key, item in existing.items():
             if key not in changed_ids and any(r['target'] in retyped for r in elements(item)):
                 check_roles(elements(item), staged, key)
-    need(requested or 'style' in spec or 'shots' in spec,'没有选定美术风格、资产或镜头')
+    need(requested or 'style' in spec or batches,'没有选定美术风格、资产或镜头')
     need(lib.call('brief',limit=1)['through']==lib.at,'生成计划期间项目有变化')
     return dict(mode='edit',requestId=spec['requestId'],edits=edits)
 
@@ -741,6 +869,7 @@ def audit_result(lib, summary):
                              ('pendingReview', 'pendingReviewAssetCount'),
                              ('pendingEdges', 'pendingEdgeCount')]:
             result[count] = len(result.pop(field))
+        del result['locationCandidates']
         del result['reviewShots']  # totalReviewShotCount is already deduplicated.
     return result
 
@@ -753,9 +882,11 @@ def run(call, action, args):
                   pendingFiles=bool(lib.head['pendingFiles']))
     if action == 'read':
         return dict(result, **lib.read(args['name'], args.get('version')))
-    view = 'count' if args.get('count') else 'detail' if args.get('detail') else 'summary'
+    view = 'count' if args.get('count') else 'episodes' if args.get('episodes') else 'detail' if args.get('detail') else 'summary'
     ops = dict(overview=lib.overview, boards=lambda: list(lib.boards().values()),
                audit=lambda: audit_result(lib, args.get('summary')),
+               compare=lambda: lib.compare(args['name'],args.get('literal'),args.get('board'),
+                                           args.get('episode'),args.get('summary')),
                find=lambda: lib.find(args.get('text', ''), args.get('kind')),
                show=lambda: lib.show(args['name']),
                why=lambda: lib.why(args['name']),

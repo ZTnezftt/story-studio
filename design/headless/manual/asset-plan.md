@@ -35,6 +35,30 @@ bin/studio "$P" asset plan "@$T/batch.json" --format agent --json-out "$T/reques
 bin/studio "$P" preview "@$T/request.json"
 ```
 
+大批次可以先用 `T=$(mktemp -d)` 为本次运行创建私有目录，把默认 JSON 写进新文件。用 `bin/studio "$P" asset plan "@$BATCH" --json-out "$T/request.json" > /dev/null` 避免把全批重复送入会话。BATCH 指向事先核对好的批次。预览同样可留存到独立文件，按稿件逐项核对后再决定提交。出错先查回执，切勿在旧文件上重试。
+
 逐条检查退出码。核对 `data.plan.written` 的卡片、`evidence`、`of_shot` 和用途。只要求预览就到此为止。
 
 获准写入时[领锁](save.md)后重读、生成并预览。将同一份 `request.json` 交给 `submit`，回读 `asset shot`、`asset audit`，最后解锁。
+
+## 只改卡和跨稿批量登记
+
+| 任务 | 保留 project、at、requestId 后另填 |
+|---|---|
+| 只改风格 | style 全文，更新带 styleBaseHash |
+| 只改卡 | elements 填完整卡和 evidence，更新用 asset read 的顶层 hash 作 baseHash。省略 board 和 shots |
+| 新建派生或换来源 | 卡片同时填 base 和 reason，理由只记入内部笔记 |
+| 一稿逐镜 | board、shots。每镜有且只有一张 setting。修改已有选用带该选用的 baseHash |
+| 多稿 | 用 assignments 替代顶层 board、shots。相同分镜合成一组，卡片共用顶层 elements |
+
+```json
+{
+  "project":"PROJECT_ID","at":7,"requestId":"season-1",
+  "assignments":[
+    {"board":"BOARD_A","shots":{"m1":{"setting":["room"],"visible":["key"]}}},
+    {"board":"BOARD_B","shots":{"m3":{"setting":["room"],"voice":["actor"]}}}
+  ]
+}
+```
+
+替换为本项目同一时点的真实值。`asset plan @批次文件` 用默认 JSON，审阅请求后一次 preview、一次 submit。任何一项失败先核对回执和现行版本，不能把整批当成已写。脚本操作使用本地 `asset` 子命令。NDJSON 只接受原生命令，可以逐行发送已生成的 preview 与 submit 请求，不能把 `asset uses` 填成 op。

@@ -13,6 +13,8 @@ export STUDIO_SESSION
 bin/studio "$P" get '{"id":"SHOT_ID"}'
 ```
 
+长任务在 expiresAt 前执行 `bin/studio "$P" renew '{"ttl":3600}'`，仍用原来的 STUDIO_SESSION。上限一小时。暂停前解锁，恢复后重新核对。会话已过期时先查状态和回执，不要凭空重发写入。
+
 核对目标、`data.version` 和 `durationMs`。把 `data.ifMatch` 原样填入请求。缺失时检查读取版本、可编辑性和待同步手改。
 
 ## 预览与保存
@@ -39,3 +41,14 @@ bin/studio "$P" unlock
 unset STUDIO_SESSION
 bin/studio "$P" lock-status
 ```
+
+## 两镜换序
+
+本地 CLI 先用 `shot-context` 的 `outline:true` 看短名和当前顺序。从 `get` 读取**分镜根**的 `ifMatch`。`swap` 填同稿两个不同的镜头短名，等价于对根对象提交全部子对象 ID 的 `order`，两者二选一。HTTP 沿用完整 order。
+
+```sh
+bin/studio "$P" get '{"id":"BOARD_ID"}'
+bin/studio "$P" save '{"preview":true,"ops":[{"op":"update","id":"BOARD_ID","ifMatch":"FROM_GET","swap":["m2","m3"]}]}'
+```
+
+核对 before.order、after.order、接戏和声音。获准写入后保留同一 ops，去掉 preview，加新 requestId，持锁执行。用 `shot-context` 传换序前的 `after` 查看 orderChanges，再核对总时长和 CSV。换序不会自动改写镜头引用或调整时长。

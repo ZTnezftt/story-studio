@@ -81,7 +81,7 @@ bin/studio "$P" asset audit --summary
 - `overview` 返回总体美术风格和三类设定目录。`data.style` 直接给出风格全文，为 `null` 表示尚未登记。
 - `read` 返回单张原卡，加 `--version N` 读历史版。看完整造型时用 `resolve` 逐层读基础卡、造型差异和组成卡。
 - 重名用 `show` 核对证据后指定短名。空结果看 `edition`，未登记不能证明没有出场。`why` 的派生依据仅供内部使用。
-- `uses` 默认含派生，按镜去重。`--exact` 仅直接选用，`--related` 加入组合依赖。只问数量加 `--count`，要看关联路径用 `--related --detail`。用途属于被选中的卡片，不能推定每个配件都可见。
+- `uses` 默认含派生，按镜去重。`--exact` 仅直接选用，`--related` 加入组合依赖。`--count` 给去重集数和镜数，`--episodes` 给分集小计，要看关联路径用 `--related --detail`。用途属于被选中的卡片，不能推定每个配件都可见。
 - `shot` 按当前集、镜顺序从 1 查询，多稿用 `boards` 和 `--board`。展开时 `recorded` 读选用时绑定的各版，`current` 看当前组合。
 - 看 `pendingFiles` 和 `audit` 的 `totalReviewShotCount`，已保存的待核数与未同步影响分别核对。需要清单时去掉 `--summary`，按[审计说明](../../../design/headless/asset-extraction.md#外部改动)复核。
 
@@ -91,4 +91,4 @@ bin/studio "$P" asset audit --summary
 
 ## 获准提取时
 
-先读[提取步骤与批次格式](../../../design/headless/asset-extraction.md#提取步骤)。照[登记示例](../../../design/headless/manual/asset-plan.md)取值。管理方持锁按集处理，每镜指定一个主空间，未同步期间不生成计划。`asset plan @批次文件` 只输出请求。核对后依次 `preview`、`submit`、回读和 `asset audit`。只提候选时停在预览。
+先读[提取步骤与批次格式](../../../design/headless/asset-extraction.md#提取步骤)。照[登记示例](../../../design/headless/manual/asset-plan.md)取值。管理方逐镜核对后持锁保存，可用 `assignments` 批量登记多个稿件。每镜指定一个主空间，未同步期间不生成计划。`asset plan @批次文件` 只输出请求。核对后依次 `preview`、`submit`、回读和 `asset audit`。只提候选时停在预览。`audit` 检查结构和覆盖。`asset compare 名称` 对照动作、名单、声音、画面与直接登记，近名场景核对后再决定。画面提及、人物说话或场次名单都不能单独证明现场可见。

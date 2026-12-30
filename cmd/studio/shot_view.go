@@ -53,6 +53,10 @@ func agentShots(reply studio.M) studio.M {
 		}
 		shots, _ := board["shots"].([]studio.M)
 		for _, shot := range shots {
+			if data["outline"] == true {
+				add("镜头", shot)
+				continue
+			}
 			if old, ok := shot["before"].(studio.M); ok {
 				add("旧镜", agentShot(old, keys))
 			}

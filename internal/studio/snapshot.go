@@ -2,6 +2,7 @@ package studio
 
 import (
 	"errors"
+	"maps"
 	"story.studio/headless/third_party/docdb"
 	"strings"
 )
@@ -73,6 +74,33 @@ func (s *session) approvedPin(path string, l docdb.Link, at int, work bool) bool
 
 // Impact reports only directly stale edges. Use graph for reachability in
 // either direction. Neither operation changes other objects or accepts them.
+// Measure page-level fields together with the first mapped row. Moving
+// these keys from one nonempty JSON object to another preserves the exact
+// size while DocDB retains control of the page boundary and cursor.
+func impactPage(rd *docdb.Reader, q docdb.Query, key string, summary M, project func(M) (M, error)) M {
+	if len(summary) == 0 {
+		return dbResult(rd.FindMapped(q, key, project))
+	}
+	first := true
+	page, err := rd.FindMapped(q, key, func(item M) (M, error) {
+		row, err := project(item)
+		if err == nil && first {
+			first = false
+			row = maps.Clone(row)
+			maps.Copy(row, summary)
+		}
+		return row, err
+	})
+	if len(page.Items) > 0 {
+		for name := range summary {
+			delete(page.Items[0], name)
+		}
+	}
+	result := dbResult(page, err)
+	maps.Copy(result, summary)
+	return result
+}
+
 func (s *session) impact(r M) M {
 	rd := s.scoped(r)
 	q := docdb.Query{Collection: str(r, "collection"), Filter: M{"$refsChanged": true}, Limit: integer(r, "limit"), MaxBytes: integer(r, "maxBytes"), Cursor: str(r, "cursor"), CountOnly: r["countOnly"] == true}
@@ -91,7 +119,7 @@ func (s *session) impact(r M) M {
 			}
 		}
 	}
-	key := "impact/v1/" + version + "/" + sum([]byte(enc(deps)))
+	key := "impact/v2/" + version + "/" + sum([]byte(enc(deps)))
 	locator := impactLocator{reader: rd, boards: map[string]*impactBoard{}}
 	if r["groupBy"] == "episode" {
 		return locator.episodes(q, key)
@@ -99,7 +127,13 @@ func (s *session) impact(r M) M {
 	if r["locate"] == true {
 		key += "/locations"
 	}
-	return dbResult(rd.FindMapped(q, key, func(item docdb.Doc) (docdb.Doc, error) {
+	summary := M{}
+	if version == "" && (r["workspace"] == "both" || r["workspace"] == "internal") && q.Collection == "" && !q.CountOnly && q.Cursor == "" && r["locate"] != true {
+		if drafts := s.draftProgress(40); drafts != nil {
+			summary["draftProgress"] = drafts
+		}
+	}
+	return impactPage(rd, q, key, summary, func(item docdb.Doc) (docdb.Doc, error) {
 		doc, err := rd.Get(str(item, "id"))
 		must(err)
 		data := doc["data"].(M)
@@ -133,7 +167,7 @@ func (s *session) impact(r M) M {
 			item["pendingTargets"] = pending
 		}
 		return item, nil
-	}))
+	})
 }
 func (s *session) manage(op string, r M) M {
 	switch op {

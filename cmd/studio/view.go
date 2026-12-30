@@ -17,17 +17,21 @@ import (
 // A sidecar must not become an external edit in the project it describes.
 func checkOutputPath(project, dest string) error {
 	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
-		return fmt.Errorf("output requires an unused filename")
-	}
-	src, err := os.Stat(project)
-	if err != nil {
-		return err
+		return fmt.Errorf("output requires an unused filename. Choose a new path outside the project. Existing files are never replaced")
 	}
 	// Resolve a symlink before interpreting a following "..", just as
 	// OpenFile will. Dir/Abs would clean those components too early.
 	dir, _ := filepath.Split(dest)
 	if dir == "" {
 		dir = "."
+	}
+	return checkOutputDirectory(project, dir)
+}
+
+func checkOutputDirectory(project, dir string) error {
+	src, err := os.Stat(project)
+	if err != nil {
+		return err
 	}
 	dir, err = filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -131,7 +135,10 @@ func parseOutput(args []string) ([]string, outputFlags, error) {
 	if err != nil {
 		return nil, o, err
 	}
-	bad := fmt.Errorf("incompatible output options or arguments")
+	bad := fmt.Errorf("incompatible output options or arguments. Choose a single view (--format agent, --format json, --compact or --raw). Use --json-out NEW_FILE with --format agent, --full-out NEW_FILE with --compact")
+	if len(args) > 1 && args[1] == "renew" && o.raw {
+		return nil, o, fmt.Errorf("renew --raw is unsupported. Set STUDIO_SESSION and run studio DIR renew without --raw. Keep the existing session")
+	}
 	if len(args) >= 2 && commands.commands[args[1]].Script != nil {
 		if o.compact || o.raw || o.fullPath != "" && !o.jsonOut {
 			return nil, o, bad

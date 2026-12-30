@@ -104,3 +104,9 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 - `history` 的默认 scope 为 object。tree 返回各对象的具体版本记录，同一个提交可有多行。after 为开区间下界，at 为闭区间上界。候选和签发请查 changes。历史页面先取提交号，再用 catalog 读取具体内容。
 - 工作区外部改动未确认前，GET 仍给出最近一次确认保存的版本。CLI 用 status 或首次 `changes {"workspace":"both"}` 查看 pendingFiles。新入口仅提供读取，不创建画布、不提交修改、不执行 Git 提交。
 - 常见 HTTP 状态码包括 400 参数错误、401 缺失口令、404 未找到对象或版本、422 参数组合或范围无效。解析失败时检查 ok 和 error。写接口先 POST /v1/lock 并在写请求中传 X-Studio-Session，`/v1/save` 编辑使用 `ifMatch`。单对象 PUT 或 PATCH 使用 version 和 hash 作为 base 与 baseHash。保存需另带 requestId。
+
+## 定位搜索结果
+
+`search` 以 `q` 匹配已保存内容，区分大小写。`kind` 限类型，`root` 限稿件，跨页保留首屏 `data.at`，把 `nextOffset` 传给 `offset`。作品定位见 `location`。段落的 `paragraphNumber` 为全书序号，`inChapter` 为章内序号。块返回集、场、场内块序和 `shotCount`，`shots` 最多列八个引用镜头，`shotsTruncated` 时用 `refs` 补齐。独立稿分列，`olderVersion` 表示镜头绑定的块版本与命中版有差异。镜头所属场按分镜依据定位，已存剧本集序按查询时点定位。内部草稿按路径给 `draftNumber`。
+
+`duplicates:true` 仅支持 `kind:block` 的相同对白原文或 `kind:shot` 的相同画面文字，`q` 可省略。比较不含说话人、时长和音轨。`total` 计重复组，每组列 count、excerpt 和至多八条 examples。examplesTruncated 时用全文查询核对原对象，不能把相同台词直接判作错误。

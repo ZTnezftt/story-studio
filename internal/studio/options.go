@@ -12,15 +12,15 @@ import (
 // Only top-level operation options are checked here. In particular, data,
 // creative fields and user-defined asset schemas have their own validators.
 var commandOptions = map[string][]string{
-	"export":         {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode"},
+	"export":         {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode", "episodeIndex", "editHead"},
 	"release":        {"target", "format", "at", "formalVersion", "confirm", "reason"},
 	"impact":         {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly", "locate", "groupBy"},
 	"graph":          {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
 	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
-	"change-summary": {"workspace", "target", "after", "through", "offset", "limit"},
-	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "charsPerSecond", "offset", "limit", "summaryOnly"},
-	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit"},
+	"change-summary": {"requestIds", "workspace", "target", "after", "through", "offset", "limit"},
+	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "charsPerSecond", "offset", "limit", "summaryOnly", "outline"},
+	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates"},
 	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
 }
@@ -76,7 +76,7 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly", "checklist", "locate", "summaryOnly":
+		case "preview", "confirm", "scan", "countOnly", "checklist", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
 		case "targets", "charsPerSecond":
@@ -88,9 +88,9 @@ func checkOptions(op string, r M) {
 			for ep, id := range ids {
 				ensure(ep != "" && id != "", "boardByEpisode requires nonempty IDs")
 			}
-		case "kinds":
+		case "kinds", "requestIds":
 			var kinds []*string
-			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), "kinds must be an array of strings")
+			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), k+" must be an array of strings")
 		case "version":
 			if op == "refs" {
 				ensure(v != nil && integer(r, k) >= 0, "version must be a nonnegative integer")
@@ -128,6 +128,12 @@ func checkOptions(op string, r M) {
 		}
 		if _, ok := r["format"]; ok {
 			need(r, "format")
+		}
+		if head, ok := r["editHead"]; ok {
+			ensure(head != nil && validDigest(need(r, "editHead")) && r["at"] != nil && r["at"] != "current" && r["format"] == "zip", "editHead requires the ZIP preview's exact at and editHead")
+		}
+		if r["episodeIndex"] != nil {
+			ensure(r["preview"] == true, "episodeIndex requires preview=true on a ZIP export")
 		}
 		if r["preview"] == true || r["checklist"] != nil || r["boardByEpisode"] != nil {
 			ensure(r["format"] == "zip" || r["format"] == nil && r["target"] == nil,

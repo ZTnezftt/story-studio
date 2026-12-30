@@ -32,6 +32,8 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 
 查询与业务命令默认输出 JSON。使用 `--format agent --json-out NEW_FILE` 可同时查看标签和保存本次 JSON，新文件必须位于作品目录外。读取退出状态后再消费文件，失败时文件可能是错误回执。`asset plan` 的成功 JSON 可直接交给 `preview`。`--raw`、`--compact` 及其配套选项只用于单项帮助中列出的命令。
 
+`asset` 子操作在本地 CLI 运行，脚本内部用原生 NDJSON 查询。用户侧不要把 `asset uses`、`asset plan` 作为 op 发送。跨稿登记可用[多稿 assignments](manual/asset-plan.md#只改卡和跨稿批量登记)，查询差异用 `asset compare`。ZIP 的 `selectionFile` 仅读本地成功预览的选版字段。程序处理原始 JSON 时无需指定显示格式。
+
 ## 新增业务命令
 
 在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增子操作时扩展现有声明和实现。准备交付的命令和子操作还要按[功能关联与维护清单](../maintenance.md)登记权限、补操作说明和实测用例，核对相关 Skill。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子，仅在临时构建中生效。

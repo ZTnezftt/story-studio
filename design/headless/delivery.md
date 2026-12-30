@@ -46,7 +46,7 @@ bin/studio 作品目录 export '{"target":"剧本或单集ID","format":"fountain
 bin/studio 作品目录 export '{"target":"分镜ID","format":"shotlist"}' --raw
 ```
 
-不指定输出路径时在当前目录创建 StoryStudio.zip，重名时追加序号。指定路径须未被占用。`at` 可填预览返回的提交号。导出为只读操作。ZIP 使用 `format=zip`，没有参数时默认导出 ZIP。单对象的 md、json 和旧版八列 csv 导出继续可用。
+CLI 不指定输出路径时写到 `deliveries/StoryStudio.zip`，重名追加序号。指定 `output` 时须用作品外的已有目录和未占用的文件名。CLI 的 `episodeIndex`、`selectionFile` 工作流见[项目 ZIP](manual/export.md#项目-zip)。浏览器下载仍按原有参数选择稿件。`at` 可填预览返回的提交号。导出为只读操作。ZIP 使用 `format=zip`，没有参数时默认导出 ZIP。单对象的 md、json 和旧版八列 csv 导出继续可用。
 
 包标题沿用项目名，剧本正文保留所选稿的标题。为使归档可重复，条目日期固定为 1980 年 1 月 1 日 UTC，实际版本以回执为准。参数有误返回 `INVALID_REQUEST`，指定输出文件已存在等写盘失败返回 `OUTPUT_ERROR`，原文件保持不变。两类错误都以非零状态退出。普通调用读标准输出中的 JSON，`--raw` 保留标准输出给文件内容，错误读标准错误流。
 

@@ -13,7 +13,10 @@ func checkPreview(r M, actual string) {
 		fail("PREVIEW_REQUIRED", "preview first and send previewId")
 	}
 	if str(r, "previewId") != actual {
-		fail("PREVIEW_CHANGED", "preview is stale; inspect a new preview")
+		if r["op"] == "sync" {
+			fail("PREVIEW_CHANGED", "同步范围或内容已变化。用确认时相同的文件子集重新预览 sync，核对后使用新 previewId。")
+		}
+		fail("PREVIEW_CHANGED", "preview is stale. Inspect a new preview")
 	}
 }
 

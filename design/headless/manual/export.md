@@ -22,3 +22,14 @@ bin/studio "$P" export '{"format":"zip","at":7,"output":"/作品外已有目录/
 ```
 
 先核对预览的稿件、文件清单和警告。多稿时指定剧本根 `target` 和 `boardByEpisode`（单集 ID 映射到分镜根 ID）。沿用选稿条件和实际 `data.at`，`output` 必须是新路径。签发另需授权。
+
+### 让检查和交付使用同一批稿
+
+```sh
+bin/studio "$P" export '{"format":"zip","preview":true,"episodeIndex":true}' --json-out "$T/review.json"
+bin/studio "$P" export '{"selectionFile":"REVIEW_PATH"}'
+```
+
+先替换 REVIEW_PATH 为实际文件路径。首次返回 AMBIGUOUS 时，使用错误详情的 episodes[].episode 和该集 boards[].id 填 `boardByEpisode`，重新预览并换新的输出文件。集号和 e2 这样的短名不能当键。`episodeIndex` 逐集列出选稿、依据、镜数、时长、缺稿和覆盖问题数。还要查看 warnings 和 coverageIssues。全季检查不能代替逐镜复盘。
+
+`selectionFile` 只用于本地 CLI，读取上述成功预览的完整回执，可额外指定新文件 `output`。它复用保存号、剧本、分镜选择和 checklist，并按 `editHead` 校验该保存号的历史。备份分叉后即使保存号和对象 ID 相同也要重新核对。要纳入后续修改就重新预览。预览与索引留在管理方。省略 output 时在作品外的当前目录创建 `deliveries/StoryStudio.zip`，后续自动编号。

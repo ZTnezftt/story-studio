@@ -70,3 +70,31 @@ bin/studio "$P" batch-refs '{"at":8,"workspace":"creative","targets":["SHOT_ID",
 同一个 `at` 可传 1 至 500 项，按输入顺序返回。`direction` 用 out、in 或默认 both。`workspace` 默认 creative，目标、来源和使用方都按同一区域筛选。要跨区核对内部资料显式传 both。`targets` 可混合 ID 与 `{target,version,offset}`。`version` 为 0 或省略时读取该时点的对象并查所有版本的使用者，正数限定修订。`resolvedVersion` 是实际读到的对象版本。
 
 `sources` 返回该版全部可见来源，`limit` 只限制每项 `users`。某项有 `nextOffset` 时只重传该项并带入 `offset`，保持外层 `at`、范围和版本。缺失或不可见的项标 `error=NOT_FOUND`，由 `missingCount` 汇总。保存已成功的行，补查缺项即可。非法参数整批拒绝。若需要记录使用者当时的版本，核对 `usesVersion` 和 `at`。
+
+## 先定位再展开
+
+```sh
+bin/studio "$P" search '{"kind":"block","root":"SCRIPT_ID","q":"钥匙"}'
+bin/studio "$P" shot-context '{"target":"BOARD_ID","outline":true}'
+bin/studio "$P" shot-context '{"target":"BOARD_ID","shotKey":"m7","neighbors":0}'
+```
+
+`outline` 适合扫一集。保留原依据、画面、声音、字幕、来源短名、修改标记和整稿提示，省去相关资产全文、完整引用、前版和剧本正文。与 `summaryOnly` 二选一。按镜改动前展开所选镜和必要邻镜。整季先看[项目 ZIP 预览](export.md#项目-zip)，避免自行猜测多稿的采用版。
+
+## 按请求号核对改稿
+
+```sh
+bin/studio "$P" change-summary '{"workspace":"both","requestIds":["edit-01","try-02","note-03"]}'
+```
+
+每批 1 到 100 个不同请求号。核对现行状态时不传 after、through、offset、limit。可用 target 限定对象树，actor 限定操作者。按输入顺序看 status、commit、objectCount 和 objects 中的对象、修改类型、写入版与现行版。对象超过 12 个会标 objectsTruncated，用 receipt 及 changes 补齐。`currentWrites` 只计 current 请求数。再读目标字段核对改动符合要求。
+
+| 状态 | 如何处理 |
+|---|---|
+| current、metadataOnly | 当前仍为写入版。区分内容、引用、只更新绑定时间和仅元数据。 |
+| pending、superseded | 有外部待同步或已有后续版本。逐项看 pending 和 backToBefore，后者只表示内容、顺序、依据和引用回到改前值。 |
+| candidate、notesOnly | 看候选决定并另查采纳请求，或仅写入笔记。均不能据此宣称正文已改。 |
+| noTargetWrite、noRevision | 没有命中目标的修订或未生成对象版本。 |
+| notFound | 在指定范围没找到记录。查原响应、项目、workspace 和 receipt。不要推断成功、失败或冲突。 |
+
+记录手改冲突必须先核对两份真实写入与版本。`PROTECTED` 是手改保护，未写入的一次尝试无法证明两份修改发生冲突。恢复和再改要分开记录。

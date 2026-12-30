@@ -32,3 +32,19 @@ bin/studio "$P" asset audit
 集号和镜号从 1 起，多稿加 `--board BOARD_ID`。`recorded` 展开当时绑定，`current` 看当前组合。镜头正文是现稿，原修订看 `usedShotVersion`。
 
 `data.coverage[].missing` 列出漏登记的镜号，`reviewShots` 列待核原因。未登记不能证明未出场。[补登记](asset-plan.md)前核对 `pendingFiles`。`asset why` 的内部说明勿对外交付。
+
+## 用料和正文各说了什么
+
+```sh
+bin/studio "$P" asset uses 钥匙 --count
+bin/studio "$P" asset uses 钥匙 --episodes --format agent
+bin/studio "$P" asset compare 钥匙 --summary
+bin/studio "$P" asset compare 甲 --episode 3 --board BOARD_ID
+bin/studio "$P" asset compare 手机 --literal
+```
+
+`uses` 的 count 按镜头 ID 去重，episodeCount 按单集 ID 去重。`--episodes` 逐集列 episodeId、集号、镜数、独立稿数。默认含派生，同集多稿各计镜数。同序号的不同剧本分开统计。`--format agent` 按分镜或单集分行，需要分组 JSON 时另加 `--json-out 新文件`。
+
+`asset compare` 默认按当前卡片名称与别名匹配，登记只算本卡直接绑定。`--literal` 仅查文字，不匹配任何登记。`--episode` 和 `--board` 可限范围。`--summary` 只看计数。每类最多列八个例子，truncated 标出未列完的类别。场次名单按场统计，动作来自本镜 sources，声音和字幕按分镜原依据展开。画面文字、现场 visible、屏内 screen、声音 voice 和说话人分别看。场次名单里有名、台词里提到或只听见声音都不能直接当作可见。
+
+先查 `audit --summary` 的 missingShotCount、totalReviewShotCount、locationCandidateCount。需要时再看 `audit` 的 locationCandidates。相同名称或别名及部分首尾相近的基础场景会列为候选，最多二十组。逐项核对场地、用途和派生关系，再决定是否处理。

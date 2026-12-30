@@ -84,6 +84,9 @@ func (src sourceNovel) body() string {
 }
 
 func (s *session) delivery(r M, at int) M {
+	if r["editHead"] != nil && need(r, "editHead") != s.editHead(at) {
+		fail("INPUT_CHANGED", "选稿预览来自不同的保存历史。请在本作品中重新预览并核对分镜。")
+	}
 	var ids []string
 	for _, id := range s.log.order {
 		c := s.log.versions[id][0]
@@ -156,12 +159,19 @@ func (s *session) delivery(r M, at int) M {
 	}
 	table := newShotTable()
 	count := 0
+	index := []M{}
 	if script != nil {
 		add("剧本", "fountain", s.fountain(script, at))
 		warnings = append(warnings, s.scriptWarnings(script, at, true)...)
 		count = len(script.Children)
 		for i, epID := range script.Children {
 			board := selected[epID]
+			var row M
+			if r["episodeIndex"] == true {
+				ep := s.get(epID, at)
+				row = M{"number": i + 1, "episode": epID, "episodeVersion": ep.Version, "shots": 0, "durationMs": 0, "missingBoard": board == nil}
+				index = append(index, row)
+			}
 			if board == nil {
 				warnings = append(warnings, fmt.Sprintf("第 %d 集尚无分镜。", i+1))
 				continue
@@ -171,7 +181,13 @@ func (s *session) delivery(r M, at int) M {
 			alerts, coverage := s.boardReview(board, at, i+1, true)
 			warnings = append(warnings, alerts...)
 			issues = append(issues, coverage...)
+			start := table.ms
 			s.addShots(table, board, at, i+1)
+			if row != nil {
+				row["board"], row["boardVersion"], row["basisAt"] = board.ID, board.Version, board.Basis.At
+				row["shots"], row["durationMs"] = len(board.Children), table.ms-start
+				row["boardWarnings"], row["coverageIssues"] = len(alerts), len(coverage)
+			}
 		}
 		if table.shots > 0 {
 			add("分镜", "csv", table.finish())
@@ -217,6 +233,12 @@ func (s *session) delivery(r M, at int) M {
 		out["boardByEpisode"] = picks
 	}
 	if r["preview"] == true {
+		if r["episodeIndex"] == true {
+			ensure(script != nil, "episodeIndex requires a screenplay")
+			out["episodeIndex"] = index
+			out["editHead"], out["checklist"] = s.editHead(at), r["checklist"] == true
+			out["selection"] = M{"format": "zip", "at": at, "editHead": s.editHead(at), "target": script.ID, "boardByEpisode": picks, "checklist": r["checklist"] == true}
+		}
 		return out
 	}
 	var buffer bytes.Buffer

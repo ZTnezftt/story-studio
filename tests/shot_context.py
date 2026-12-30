@@ -58,6 +58,20 @@ def verify(tmp):
     assert '<result>' not in text and text.count('</result>') == 1
     assert full == p.call('shot-context', **params)
     item, = full['items']
+    outline = p.call('shot-context', outline=True, **params)
+    light, = outline['items']
+    assert all(light[k] == item[k] for k in ('hints','coverageIssues','counts','basisAt'))
+    assert 'script' not in light and 'related' not in light
+    assert [s['key'] for s in light['shots']] == ['m7', 'm8']
+    assert light['shots'][0]['audio'][1]['text'] == '再来一次🌙。'
+    assert all('related' not in s and 'before' not in s and 'refs' not in s for s in light['shots'])
+    p.request('shot-context', error='INVALID_REQUEST', outline=True, summaryOnly=True, **params)
+    slim_text = subprocess.check_output([STUDIO, p.path, 'shot-context', json.dumps(dict(outline=True, **params)),
+                                        '--format', 'agent'], text=True, env=ENV)
+    assert '镜头|' in slim_text and '<result>' not in slim_text and '再来一次' in slim_text
+    sizes = [len(json.dumps(p.call('shot-context', target=ids['board'], outline=small), ensure_ascii=False, separators=(',', ':')).encode()) for small in (False, True)]
+    print('shot-context full and outline data bytes', *sizes)
+    assert sizes[1] < sizes[0]
     a, b = item['shots']
     assert b['key'] == 'm8' and b['before']['visual'] == '画面8' and '<result>' in b['visual']
     assert a['key'] == 'm7' and a['changedFields'] == [] and a['change'] == 'refsOnly'
@@ -110,7 +124,32 @@ def check_trial(tmp, p, ids, before):
     assert metrics['firstToLastSeconds'] == round((times[-1]-times[0])/1e9, 3)
     for value in [ids['lastShot'], 'do-not-log-this', '对白', 'workspace/', str(p.path)]:
         assert value not in trace
+    assert metrics['streamRequests'] == metrics['streamResponses'] == 4 and metrics['failedStreamRequests'] == 1
     assert fingerprint(p.path) == fingerprint(copy) == before
+    edits = tmp/'revision'
+    cmd(*run, 'prepare', p.path, edits, '--edit-copy')
+    cli, copy = edits/'review/bin/studio', edits/'review/projects'/p.path.name
+    key = subprocess.check_output([cli,copy,'lock','{"actor":"agent/private"}','--raw'],env=ENV,text=True).strip()
+    assert key
+    env = dict(ENV, STUDIO_SESSION=key, TRIAL_PHASE='revision')
+    note = 'workspace/private-never-log.md'
+    body = dict(op='submit',mode='edit',requestId='do-not-record',edits=[
+        dict(target=note,base=0,set=dict(text='这是隐私数据'))])
+    result = subprocess.run([cli,copy],input=(json.dumps(body)+'\n').encode(),capture_output=True,env=env,timeout=30)
+    assert result.returncode == 0 and json.loads(result.stdout)['ok']
+    probe = subprocess.run([cli,copy,'read','{"target":"ignored-unknown"}'],capture_output=True,
+                           env=dict(env,TRIAL_PHASE='query',TRIAL_PROBE='1'),timeout=30)
+    assert probe.returncode
+    subprocess.run([cli,copy,'unlock'],check=True,capture_output=True,env=env,timeout=30)
+    cmd(cli,copy,'asset','boards')
+    stats = cmd(*run,'summary',edits,'--project',p.path)
+    assert stats['editCopy'] and stats['sourceUnchanged'] and not stats['copyUnchanged']
+    assert stats['commands']==5 and stats['operations']['asset boards']==1 and stats['phases']['revision']['commands']==2
+    assert stats['probes']=={'read':1} and stats['failedProbeProcesses']==1
+    safe = (edits/'events.jsonl').read_text()+json.dumps(stats,ensure_ascii=False)
+    for secret in (key,note,'do-not-record','agent/private','这是隐私数据','ignored-unknown',str(p.path)):
+        assert secret not in safe
+    assert fingerprint(p.path)==before
 
 
 if __name__ == '__main__':

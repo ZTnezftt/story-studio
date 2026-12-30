@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 
@@ -43,6 +45,9 @@ func prepare(op, arg string) (studio.M, error) {
 		r["op"] = op
 	}
 	name, _ := r["op"].(string)
+	if op == "" && (name == "asset" || strings.HasPrefix(name, "asset ")) {
+		return nil, fmt.Errorf("asset requires a local CLI invocation. Use studio DIR asset plan @spec.json for a multi-board batch or studio help asset")
+	}
 	entry, err := commands.lookup(name)
 	if err != nil {
 		return nil, err
@@ -52,6 +57,37 @@ func prepare(op, arg string) (studio.M, error) {
 	}
 	if err := entry.checkKeys(r); err != nil {
 		return nil, err
+	}
+	if v, supplied := r["selectionFile"]; supplied {
+		path, ok := v.(string)
+		if !ok || path == "" || op != "export" {
+			return nil, fmt.Errorf("selectionFile requires a local studio DIR export and a saved ZIP preview")
+		}
+		for key := range r {
+			switch key {
+			case "op", "selectionFile", "output", "view", "api", "actor", "requestId":
+			default:
+				return nil, fmt.Errorf("selectionFile cannot be combined with %s. Create a new preview to change the selection", key)
+			}
+		}
+		preview, err := load(path)
+		if err != nil {
+			return nil, err
+		}
+		data, _ := preview["data"].(studio.M)
+		pick, _ := data["selection"].(studio.M)
+		_, indexed := data["episodeIndex"].([]any)
+		if preview["ok"] != true || !indexed || data["format"] != "zip" || pick["format"] != "zip" ||
+			pick["at"] == nil || pick["at"] == "current" || pick["target"] == nil || pick["boardByEpisode"] == nil || pick["checklist"] == nil || pick["editHead"] == nil || len(pick) != 6 {
+			return nil, fmt.Errorf("selectionFile requires the --json-out result of a ZIP preview with episodeIndex=true")
+		}
+		for _, k := range []string{"format", "at", "target", "boardByEpisode", "checklist", "editHead"} {
+			if !reflect.DeepEqual(pick[k], data[k]) {
+				return nil, fmt.Errorf("selectionFile differs from preview for %s", k)
+			}
+			r[k] = pick[k]
+		}
+		delete(r, "selectionFile")
 	}
 	for _, k := range []string{"product", "basis"} {
 		if file, ok := r[k+"File"].(string); ok {
@@ -119,6 +155,35 @@ func prepare(op, arg string) (studio.M, error) {
 	return r, nil
 }
 
+// The default directory is local to the invocation. Do not let a caller
+// redirect it into the project or elsewhere through an existing symlink.
+func saveDelivery(project, path string, content []byte) (string, error) {
+	if path != "" {
+		if err := checkOutputPath(project, path); err != nil {
+			return "", err
+		}
+	} else {
+		const dir = "deliveries"
+		if err := checkOutputDirectory(project, "."); err != nil {
+			return "", err
+		}
+		if err := os.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
+			return "", err
+		}
+		info, err := os.Lstat(dir)
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			return "", fmt.Errorf("deliveries must be a directory, or specify output outside the project")
+		}
+		if err := checkOutputDirectory(project, dir); err != nil {
+			return "", err
+		}
+	}
+	return savePackage(path, content)
+}
+
 // Save only complete packages, without replacing an earlier delivery.
 func savePackage(path string, content []byte) (string, error) {
 	for i := 1; ; i++ {
@@ -128,6 +193,7 @@ func savePackage(path string, content []byte) (string, error) {
 			if i > 1 {
 				name = fmt.Sprintf("StoryStudio-%d.zip", i)
 			}
+			name = filepath.Join("deliveries", name)
 		}
 		f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if path == "" && os.IsExist(err) {
@@ -282,7 +348,7 @@ func main() {
 					}
 					return
 				}
-				name, err := savePackage(dest, buf)
+				name, err := saveDelivery(args[0], dest, buf)
 				if err != nil {
 					bad = true
 					out = studio.M{"api": 1, "ok": false, "error": studio.Failure{Code: "OUTPUT_ERROR", Message: err.Error()}}

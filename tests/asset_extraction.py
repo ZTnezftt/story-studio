@@ -288,8 +288,16 @@ def run():
     # Inherited variants and components need the asset helper's traversal.
     direct=helper('uses','box','--exact','--role','visible','--detail')
     assert helper('uses','box')['groups']==[dict(episode=1,board=b,shots=[1,2])]
-    assert helper('uses','box','--count')=={'key':'box','count':2}
-    assert helper('uses','box','--exact','--count')=={'key':'box','count':1}
+    assert helper('uses','box','--count')=={'key':'box','count':2,'episodeCount':1}
+    assert helper('uses','box','--exact','--count')=={'key':'box','count':1,'episodeCount':1}
+    compared = helper('compare','箱子','--episode',1)
+    assert compared['counts']['visibleWithoutPicture']==1 and compared['counts']['visible']==1
+    assert compared['examples']['visibleWithoutPicture'][0]['key']=='m1'
+    literal = helper('compare','画面','--literal','--board',b,'--summary')
+    assert literal['counts']['pictureWithoutVisible']==8 and 'examples' not in literal
+    speaker = helper('compare','角色丙','--literal')
+    assert speaker['counts']['speakerWithoutVoice']==1 and speaker['counts']['castScenes']==1
+    helper('compare','box','--board','other',error='指定的分镜不在范围内')
     helper('uses','box','--exact','--related',error='--related')
     helper('uses','box','--count','--detail',error='--detail')
     helper('uses','box','--rel',error='--rel')
@@ -459,6 +467,34 @@ def run():
     last=details['groups'][0]['shots'][-1]
     assert last['no']==4 and last['via']=={'box':[],'opened':[dict(kind='variant_of',target='box')]}
     assert studio('brief')['through']==before_read and not studio('lock-status')['locked']
+    lock('agent/next')
+    other_board, = [row['board'] for row in helper('boards') if row['board']!=b]
+    assignments=[dict(board=b,shots=dict(m5=dict(setting=['room'],visible=['box']))),
+                 dict(board=other_board,shots=dict(m1=dict(setting=['room'],visible=['box'])))]
+    batch = dict(requestId='cross',assignments=assignments)
+    plan_batch(dict(batch,assignments=[]),'非空数组')
+    plan_batch(dict(batch,shots={}),'二选一')
+    plan_batch(dict(batch,assignments=[assignments[0]]*2),'重复分镜')
+    plan_batch(dict(batch,assignments=[assignments[0],dict(board=other_board,shots=dict(m1={}))]),'setting')
+    req=plan_batch(batch)
+    assert len(req['edits'])==2
+    broken=dict(req,requestId='cross-error',edits=[req['edits'][0],dict(req['edits'][1],base=99)])
+    old_head=studio('brief')['through']
+    studio('submit',error='NOT_FOUND',**broken)
+    assert old_head==studio('brief')['through']
+    assert not helper('shot',1,5,'--board',b)['linked']
+    written=write(req)
+    assert studio('submit',**req)==written
+    assert not plan_batch(batch)['edits']
+    hits=helper('uses','box','--episodes')
+    assert hits['episodeCount']==1 and hits['episodes'][0]['boards']==2 and hits['count']==5
+    draft=[card('home','陆家客厅','location'),card('house','陆家主宅客厅','location'),
+           card('guest','会客区','location',aliases=['陆家客厅'])]
+    write(plan_batch(dict(requestId='locations',elements=draft)))
+    audit=helper('audit')
+    assert {p['reason'] for p in audit['locationCandidates']}=={'sameNameOrAlias','similarName'}
+    assert helper('audit','--summary')['locationCandidateCount']==audit['locationCandidateCount']
+    unlock()
     assert actions == exercised, ('asset help and successful calls differ', sorted(actions ^ exercised))
     print('OK: global art style, asset v3, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 

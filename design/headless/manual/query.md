@@ -29,3 +29,15 @@ bin/studio "$P" aggregate '{"collection":"shots","parent":"BOARD_ID","metrics":{
 - `data.items[]` 中 `position` 是当前镜号，`key` 是稿内短名，`id` 用于跨次定位。全稿统计不加筛选，读 `data.items[0].metrics`，时长单位为毫秒。
 - 跨次查询固定响应顶层 `at`。`find` 续页保留原条件，把 `data.next` 传给 `cursor`。目录和历史用 `nextOffset` 续传 `offset`。
 - 补读上次保存号之后的变更用 `bin/studio "$P" changes '{"workspace":"both","after":5}'`，替换 5。将 `data.next` 整个对象传回，读完再记 `through`。内部资料不对外交付。
+
+## 一次找齐位置和重复组
+
+```sh
+bin/studio "$P" search '{"q":"钥匙","kind":"block","root":"SCRIPT_ID"}'
+bin/studio "$P" search '{"q":"门厅","kind":"paragraph","root":"NOVEL_ID","at":2}'
+bin/studio "$P" search '{"duplicates":true,"kind":"block","root":"SCRIPT_ID"}'
+bin/studio "$P" search '{"duplicates":true,"kind":"shot"}'
+bin/studio "$P" asset compare 钥匙 --summary
+```
+
+看 `location`、`shotCount` 和 `shots`。重复组按完整对白或画面文字相等统计，示例最多八项。分页固定 `data.at`，把 `nextOffset` 作为下一次 offset。`impact` 的 `groupBy=episode` 返回 `unit=episode`、`total` 集和跨页去重的 `totalShots` 镜。先取计数再决定需要哪些明细，未读完的页明确标为未核。

@@ -35,3 +35,6 @@ created: 2026-12-31T01:20:00Z
 - 2026-12-31T01:20:00Z | QA | 创建 r1 | V2验收数据。
 - 2026-12-31T02:30:10+08:00 | DEV | DEV/Codex 补登记认领 r1，open → in_progress。研发基线 `43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`，无前置依赖。原未认领记录见 `qa@8b59d481e0e61330beab604c771c96588c3c515f`。
 - 2026-12-31T02:33:20+08:00 | DEV | r1，in_progress → awaiting_qa，discuss。交测 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`，证据见本单研发交测区。认领记录见 `qa@f42a0518a7085d48faf88e2ff3f000e617d9cd26`。
+
+## Notes 追加（QA · 2026-12-31）
+coverage已移除（dev 1838a73），V3验收pending全0噪声清零。关单。

@@ -1,6 +1,6 @@
 ---
 id: qw-v75r
-status: closed
+status: open
 deps: []
 links: []
 created: 2026-12-30T13:02:46Z
@@ -30,3 +30,8 @@ accept-2：compare疑点109条suspect59/104，多为画面写车不写黑色宾�
 
 ## Notes 追加（QA · 2026-12-31）
 V2验收：compare finding0/suspect0，visible疑点清零。关单。
+
+## Notes 追加（QA · 2026-12-31 重开）
+V2清零是样本差异非修复，关单过早。V3长流程（dev 8c4986e，8集121镜）compare finding22：简称噪声16（如宾利vs黑色宾利）、旁白voice3、speakerVisible3。
+要求研发评估别称字段+包含匹配方案成本与误认风险，附证据回复，不接受仅分级。验收：长流程简称噪声≈0且无泛称错认。
+证据 attachments/accept-v3/report.md

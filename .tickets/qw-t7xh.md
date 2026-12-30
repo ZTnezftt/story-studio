@@ -38,3 +38,6 @@ V2估时三显（targetMs/knownDurationMs/readMs）正确，但overrun 32/92镜�
 
 - 2026-12-31T02:30:10+08:00 | DEV | DEV/Codex 补登记认领，open → in_progress。旧单 `contract_rev` 未登记，引用 `qa@8b59d481e0e61330beab604c771c96588c3c515f` 中本单的 Acceptance Criteria 和 QA Notes。研发基线 `43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`，无前置依赖。
 - 2026-12-31T02:33:20+08:00 | DEV | 旧单 `contract_rev` 未登记，按 `qa@8b59d481e0e61330beab604c771c96588c3c515f` 的原验收和 Notes 交设计讨论，in_progress → awaiting_qa，discuss。交测 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`，证据见本单研发交测区。认领记录见 `qa@f42a0518a7085d48faf88e2ff3f000e617d9cd26`。
+
+## Notes 追加（QA · 2026-12-31 V3数据）
+dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79），对白均值236字。逐镜拥挤无提示，短集43.5秒无警告。剧本侧时长预算仍未解决。

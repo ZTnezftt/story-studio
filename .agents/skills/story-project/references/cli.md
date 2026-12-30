@@ -68,11 +68,11 @@ bin/studio "$P" impact '{"collection":"shots","locate":true}'
 
 `formal-versions` 省略 limit 或填 0 都按每页 40 条，用 nextOffset 续读。`impact` 和 `graph` 用 next 作为下页的 cursor，保留查询条件。`refs` 带 `target` 时，version 省略或填 0 查所选保存点的现行对象及引用其各版的使用者，正数只查指定修订及其使用者。定稿版本另用 formalVersion。
 
-交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出默认规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。接班先看 `draftProgress` 与 `draftReview` 标出的集，按 `workspace=both` 分页核对变更。编号规划可按集号重取，行号仅适合已核实的自由规划。核对多笔写入用 `change-summary` 的 `requestIds`，详见[改稿核对](../../../../design/headless/manual/shot-context.md#按请求号核对改稿)。
+交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出所选规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。接班先看 `draftProgress` 与 `draftReview` 标出的集，按 `workspace=both` 分页核对变更。编号规划可按集号重取，行号仅适合已核实的自由规划。核对多笔写入用 `change-summary` 的 `requestIds`，详见[改稿核对](../../../../design/headless/manual/shot-context.md#按请求号核对改稿)。
 
 `search` 默认只查 `creative`，内部资料用 `internal`，双区用 `both`。查询按原文匹配，区分大小写，外部修改需同步后才可检索。摘要最多 120 个 Unicode 字符，优先显示命中的草稿正文。只匹配 ID 时显示 ID。
 
-`export` 无参数生成新 ZIP，`{"preview":true}` 仅列文件与提醒。只传 target 时返回单对象 Markdown。分镜可用 `format:"text"` 导出逐镜文字稿。多稿整包须传 `format:"zip"` 和剧本 target，必要时用 boardByEpisode 按集选分镜。用同一保存点和选稿参数交付，详见[交付说明](../../../../design/headless/delivery.md)。
+`export` 无参数生成新 ZIP，`{"preview":true}` 仅列文件与提醒。只传 target 时返回单对象 Markdown。分镜可用 `format:"text"` 导出逐镜文字稿。多稿整包须传 `format:"zip"` 和剧本 target，必要时用 boardByEpisode 按集选分镜。剧本包默认不附小说或全局资产笔记。核对授权后用 novelId 附指定原文，includeAssetNotes=true 附全局资产引用笔记。用同一保存点和选稿参数交付，详见[交付说明](../../../../design/headless/delivery.md)。
 
 ### 从保存记录取分镜对照
 
@@ -157,7 +157,7 @@ bin/studio "$P" preview "{\"mode\":\"candidate\",\"basisFile\":\"$T/episode.json
 短名写入只查原检出树，自动核对当时的保存历史、ID、版本、内容摘要以及当前顺序。保留完整 basis 中的 editHead 和 snapshot。旧凭据缺少 editHead 时重新检出并比较。不能与 target、base、baseHash、order 或 pinned 混用。提交时补 requestId，采用候选时会再核对依据。出现 INPUT_CHANGED 先读差异。需要跨范围、重排或保留旧输入时继续走显式 ID 流程。
 
 - 局部编辑使用上面的 edits，把 target 换成实际对象 ID，base 换成目标版本，同时传 baseHash，set 只写改动字段。未获准覆盖、手改保护或需人决定时用 mode=candidate。若候选还依赖一份剧本或分镜，在请求顶层附上该输入的 basis。采用前会再次核对声明范围，避免使用陈旧依据。未采用前，计划和人物笔记不要将其写成事实。
-- 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。可同时传同稿现有镜头的 edits。先 preview 检查 updatedShots、written、scriptChanges，核对授权与内容后传 confirm=true 提交。使用 `shot-context` 核对定位到的镜头，并逐场检查没有定位的变化。见[换版与局部修订](rebind.md)。
+- 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。可同时传同稿现有镜头的 edits。按完整分镜检出的 boardBasis 可代替 baseAt，合并处理 order 及 insert。先 preview 检查 updatedShots、written、scriptChanges，核对授权与内容后传 confirm=true 提交。使用 `shot-context` 核对定位到的镜头，并逐场检查没有定位的变化。见[换版与局部修订](rebind.md)。
 - 已看到但未解决的事情写入进度或相关笔记。已决定沿用时记明理由和依据。项目查询不触发处理。
 
 ## 查询与局部保存

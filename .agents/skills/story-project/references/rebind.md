@@ -19,13 +19,15 @@ bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact --full-out "$T/board.js
 bin/studio "$P" checkout "{\"target\":\"$E\"}" --compact --full-out "$T/episode.json"
 ```
 
-将 `board.json` 中的 `data.product.scenes` 按顺序展开所有镜头（如 `jq '[.data.product.scenes[].shots[]]' "$T/board.json" > "$T/shots.json"`）。在该数组上合并经审查的改动。该文件是完整数组，缺少可选字段表示删除。保持 key 与顺序。不要交局部字段数组或未采用的候选。
+将 `board.json` 中的 `data.product.scenes` 按顺序展开所有镜头（如 `jq '[.data.product.scenes[].shots[]]' "$T/board.json" > "$T/shots.json"`）。在该数组上合并经审查的改动。该文件是完整数组，缺少可选字段表示删除。每个原镜头 key 恰好出现一次。可按获准的顺序重排，原场次镜数仍界定各场，跨场时注意重新核对场次和依据。不要交局部字段数组或未采用的候选。
 
 ```sh
 python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json" "$T/board.json" "$T/shots.json" "$T/request.json" --request-id "$RID"
 ```
 
-工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots 和 scriptChanges。对照旧文、新文及现有分镜。换依据保留本镜台词，按需在同一请求明确修改 audio 和人工 links。增删镜头、换序和受保护手改需另行处理。
+如需同时插镜，另传 `--insert "$T/insert.json"`。例如 `{"scene":"前厅短名","before":"原镜短名","shots":[{"action":"门灯熄灭。","duration":1.2}]}`。先按数组重排，随后在重排后的指定场次和锚点前插入，省略 before 则追加到该场末尾。
+
+工具核实两份原件，`boardBasis` 固定原分镜，按原 key 分辨修改与移位。按同一检出分批 locate（每批至多 1000 项）生成仅含差异的 edits，合在一次请求中，输出预览并另存未确认请求。核对 plan.written、updatedShots 和 scriptChanges。对照旧文、新文及现有分镜。换依据保留本镜台词，按需在同一请求明确修改 audio 和人工 links。交回完整镜头时，仍列出的 links 会随 audio 一起送审，哪怕目标短名没有变化。要撤销人工关联，请按新稿列出要保留的其余关联。有结构变化时核对 `orderChanges` 的原镜号、移位后序号、最终镜号和场次，核对 `inserted` 的落点。漏交或重复原镜头会被拒绝，拆合另存备选稿。受保护手改按下文审议。
 
 按 [声音复核](storyboard.md#声音复核)逐场对照新剧本，特别查新增、删去的整句和没有定位到镜头的变化。逐镜重读受影响的声音与相邻反应，确认自然拆句、有意省略和回放。保留有意改动时可传 `--reason` 说明。提交后读完整 `shot-context` 确认绑定和实际台词。
 

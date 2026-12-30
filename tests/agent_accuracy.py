@@ -25,11 +25,14 @@ def verify(tmp, compound=False):
         eid = script['keys']['e']
         basis = p.call('checkout', target=eid)['basis']
 
-        def cut(label):
+        def cut(label, inferred=False):
             shots = [dict(key='m'+str(n), duration=3, size='近景', angle='平视',
                           move='固定', action=text, links=[dict(kind='source',target=blocks[n-1]['key'])],
                           audio=[dict(speaker='林秋',text='赵医生到了吗？')] if n==2 else [])
                      for n,text in enumerate(('小林放下钥匙。', '电话指示灯亮起。', '屏幕显示赵医生的照片。'),1)]
+            if inferred:
+                for shot in shots:
+                    shot.pop('links')
             return p.call('submit', mode='create', requestId=label, basis=basis,
                           product=dict(format='storyboard/2', scenes=[dict(scene=scene['location'],shots=shots)]))['id']
 
@@ -86,8 +89,15 @@ def verify(tmp, compound=False):
                  shots={k:dict(setting=['hall'],visible=['lin','doctor']) for k in ('m1','m2','m3')})
     path = tmp/'copied.json'
     dump(path,trial)
-    err=json.loads(run(p,'asset','plan','@'+str(path),fail=True,output='json'))['error']
-    assert '重复 visible' in err['message'] and err['code']=='INVALID_REQUEST' and err['path']=='/file'
+    # The same three creative decisions are independent of batching or prose.
+    combined = p.asset('plan',path)
+    def uses(req):
+        return [e for e in req['edits'] if any(r['kind']=='of_shot' for r in e.get('refs',[]))]
+    split = []
+    for keys in [('m1','m2'),('m3',)]:
+        dump(path,dict(trial,shots={k:trial['shots'][k] for k in keys}))
+        split.extend(uses(p.asset('plan',path)))
+    assert len(split)==3 and split==uses(combined)
     for k,row in trial['shots'].items():
         row['detail']=k+' 经核对两人均在背景'
     dump(path,trial)
@@ -109,30 +119,30 @@ def verify(tmp, compound=False):
     assert err['code']=='INVALID_REFERENCE' and err['path']=='/elements/0/evidence/0'
     assert p.call('brief')['through']==info['through']
     initial_shot = p.asset('shot',1,1,'--board',first,'--for-plan')
-    assert initial_shot['shots']==dict(m1=dict(setting=[]))
+    assert initial_shot['shots']==dict(m1={})
     register('art', [assignment(first, False), assignment(second, True)], cards)
     wrong, right = selection(first,'wrong.json'), selection(second,'right.json')
     if compound:
         audit = selected(right,'audit')
-        assert audit['status']=='needsReview' and audit['accuracy']['counts']['compoundSettingReview']==3
+        assert audit['status']=='registered' and audit['accuracy']['counts']=={}
         return
     initial = p.call('brief')['through']
     audit = selected(wrong,'audit')
     assert audit['registrationStatus']=='registered' and audit['missingShotCount']==0
-    assert audit['status']=='needsReview' and audit['locationCandidateCount']==1
+    assert audit['status']=='registered' and audit['locationCandidateCount']==0
     scan = selected(wrong, 'compare','--all')
-    assert scan==audit['accuracy'] and scan['suspectShots']==2 and scan['checkedShots']==3, scan
-    assert scan['priorityCounts']==dict(first=2, review=1)
-    assert [i['priority'] for i in scan['items']]==['first','first','review']
-    assert selected(wrong,'compare','--all','--summary')['priorityCounts']==scan['priorityCounts']
-    assert scan['ambiguousLabels']==[] and scan['findingCount']==3
-    assert scan['counts']==dict(pictureWithoutVisible=1, mentionVisibleWithoutPicture=1,
-                                speakerVisibleWithoutPicture=1, speakerWithoutVoice=1), scan
-    assert {i['asset'] for i in scan['items']}=={'lin','doctor','key'}
-    assert all(i['board']==first and i['episode']==1 and i['no'] in (1,2) for i in scan['items'])
+    assert scan==audit['accuracy'] and scan['suspectShots']==1 and scan['checkedShots']==3, scan
+    assert scan['ambiguousLabels']==[] and scan['findingCount']==1
+    assert scan['counts']==dict(speakerWithoutVoice=1), scan
+    clue, = scan['items']
+    assert clue['board']==first and clue['asset']=='lin' and clue['no']==2
+    lexical=selected(wrong,'compare','--all','--text')
+    assert lexical['textCounts']==dict(pictureNameOnly=1,visibleNoName=2), lexical
+    assert {item['asset'] for item in lexical['textItems']}=={'lin','doctor','key'}
+    assert lexical['items']==scan['items']
     assert selected(right,'audit')['status']=='registered'
     assert selected(right,'compare','--all')['items']==[]
-    assert selected(wrong,'compare','key')['counts']['pictureWithoutVisible']==1
+    assert selected(wrong,'compare','key','--text')['counts']['pictureNameOnly']==1
     assert selected(right,'compare','key','--summary')['counts']['visible']==1
     assert selected(right,'compare','钥匙','--literal')['counts']['picture']==1
     assert selected(wrong,'compare','--all','--episode',1,'--board',first)==scan
@@ -141,16 +151,15 @@ def verify(tmp, compound=False):
     assert p.asset('compare','--all','--summary')['data']['checkedShots']==6
     side = tmp/'all.json'
     text = run(p,'asset','compare','--all','--selection-file',wrong,'--json-out',side)
-    assert 'pictureWithoutVisible' in text and read(side)['data']==scan
+    assert 'speakerWithoutVoice' in text and read(side)['data']==scan
     tags = run(p,'asset','audit','--selection-file',wrong)
-    assert 'priorityCounts' in tags and 'first' in tags
-    assert 'needsReview' in tags and 'check1' in tags and 'pictureWithoutVisible' in tags
-    assert '登记齐全，仍有用途疑点' in tags and '--episode' in tags
+    assert 'check1' in tags and 'speakerWithoutVoice' in tags and 'registered' in tags
+    assert '发声与登记有差异' in tags and '--episode' in tags
     assert '未核画面和发声' in run(p,'asset','audit','--summary')
     assert 'reviewHint' not in run(p,'asset','audit','--selection-file',right)
     assert 'reviewHint' not in audit
     single = run(p,'asset','compare','key','--selection-file',wrong)
-    assert 'matchScope' in single and 'pictureWithoutVisible' in single and 'selection' in single
+    assert 'matchScope' in single and 'picture' in single and 'selection' in single
     for opts in [(), ('--all','key'), ('--all','--literal'), ('--all','--board',second),
                  ('key','--board',second), ('--all','--episode','2')]:
         run(p,'asset','compare',*opts,'--selection-file',wrong,fail=True)
@@ -213,11 +222,16 @@ def verify(tmp, compound=False):
     # Even the first assignment on a new cut needs a current script.
     with p.lock('agent/editor'):
         blank = cut('blank')
+        suggested = cut('suggested', inferred=True)
         sid = script['keys']['s']
         src = p.call('read',target=sid)
         p.save(dict(requestId='scene-change',mode='edit',edits=[dict(target=sid,
                     base=src['object']['version'],baseHash=src['hash'],set={'location':'南宅'})]))
-    assert p.asset('shot',1,1,'--board',blank)['data']['sourceChanges']
+    guessed = p.asset('shot',1,1,'--board',suggested)['data']
+    assert guessed['sourceSuggestions'] and not guessed['sourceChanges']
+    assert p.asset('shot',1,1,'--board',suggested,'--for-plan')['shots']=={'m1':{}}
+    linked = p.asset('shot',1,1,'--board',blank)['data']
+    assert linked['sourceChanges'] and linked['picture']['sourceScenes']==['s']
     assert '已有变化' in run(p,'asset','shot','1','1','--board',blank,'--for-plan',fail=True)
     assert selected(wrong,'compare','--all')==scan
     assert p.call('check')['verified']
@@ -233,9 +247,11 @@ def check_samples(tmp):
     for group in groups:
         for shot in group['shots'].values():
             shot['visible'] = ['key']
+            shot['voice'] = ['speaker']
     info=p.call('brief')
     cards=[dict(key=key, kind=kind, name=name, visual='外观：清晰', evidence=[script['keys']['a1']])
            for key,kind,name in [('room','location','门厅'),('key','prop','钥匙')]]
+    cards.append(dict(key='speaker',kind='character',name='甲',voice='轻',origin='original'))
     dump(tmp/'many.json', dict(at=info['through'], project=info['project'], requestId='many',
                                elements=cards, assignments=groups))
     with p.lock('agent/editor'):
@@ -244,6 +260,7 @@ def check_samples(tmp):
     dump(preview,p.request('export',format='zip',preview=True,episodeIndex=True,boardByEpisode=picks))
     scope=['--selection-file',preview]
     sample=p.asset('audit',*scope)['data']['accuracy']
+    assert sample['counts']=={'voiceWithoutSpeaker':24}
     assert sample['findingCount']==24 and len(sample['items'])==8 and sample['omittedFindings']==16
     full=tmp/'full.json'
     tag=run(p,'asset','compare','--all',*scope,'--json-out',full)

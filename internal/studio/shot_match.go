@@ -2,6 +2,8 @@ package studio
 
 import (
 	"iter"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -12,37 +14,46 @@ import (
 type cutSources struct {
 	*cutReview
 	script  *shotScript
-	byBlock map[string][]int
+	byBlock map[string]map[int]bool
 }
 
-func (c *cutSources) mark(key string, shot int) {
-	shots := c.byBlock[key]
-	if len(shots) == 0 || shots[len(shots)-1] != shot {
-		c.byBlock[key] = append(shots, shot)
+// A shot can have both a confirmed link and an automatic location. The
+// explicit link takes priority, including when comparing two board orders.
+func (c *cutSources) mark(key string, shot int, explicit bool) {
+	if c.byBlock[key] == nil {
+		c.byBlock[key] = map[int]bool{}
 	}
+	c.byBlock[key][shot] = c.byBlock[key][shot] || explicit
 }
 
-// Refer to display numbers in the requested cut, including after an insert
-// or a move. An old unique match may no longer match the revised dialogue.
 func (c *cutSources) locateChange(delta M, previous *cutSources) {
 	x := c.script
 	key := str(delta, "key")
-	shots := slices.Clone(c.byBlock[key])
+	locations := map[int]bool{}
+	maps.Copy(locations, c.byBlock[key])
 	if previous != nil && len(previous.byBlock[key]) > 0 {
 		ids := map[string]bool{}
-		for _, n := range previous.byBlock[key] {
-			ids[str(previous.rows[n-1], "id")] = true
+		for n, explicit := range previous.byBlock[key] {
+			ids[str(previous.rows[n-1], "id")] = explicit
 		}
 		for i, row := range c.rows {
-			if ids[str(row, "id")] {
-				shots = append(shots, i+1)
+			if explicit, ok := ids[str(row, "id")]; ok {
+				locations[i+1] = locations[i+1] || explicit
 			}
 		}
-		slices.Sort(shots)
-		shots = slices.Compact(shots)
 	}
+	shots := slices.Sorted(maps.Keys(locations))
 	if len(shots) > 0 {
 		delta["scope"], delta["shots"] = "shots", shots
+		var suggested []int
+		for _, n := range shots {
+			if !locations[n] {
+				suggested = append(suggested, n)
+			}
+		}
+		if len(suggested) > 0 {
+			delta["suggestedShots"] = suggested
+		}
 		return
 	}
 	scene := ""
@@ -62,16 +73,62 @@ func (c *cutSources) locateChange(delta M, previous *cutSources) {
 	}
 }
 
+// Keep word and numeric boundaries. A change in punctuation in a word,
+// date, price or identifier can change what the speaker is saying.
+func wordRune(r rune) bool {
+	return unicode.IsNumber(r) || unicode.IsMark(r) || unicode.IsLetter(r) && !unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana)
+}
+
 func normalized(text string) ([]rune, []int) {
 	var letters []rune
 	var offsets []int
-	for i, r := range []rune(text) {
-		if !unicode.IsSpace(r) && !unicode.IsPunct(r) {
-			letters = append(letters, r)
+	raw := []rune(text)
+	pause := func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune("，。、；：！？…“”‘’「」『』,.!?;:\"", r)
+	}
+	// Treat a run as one boundary. Testing only the immediate neighbours
+	// silently joined numbers in "3. 5" and words in "can, not".
+	for i := 0; i < len(raw); {
+		if !pause(raw[i]) {
+			letters = append(letters, raw[i])
 			offsets = append(offsets, i)
+			i++
+			continue
+		}
+		start := i
+		for i < len(raw) && pause(raw[i]) {
+			i++
+		}
+		if start == 0 || i == len(raw) || !wordRune(raw[start-1]) || !wordRune(raw[i]) {
+			continue
+		}
+		for j := start; j < i; j++ {
+			r := raw[j]
+			if unicode.IsSpace(r) {
+				if j > start && unicode.IsSpace(raw[j-1]) {
+					continue
+				}
+				r = ' '
+			}
+			letters = append(letters, r)
+			offsets = append(offsets, j)
 		}
 	}
 	return letters, offsets
+}
+
+// A substring can start or end inside a sentence, not inside a word,
+// decimal or code. Explicit audio links are retained even without spans.
+func insideTerm(text []rune, pos int) bool {
+	if pos <= 0 || pos >= len(text) {
+		return false
+	}
+	left, right := text[pos-1], text[pos]
+	const separators = ".,:/_'’‑-．，：／"
+	return wordRune(left) && (wordRune(right) || strings.ContainsRune("+#%％", right)) ||
+		unicode.IsNumber(right) && (unicode.Is(unicode.Sc, left) || strings.ContainsRune("+-−", left)) ||
+		wordRune(right) && strings.ContainsRune(separators, left) && pos >= 2 && wordRune(text[pos-2]) ||
+		wordRune(left) && strings.ContainsRune(separators, right) && pos+1 < len(text) && wordRune(text[pos+1])
 }
 
 type textPoint struct {
@@ -102,7 +159,11 @@ func (x *shotScript) speechRuns() []speechRun {
 		if len(letters) == 0 {
 			continue
 		}
-		if !adjacent || runs[len(runs)-1].speaker != name {
+		if adjacent {
+			last := &runs[len(runs)-1]
+			adjacent = last.speaker == name && !(wordRune(letters[0]) && wordRune(last.text[len(last.text)-1]))
+		}
+		if !adjacent {
 			runs = append(runs, speechRun{scene: x.byID[b.Parent].Key, speaker: name})
 		}
 		adjacent = true
@@ -125,7 +186,7 @@ func (run speechRun) find(text []rune) iter.Seq[speechMatch] {
 			return
 		}
 		for i := 0; i+len(text) <= len(run.text); i++ {
-			if !slices.Equal(run.text[i:i+len(text)], text) {
+			if !slices.Equal(run.text[i:i+len(text)], text) || insideTerm(run.text, i) || insideTerm(run.text, i+len(text)) {
 				continue
 			}
 			var m speechMatch
@@ -143,21 +204,52 @@ func (run speechRun) find(text []rune) iter.Seq[speechMatch] {
 	}
 }
 
-func (x *shotScript) sceneKeys(sc M) []string {
+// Only strip a complete numbering prefix, never arbitrary text up to a
+// divider: "室内｜实验室" and "实验室外走廊" can be distinct places.
+var sceneNumberPrefix = regexp.MustCompile("^[\\s　]*第[\\s　]*[0-9]+[\\s　]*集[\\s　]*·[\\s　]*第[\\s　]*[0-9]+[\\s　]*场[\\s　]*[｜|][\\s　]*")
+
+type sceneSelection struct {
+	keys       []string
+	source     string
+	candidates []string
+}
+
+func (x *shotScript) sceneKeys(sc M) sceneSelection {
 	if keys, ok := sc["scriptScenes"]; ok {
-		return as[[]string](keys)
+		return sceneSelection{keys: as[[]string](keys), source: "scriptScenes"}
 	}
-	var keys []string
+	title := strings.TrimSpace(str(sc, "scene"))
+	plain := sceneNumberPrefix.ReplaceAllString(title, "")
+	var exact, partial []string
 	for _, id := range x.ordered[0].Children {
 		scene := x.byID[id]
-		if strings.Contains(str(sc, "scene"), str(scene.Fields, "location")) {
-			keys = append(keys, scene.Key)
+		location := strings.TrimSpace(str(scene.Fields, "location"))
+		if location == "" || !strings.Contains(title, location) {
+			continue
+		}
+		partial = append(partial, scene.Key)
+		when, where := strings.TrimSpace(str(scene.Fields, "time")), strings.TrimSpace(str(scene.Fields, "setting"))
+		hit := title == location || plain == location
+		if rest, ok := strings.CutPrefix(plain, location); ok {
+			if detail, ok := strings.CutPrefix(strings.TrimSpace(rest), "·"); ok {
+				detail = strings.TrimSpace(detail)
+				if detail != "" && (detail == when || detail == where || detail == when+where ||
+					when != "" && where != "" && detail == when+" · "+where) {
+					hit = true
+				}
+			}
+		}
+		if hit {
+			exact = append(exact, scene.Key)
 		}
 	}
-	if len(keys) == 1 {
-		return keys
+	if len(exact) == 1 {
+		return sceneSelection{keys: exact, source: "title"}
 	}
-	return []string{}
+	if len(exact) > 1 {
+		partial = exact
+	}
+	return sceneSelection{keys: []string{}, source: "none", candidates: partial}
 }
 
 func matchKeys(m speechMatch) []string {
@@ -223,24 +315,29 @@ func matchCue(cue M, i int, scenes []string, links []M, runs []speechRun) M {
 }
 
 func (x *shotScript) locateCut(board *Object, shots []*Object) *cutSources {
-	cut := &cutSources{cutReview: reviewCut(board, shots), script: x, byBlock: map[string][]int{}}
+	cut := &cutSources{cutReview: reviewCut(board, shots), script: x, byBlock: map[string]map[int]bool{}}
 	runs := x.speechRuns()
 	scenes := as[[]M](board.Fields["scenes"])
-	keys := make([][]string, len(scenes))
+	keys := make([]sceneSelection, len(scenes))
 	for i, scene := range scenes {
 		keys[i] = x.sceneKeys(scene)
 	}
 	for i, row := range cut.rows {
-		scriptScenes := keys[integer(row, "sceneNumber")-1]
+		choice := keys[integer(row, "sceneNumber")-1]
 		links := as[[]M](row["links"])
 		sources, override := []string{}, []string{}
+		sourceScenes := map[string]bool{}
 		for _, link := range links {
+			if link["kind"] == "source" || link["kind"] == "audio" {
+				parent := x.byKey[str(link, "target")].Parent
+				sourceScenes[x.byID[parent].Key] = true
+			}
 			switch link["kind"] {
 			case "scene":
 				override = append(override, str(link, "target"))
 			case "source":
 				key := str(link, "target")
-				cut.mark(key, i+1)
+				cut.mark(key, i+1, true)
 				sources = append(sources, key)
 			case "added", "unlinked":
 				if link["cue"] == nil {
@@ -248,17 +345,24 @@ func (x *shotScript) locateCut(board *Object, shots []*Object) *cutSources {
 				}
 			}
 		}
-		if len(override) > 0 {
-			scriptScenes = override
+		if len(sourceScenes) > 0 {
+			row["sourceScenes"] = slices.Sorted(maps.Keys(sourceScenes))
 		}
-		row["scriptScenes"], row["sources"] = scriptScenes, sources
+		if len(override) > 0 {
+			choice = sceneSelection{keys: override, source: "link"}
+		}
+		scriptScenes := choice.keys
+		row["scriptScenes"], row["sources"], row["sceneSource"] = scriptScenes, sources, choice.source
+		if len(choice.candidates) > 0 {
+			row["sceneCandidates"] = choice.candidates
+		}
 		matches := []M{}
 		audio, _ := row["audio"].([]M)
 		for j, cue := range audio {
 			if match := matchCue(cue, j, scriptScenes, links, runs); match != nil {
 				matches = append(matches, match)
 				for _, key := range as[[]string](match["targets"]) {
-					cut.mark(key, i+1)
+					cut.mark(key, i+1, match["status"] == "confirmed")
 				}
 			}
 		}

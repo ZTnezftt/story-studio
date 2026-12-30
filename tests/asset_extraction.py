@@ -55,9 +55,9 @@ def check_entry_point():
         assert not detail.returncode and b'asset '+action.encode() in detail.stdout
     usage=call('help','asset','uses').stdout
     assert b'--related' in usage and usage==call(project,'asset','uses','--help').stdout
-    assert usage==call(project,'asset','--edition','v3','uses','--help').stdout
+    assert usage==call(project,'asset','--edition','v4','uses','--help').stdout
     assert usage==call(project,'asset','uses','箱子','--related','-h').stdout
-    assert index.stdout==call(project,'asset','--edition=v3','--help').stdout
+    assert index.stdout==call(project,'asset','--edition=v4','--help').stdout
     assert not project.exists()
     missing=call(project,'asset','boards')
     assert missing.returncode and b'NO_PROJECT' in missing.stderr and not project.exists()
@@ -134,7 +134,7 @@ def design_before_storyboard():
             (dict(keys, kind='sound'), 'kind 应为'),
             (dict(keys, kind='effect'), 'kind 应为'),
             (dict(keys, voice=youth['voice']), '只有角色'),
-            (dict(keys, kind='character'), '基础人设需要 voice'),
+            (dict(keys, origin='made-up'), 'origin'),
             (dict(youth, profile={}), '非空文字'),
             (dict(youth, voice='  '), '非空文字')]:
         plan_batch(dict(requestId='bad',elements=[card]), error)
@@ -144,7 +144,7 @@ def design_before_storyboard():
     record=helper('show','youth')
     for data in (dict(record['data'],visual={'face':'圆脸'}),
                  dict(record['data'],visual='  '),
-                 {k:v for k,v in record['data'].items() if k!='voice'}):
+                 {k:v for k,v in record['data'].items() if k not in ('profile','visual','voice')}):
         studio('preview',mode='edit',requestId='bad-generic',error='INVALID_FORMAT',
                edits=[dict(target=record['id'],base=1,baseHash=record['hash'],set=dict(data=data))])
     assert helper('read',stairs['name'])['visual']==stairs['visual']
@@ -194,7 +194,7 @@ def run():
         return plan_batch(spec,error,refresh)
     assert helper('shot',1,1)['linked'] is False
     lock('agent/test')
-    for value in (None,[],['room','room']):
+    for value in (None,['room','room']):
         if value is None:
             del spec['shots']['m1']['setting']
         else:
@@ -243,13 +243,13 @@ def run():
     del spec['style']
     assert overview['location']==helper('find','--kind','location')
     assert {item['key'] for item in overview['prop']}=={'box','opened'}
-    assert studio('assets',type='element-v3')['items']
-    for version in ('v1','v2'):
+    assert studio('assets',type='element-v4')['items']
+    for version in ('v1','v2','v3'):
         rejected=outside(project,'asset','--edition',version,'find','--format','json')
         assert rejected.returncode==1 and json.loads(rejected.stdout)['error']['code']=='INVALID_REQUEST'
     missing=outside(project,'asset','read','absent','--format','json')
     assert missing.returncode==1 and json.loads(missing.stdout)['error']['path']=='/name'
-    assert helper('--edition','v3','find','箱子')[0]['key']=='box'
+    assert helper('--edition','v4','find','箱子')[0]['key']=='box'
     assert helper('find','带空格的 "名称"')==[]
     report=outside(project,'asset','find','箱子','--format','agent')
     assert not report.returncode and b'op="asset find"' in report.stdout and b'box' in report.stdout
@@ -294,25 +294,25 @@ def run():
     assert helper('uses','box')['groups']==[dict(episode=1,board=b,shots=[1,2])]
     assert helper('uses','box','--count')=={'key':'box','count':2,'episodeCount':1}
     assert helper('uses','box','--exact','--count')=={'key':'box','count':1,'episodeCount':1}
-    compared = helper('compare','箱子','--episode',1)
-    assert compared['counts']['visibleWithoutPicture']==1 and compared['counts']['visible']==1
-    assert compared['examples']['visibleWithoutPicture'][0]['key']=='m1'
+    compared = helper('compare','箱子','--text','--episode',1)
+    assert compared['counts']['visibleNoName']==1 and compared['counts']['visible']==1
+    assert compared['examples']['visibleNoName'][0]['key']=='m1'
     literal = helper('compare','画面','--literal','--board',b,'--summary')
-    assert literal['counts']['pictureWithoutVisible']==8 and 'examples' not in literal
+    assert literal['counts']['picture']==8 and 'pictureNameOnly' not in literal['counts'] and 'examples' not in literal
     speaker = helper('compare','角色丙','--literal')
-    assert speaker['counts']['speakerWithoutVoice']==1 and speaker['counts']['castScenes']==1
+    assert speaker['counts']['speaker']==1 and 'speakerWithoutVoice' not in speaker['counts'] and speaker['counts']['castScenes']==1
     helper('compare','box','--board','other',error='指定的分镜不在范围内')
     helper('uses','box','--exact','--related',error='--related')
     helper('uses','box','--count','--detail',error='--detail')
     helper('uses','box','--rel',error='--rel')
     found=studio('find',collection='assets',select=['data.name','data.visual'],
-        where={'type':'element-v3','data.kind':'prop','data.name':'工具箱'})
+        where={'type':'element-v4','data.kind':'prop','data.name':'工具箱'})
     assert found['total']==1 and found['items'][0]['data']['name']=='工具箱'
     assert found['items'][0]['data']['visual']=='外观：工具箱'
     box_id=found['items'][0]['id']
     assert box_id==helper('show','box')['id']
     link=dict(direction='out',kind='visible',to=box_id)
-    assignments=dict(collection='assets',where={'type':'shot-use-v3'},link=link)
+    assignments=dict(collection='assets',where={'type':'shot-use-v4'},link=link)
     counts=studio('aggregate',**assignments,groupBy=['data.boardId'],metrics={'shots':{'count':True}})
     assert counts['items']==[{'group':{'data.boardId':b},'metrics':{'shots':direct['count']}}]
     uses=studio('find',**assignments,select=['data.boardId'])
@@ -458,7 +458,7 @@ def run():
     read=json.loads(outside(project,'asset','read','箱子').stdout)
     shown=helper('show','box')
     assert read['data']==dict(shown['data'],key='box')
-    assert read['at']==before_read and read['edition']=='v3' and read['version']==2
+    assert read['at']==before_read and read['edition']=='v4' and read['version']==2
     assert all(read[k]==shown[k] for k in ('hash','refs','id','protected'))
     assert not {'variants','referencedBy','evidence','depth','review'}.intersection(read)
     assert helper('read',box_id,'--version',1)==dict(box['data'],key='box')
@@ -496,11 +496,11 @@ def run():
            card('guest','会客区','location',aliases=['陆家客厅'])]
     write(plan_batch(dict(requestId='locations',elements=draft)))
     audit=helper('audit')
-    assert {p['reason'] for p in audit['locationCandidates']}=={'sameNameOrAlias','similarName'}
+    assert {p['reason'] for p in audit['locationCandidates']}=={'sameNameOrAlias'}
     assert helper('audit','--summary')['locationCandidateCount']==audit['locationCandidateCount']
     unlock()
     assert actions == exercised, ('asset help and successful calls differ', sorted(actions ^ exercised))
-    print('OK: global art style, asset v3, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
+    print('OK: global art style, asset v4, private reasons, cycle detection, snapshots, reverse lookup, shot order, human edits')
 
 
 if __name__=='__main__':

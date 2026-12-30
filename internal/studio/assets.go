@@ -10,7 +10,6 @@ import (
 // Types are project data. Neither the API nor the storage layer knows any
 // application-specific field names. IDs are also portable relative paths.
 var slug = regexp.MustCompile("^[a-z][a-z0-9_-]{0,79}$")
-var fieldName = regexp.MustCompile("^[A-Za-z_][A-Za-z_0-9]{0,79}$")
 
 func typedID(t string) (kind, name string) {
 	if !strings.HasSuffix(t, ".json") {
@@ -86,8 +85,15 @@ func (s *session) assets(r M, limit int) M {
 	}
 	offset := integer(r, "offset")
 	ensure(offset >= 0, "negative offset")
-	field := str(r, "field")
-	ensure(field == "" || fieldName.MatchString(field), "invalid filter field")
+	// Match literal top-level keys, including localized schema names.
+	// A missing value is different from an explicit JSON null.
+	_, hasField := r["field"]
+	_, hasValue := r["value"]
+	ensure(hasField == hasValue, "field and value are required together")
+	field := ""
+	if hasField {
+		field = need(r, "field")
+	}
 	ids := []string{}
 	for _, id := range s.log.order {
 		if s.log.versions[id][0].Kind == kind && strings.HasPrefix(id, prefix) {

@@ -82,8 +82,8 @@ def check_metrics(book, episode):
     metrics = prepare(episode, source, tmp / "timed.json", *opts)
     assert metrics["durationMs"] == 26000 and metrics["differenceMs"] == 6000
     assert metrics["spokenChars"] == 25 and "readMs" not in metrics
-    assert [r["dialogueChars"] for r in metrics["timeline"][:2]] == [6, 5]
-    assert "overrunShots" not in metrics and any("目标" in w for w in metrics["warnings"])
+    assert [r["spokenChars"] for r in metrics["timeline"][:2]] == [6, 5]
+    assert "overrunShots" not in metrics and metrics["targetMs"]==20000
     fast = load(episode)
     fast["data"]["product"]["episodes"][0]["scenes"][0]["blocks"][4]["text"] = "长台词。" * 25
     save(tmp / "fast.json", fast)
@@ -96,7 +96,7 @@ def check_metrics(book, episode):
     draft["shots"][0]["duration"] = 99999.999
     save(source, draft)
     metrics = prepare(episode, source, tmp / "long-take.json")
-    assert metrics["longShots"] == ["m1"] and any("m1 " in w for w in metrics["warnings"])
+    assert not metrics["longShots"] and not metrics["warnings"]
     print("关联块与多条引用分开统计，跨镜正文、长镜和目标时长复核通过")
 
 
@@ -191,7 +191,7 @@ def check_boundaries(novel, episode):
     prepare(novel, src, request, "--format", writer, "--draft-request", "1", "--request-id", "draft")
     assert json.loads(load(request)["edits"][0]["set"]["text"])["episode"] == load(src)
     malformed = copy.deepcopy(script)
-    del malformed["episodes"][0]["scenes"][0]["blocks"][1]["speaker"]
+    malformed["episodes"][0]["scenes"][0]["blocks"][1]["speaker"]="   "
     save(src, malformed)
     prepare(novel, src, dest, "--format", writer, fails="speaker")
     save(src, dict(script, format=director))
@@ -226,7 +226,7 @@ def check_local_edits(ep, board, block, shot):
     patch(block, {"text": "我想听听他当时说了什么。"}, "modify-line")
     assert export(ep) != before_script and export(board) == revised_board
     result = review(ep)
-    assert "旧依据" in result and "分镜 27000 毫秒" in result and "对白 21 字" in result
+    assert "旧依据" in result and "分镜 27000 毫秒" in result and "发声 25 字" in result
     pinned, target, path = checkout(board, "rebind-board.json"), checkout(ep, "rebind-ep.json"), tmp / "rebind.json"
     shots = tmp / "shots.json"
     save(shots, load(pinned)["data"]["product"]["scenes"][0]["shots"])
@@ -235,7 +235,7 @@ def check_local_edits(ep, board, block, shot):
                              env=ENV, capture_output=True, timeout=20)
     assert preview.returncode == 0, preview.stderr
     timing = json.loads(preview.stdout)["timing"]
-    assert timing["differenceMs"] == -3000 and timing["dialogueChars"] == 21 and "timing" not in load(path)
+    assert timing["differenceMs"] == -3000 and timing["spokenChars"] == 25 and "timing" not in load(path)
     candidate = tmp/"candidate-rebind.json"
     result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
                              shots, candidate, "--request-id", "rebind-option", "--candidate",
@@ -243,7 +243,7 @@ def check_local_edits(ep, board, block, shot):
     assert result.returncode == 0, result.stderr
     assert load(candidate)["asCandidate"] and load(candidate)["reason"] == "核对对白变化"
     timing = json.loads(result.stdout)["timing"]
-    assert set(timing["pace"]) == {"repeatedPictures"} and not {"targetMs", "readMs"} & timing.keys()
+    assert "matchingPictureText" in timing and not {"targetMs", "readMs"} & timing.keys()
     rejected = tmp/"rate-rebind.json"
     result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
                              shots, rejected, "--request-id", "rate", "--chars-per-second", "4"],
@@ -366,7 +366,7 @@ def exercise(out, handoff):
     assert load(board)["sourceBasis"] == load(episode)["data"]["basis"]
     assert stats["shots"] == 8 and not stats["issues"] and not stats["warnings"]
     assert stats["durationMs"] == 26000 and stats["timeline"][-1]["endMs"] == 26000
-    assert stats["dialogueChars"] == 21 and stats["narrationChars"] == 4
+    assert stats["spokenChars"] == 25 and "narrationChars" not in stats
     args = dict(mode="candidate", productFile=str(board), basisFile=str(episode), requestId="board")
     run("preview", **args)
     candidate = run("submit", **args)["data"]["candidate"]

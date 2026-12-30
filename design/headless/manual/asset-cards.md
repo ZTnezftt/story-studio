@@ -11,7 +11,7 @@ bin/studio "$P" asset find 楼梯间 --kind location
 bin/studio "$P" asset read stairs
 ```
 
-`overview` 的 `data.style` 是全片通用的渲染风格，未登记时为 `null`。`data.character`、`data.prop`、`data.location` 是三类目录。`shot` 的 `data.assets` 给出这一镜的短名和用途。没有分镜也可以从目录或 `find` 开始。
+`overview` 的 `data.style` 是默认渲染风格和已采用的局部例外，未登记时为 `null`。`data.character`、`data.prop`、`data.location` 是三类目录。`shot` 的 `data.assets` 给出这一镜的短名和用途。没有分镜也可以从目录或 `find` 开始。
 
 `read` 支持短名、精确名称或别名。重名时从 `find` 的候选中选短名，用 `show` 核对来源。返回的 `data` 是完整原卡，例如下面这张场景卡。
 
@@ -45,7 +45,7 @@ bin/studio "$P" asset read youth --format json | jq -r '.data | .profile, .visua
 | 原文依据与直接派生 | `show youth` | `data.evidence` 和 `data.variants` |
 | 哪些镜头要复核 | `uses youth --detail` | `data.groups` 按集和分镜稿列出镜号、用途和待核原因 |
 
-基础人设用 `profile` 写年龄、身份等信息，用 `visual` 写能看见的特征，用 `voice` 写音色和说话习惯。`profile` 可省略。换装沿用基础声音。道具和场景把可复用的外观、位置关系写进 `visual`。详见[三类卡示例](../asset-extraction.md#同场设计示例)。
+基础人设用 `profile` 写年龄、身份等信息，用 `visual` 写能看见的特征，用 `voice` 写音色和说话习惯。只填写已知的组，至少一组。无声角色可省略声音，未露脸的来电者可先只写声音。换装沿用基础声音。道具和场景把可复用的外观、位置关系写进 `visual`。详见[三类卡示例](../asset-extraction.md#同场设计示例)。
 
 登记这一镜时，`setting` 选 `stairs`，`visible` 选 `youth-blue` 和 `torch`，`voice` 选 `youth`。**镜头的 `voice` 是发声角色短名数组，角色卡的 `voice` 是声音设计文本。** 如果下一镜只见空平台，画外仍是青年说话，就保留 `setting` 和 `voice`，省略 `visible`。
 

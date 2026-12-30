@@ -90,6 +90,11 @@ def extract(checkout, chapters=None, paragraphs=None, expected=None):
     return p
 
 
+def selected_keys(checkout, chapters, paragraphs):
+    selected = extract(checkout, chapters, paragraphs, expected="screenplay/1")
+    return [p["key"] for c in selected["chapters"] for p in c["paragraphs"]]
+
+
 def paragraph_ranges(numbers):
     spans = []
     for n in sorted(set(numbers)):
@@ -100,13 +105,46 @@ def paragraph_ranges(numbers):
     return ",".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in spans)
 
 
+def episode_nodes(episode, n):
+    yield f"ep{n}", episode
+    for j, scene in enumerate(episode["scenes"], 1):
+        name = f"ep{n}_s{j}"
+        yield name, scene
+        for k, block in enumerate(scene["blocks"], 1):
+            yield f"{name}_b{k}", block
+
+
+def assign_keys(episodes, first=1):
+    """Assign missing keys only. Explicit anchors always take precedence."""
+    nodes = []
+    for n, episode in enumerate(episodes, first):
+        validate_episode(episode)
+        nodes.extend(episode_nodes(episode, n))
+    used, generated = set(), {}
+    for _, node in nodes:
+        if "key" in node:
+            key_of(node, used)
+    for name, node in nodes:
+        if "key" in node:
+            continue
+        key, suffix = name, 1
+        while key in used:
+            suffix += 1
+            key = f"{name}_{suffix}"
+        node["key"] = generated[name] = key
+        used.add(key)
+    return generated
+
+
 def screenplay(raw, plan, report, timing, full):
     paras = {p["key"] for c in raw["chapters"] for p in c["paragraphs"]} if raw is not None else set()
     used, keys, links = set(), set(), []
     added, stats, outside = [], [], {}
     text(plan, "title")
+    generated = assign_keys(plan["episodes"])
+    if generated:
+        report["generatedKeys"] = generated
     for ep in plan["episodes"]:
-        validate_episode(ep)
         key_of(ep, keys)
         before, missing, count = len(links), len(added), 0
         for scene in ep["scenes"]:
@@ -148,8 +186,7 @@ def screenplay(raw, plan, report, timing, full):
                   linkedParagraphs=len(used), unlinkedBlocks=added)
     if timing.get("short_drama"):
         by_number = dict(enumerate(stats, 1))
-        report["paceWindows"] = [episode_timing.pace_window(by_number, n, min(n+9, len(stats)))
-                                 for n in range(1, len(stats)+1, 10)]
+        report["paceWindows"] = [episode_timing.pace_window(by_number, 1, len(stats))]
     return dict(product=dict(plan, format="screenplay/1"), links=links)
 
 
@@ -283,6 +320,15 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timi
         result = storyboard(raw, plan, report, timing or {})
     if output == "storyboard/2" or result["links"] or any(r.get("sources") for r in records):
         result["sourceBasis"] = checkout["data"]["basis"]
+        # Chapter-level record references need the entire original checkout.
+        # A selected paragraph list authorizes links only within that list.
+        if output == "screenplay/1" and (chapters or paragraphs):
+            keys = selected_keys(checkout, chapters, paragraphs)
+            sources = {k for r in records for k in r.get("sources", [])}
+            if sources <= set(keys):
+                result["sourceKeys"] = keys
+            else:
+                report["wholeBookForRecords"] = True
     if records:
         result["records"] = records
     report["recordCount"] = len(records)
@@ -300,16 +346,14 @@ def validate_episode(episode):
     require(isinstance(episode, dict) and set(episode) <= {"key", "title", "summary", "scenes", "extra"},
             "只接受单个 episode 对象")
     require(isinstance(episode.get("scenes"), list) and episode["scenes"], "单集草稿缺少场次")
-    text(episode, "title")
-    attributes(episode, "summary")
+    attributes(episode, "key", "title", "summary")
     # Individual episodes may be stored as JSON notes before the CLI sees the whole product.
     for scene in episode["scenes"]:
         require(isinstance(scene, dict) and set(scene) <= {"key", "location", "time", "setting", "cast", "blocks", "extra"},
                 "请只提供剧本场次")
-        for field in ("location", "time", "setting"):
-            text(scene, field)
-        attributes(scene)
-        require(isinstance(scene.get("cast"), list) and all(isinstance(v, str) and v.strip() for v in scene["cast"]),
+        attributes(scene, "key", "location", "time", "setting")
+        cast = scene.get("cast", [])
+        require(isinstance(cast, list) and all(isinstance(v, str) and v.strip() for v in cast),
                 "场次 cast 需要演员名数组")
         require(isinstance(scene.get("blocks"), list) and scene["blocks"], "场次缺少内容块")
         for block in scene["blocks"]:
@@ -317,18 +361,18 @@ def validate_episode(episode):
                                                              "tone", "extra", "from"}, "请只提供剧本内容块")
             require(text(block, "kind") in {"dialogue", "sound", "narration", "subtitle", "action", "transition"}, "未知剧本内容块类型")
             text(block, "text")
-            attributes(block, "speaker", "delivery", "tone")
+            attributes(block, "key", "speaker", "delivery", "tone")
             origins = block.get("from", [])
             require(isinstance(origins, list) and all(isinstance(k, str) and k.strip() for k in origins),
                     "from 需要段落短名数组")
-            if block["kind"] == "dialogue":
-                text(block, "speaker")
 
 
 def draft_request(checkout, episode, number, request_id, chapters, paragraphs, timing=None):
     """Prepare one new internal draft. Never infer an overwrite or a new basis."""
     require(type(number) is int and number > 0 and request_id and request_id.strip(), "请提供正集号和 --request-id")
-    title = checkout["data"]["product"]["title"] if checkout is not None else episode["title"]
+    episode = copy.deepcopy(episode)
+    generated = assign_keys([episode], number)
+    title = checkout["data"]["product"]["title"] if checkout is not None else episode.get("title", f"第{number}集")
     _, report = prepare(checkout, {"title": title, "episodes": [episode]},
                         chapters, paragraphs, "screenplay/1", timing)
     path = f"workspace/drafts/剧本/{number:02}.json"
@@ -340,10 +384,13 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, t
         source = checkout["data"]
         root = source["object"]
         request["basis"] = source["basis"]
+        request["sourceKeys"] = selected_keys(checkout, chapters, paragraphs)
         edit["refs"] = [dict(kind="about", target=root["id"], version=root["version"])]
         selection = {"chapters": chapters} if chapters else {"paragraphs": paragraphs} if paragraphs else {"all": True}
         payload = {"basis": source["basis"], "selection": selection, "episode": episode}
     edit["set"] = dict(text=json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    if generated:
+        report["generatedKeys"] = generated
     report["target"] = path
     return request, report
 

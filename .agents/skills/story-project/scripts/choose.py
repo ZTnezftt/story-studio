@@ -9,7 +9,6 @@ from prepare import require
 
 
 SKILLS = Path(__file__).resolve().parents[2]
-CONFIG = "workspace/创作配置.json"
 
 
 def entry(directory):
@@ -64,13 +63,17 @@ def select(role, requested, saved):
 
 def project_choice(call, args):
     # Use the same pending-file check and version as the episode workflow.
-    ctx = call("episode-context", number=1, textLimit=1, limit=1)["data"]
+    if not args.config:
+        require(not call("handoff", limit=1)["data"].get("planningChoices"),
+                "有多套配置和规划，请明确 --config")
+    ctx = call("episode-context", number=1, config=args.config, textLimit=1, limit=1)["data"]
     row = ctx["config"]
     require(not row.get("pending") and not ctx["diagnosticCount"], "请先核对创作配置的手改或项目诊断")
-    edit = dict(target=CONFIG, base=0)
+    config_path = row["id"]
+    edit = dict(target=config_path, base=0)
     config = {}
     if not row.get("missing"):
-        note = read_note(call, CONFIG, ctx["at"])
+        note = read_note(call, config_path, ctx["at"])
         edit.update(base=note["object"]["version"], baseHash=note["hash"])
         config = decode(note["object"]["fields"]["text"])
     require(isinstance(config, dict) and isinstance(config.get("创作工具", {}), dict),
@@ -88,11 +91,11 @@ def project_choice(call, args):
     req = dict(mode="edit", requestId=args.save, edits=[edit])
     preview = call("preview", **req)["data"]
     item, = preview["plan"]["written"]
-    require(preview["changes"] == 1 and item["id"] == CONFIG and item["after"] == edit["set"]
+    require(preview["changes"] == 1 and item["id"] == config_path and item["after"] == edit["set"]
             and item["version"] == edit["base"] + 1, "预览与创作配置不符，未提交")
     reply = call("submit", **req)
     require(call("receipt", requestId=args.save)["data"]["record"] == reply, "请核对保存回执")
-    current = read_note(call, CONFIG)["object"]
+    current = read_note(call, config_path)["object"]
     require(current["fields"] == edit["set"] and current["commit"] == reply["commit"]
             and current["version"] == item["version"], "回读与创作配置不符，请核对")
     return dict(result, commit=reply["commit"])
@@ -102,9 +105,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=ROLES)
     parser.add_argument("--project", type=Path, help="从作品的创作配置沿用选择")
+    parser.add_argument("--config", help="自定义配置路径，默认沿用作品选择")
     parser.add_argument("--use", help="本次明确指定的 Skill 名称")
     parser.add_argument("--save", metavar="REQUEST_ID", help="持锁保存本作品的选择，传新的请求号")
     args = parser.parse_args()
+    if args.config and not args.project:
+        parser.error("--config 需要 --project")
     if args.save is not None and (not args.project or not args.save.strip()):
         parser.error("--save 需要作品目录和非空请求号")
     if args.project:

@@ -39,6 +39,10 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 提交候选后，用 `proposal '{"target":"CANDIDATE_ID","workspace":"both"}'` 核对 `data.candidate` 对应的保护项与冲突。候选不会自动取代正文。采用或拒绝需明确授权。
 
+## 直引小说选段
+
+`episode.py` 和 `prepare.py` 生成的剧本包可带 `sourceKeys`。保留整个包和配套 `basisFile`，提交方不要手拼或删减选区。提交与候选采用会重新核验[选区及上级](sources.md#按原文选区核对)。新剧本的 `sourceBasis` 与实际输入必须一致，取材关系和原文记录只能指向这些段落。直接写内部草稿时也能随 `mode=edit` 使用该范围。它不能缩小按短名编辑已有正文的检查范围，也不能与 `inputPolicy=pinned` 同用。需要引用整章或原著全本时沿用完整检出。
+
 ## 新交一份分镜
 
 剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/2` 产物。以下仅用于新稿。导演可先交 `scene` 与 `shots`，多场用 `scenes`，由 [prepare.py](../../../.agents/skills/story-project/references/creative.md#开始独立的分镜任务) 封装。场镜短名可省略。按实际回执 `data.scenes` 和 `data.shots` 核对身份、顺序、镜号及版本，预览生成的短名和 ID 不用于后续编辑。

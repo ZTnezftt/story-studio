@@ -12,14 +12,14 @@ import (
 // Only top-level operation options are checked here. In particular, data,
 // creative fields and user-defined asset schemas have their own validators.
 var commandOptions = map[string][]string{
-	"export":         {"target", "format", "at", "formalVersion", "preview", "checklist", "boardByEpisode", "episodeIndex", "editHead"},
+	"export":         {"target", "format", "at", "formalVersion", "preview", "checklist", "novelId", "includeAssetNotes", "boardByEpisode", "episodeIndex", "editHead"},
 	"release":        {"target", "format", "at", "formalVersion", "confirm", "reason"},
 	"impact":         {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly", "locate", "groupBy"},
 	"graph":          {"target", "workspace", "version", "limit", "maxBytes", "cursor", "depth", "direction", "kinds"},
 	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
 	"change-summary": {"requestIds", "workspace", "target", "after", "through", "offset", "limit"},
-	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline"},
+	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline", "terms", "compareSpeech"},
 	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates"},
 	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
@@ -76,7 +76,7 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly", "checklist", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline":
+		case "preview", "confirm", "scan", "countOnly", "checklist", "includeAssetNotes", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline", "compareSpeech":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
 		case "targets":
@@ -87,7 +87,7 @@ func checkOptions(op string, r M) {
 			for ep, id := range ids {
 				ensure(ep != "" && id != "", "boardByEpisode requires nonempty IDs")
 			}
-		case "kinds", "requestIds":
+		case "kinds", "requestIds", "terms":
 			var kinds []*string
 			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), k+" must be an array of strings")
 		case "version":
@@ -134,9 +134,9 @@ func checkOptions(op string, r M) {
 		if r["episodeIndex"] != nil {
 			ensure(r["preview"] == true, "episodeIndex requires preview=true on a ZIP export")
 		}
-		if r["preview"] == true || r["checklist"] != nil || r["boardByEpisode"] != nil {
+		if r["preview"] == true || r["checklist"] != nil || r["boardByEpisode"] != nil || r["includeAssetNotes"] != nil || r["novelId"] != nil {
 			ensure(r["format"] == "zip" || r["format"] == nil && r["target"] == nil,
-				"preview, checklist and boardByEpisode require ZIP export. Specify format=zip to select a screenplay")
+				"preview, checklist, boardByEpisode, novelId and includeAssetNotes require ZIP export. Specify format=zip to select a screenplay")
 		}
 	}
 }

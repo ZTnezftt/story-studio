@@ -21,7 +21,7 @@ func agentShots(reply studio.M) studio.M {
 	}
 	for _, board := range data["items"].([]studio.M) {
 		meta := maps.Clone(board)
-		sections := []string{"basisChanges", "pendingScriptChanges", "review", "hints", "script"}
+		sections := []string{"basisChanges", "pendingScriptChanges", "review", "termHits", "speechDiff", "script"}
 		for _, field := range sections {
 			delete(meta, field)
 		}
@@ -100,7 +100,7 @@ func agentShot(row studio.M, keys map[string]string) string {
 			parts = append(parts, v)
 		}
 	}
-	for _, k := range []string{"neighbor", "basisChanged", "scriptChanged"} {
+	for _, k := range []string{"neighbor", "basisChanged", "scriptChanged", "basisSuggested", "scriptSuggested"} {
 		if row[k] == true {
 			parts = append(parts, k)
 		}
@@ -141,7 +141,7 @@ func agentShot(row studio.M, keys map[string]string) string {
 	if n, ok := row["spokenChars"].(int); ok && n > 0 {
 		parts = append(parts, fmt.Sprintf("%d字", n))
 	}
-	for _, k := range []string{"extra", "related"} {
+	for _, k := range []string{"sceneSource", "scriptScenes", "sceneCandidates", "sourceScenes", "extra", "related"} {
 		if v, ok := row[k]; ok {
 			parts = append(parts, k+" "+agentDetail(v))
 		}

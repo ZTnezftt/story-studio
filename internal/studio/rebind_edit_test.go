@@ -123,3 +123,42 @@ func TestRebindShorterLineAcrossShots(t *testing.T) {
 		}
 	}
 }
+
+func TestOrderBeforeInsertKeepsOriginalIdentities(t *testing.T) {
+	s := project(t)
+	a := seed(t, s, false)
+	root := read(t, s, a.board)
+	before := slices.Clone(root.Children)
+	order := slices.Clone(before)
+	order[0], order[1] = order[1], order[0]
+	sc := as[[]M](root.Fields["scenes"])[0]
+	insert := M{"scene": sc["key"], "before": read(t, s, order[1]).Key, "shots": []M{{"action": "灯灭", "key": "light"}}}
+	req := M{"mode": "edit", "edits": []M{{"target": root.ID, "base": 1, "baseHash": root.Hash(), "order": order, "set": M{"insert": insert}}}}
+	preview := call(t, s, "preview", req)
+	item := as[[]M](as[M](preview["plan"])["written"])[0]
+	if enc(as[M](item["before"])["order"]) != enc(before) || integer(as[M](preview["summary"]), "shotsMoved") != 2 ||
+		integer(as[M](preview["summary"]), "shotsCreated") != 1 || !slices.Equal(read(t, s, a.board).Children, before) {
+		t.Fatal(preview)
+	}
+	saved := call(t, s, "submit", req)
+	add := as[[]M](as[[]M](saved["written"])[0]["inserted"])[0]
+	if !slices.Equal(read(t, s, a.board).Children, slices.Insert(slices.Clone(order), 1, str(add, "id"))) {
+		t.Fatal(saved)
+	}
+	script := as[M](call(t, s, "checkout", M{"target": a.ep})["product"])
+	stage := read(t, s, read(t, s, a.ep).Children[0])
+	rows := as[[]M](as[[]M](as[[]M](script["episodes"])[0]["scenes"])[0]["blocks"])
+	revised := slices.Clone(stage.Children)
+	revised[0], revised[1] = revised[1], revised[0]
+	update := M{"mode": "edit", "edits": []M{{"target": stage.ID, "base": 1, "baseHash": stage.Hash(), "order": revised, "set": M{"blocks": slices.Insert(slices.Clone(rows), 1, M{"kind": "action", "key": "step", "text": "走进来。"})}}}}
+	bad(t, s, "INVALID_REQUEST", "submit", update)
+	rows[0], rows[1] = rows[1], rows[0]
+	blocks := slices.Insert(rows, 1, M{"kind": "action", "key": "step", "text": "走进来。"})
+	update["edits"].([]M)[0]["set"] = M{"blocks": blocks}
+	call(t, s, "submit", update)
+	after := read(t, s, stage.ID).Children
+	if read(t, s, after[1]).Key != "step" || !slices.Equal(slices.Delete(after, 1, 2), revised) {
+		t.Fatal(after)
+	}
+	call(t, s, "check", nil)
+}

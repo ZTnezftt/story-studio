@@ -8,12 +8,12 @@ import (
 )
 
 type shotReview struct {
-	s                              *session
-	at, after, neighbors, targetMs int
-	compare, summary, outline      bool
-	focus, selection               string
-	related                        map[string][]M
-	cast                           map[*revision][]string
+	s                                        *session
+	at, after, neighbors, targetMs           int
+	compare, summary, outline, compareSpeech bool
+	focus, selection                         string
+	related                                  map[string][]M
+	terms                                    []string
 }
 
 type reviewBoard struct {
@@ -24,7 +24,16 @@ type reviewBoard struct {
 func (s *session) shotContext(r M, at, limit int) M {
 	q := &shotReview{s: s, at: at, after: integer(r, "after"), compare: r["after"] != nil,
 		summary: r["summaryOnly"] == true, outline: r["outline"] == true, selection: str(r, "selection"), neighbors: 1,
-		related: map[string][]M{}, cast: map[*revision][]string{}}
+		related: map[string][]M{}}
+	if r["terms"] != nil {
+		q.terms = as[[]string](r["terms"])
+		ensure(!q.summary && len(q.terms) > 0, "terms require a nonempty list and a detailed view")
+		seen := map[string]bool{}
+		for _, term := range q.terms {
+			ensure(strings.TrimSpace(term) != "" && !seen[term], "terms must be distinct and nonempty")
+			seen[term] = true
+		}
+	}
 	offset := integer(r, "offset")
 	ensure(offset >= 0 && q.after >= 0 && q.after <= at, "expected offset >= 0 and 0 <= after <= at")
 	if r["neighbors"] != nil {
@@ -52,6 +61,14 @@ func (s *session) shotContext(r M, at, limit int) M {
 		out["formalVersion"] = r["formalVersion"]
 	}
 	boards := q.boards(r, out)
+	if r["compareSpeech"] == true {
+		ensure(!q.summary && q.focus == "" && q.selection == "all", "compareSpeech compares complete boards. Use selection=all with details")
+		q.compareSpeech = true
+		out["compareSpeech"] = true
+	}
+	if len(q.terms) > 0 {
+		out["terms"] = q.terms
+	}
 	out["boardCount"] = len(boards)
 	boards = boards[min(offset, len(boards)):]
 	if len(boards) > limit {
@@ -305,7 +322,6 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	focus := map[int]bool{}
 	changes := map[string][]string{}
 	movedKeys := []M{}
-	hints := q.castHints(current, board.Basis.At, shots, cut.rows, cut.byBlock)
 	for i, shot := range shots {
 		row := cut.rows[i]
 		var old *Object
@@ -329,20 +345,29 @@ func (q *shotReview) inspect(b reviewBoard) M {
 			movedKeys = append(movedKeys, M{"key": shot.Key, "from": oldNumber[shot.ID], "to": i + 1})
 			row["previousNumber"] = oldNumber[shot.ID]
 		}
-		direct := usesChanged(shot, bound) || usesChanged(old, bound) || current.matchChanged(row, bound)
+		direct, suggested := current.changedSource(row, bound)
+		direct = direct || usesChanged(shot, bound) || usesChanged(old, bound)
 		if old != nil {
-			direct = direct || previous.matchChanged(oldCut.rows[oldNumber[shot.ID]-1], bound)
+			linked, possible := previous.changedSource(oldCut.rows[oldNumber[shot.ID]-1], bound)
+			direct, suggested = direct || linked, suggested || possible
 		}
-		stale := usesChanged(shot, pending) || current.matchChanged(row, pending)
+		stale, possible := current.changedSource(row, pending)
+		stale = stale || usesChanged(shot, pending)
 		if direct {
 			row["basisChanged"] = true
 			counts["directShots"]++
+		} else if suggested {
+			row["basisSuggested"] = true
+			counts["suggestedShots"]++
 		}
 		if stale {
 			row["scriptChanged"] = true
 			counts["pendingShots"]++
+		} else if possible {
+			row["scriptSuggested"] = true
+			counts["pendingSuggestions"]++
 		}
-		if !q.summary && !q.outline && old != nil && (revised || moved || direct) {
+		if !q.summary && !q.outline && old != nil && (revised || moved || direct || suggested) {
 			row["before"] = oldCut.rows[oldNumber[shot.ID]-1]
 		}
 		if v := q.related[shot.ID]; len(v) > 0 {
@@ -351,21 +376,26 @@ func (q *shotReview) inspect(b reviewBoard) M {
 		if q.focus != "" {
 			focus[i] = shot.ID == q.focus
 		} else {
-			focus[i] = q.selection == "all" || revised || moved || q.selection == "affected" && (direct || stale)
+			focus[i] = q.selection == "all" || revised || moved || q.selection == "affected" && (direct || stale || suggested || possible)
 		}
-		hints = append(hints, productionHints(row)...)
 		rows = append(rows, row)
 	}
 	if len(movedKeys) > 0 {
 		out["orderChanges"] = movedKeys
 	}
-	out["shotChanges"], out["hints"], out["counts"] = changes, hints, counts
-	counts["hints"] = len(hints)
+	out["shotChanges"], out["counts"] = changes, counts
 	if !q.summary {
 		if v := q.related[board.ID]; len(v) > 0 {
 			out["related"] = v
 		}
 		q.selectRows(out, current, rows, focus)
+		if q.compareSpeech {
+			out["speechDiff"] = current.speechDiff(rows)
+		}
+		if len(q.terms) > 0 {
+			source, _ := out["script"].([]M)
+			out["termHits"] = q.termHits(source, out["shots"].([]M))
+		}
 	}
 	return out
 }
@@ -389,7 +419,7 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 		}
 		if q.outline {
 			light := M{}
-			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "spokenChars"} {
+			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sceneSource", "sceneCandidates", "sourceScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "basisSuggested", "scriptSuggested", "spokenChars"} {
 				if v, ok := row[key]; ok {
 					light[key] = v
 				}

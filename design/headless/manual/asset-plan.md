@@ -1,14 +1,16 @@
 # 04　资产登记
 
-`asset plan @batch.json` 只生成编辑请求。使用 UTF-8 文件，不直接传 JSON 正文。报错 /file 时先检查文件路径、编码和格式，NOT_FOUND 表示未找到文件，INVALID_REQUEST 会提示修正方法。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，只处理 V3。旧作品目录原样保留，不回退或转换。
+`asset plan @batch.json` 只生成编辑请求。使用 UTF-8 文件，不直接传 JSON 正文。报错 /file 时先检查文件路径、编码和格式，NOT_FOUND 表示未找到文件，INVALID_REQUEST 会提示修正方法。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，只处理 V4。旧作品目录原样保留，不回退或转换。
 
-同一批次同一分镜稿有三镜及以上重复同组人物时，逐镜核对画面。画面未指名的人物如确实在场，在该镜 detail 写明画面依据。画外音用 voice，屏内人物用 screen，纯提及移除。复合地点逐镜选主场景，检查 compare --all 的 compoundSettingReview。
+每镜按实际画面核对，合批和拆批采用相同规则。可用 `detail` 补充画面依据。画外发声用 `voice`，屏内人物用 `screen`。需要从文字查漏时用 `asset compare --all --text`。只有工作区笔记改动时可沿用原 `at`，创作数据变化或手改待同步时先核对。
 
 ```sh
 bin/studio "$P" asset shot 1 8
 bin/studio "$P" asset find 工牌
 bin/studio "$P" asset find 值班室
 ```
+
+卡片来源用已核实的 `evidence` 对象 ID 数组。获准先做设计，尚无正式稿时，可单独交 `{"key":"visitor","kind":"character","name":"来电者","voice":"低沉","origin":"commission"}` 作为 `elements` 中的一项。`origin` 表示委托指定（`commission`）或原创（`original`）。内部笔记不能充当公开来源。
 
 首次建卡可用[整卡读写练习](practice.md#整卡读写练习)。已有卡片见[只改一行人设](asset-cards.md#只改一行人设)或[只换总体美术风格](asset-cards.md#只换总体美术风格)。
 
@@ -17,21 +19,21 @@ bin/studio "$P" asset find 值班室
 如果来客尚无卡，先用 asset find 排除别名。同批 elements 可加入下列角色，镜头 voice 填 ["visitor"]。替换依据 ID，未露脸时保留外貌未定，不用 detail 代替登记。
 
 ```json
-{"key":"visitor","kind":"character","name":"来客","visual":"外貌：门外未露脸，待定","voice":"音色：低沉","evidence":["SHOT_ID"]}
+{"key":"visitor","kind":"character","name":"来客","voice":"音色：低沉","evidence":["SHOT_ID"]}
 ```
 
 ## 从现行登记开始
 
-已登记的 V3 卡片和镜头可先生成可编辑的批次底稿。下例每次只选择需要的一项，两个输出相互独立。
+已登记的 V4 卡片和镜头可先生成可编辑的批次底稿。下例每次只选择需要的一项，两个输出相互独立。
 
 ```sh
 bin/studio "$P" asset read stairs --for-plan --format agent --json-out "$T/"
 bin/studio "$P" asset shot 1 8 --for-plan --format agent --json-out "$T/"
 ```
 
-标准错误给出私有文件路径。回读后填入新的 `requestId`，核实并修改目标字段，再把文件交给 `asset plan`。卡片会带回全部分组、原始 `evidence` 和 `baseHash`。已有镜头保留各用途、`detail` 和登记的 `baseHash`。新镜头只给空 `setting`，需明确指定主空间。多稿用 `--board` 指定。不会自动把另一稿的登记套过来。
+标准错误给出私有文件路径。回读后填入新的 `requestId`，核实并修改目标字段，再把文件交给 `asset plan`。卡片会带回全部分组、原始 `evidence` 和 `baseHash`。已有镜头保留各用途、`detail` 和登记的 `baseHash`。新镜头给空对象，核实后手填 `setting`。多稿用 `--board` 指定。不会自动把另一稿的登记套过来。
 
-不能与历史卡片 `--version` 或展开视图 `--expand` 同用。存在待同步文件、卡片依赖链上任一引用变化、镜头依据或绑定变化时，先用普通 `asset read`、`asset show` 或 `asset shot` 核对，再按下节准备批次。生成底稿不会预览、写项目或授权更新。
+不能与历史卡片 `--version` 或展开视图 `--expand` 同用。存在待同步文件、卡片依赖链上任一引用变化、镜头依据或绑定变化时，先用普通 `asset read`、`asset show` 或 `asset shot` 核对，再按下节准备批次。明确引用的内容块还会核对实际所属场次 `sourceScenes`。只有标题或文字定位的变化列入 `sourceSuggestions`，请核实相关性。生成底稿不会预览、写项目或授权更新。
 
 ## 填写批次
 
@@ -45,8 +47,8 @@ bin/studio "$P" asset shot 1 8 --for-plan --format agent --json-out "$T/"
 }
 ```
 
-- 每镜 `setting` 只放一个主场景短名。无场景卡时看 `bin/studio help asset plan`，JSON 帮助的 `fileExample` 可直接取模板。
-- 每张卡写 `visual`。基础人设再写 `voice`，可加 `profile`。每组用一段多行文本，每行写“中文标签：描述”，JSON 中用 `\n` 换行。总体风格 `style` 也用同样的文本格式，见[完整示例](../asset-extraction.md#同场设计示例)。
+- 每镜显式填写 `setting`。单场通常填一张场景卡，现场并列可填多张，无空间填 `[]`，尚未确定的镜头先不登记。用 `bin/studio help asset plan` 的 JSON 帮助取 `fileExample` 模板。
+- 角色写已知的 `profile`、`visual` 或 `voice`，至少一组。道具和场景写 `visual`。各组和总体风格用自然语言，可加行标签。见[完整示例](../asset-extraction.md#同场设计示例)。
 - 屏内用 `screen`，镜头选用的 `voice` 是发声角色的短名数组。
 - 更新卡片先用 `asset read 短名` 读整张 `data`，保留未改的分组和字段。把顶层 `hash` 填入 `baseHash`，核对 `refs` 里 `kind=evidence` 的 `target` 后填入 `evidence`。派生带同类 `base`，新增或更换来源时加内部 `reason`，组合用 `references`。
 - 修改镜头选用先用 `asset shot` 取 `data.hash` 作为 `baseHash`，保留原有用途，按整镜提交。
@@ -69,9 +71,9 @@ bin/studio "$P" preview "@$T/request.json"
 | 任务 | 保留 project、at、requestId 后另填 |
 |---|---|
 | 只改风格 | style 全文，更新带 styleBaseHash |
-| 只改卡 | elements 填完整卡和 evidence，更新用 asset read 的顶层 hash 作 baseHash。省略 board 和 shots |
+| 只改卡 | elements 填完整卡和来源，更新用 asset read 的顶层 hash 作 baseHash。省略 board 和 shots |
 | 新建派生或换来源 | 卡片同时填 base 和 reason，理由只记入内部笔记 |
-| 一稿逐镜 | board、shots。每镜有且只有一张 setting。修改已有选用带该选用的 baseHash |
+| 一稿逐镜 | board、shots。每镜明确填写 setting 数组。修改已有选用带该选用的 baseHash |
 | 多稿 | 用 assignments 替代顶层 board、shots。相同分镜合成一组，卡片共用顶层 elements |
 
 ```json

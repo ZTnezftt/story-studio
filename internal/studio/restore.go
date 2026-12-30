@@ -1,9 +1,12 @@
 package studio
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
+
+var productFieldName = regexp.MustCompile("^[A-Za-z_][A-Za-z_0-9]{0,79}$")
 
 func (s *session) previewKey(op string, data any) string {
 	return sum([]byte(enc([]any{s.uid, s.at, s.head, op, data})))
@@ -69,7 +72,6 @@ func (s *session) restoreVersion(r M, dry bool) M {
 			fail("VERSION_CONFLICT", target)
 		}
 		if field != "" {
-			ensure(fieldName.MatchString(field), "invalid field")
 			var patch M
 			if current.Kind == "asset" {
 				data := as[M](current.Fields["data"])
@@ -81,7 +83,7 @@ func (s *session) restoreVersion(r M, dry bool) M {
 				}
 				patch = M{"data": data}
 			} else {
-				ensure(field != "format" && field != "key" && field != shape[old.Kind], "invalid field")
+				ensure(productFieldName.MatchString(field) && field != "format" && field != "key" && field != shape[old.Kind], "invalid field")
 				patch = M{field: old.Fields[field]}
 			}
 			next := as[*Object](current)

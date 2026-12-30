@@ -1,5 +1,66 @@
 package studio
 
+import "slices"
+
+// A complete board checkout includes the read position, history and
+// identity of the original order. Plain baseAt is enough for shot patches.
+func rebindAt(r M) int {
+	if r["boardBasis"] != nil {
+		b := as[checkoutBasis](r["boardBasis"])
+		ensure(r["baseAt"] == nil || integer(r, "baseAt") == b.At, "baseAt differs from boardBasis.at")
+		return b.At
+	}
+	return integer(r, "baseAt")
+}
+
+func sceneKeysByPosition(board *Object) []string {
+	keys := make([]string, 0, len(board.Children))
+	for _, sc := range as[[]M](board.Fields["scenes"]) {
+		for range integer(sc, "count") {
+			keys = append(keys, str(sc, "key"))
+		}
+	}
+	return keys
+}
+
+// Report the final position of every deliberately moved member, including
+// changes of scene. Insertion alone shifts display numbers, not old order.
+func (s *session) rebindLayout(board *Object, r M) M {
+	out := M{}
+	old := slices.Clone(board.Children)
+	before := sceneKeysByPosition(board)
+	if v, ok := r["order"]; ok {
+		applyOrder(board, v)
+	}
+	var additions []*Object
+	if v, ok := r["insert"]; ok {
+		additions = s.insertShots(board, v, "/insert")
+		out["inserted"] = s.numberedShots(board, additions)
+	}
+	after := sceneKeysByPosition(board)
+	moves := []M{}
+	positions := map[string]int{}
+	for i, id := range old {
+		positions[id] = i
+	}
+	existing := 0
+	for j, id := range board.Children {
+		i, ok := positions[id]
+		if !ok {
+			continue
+		}
+		if i != existing {
+			moves = append(moves, M{"id": id, "key": s.get(id, s.at).Key, "from": i + 1, "reorderedTo": existing + 1, "to": j + 1,
+				"fromScene": before[i], "toScene": after[j]})
+		}
+		existing++
+	}
+	if len(moves) > 0 {
+		out["orderChanges"] = moves
+	}
+	return out
+}
+
 // The basis identifies the episode, not the board's shot key namespace.
 func rebindEdits(board *Object, r M) ([]M, map[string]bool) {
 	members := make(map[string]bool, len(board.Children))
@@ -52,7 +113,13 @@ func rebindLinks(o *Object, idx map[string]*Object, at int) bool {
 func (s *session) rebind(r M, proposal bool) M {
 	board := s.get(need(r, "target"), s.at)
 	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
-	baseAt := integer(r, "baseAt")
+	baseAt := rebindAt(r)
+	structural := r["order"] != nil || r["insert"] != nil
+	if structural || r["boardBasis"] != nil {
+		base := s.inputBasis(r["boardBasis"], true)
+		ensure(base.Target == board.ID, "boardBasis must be the original storyboard checkout")
+		s.checkoutKeys(base)
+	}
 	ensure(baseAt > 0 && baseAt <= s.at, "baseAt must be the board read position")
 	b := s.inputBasis(r["basis"], false)
 	if b == nil || b.Target != board.Basis.Target {
@@ -106,9 +173,15 @@ func (s *session) rebind(r M, proposal bool) M {
 			board.Refs[i] = Link{"basis", b.Target, s.get(b.Target, b.At).Version, b.At}
 		}
 	}
-	board.sceneLinks(idx, b.At)
+	result := M{}
+	if structural {
+		result = s.rebindLayout(board, r)
+		s.validateEdit(board)
+	} else {
+		board.sceneLinks(idx, b.At)
+	}
 	s.save(board, "rebind")
-	result := M{"id": board.ID, "version": board.Version, "updatedShots": changed}
+	result["id"], result["version"], result["updatedShots"] = board.ID, board.Version, changed
 	if len(protected) > 0 {
 		result["protectedTargets"] = protected
 	}
@@ -126,7 +199,7 @@ func (s *session) rebind(r M, proposal bool) M {
 		s.save(shot, "rebind")
 	}
 	if str(r, "op") == "preview" {
-		content, refs := false, *oldBasis != *b || len(implicit) > 0
+		content, refs := result["orderChanges"] != nil || result["inserted"] != nil, *oldBasis != *b || len(implicit) > 0 || result["inserted"] != nil
 		written, _ := result["written"].([]M)
 		for _, row := range written {
 			content = content || row["contentChanged"] == true

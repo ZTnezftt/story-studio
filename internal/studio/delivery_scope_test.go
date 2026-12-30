@@ -102,3 +102,123 @@ func TestDeliveryReportsOnlySelectedPendingWork(t *testing.T) {
 		t.Fatal("newer edit affected old export")
 	}
 }
+
+func TestDeliveryExplicitNovelScope(t *testing.T) {
+	s := project(t)
+	a := seed(t, s, false)
+	id := read(t, s, a.ep).Parent
+	archive := func() string {
+		t.Helper()
+		pre := call(t, s, "export", M{"format": "zip", "preview": true, "target": id, "episodeIndex": true})
+		if pre["novelId"] != nil || pre["sourceNovelId"] != nil || strings.Contains(enc(pre["warnings"]), "小说") {
+			t.Fatal(pre)
+		}
+		return enc(delivered(t, s, as[M](pre["selection"])))
+	}
+	before := archive()
+	old := call(t, s, "export", M{"preview": true})["at"]
+	var ids []string
+	for _, ref := range []string{"仅供参考甲。", "仅供参考乙。"} {
+		book := str(call(t, s, "import", M{"title": "同名", "novelText": ref}), "id")
+		ids = append(ids, book)
+		if archive() != before {
+			t.Fatal("an unrelated import changed the delivery")
+		}
+		pre := call(t, s, "export", M{"format": "zip", "preview": true, "episodeIndex": true, "target": id, "novelId": book})
+		if pre["novelId"] != book || len(as[[]M](pre["novelChoices"])) != len(ids) {
+			t.Fatal(pre)
+		}
+		if files := delivered(t, s, as[M](pre["selection"])); files["01-小说原文.txt"] != ref || len(files) != 3 {
+			t.Fatal(files)
+		}
+		if files := delivered(t, s, M{"target": book}); len(files) != 1 || files["01-小说原文.txt"] != ref {
+			t.Fatal(files)
+		}
+	}
+	bad(t, s, "INVALID_REFERENCE", "export", M{"format": "zip", "target": id, "at": old, "novelId": ids[0]})
+	bad(t, s, "INVALID_REFERENCE", "export", M{"format": "zip", "target": id, "novelId": a.board})
+	for _, opts := range []M{
+		{"target": id, "format": "md", "novelId": ids[0]}, {"target": id, "format": "fountain", "includeAssetNotes": true},
+		{"format": "zip", "target": ids[0], "novelId": ids[1]}, {"format": "zip", "novelId": ""},
+		{"format": "zip", "includeAssetNotes": "false"}, {"format": "zip", "novelId": true},
+	} {
+		bad(t, s, "INVALID_REQUEST", "export", opts)
+	}
+	s = project(t)
+	for _, id := range ids {
+		call(t, s, "import", M{"title": id, "novelText": id})
+	}
+	bad(t, s, "AMBIGUOUS", "export", M{"format": "zip"})
+	b := seed(t, s, true)
+	root := read(t, s, b.ep).Parent
+	bound := read(t, s, root).Basis.Target
+	pre := call(t, s, "export", M{"preview": true})
+	if pre["sourceNovelId"] != bound || pre["novelId"] != nil || len(delivered(t, s, M{})) != 2 {
+		t.Fatal(pre)
+	}
+	other := as[[]M](pre["novelChoices"])[0]["id"]
+	wrong := call(t, s, "export", M{"preview": true, "novelId": other})
+	if !strings.Contains(enc(wrong["warnings"]), "登记的原著不同") {
+		t.Fatal(wrong)
+	}
+}
+
+func TestDeliveryAssetNotesAndFinalChecklist(t *testing.T) {
+	s := project(t)
+	seedNoteRefs(t, s)
+	a := seed(t, s, false)
+	b := seed(t, s, false)
+	attachPlan(t, s, b.board, "另部")
+	root := read(t, s, a.ep).Parent
+	preview := func(include bool) M {
+		return call(t, s, "export", M{"format": "zip", "target": root, "episodeIndex": true, "preview": true, "includeAssetNotes": include, "checklist": true})
+	}
+	check := func(pre M, expected, available, included int, warned bool) {
+		t.Helper()
+		counts := as[M](pre["noteCounts"])
+		if integer(counts, "selected") != expected || integer(counts, "assetAvailable") != available || integer(counts, "assetIncluded") != included {
+			t.Fatal(counts)
+		}
+		files := delivered(t, s, as[M](pre["selection"]))
+		if len(files) != expected+included+3 || strings.Contains(enc(files), "不应公开") || strings.Contains(enc(files), "另部") {
+			t.Fatal(files)
+		}
+		checklist := files["03-核对清单.txt"]
+		if checklist == "" || strings.Contains(checklist, "没有待核对提示") == warned || strings.Contains(checklist, "引用笔记") != warned || strings.Contains(enc(pre["warnings"]), personaNote) != warned {
+			t.Fatal(checklist, pre["warnings"])
+		}
+		for _, internal := range []string{"persona", "workspace", heroAsset, root, a.board, "保存号"} {
+			if strings.Contains(checklist, internal) {
+				t.Fatal(checklist)
+			}
+		}
+		if strings.Contains(enc(files), "记账极清") != (expected+included > 0) || strings.Contains(enc(files), "新内容") || strings.Contains(enc(files), "未存稿") {
+			t.Fatal(files)
+		}
+	}
+	first := preview(true)
+	check(preview(false), 0, 1, 0, false)
+	check(first, 0, 1, 1, false)
+	path, body := rawPath(t, s, personaNote)
+	putFile(t, s, path, "未存稿")
+	check(preview(true), 0, 1, 1, true)
+	check(preview(false), 0, 1, 0, false)
+	putFile(t, s, path, string(body))
+	call(t, s, "submit", edit(personaNote, 1, "text", "新内容"))
+	check(preview(true), 0, 1, 1, true)
+	check(preview(false), 0, 1, 0, false)
+	check(first, 0, 1, 1, false)
+	// The selected manuscript now cites v2, while the global card still
+	// cites v1. A distinct revision must not disappear during deduplication.
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": root, "base": read(t, s, root).Version, "refs": []M{{"kind": "persona", "target": personaNote}}}}})
+	pre := preview(true)
+	files := delivered(t, s, as[M](pre["selection"]))
+	if !strings.Contains(enc(files), "新内容") || !strings.Contains(enc(files), "记账极清") || len(files) != 5 {
+		t.Fatal(files)
+	}
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": heroAsset, "base": 1, "refs": []M{{"kind": "persona", "target": personaNote}}}}})
+	pre = preview(true)
+	if integer(as[M](pre["noteCounts"]), "assetAvailable") != 0 || len(delivered(t, s, as[M](pre["selection"]))) != 4 {
+		t.Fatal(pre)
+	}
+}

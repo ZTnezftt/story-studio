@@ -31,7 +31,7 @@ python3 -B "$PICK" screenplay --project "$P"
 python3 -B "$PICK" screenplay --project "$P" --use ferry-writer --save pick-writer-1
 ```
 
-`--save` 通过 bin/studio 预览、提交和回读 `workspace/创作配置.json`，仅更新对应角色，选择未定或未变时不提交。配置示例为 `{"用户要求":{"风格":"红果"},"创作工具":{"编剧":"universal-writer"}}`。把风格及创作要求原样交给编剧。各种内部技巧由该编剧按需调用，均不另列为候选或单独登记。
+`--save` 通过 bin/studio 预览、提交和回读作品配置，默认用 `workspace/创作配置.json` 或草稿记录的唯一路径，多套时用 `--config` 指定，仅更新对应角色，选择未定或未变时不提交。配置示例为 `{"用户要求":{"风格":"红果"},"创作工具":{"编剧":"universal-writer"}}`。把风格及创作要求原样交给编剧。各种内部技巧由该编剧按需调用，均不另列为候选或单独登记。
 
 ## 新作启动
 
@@ -63,7 +63,7 @@ bin/studio "$P" checkout '{"target":"小说根ID"}' --format json > "$T/book.jso
 python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$T/selected.json"
 ```
 
-小说转剧本使用 novel/1。--chapters 使用从 1 开始的章序，可选 1-3,6。仅缩小创作选区，提交仍按整本小说的原检出凭据核对。原始 TXT 默认按非空行放进同一章。可将 --chapters 1-2 换成 --paragraphs 2-45,50，按全书从 1 开始的段序选取。两种范围参数二选一。长篇也可先按明确章界整理为 novel/1。无需在对话里展开全书。剧本转分镜从单集 episode ID 检出 screenplay/1，不传章节参数。
+小说转剧本使用 novel/1。--chapters 使用从 1 开始的章序，可选 1-3,6。有明确选区和实际引用时，准备工具带 `sourceKeys`，用原始检出核对所选段落、父章和书根。没有选区或内部记录直接关联章节（`wholeBookForRecords`）时核对整本。原始 TXT 默认按非空行放进同一章。可将 --chapters 1-2 换成 --paragraphs 2-45,50，按全书从 1 开始的段序选取。两种范围参数二选一。长篇也可先按明确章界整理为 novel/1。无需在对话里展开全书。剧本转分镜从单集 episode ID 检出 screenplay/1，不传章节参数。
 
 核对选区边界的章题、引号和上下文，避免截断同一事件。用 --excerpt 输出的选区可交给创作方。原始凭据始终保存在管理者侧。
 
@@ -129,11 +129,11 @@ bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/ep
 
 离线单集草稿用 `prepare.py --draft-request 集号 --request-id 请求号` 仅准备内部笔记请求。项目内连续创作仍用 `episode.py context` 和 `save` 核对规划、采用范围及真实保存结果。
 
-交分镜前按[分镜交接](storyboard.md#声音复核)逐镜试读、逐场对照。管理方保存后按回执的分镜 ID 和提交号读完整 `shot-context`，逐场核对 `script` 和 `shots[].audio`。例如用 `bin/studio "$P" shot-context '{"target":"分镜ID","selection":"all"}'` 查看当前稿，核对历史稿时再传 `at`。核实 `basisAt`，别拿新版剧本误判旧分镜。只读摘要、单镜或 `outline` 会遗漏上下文。`review` 只列结构缺项，即使为空也要串读。发现错漏时回到具体镜头和原句，按授权修订，再核对相邻切点。
+交分镜前按[分镜交接](storyboard.md#声音复核)逐镜试读、逐场对照。管理方保存后按回执的分镜 ID 和提交号读完整 `shot-context`，逐场核对 `script` 和 `shots[].audio`。例如用 `bin/studio "$P" shot-context '{"target":"分镜ID","selection":"all","compareSpeech":true}'` 查看当前稿，核对历史稿时再传 `at`。`speechDiff` 按出现顺序列出含标点的文字和发声者差异，原句缺失可看前后镜号。重复语句的具体位置请结合上下文核实。核实 `basisAt`，别拿新版剧本误判旧分镜。只读摘要、单镜或 `outline` 会遗漏上下文。`review` 只列结构缺项，即使为空也要串读。发现错漏时回到具体镜头和原句，按授权修订，再核对相邻切点。
 
-`prepare.py`、逐集脚本和 `rebind.py` 可加 `--target-ms` 标明委托的单集目标毫秒数。`--short-drama` 可看[分段字数](episodes.md#短剧复盘)或回看分镜中画面文字完全相同的镜头 `pace.repeatedPictures`。两项均可省略，不能用于 `--excerpt`。剧本按对白和旁白正文统计，分镜按实际 `audio[].text` 的字母与数字（含汉字）统计。标点、人物名栏、空格、备注和音效不计。这些数字只用于复盘，不换算成语音时长，报告不写入作品。
+`prepare.py`、逐集脚本和 `rebind.py` 可加 `--target-ms` 标明委托的单集目标毫秒数。`--short-drama` 可看[分段字数](episodes.md#短剧复盘)或回看分镜中画面文字完全相同的镜头 `matchingPictureText`，机位和运动需另看实稿。两项均可省略，不能用于 `--excerpt`。剧本按对白和旁白正文分别统计。分镜只汇总发声字数，保留原说话人，按实际 `audio[].text` 的字母与数字（含汉字）统计。标点、人物名栏、空格、备注和音效不计。这些数字只用于复盘，不换算成语音时长，报告不写入作品。
 
-`duration` 输入为秒。`voicedShots` 为含台词或旁白的镜数，同镜多人只计一镜。`estimatedShots` 和 `knownDurationMs` 为已填镜数与已知毫秒数。`untimedShots` 列出缺镜长的镜号。`timeline` 保留每镜字数和已填镜长，从首个缺项起省略起止。镜长全填时报告 `durationMs`，同时给出目标才有 `differenceMs`（合计减目标）。单镜超过全集目标或达到一小时会提醒核对单位。
+`duration` 输入为秒。`voicedShots` 为含台词或旁白的镜数，同镜多人只计一镜。`estimatedShots` 和 `knownDurationMs` 为已填镜数与已知毫秒数。`untimedShots` 列出缺镜长的镜号。`timeline` 保留每镜字数和已填镜长，从首个缺项起省略起止。镜长全填时报告 `durationMs`，同时给出目标才有 `differenceMs`（合计减目标）。单镜超过明确的全集目标时提醒核对单位。剧本试读见[单集核对](episodes.md#短剧复盘)。
 
 ## 修改已有正文
 

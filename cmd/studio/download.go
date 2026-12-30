@@ -32,7 +32,7 @@ func downloadQuery(raw string) (studio.M, error) {
 			return nil, fmt.Errorf("invalid query parameter")
 		}
 		switch k {
-		case "preview", "checklist":
+		case "preview", "checklist", "includeAssetNotes":
 			if v[0] != "1" {
 				return nil, fmt.Errorf("expected %s=1", k)
 			}
@@ -54,11 +54,11 @@ func downloadQuery(raw string) (studio.M, error) {
 				return nil, fmt.Errorf("invalid at")
 			}
 			req["at"] = n
-		case "target":
+		case "target", "novelId":
 			if !oid.MatchString(v[0]) {
-				return nil, fmt.Errorf("expected a screenplay ID")
+				return nil, fmt.Errorf("expected a screenplay or novel ID")
 			}
-			req["target"] = v[0]
+			req[k] = v[0]
 		default:
 			return nil, fmt.Errorf("unexpected parameter")
 		}

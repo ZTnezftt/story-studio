@@ -117,7 +117,7 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	if preview["review"] != nil || integer(preview, "voicedShots") != 1 {
 		t.Fatal(preview)
 	}
-	files := delivered(t, s, M{})
+	files := delivered(t, s, M{"novelId": book["id"]})
 	if len(files) != 3 || files["01-小说原文.txt"] != raw || strings.Contains(enc(files), "笔记内容") {
 		t.Fatal("file selection")
 	}
@@ -145,7 +145,7 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	}
 	call(t, s, "submit", M{"product": board, "basis": call(t, s, "checkout", M{"target": keys["e1"]})["basis"]})
 	bad(t, s, "AMBIGUOUS", "export", M{"format": "zip"})
-	if len(delivered(t, s, M{"at": preview["at"]})) != 3 {
+	if len(delivered(t, s, M{"at": preview["at"], "novelId": book["id"]})) != 3 {
 		t.Fatal("snapshot not pinned")
 	}
 }

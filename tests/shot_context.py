@@ -65,7 +65,7 @@ def verify(tmp):
     item, = full['items']
     outline = p.call('shot-context', outline=True, **params)
     light, = outline['items']
-    assert all(light[k] == item[k] for k in ('hints','review','counts','basisAt'))
+    assert all(light[k] == item[k] for k in ('review','counts','basisAt'))
     assert 'script' not in light and 'related' not in light
     assert [s['key'] for s in light['shots']] == ['m7', 'm8']
     assert light['shots'][0]['audio'][0]['text'] == '对白九。'
@@ -89,6 +89,14 @@ def verify(tmp):
     assert batch['items'][1]['users'] == [] and batch['items'][2]['error'] == 'NOT_FOUND'
     short = cmd(STUDIO, p.path, 'shot-context', json.dumps(dict(target=ids['board'], shotKey='m7', neighbors=0)))
     assert [s['key'] for s in short['data']['items'][0]['shots']] == ['m7']
+    options = dict(target=ids['board'], terms=['注释含','安全展示'], compareSpeech=True, outline=True)
+    exact = p.call('shot-context', **options)
+    assert exact['compareSpeech'] and exact['terms']==options['terms']
+    board, = exact['items']
+    assert [hit['term'] for hit in board['termHits']]==options['terms']
+    assert board['speechDiff'] and '🌙' in json.dumps(board['speechDiff'],ensure_ascii=False)
+    agent = subprocess.check_output([STUDIO, p.path, 'shot-context', json.dumps(options),'--format','agent'],env=ENV).decode()
+    assert all(field in agent for field in ('compareSpeech','speechDiff','termHits','安全展示'))
     assert fingerprint(p.path) == before and not p.call('lock-status')['locked']
     check_trial(tmp, p, ids, before)
 

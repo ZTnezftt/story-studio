@@ -38,14 +38,27 @@ func (s *session) writeSummary(candidate bool) M {
 		if links {
 			refs++
 		}
-		// Insertion adds children, while order is a permutation.
-		if children && len(cur.Children) == len(old.Children) {
-			order = true
-			if cur.Kind == "storyboard" {
-				for i, id := range cur.Children {
-					if old.Children[i] != id {
-						moved++
+		// Compare the relative order of old members. Adding a shot can
+		// shift every display number without reordering a single old shot.
+		if children && len(old.Children) > 0 {
+			prior := map[string]bool{}
+			for _, id := range old.Children {
+				prior[id] = true
+			}
+			same := 0
+			changes := 0
+			for _, id := range cur.Children {
+				if prior[id] {
+					if old.Children[same] != id {
+						changes++
 					}
+					same++
+				}
+			}
+			if same == len(old.Children) && changes > 0 {
+				order = true
+				if cur.Kind == "storyboard" {
+					moved += changes
 				}
 			}
 		}

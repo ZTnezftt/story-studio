@@ -18,13 +18,13 @@ def sample(paragraphs):
         if quote:
             lead, words = quote.groups()
             tag = re.fullmatch(r'([\u4e00-\u9fff]{1,4}?)(?:低声|大声|笑着|冷冷|忙|又)?(?:说|道|喊|问|笑道|说道|问道|喊道)', lead or "")
-            block.update(kind="dialogue", speaker=tag[1] if tag else "人声", text=words)
+            block.update(kind="dialogue", text=words)
+            if tag:
+                block["speaker"] = tag[1]
         elif text.startswith("——"):
             block["kind"] = "subtitle"
         blocks.append(block)
-    cast = list(dict.fromkeys(b["speaker"] for b in blocks if b.get("speaker") not in (None, "人声")))
-    return [{"location": "原著场景", "time": "时段待定", "setting": "内外景待定",
-             "cast": cast, "blocks": blocks}]
+    return [{"blocks": blocks}]
 
 
 def convert(product, opening=None):

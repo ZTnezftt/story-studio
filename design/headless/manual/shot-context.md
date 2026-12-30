@@ -29,7 +29,7 @@ bin/studio "$P" shot-context '{"after":5,"at":8,"selection":"affected","neighbor
 
 - `after` 是对照基线，`at` 是本次采用的业务保存号，默认当前。没有 `target` 时，传 `after` 找区间内有分镜、镜头或上游剧本修订的稿。`boardTouched`、`scriptTouched` 区分原因。涉及多稿时逐份返回，按 `board` 区分。只传 `summaryOnly:true` 可查全项目分镜。`episodesWithoutBoard` 提示所选范围内没有分镜的剧本集。
 - `target` 可用镜头、分镜根、单集或剧本 ID。用单集选到多稿会报 `AMBIGUOUS`，取 `details.boards` 中的目标 ID 重查。单镜自带前后镜。也可直接用摘要里的分镜 `board` 作 `target`，配合 `shotKey` 选本稿内的短名，保留默认 all 和正文。分镜或镜头也可改用 `formalVersion` 取定稿当时的保存点，与 `at` 互斥。例子中的 ID 和版本号需要替换。
-- `selection` 默认 all。changed 需给 `after`，只选有新修订或位置变化的镜头。affected 还纳入取材依据变动或剧本已更新的直接关联镜。`neighbors` 默认前后各 1 镜，取 0 至 50，按所选分镜现顺序补齐，相邻范围去重。单镜目标用默认 all。取整集审读时保留 all。
+- `selection` 默认 all。changed 需给 `after`，只选有新修订或位置变化的镜头。affected 还纳入依据变动或剧本已更新的直接关联镜及自动定位的建议范围。`neighbors` 默认前后各 1 镜，取 0 至 50，按所选分镜现顺序补齐，相邻范围去重。单镜目标用默认 all。取整集审读时保留 all。
 - `boardCount` 统计整个结果的分镜稿数。分页按整稿，`pageCounts` 是本页各稿 `counts` 的合计。所有检查与计数均针对整份分镜，`selection` 和 `neighbors` 只缩小呈现的正文。多个备选稿共用同一上游时，计数按各稿各算一次。`summaryOnly` 省去逐镜正文和剧本原文。`worktreePending` 和 `worktreeDiagnostics` 是当前磁盘提示，历史内容仍取保存记录。
 
 ```sh
@@ -47,7 +47,7 @@ bin/studio "$P" shot-context '{"target":"BOARD_ID","formalVersion":1}'
 
 `related` 显示明确关联的公开批注和逐镜资产选用，`stale` 指使用的镜头或分镜版本已旧。查完整设定按[资产查询](assets.md)进行。
 
-`shotChanges` 按区间两端比较。同一镜头多次保存只计一次。`content` 指字段变化，`refsOnly` 指字段没改但取材对象、版本或关系改变，`pinOnly` 只换了引用时点，`metadataOnly` 表示仍有新修订但字段与引用相同，`created` 表示基线时还没有该镜。`orderChanges` 和 `previousNumber` 另列镜号变化。`directShots` 是直接关联两版依据差异的镜头数，`pendingShots` 是直接关联待跟进剧本修订的镜头数。两种集合都可能与 `revisedShots` 重叠。不能只查上游引用，反应镜、接戏和道具也可能独立修改。
+`shotChanges` 按区间两端比较。同一镜头多次保存只计一次。`content` 指字段变化，`refsOnly` 指字段没改但取材对象、版本或关系改变，`pinOnly` 只换了引用时点，`metadataOnly` 表示仍有新修订但字段与引用相同，`created` 表示基线时还没有该镜。`orderChanges` 和 `previousNumber` 另列镜号变化。`directShots` 是直接关联两版依据差异的镜头数，`pendingShots` 是直接关联待跟进剧本修订的镜头数。仅有自动定位的镜头分别列为 `suggestedShots`、`pendingSuggestions`，行上标 `basisSuggested`、`scriptSuggested`。同组直接关联优先，按镜头去重。各组均可能与 `revisedShots` 重叠。不能只查上游引用，反应镜、接戏和道具也可能独立修改。
 
 ## 分开看结构与制作疑点
 
@@ -55,15 +55,13 @@ bin/studio "$P" shot-context '{"target":"BOARD_ID","formalVersion":1}'
 
 整集核对时指定分镜根，保留 `selection:"all"`，展开完整内容。逐场按镜号和 `audio` 顺序串读，对照 `script`，从原句反查遗漏、改词、错人、误重复和顺序变化。结合上下镜识别有意的拆句、回放和画外声。逐镜按语气、停顿、动作和反应检查是否明显说不完。只读 `review` 或 `matches` 无法判断台词是否正确。
 
-`hints` 是供人复核的线索，不会阻止提交和导出。
+```sh
+bin/studio "$P" shot-context '{"target":"BOARD_ID","compareSpeech":true,"terms":["甲","转身","停住"]}'
+```
 
-| 线索 | 证据与限制 |
-|---|---|
-| `castMention` | 同剧本场次表里出现过的姓名或本集对白人，出现在场次表以外的发言、动作或画面中。常见成对引号内的人名不单独触发。物件署名、提及、画外音可能无需列入，别名与未登记群众可能漏掉 |
-| `screenSequence` | 屏幕场景匹配多次操作或带引文的输入。`steps` 是命中的词，`quotedChars` 是输入引文中的字数。核对方向、实际输入、定位、发送和留给观众的时间 |
-| `speechAndMovement` | 同镜有人声、走位或取放动作词和机位运动。核对先后、能否并行、道具位置和前后镜衔接 |
+`compareSpeech` 在整稿明细中对照发声者和原文，含标点、空白。回执在请求时回显 `compareSpeech:true` 和所填 `terms`，未命中也能确认范围。读 `speechDiff` 的 `script` 和 `audio` 两侧。正常拆句不产生差异，原句少了一次会显示涉及的块和相邻镜，重复句有多种对齐可能。按原稿复核语气、回放和换人，详见[逐字对照](../shot-audio.md#逐字对照)。
 
-中文词面匹配会误报和漏报。没有提示也不等于表演、视线和信息传递成立。报告注明实际审读范围、版本、证据、影响、建议与待验证项。只读委托不向作品写入。
+`terms` 可单独用，填互异的非空检索词。`termHits` 列出本次返回的剧本和镜头字段中含原词的位置。`outline` 省去剧本，只查选出的镜头。摘要不能用。按场次表、动作、发声者、表演说明或画面原文核实是否在场。单字、否定句、引语、屏幕文字、轻声和电话都保留原词。核对移动、屏幕操作和发声能否同时完成时，要结合运镜和真实动作，不能把动词数量算作操作步骤。报告说明范围、版本、证据、影响与待核项。
 
 ## 批量查准确引用
 

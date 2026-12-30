@@ -48,6 +48,43 @@ func TestAssetTypesAndVisibility(t *testing.T) {
 	bad(t, s, "INVALID_FORMAT", "submit", edit(id, 1, "data", p))
 	bad(t, s, "INVALID_REQUEST", "submit", edit("types/mystery.json", 0, "data", M{"type": "object", "additionalProperties": false, "properties": M{"part": M{"$ref": "https://example.invalid/retrieve"}}}))
 }
+func TestAssetFilterUsesLiteralSchemaKey(t *testing.T) {
+	s := project(t)
+	target := "assets/hue/coat.json"
+	properties := M{}
+	for _, field := range []string{"色彩.主色", "face-color", "名称", "label"} {
+		properties[field] = M{"type": "string"}
+	}
+	spec := M{"type": "object", "additionalProperties": false, "properties": properties}
+	call(t, s, "submit", edit("types/hue.json", 0, "data", spec))
+	call(t, s, "submit", edit(target, 0, "data", M{"色彩.主色": "青", "face-color": "青", "名称": "青", "label": "青"}))
+	for key, want := range map[string]int{"色彩.主色": 1, "face-color": 1, "名称": 1, "label": 1, "色彩": 0, "主色": 0, "data.label": 0} {
+		got := call(t, s, "assets", M{"field": key, "value": "青"})
+		if len(as[[]M](got["items"])) != want {
+			t.Fatal(key, got)
+		}
+	}
+	for _, req := range []M{{"field": "", "value": "青"}, {"field": "名称"}, {"value": "青"}} {
+		bad(t, s, "INVALID_REQUEST", "assets", req)
+	}
+	call(t, s, "submit", edit(target, 1, "data", M{"色彩.主色": "银", "face-color": "红", "名称": "大衣", "label": "外套"}))
+	for i, field := range []string{"色彩.主色", "face-color", "名称"} {
+		plan := call(t, s, "restore", M{"target": target, "version": 1, "field": field})
+		call(t, s, "restore", M{"target": target, "version": 1, "field": field, "confirm": true, "previewId": plan["previewId"]})
+		after := read(t, s, target)
+		data := as[M](after.Fields["data"])
+		if after.Version != 3+i || data[field] != "青" || data["label"] != "外套" {
+			t.Fatal(after)
+		}
+	}
+	prior := as[*Object](call(t, s, "read", M{"target": target, "version": 2})["object"])
+	if as[M](prior.Fields["data"])["色彩.主色"] != "银" {
+		t.Fatal(prior)
+	}
+	bad(t, s, "NO_CONTENT_CHANGE", "restore", M{"target": target, "version": 1, "field": "主色"})
+	call(t, s, "check", nil)
+}
+
 func TestFreeNotesAndDynamicFileSync(t *testing.T) {
 	s := project(t)
 	typ := "types/sound.json"

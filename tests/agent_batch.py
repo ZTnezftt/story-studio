@@ -83,9 +83,9 @@ def verify(root):
     assert uses['count']==61 and uses['episodeCount']==60 and uses['episodes'][1]['boards']==2
     audit = p.asset('audit','--summary')['data']
     assert audit['boardCount']==61 and audit['missingShotCount']==0 and audit['mapped']==915
-    checks = p.asset('compare','person','--board',groups[-1]['board'])['data']
-    assert checks['counts']['actionWithoutCast']==15 and checks['counts']['actionWithoutVisible']==15
-    assert 'actionWithoutCast' in checks['truncated'] and len(checks['examples']['actionWithoutCast'])==8
+    checks = p.asset('compare','person','--text','--board',groups[-1]['board'])['data']
+    assert checks['counts']['actionNameOutsideCast']==15 and checks['counts']['pictureNameOnly']==1
+    assert 'actionNameOutsideCast' in checks['truncated'] and len(checks['examples']['actionNameOutsideCast'])==8
     season = p.asset('compare','key','--summary')['data']
     assert season['counts']['picture']==season['counts']['visible']==61 and season['counts']['shots']==915
     frozen = p.call('export',format='zip',preview=True,episodeIndex=True,boardByEpisode=picks)

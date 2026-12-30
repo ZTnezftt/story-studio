@@ -97,7 +97,7 @@ func (s *session) delivery(r M, at int) M {
 	}
 	var novel, script *Object
 	novels := map[string]*Object{}
-	var scripts []M
+	var scripts, novelChoices []M
 	boards := map[string][]*Object{}
 	target := str(r, "target")
 	for _, id := range ids {
@@ -105,6 +105,7 @@ func (s *session) delivery(r M, at int) M {
 		switch o.Kind {
 		case "novel":
 			novels[id] = o
+			novelChoices = append(novelChoices, M{"id": id, "title": o.Fields["title"]})
 		case "screenplay":
 			if target != "" && target != id {
 				continue
@@ -120,20 +121,27 @@ func (s *session) delivery(r M, at int) M {
 	if len(scripts) > 1 {
 		fail("AMBIGUOUS", "项目有多份剧本，请指定要导出的剧本。", M{"at": at, "scripts": scripts})
 	}
-	if target != "" && script == nil {
-		fail("NOT_FOUND", "找不到指定剧本。")
-	}
-	if script != nil && script.Basis != nil {
-		novel = novels[script.Basis.Target]
-		if novel == nil {
-			fail("INVALID_REFERENCE", "找不到剧本关联的小说。")
+	// A screenplay's source describes its provenance. It never authorizes
+	// including the complete original in a delivery.
+	if script != nil {
+		if r["novelId"] != nil {
+			novel = novels[need(r, "novelId")]
+			if novel == nil {
+				fail("INVALID_REFERENCE", "所选保存点没有这份小说。请从 novelChoices 选择。")
+			}
 		}
-	} else if len(novels) == 1 {
-		for _, n := range novels {
-			novel = n
+	} else {
+		ensure(r["novelId"] == nil, "novelId attaches a novel to a screenplay. To export the novel alone use target")
+		if target != "" {
+			novel = novels[target]
+			if novel == nil {
+				fail("NOT_FOUND", "找不到指定剧本或小说。")
+			}
+		} else if len(novels) > 1 {
+			fail("AMBIGUOUS", "项目有多份小说，请用 target 选择归档的小说。", M{"at": at, "novels": novelChoices})
+		} else if len(novels) == 1 {
+			novel = novels[str(novelChoices[0], "id")]
 		}
-	} else if len(novels) > 1 {
-		fail("AMBIGUOUS", "项目有多份小说，无法确定当前剧本的原著。")
 	}
 	if script == nil && novel == nil {
 		fail("NO_CONTENT", "还没有可导出的小说或剧本。")
@@ -155,8 +163,9 @@ func (s *session) delivery(r M, at int) M {
 		if label != "原文" {
 			warnings = append(warnings, "没有原始 TXT。小说按首次导入的章节和段落排版，已在文件名中标明。")
 		}
-	} else {
-		warnings = append(warnings, "项目未导入小说，此次只导出已有稿件。")
+		if script != nil && script.Basis != nil && script.Basis.Target != novel.ID {
+			warnings = append(warnings, "本次附带的小说与剧本登记的原著不同，请核对交付范围。")
+		}
 	}
 	table := newShotTable()
 	count := 0
@@ -193,14 +202,19 @@ func (s *session) delivery(r M, at int) M {
 		if table.shots > 0 {
 			add("分镜", "csv", table.finish())
 		}
-
-	} else {
-		warnings = append(warnings, "剧本和分镜尚未入库。")
 	}
+	notes := s.collectNoteRefs(roots, at)
+	selectedNotes := len(notes)
+	includeAssets := r["includeAssetNotes"] == true
+	notes, available := s.withAssetNotes(notes, at, includeAssets)
+	if at != s.at {
+		pinnedNotesOnly(notes)
+	}
+	noteWarnings := noteRefWarnings(notes)
 	// Keep note paths, object IDs and private review data out of this file.
 	if r["checklist"] == true {
 		text := fmt.Sprintf("交付核对清单\n%d 集，%d 镜\n", count, table.shots)
-		if len(warnings) == 0 {
+		if len(warnings) == 0 && len(noteWarnings) == 0 {
 			text += "没有待核对提示。\n"
 		} else {
 			// Only the first sentence is for recipients. Follow-up details
@@ -209,20 +223,25 @@ func (s *session) delivery(r M, at int) M {
 				summary, _, _ := strings.Cut(warning, "。")
 				text += summary + "。\n"
 			}
+			if len(noteWarnings) > 0 {
+				text += fmt.Sprintf("有 %d 份引用笔记已更新或有未同步修改，附件沿用引用时的版本。\n", len(noteWarnings))
+			}
 		}
 		add("核对清单", "txt", text)
 	}
-	notes := s.collectNoteRefs(roots, at, true)
-	if at != s.at {
-		pinnedNotesOnly(notes)
-	}
+	warnings = append(warnings, noteWarnings...)
 	for _, row := range notes {
 		label := strings.TrimSuffix(strings.TrimPrefix(str(row, "path"), "workspace/"), ".md")
 		label = strings.ReplaceAll(label, "/", "-")
 		add("引用笔记-"+label, "md", str(row, "text"))
-		warnings = append(warnings, noteRefWarnings([]M{row})...)
 	}
 	out := M{"title": s.title, "at": at, "format": "zip", "files": names, "warnings": warnings, "episodes": count, "shots": table.shots}
+	out["includeAssetNotes"] = includeAssets
+	out["noteCounts"] = M{"selected": selectedNotes, "assetAvailable": available, "assetIncluded": len(notes) - selectedNotes}
+	if novel != nil {
+		out["novelId"] = novel.ID
+		out["novelTitle"] = novel.Fields["title"]
+	}
 	maps.Copy(out, timingSummary(table.shots, table.timed, table.ms, table.voiced))
 	if len(picks) != count {
 		// The available boards are timed, but a missing episode has no runtime.
@@ -235,13 +254,27 @@ func (s *session) delivery(r M, at int) M {
 		out["target"] = script.ID
 		out["screenplayTitle"] = script.Fields["title"]
 		out["boardByEpisode"] = picks
+		if script.Basis != nil {
+			out["sourceNovelId"] = script.Basis.Target
+		}
+		if r["preview"] == true && len(novelChoices) > 0 {
+			out["novelChoices"] = novelChoices
+		}
+	} else {
+		out["target"] = novel.ID
 	}
 	if r["preview"] == true {
 		if r["episodeIndex"] == true {
 			ensure(script != nil, "episodeIndex requires a screenplay")
 			out["episodeIndex"] = index
 			out["editHead"], out["checklist"] = s.editHead(at), r["checklist"] == true
-			out["selection"] = M{"format": "zip", "at": at, "editHead": s.editHead(at), "target": script.ID, "boardByEpisode": picks, "checklist": r["checklist"] == true}
+			selection := M{}
+			for _, key := range []string{"format", "at", "editHead", "target", "boardByEpisode", "checklist", "includeAssetNotes", "novelId"} {
+				if value, ok := out[key]; ok {
+					selection[key] = value
+				}
+			}
+			out["selection"] = selection
 		}
 		return out
 	}

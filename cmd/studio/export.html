@@ -28,6 +28,8 @@ button[hidden]{display:none}button:hover{background:#143e2e}button:disabled{opac
 select{display:block;margin-top:5px;width:100%;padding:9px;border:1px solid #b4c6bd;color:inherit;background:white;border-radius:8px;font:inherit}
 #choices label{min-width:0}
 #reset{background:transparent;color:#20553f;padding:6px;text-decoration:underline;font-size:14px}
+#attachments{display:grid;gap:10px;margin-top:12px}
+#attachments label{min-width:0}
 input{accent-color:#20553f}
 @media(max-width:460px){button{width:100%}}
 </style>
@@ -39,7 +41,11 @@ input{accent-color:#20553f}
 <button type="button" id="reset" hidden>重新选稿</button>
 <ul id="list"></ul>
 <aside id="notice"></aside>
+<div id="attachments">
+<label id="novelChoice" hidden>随剧本附送小说<select id="novel"></select></label>
+<label id="assetChoice" hidden><input id="assetNotes" type="checkbox"> 附全局资产引用笔记 <span id="assetCount"></span></label>
 <label><input id="checklist" type="checkbox"> 附交付核对清单</label>
+</div>
 <footer><small id="summary"></small><button type="button" id="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出 ZIP</button></footer>
 <div id="status" role="status"></div>
 </main>
@@ -49,11 +55,16 @@ const key=location.hash.slice(1);
 const headers={Authorization:'Bearer '+key};
 const initial=new URLSearchParams(location.search);
 const check=el('checklist'), form=el('choices'), save=el('save'), reset=el('reset');
+const novel=el('novel'), assetNotes=el('assetNotes');
+function disableControls(disabled) {
+  save.disabled=check.disabled=reset.disabled=novel.disabled=assetNotes.disabled=disabled;
+}
 const selection={};
-for (const field of ['at','target','boardByEpisode']) {
+for (const field of ['at','target','boardByEpisode','novelId']) {
   if (initial.has(field)) selection[field]=initial.get(field);
 }
 check.checked=initial.get('checklist')==='1';
+assetNotes.checked=initial.get('includeAssetNotes')==='1';
 async function request(options) {
   if (!key) throw Error('请使用本地服务提供的完整导出链接。');
   const res=await fetch('/v1/export?'+new URLSearchParams(options),{headers,cache:'no-store'});
@@ -76,7 +87,9 @@ function choose(details) {
     form.appendChild(box);
     return select;
   }
-  if (details.scripts) {
+  if (details.novels) {
+    fields.push(field('小说',details.novels.map(n=>[n.title+' · '+n.id.slice(-8),n.id])));
+  } else if (details.scripts) {
     fields.push(field('剧本',details.scripts.map(s=>[s.title+' · '+s.episodes+' 集 · '+s.id.slice(-8),s.id])));
   } else {
     selection.target=details.target;
@@ -91,7 +104,7 @@ function choose(details) {
   form.hidden=false;
   form.onsubmit=e=>{
     e.preventDefault();
-    if (details.scripts) selection.target=fields[0].value;
+    if (details.scripts || details.novels) selection.target=fields[0].value;
     else selection.boardByEpisode=JSON.stringify({...JSON.parse(selection.boardByEpisode||'{}'),
       ...Object.fromEntries(fields.map(([ep,select])=>[ep,select.value]))});
     load();
@@ -99,18 +112,26 @@ function choose(details) {
 }
 reset.onclick=()=>{
   for (const k of Object.keys(selection)) delete selection[k];
+  assetNotes.checked=false;
   load();
 };
-check.onchange=load;
+check.onchange=assetNotes.onchange=load;
+novel.onchange=()=>{
+  if (novel.value) selection.novelId=novel.value;
+  else delete selection.novelId;
+  load();
+};
 async function load() {
-  save.disabled=check.disabled=reset.disabled=true;
+  disableControls(true);
   form.hidden=true;
+  el('novelChoice').hidden=el('assetChoice').hidden=true;
   form.replaceChildren();
   el('list').replaceChildren();
   el('meta').textContent='正在核对所选稿件…';
   for (const k of ['summary','notice','status']) el(k).textContent='';
   const opts={...selection};
   if (check.checked) opts.checklist='1';
+  if (assetNotes.checked) opts.includeAssetNotes='1';
   try {
     const {data}=await (await request({...opts,preview:'1'})).json();
     selection.at=String(data.at);
@@ -119,18 +140,30 @@ async function load() {
     display(data,{...opts,...selection});
   } catch(e) {
     el('notice').textContent=e.message;
-    if (e.code==='AMBIGUOUS' && (e.details?.scripts || e.details?.episodes)) {
+    if (e.code==='AMBIGUOUS' && (e.details?.scripts || e.details?.episodes || e.details?.novels)) {
       el('meta').textContent='选择本次交付的稿件，原稿将全部保留。';
       choose(e.details);
     } else el('meta').textContent='无法导出';
   } finally {
-    reset.hidden=!selection.target && !selection.at && !selection.boardByEpisode;
+    reset.hidden=Object.keys(selection).length===0 && !assetNotes.checked;
     reset.disabled=false;
     check.disabled=!form.hidden;
   }
 }
 function display(data,params) {
-  el('title').textContent=data.screenplayTitle||data.title;
+  el('title').textContent=data.screenplayTitle||data.novelTitle||data.title;
+  if (data.novelChoices?.length) {
+    el('novelChoice').hidden=false;
+    novel.replaceChildren(new Option('不附小说',''));
+    for (const n of data.novelChoices) {
+      const origin=n.id===data.sourceNovelId?' · 剧本原著':'';
+      novel.add(new Option(n.title+origin+' · '+n.id.slice(-8),n.id));
+    }
+    novel.value=data.novelId||'';
+  }
+  const notes=data.noteCounts;
+  el('assetChoice').hidden=!notes.assetAvailable && !assetNotes.checked;
+  el('assetCount').textContent='（另有 '+notes.assetAvailable+' 份）';
   el('meta').textContent=[data.episodes+' 集',data.shots+' 镜','提交 '+data.at].join('　·　');
   for (const item of data.files) {
     const line=document.createElement('li');
@@ -141,10 +174,10 @@ function display(data,params) {
     el('list').appendChild(line);
   }
   el('notice').textContent=(data.warnings||[]).join('\n');
-  el('summary').textContent=data.files.length+' 份文件，请核对引用笔记与稿件范围';
-  save.disabled=false;
+  el('summary').textContent=data.files.length+' 份文件 · 选稿引用 '+notes.selected+' 份 · 额外资产笔记 '+notes.assetIncluded+' 份';
+  disableControls(false);
   save.onclick=async()=>{
-    save.disabled=check.disabled=reset.disabled=true;
+    disableControls(true);
     el('status').textContent='正在打包…';
     try{
       const file=await (await request(params)).blob();
@@ -156,7 +189,7 @@ function display(data,params) {
       setTimeout(()=>URL.revokeObjectURL(url),30000);
       el('status').textContent='已请求下载，可在浏览器下载列表中查看。';
     }catch(e){el('status').textContent=e.message}
-    finally{save.disabled=check.disabled=reset.disabled=false}
+    finally{disableControls(false)}
   };
 }
 load();

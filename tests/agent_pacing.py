@@ -1,6 +1,7 @@
 """Short-drama cues are opt-in observations, never a content acceptance rule."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import zipfile
 import json
 
 from agent_workflow import Project, dump, note, run, workflow
@@ -26,27 +27,39 @@ def boundaries():
         assert stats == timing.stats(episode(1,size))
         assert stats == dict(key=episode(1,size)["key"], dialogueChars=size, narrationChars=0,
                              spokenChars=size, warnings=[])
-        assert timing.stats(episode(1,size), target_ms=30000, **preset)==dict(stats, targetMs=30000)
+        report = timing.stats(episode(1,size), target_ms=30000, **preset)
+        assert sum(b["spokenChars"] for b in report.pop("spokenBlocks")) == size
+        assert report == dict(stats, targetMs=30000)
+        for elapsed in (23000, 30000, 46000):
+            trial=timing.stats(episode(1,size), target_ms=30000, trial_ms=elapsed)
+            assert trial["trialDifferenceMs"]==elapsed-30000 and not trial["warnings"]
     rows = {i:timing.stats(episode(i,90), **preset) for i in range(1,11)}
     window = timing.pace_window(rows,1,10)
     assert window["meanChars"]==90 and not window["warnings"]
     partial = timing.pace_window(rows,2,11)
     assert partial["missing"]==[11] and "meanChars" not in partial and partial["warnings"]
-    shots = [dict(key="m1",duration=1,action="侧脸"),
-             dict(key="m2",duration=.001,action="侧脸",audio=[dict(speaker="甲",text="看"*281),
+    shots = [dict(key="m1",duration=1,action="侧脸",move="固定"),
+             dict(key="m2",duration=.001,action="侧脸",move="左摇",audio=[dict(speaker="甲",text="看"*281),
                                                            dict(speaker="旁白",text="B2……走！")])]
     plain = timing.stats(episode(1,281),shots)
     assert not plain["warnings"] and "pace" not in plain
     row = timing.stats(episode(1,281),shots,**preset)
-    assert row["pace"]==dict(repeatedPictures=[["m1","m2"]]) and len(row["warnings"])==1
+    assert row["matchingPictureText"]==[["m1","m2"]] and not row["warnings"]
     assert row["durationMs"]==1001 and row["voicedShots"]==1 and "targetMs" not in row
-    assert row["timeline"][1]==dict(key="m2",number=2,dialogueChars=281,narrationChars=3,
+    assert row["timeline"][1]==dict(key="m2",number=2,
                                     spokenChars=284,durationMs=1,startMs=1000,endMs=1001)
     for field in ("readMs","overrunShots","requiredCharsPerSecond","charsPerSecond","readGapMs","pauseShots"):
         assert field not in json.dumps(row)
     assert timing.stats(episode(1,281),shots,target_ms=60000)["differenceMs"]==-58999
     silent = timing.stats(episode(1,0),shots[:1],**preset)
     assert silent["voicedShots"]==silent["spokenChars"]==0 and not silent["warnings"]
+    narration = episode(1,5)
+    narration["scenes"][0]["blocks"][-1]["kind"]="narration"
+    assert timing.stats(narration)["narrationChars"]==5
+    own = timing.stats(narration, [dict(duration=3600,audio=[dict(speaker="甲",text="看"*5,note="旁白")])])
+    assert own["spokenChars"]==5 and not own["warnings"]
+    assert "dialogueChars" not in own and "narrationChars" not in own
+    assert timing.stats(narration,shots,target_ms=999)["longShots"]==["m1"]
     del shots[0]["duration"]
     missing = timing.stats(episode(1,0),shots,target_ms=60000)
     assert missing["untimedShots"]==[1] and missing["knownDurationMs"]==1
@@ -66,7 +79,19 @@ def verify(root):
             run(p,"context",i,"--out",ctx)
             dump(ep,episode(i,size))
             args = ["save",ctx,ep,"--request-id",f"draft{i}","--short-drama"]
+            if i==10:
+                args.extend(["--review-from",1])
+            if i==2:
+                args.extend(["--target-ms",60000,"--trial-ms",70250])
+            if i==1:
+                run(p,*args,"--review-from",2,error="--review-from")
+                run(p,*args,"--trial-ms",0,error="--trial-ms")
             proof = json.loads(run(p,*args,"--format","json"))
+            if i==2:
+                assert proof["timing"]["trialDifferenceMs"]==10250
+                assert proof["timing"]["spokenBlocks"]==[dict(key="b2",kind="dialogue",spokenChars=200)]
+                trial = run(p,"read","--number",2,"--trial-ms",54000,"--target-ms",60000)
+                assert "相差 -6000 毫秒" in trial and "整集试读 54000" in trial
             assert proof["timing"]["spokenChars"]==size
             payload = json.loads(p.call("read",target=workflow.draft_path(i))["object"]["fields"]["text"])
             assert set(payload)=={"episode","planning"} and payload["episode"]==episode(i,size)
@@ -78,10 +103,12 @@ def verify(root):
                 assert "均值180" in run(p,"read","--number",10,"--short-drama")
             else:
                 assert "paceWindow" not in proof
-        assert "均值222" in run(p,"read","--number",11,"--short-drama")
+        assert "均值222" in run(p,"read","--number",11,"--review-from",11)
+        assert "第1至11集 均值183.8" in run(p,"read","--number",11,"--short-drama")
+        assert "第9至11集 均值140.7" in run(p,"read","--number",11,"--review-from",9)
         before = p.call("brief")["through"]
         assemble = ["assemble","--title","片长复核","--count",11,"--record","workspace/report.md"]
-        run(p,*assemble,"--out",root/"bad","--tail-from",10,error="--short-drama")
+        run(p,*assemble,"--out",root/"bad","--tail-from",12,error="--tail-from")
         run(p,*assemble,"--out",root/"plain")
         run(p,*assemble,"--out",root/"rate","--chars-per-second",4,error="--chars-per-second")
         assert not (root/"rate").exists()
@@ -90,7 +117,9 @@ def verify(root):
         run(p,*assemble,"--out",root/"oversize","--short-drama","--target-ms","1"+"0"*400,
             error="超出可精确表示")
         text = run(p,*assemble,"--out",root/"quality","--short-drama","--tail-from",10)
-        assert "收尾 第10至11集 均值111" in text and "收尾超过15%" in text and "均值180" in text, text
+        assert "收尾 第10至11集 均值111" in text and "占成稿 2/11 集（18.2%）" in text and "均值183.8" in text, text
+        assert "收尾超过" not in text
+        assert "占成稿 10/11 集" in run(p,*assemble,"--out",root/"tail","--tail-from",2)
         assert "逐集复核" not in text and "估读" not in text and "单集目标" not in text, text
         assert (root/"plain").read_bytes()==(root/"quality").read_bytes()==(root/"custom").read_bytes()
         assert p.call("brief")["through"]==before
@@ -105,8 +134,62 @@ def verify(root):
         assert partial["missing"]==[10] and "meanChars" not in partial
 
 
+def trial_handoff(root):
+    """Exercise the two high-density sizes with supplied test times, never recordings."""
+    p=Project(root/"trial")
+    p.call("init",title="试读交接")
+    with p.lock("agent/author"):
+        note(p, CFG, '{"集数":2}', "cfg")
+        note(p, PLAN, "第1集 开门\n第2集 离开", "plan")
+        for i, count, trial in ((1,228,54000),(2,335,70250)):
+            ctx, src = root/f"card{i}", root/f"episode{i}"
+            run(p,"context",i,"--out",ctx)
+            dump(src,episode(i,count))
+            req=["save",ctx,src,"--request-id",f"timed{i}","--target-ms",60000,"--trial-ms",trial]
+            proof=json.loads(run(p,*req,"--format","json"))
+            assert proof["timing"]["spokenChars"]==count
+            assert proof["timing"]["trialDifferenceMs"]==trial-60000
+            assert "已核回执" in run(p,*req)
+            assert f"整集试读 {trial}" in run(p,"read","--number",i)
+            assert f"相差 {trial-50000:+d}" in run(p,"read","--number",i,"--target-ms",50000)
+        # Updating only the measured time does not invalidate a successor.
+        run(p,"context",1,"--revise",1,"--out",root/"recheck")
+        run(p,"save",root/"recheck",root/"episode1","--request-id","again","--revise",1,
+            "--target-ms",60000,"--trial-ms",55000)
+        assert not p.call("handoff")["draftProgress"]["review"]
+        assert "整集试读 55000" in run(p,"read","--number",1)
+        bundle=root/"season"
+        run(p,"assemble","--count",2,"--title","试读","--record","workspace/剧本汇总.md","--out",bundle)
+        assert b"trialMs" not in bundle.read_bytes() and b"55000" not in bundle.read_bytes()
+        saved=p.call("submit",mode="create",requestId="adopted",productFile=str(bundle))
+        for i, count, trial, total in ((1,228,55000,74800),(2,335,70250,107900)):
+            ep=saved["keys"][f"e{i}"]
+            basis=p.call("episode-context",target=ep)["current"]["creativeBasis"]
+            assert basis["draftTrial"]["trialMs"]==trial
+            assert "trialMs" not in json.dumps(p.call("checkout",target=ep))
+            shots=[dict(key="voice",action="门口",duration=total/1000,
+                        audio=[dict(speaker="甲",text="看"*count+"！")])]
+            p.call("submit",requestId=f"board{i}",mode="create",basis=p.call("checkout",target=ep)["basis"],
+                   product=dict(format="storyboard/2",scenes=[dict(scene="门口",shots=shots)]))
+            report=run(p,"read","--target",ep)
+            assert f"整集试读 {trial}" in report and f"相差 {trial-60000:+d}" in report,report
+            assert f"分镜 {total}" in report and f"相差 {total-60000:+d}" in report,report
+        archive=root/"public.zip"
+        p.call("export",format="zip",output=str(archive),checklist=True)
+        with zipfile.ZipFile(archive) as z:
+            for name in z.namelist():
+                for private in (b"trialMs",b"55000",b"70250",b"episodeHash",b"draftTrial"):
+                    assert private not in z.read(name)
+        p.save(dict(requestId="replace", mode="edit", edits=[p.edit(saved["keys"]["b2"],dict(text="改过的台词"))]))
+        review=run(p,"read","--target",ep)
+        assert "旧版试读未套用" in review and "整集试读 70250" not in review
+        assert "整集试读 55000" in run(p,"read","--target",saved["keys"]["e1"])
+        assert "整集试读 70250" in run(p,"read","--number",2)
+        assert p.call("check")["verified"]
+
 if __name__=="__main__":
     boundaries()
     with TemporaryDirectory() as folder:
         verify(Path(folder))
+        trial_handoff(Path(folder))
     print("Neutral speech counts, ten drafts, actual ending, silent action and history OK")

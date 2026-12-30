@@ -85,7 +85,7 @@ bin/studio "$P" lock-status
     {"copy":{"key":"SOURCE_KEY","ifMatch":"SOURCE_TOKEN"}}]}}}]}
 ```
 
-按上文预览、提交和核对 `data.written[].inserted` 的正式 ID、短名、显示镜号和版本。副本沿用该镜正文和手工来源，创建新身份，原有批注和逐镜选用留在原镜上。先按新画面复核来源与资产。普通插镜按[交换稿](../formats.md#4-文字分镜-storyboard2)写，`duration` 用秒。插入和换序、调整场次边界分开办理。
+按上文预览、提交和核对 `data.written[].inserted` 的正式 ID、短名、显示镜号和版本。副本沿用该镜正文和手工来源，创建新身份，原有批注和逐镜选用留在原镜上。先按新画面复核来源与资产。普通插镜按[交换稿](../formats.md#4-文字分镜-storyboard2)写，`duration` 用秒。可同时给 `order` 和 `set.insert`。先排原镜，再按原场次边界找锚点插入。单纯插镜造成的编号顺延不计入 `shotsMoved`。调整场次边界仍和插镜分开办理。剧本场次内也可先给原块的 `order`，再在 `set.blocks` 的完整新顺序中插入新块，保留原块内容和短名。
 
 根的 `set.scenes` 使用完整场次清单。每项传原 `key`、标题 `scene`、非负整数 `count` 和可选的 `scriptScenes`。`count` 按顺序划分镜头，合计等于根下全部镜头数。保留原场次短名，新增场可省略短名自动生成。移动镜头跨场时可同时传完整 `order` 和调整后的 `scenes`。只改顺序会沿用原边界。
 

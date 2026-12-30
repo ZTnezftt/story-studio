@@ -164,8 +164,12 @@ def cases(p, tmp):
                 "--out", tmp/"bundle"]
     run(p, *assemble, error="NOT_FOUND")
     dump(draft, dict(sample(2), key="e1"))
+    conflict = run(p, "save", tmp/"edited", draft, "--request-id", "two", error="重复 key")
+    assert FIRST in conflict and "02.json" in conflict
+    assert p.call("handoff")["draftProgress"]["saved"]==1
+    dump(draft, sample(2))
     run(p, "save", tmp/"edited", draft, "--request-id", "two")
-    run(p, *assemble, error="重复 key")
+    run(p, *assemble, error="汇总前请核对依据")
     assert not (tmp/"bundle").exists()
     # An explicitly selected note may itself rely on another private note.
     other = "workspace/判断.md"

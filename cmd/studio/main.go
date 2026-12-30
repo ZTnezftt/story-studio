@@ -31,7 +31,7 @@ func parseRequestArg(arg string) (studio.M, error) {
 	return studio.Parse([]byte(arg))
 }
 
-// Both delivery and local asset checks consume the same six allowlisted
+// Both delivery and local asset checks consume the same allowlisted
 // fields. Never forward paths, credentials or arbitrary preview fields.
 func readSelection(path string) (studio.M, error) {
 	preview, err := load(path)
@@ -42,12 +42,16 @@ func readSelection(path string) (studio.M, error) {
 	pick, _ := data["selection"].(studio.M)
 	index, indexed := data["episodeIndex"].([]any)
 	boards, ok := pick["boardByEpisode"].(studio.M)
+	keys := []string{"format", "at", "target", "boardByEpisode", "checklist", "editHead", "includeAssetNotes"}
+	if _, present := data["novelId"]; present {
+		keys = append(keys, "novelId")
+	}
 	if preview["ok"] != true || !indexed || !ok || data["format"] != "zip" || pick["format"] != "zip" ||
-		pick["at"] == nil || pick["at"] == "current" || pick["target"] == nil || pick["checklist"] == nil || pick["editHead"] == nil || len(pick) != 6 {
+		pick["at"] == nil || pick["at"] == "current" || pick["target"] == nil || pick["checklist"] == nil || pick["editHead"] == nil || len(pick) != len(keys) {
 		return nil, fmt.Errorf("selectionFile requires the --json-out result of a ZIP preview with episodeIndex=true")
 	}
-	for _, k := range []string{"format", "at", "target", "boardByEpisode", "checklist", "editHead"} {
-		if !reflect.DeepEqual(pick[k], data[k]) {
+	for _, k := range keys {
+		if pick[k] == nil || !reflect.DeepEqual(pick[k], data[k]) {
 			return nil, fmt.Errorf("selectionFile differs from preview for %s", k)
 		}
 	}
@@ -133,7 +137,7 @@ func prepare(op, arg string) (studio.M, error) {
 				return nil, e
 			}
 			if k == "product" && val["product"] != nil {
-				for _, name := range []string{"links", "records", "sourceBasis"} {
+				for _, name := range []string{"links", "records", "sourceBasis", "sourceKeys"} {
 					if v, ok := val[name]; ok {
 						if _, exists := r[name]; exists {
 							return nil, fmt.Errorf("ambiguous %s", name)

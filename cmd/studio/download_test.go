@@ -50,7 +50,7 @@ func TestDownloadIsReadOnly(t *testing.T) {
 		t.Fatal(w.Header())
 	}
 	z, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
-	if err != nil || len(z.File) != 3 {
+	if err != nil || len(z.File) != 2 {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(get("/v1/export", "editor", 200).Body.Bytes(), w.Body.Bytes()) {
@@ -92,12 +92,12 @@ func TestPackageAndNovelFiles(t *testing.T) {
 
 func TestDownloadChoiceParameters(t *testing.T) {
 	ep, b := strings.Repeat("a", 24), strings.Repeat("b", 24)
-	raw := "checklist=1&at=5&boardByEpisode=" + url.QueryEscape(`{"`+ep+`":"`+b+`"}`)
+	raw := "checklist=1&includeAssetNotes=1&novelId=" + b + "&at=5&boardByEpisode=" + url.QueryEscape(`{"`+ep+`":"`+b+`"}`)
 	req, err := downloadQuery(raw)
-	if err != nil || req["checklist"] != true || req["boardByEpisode"].(map[string]string)[ep] != b {
+	if err != nil || req["checklist"] != true || req["includeAssetNotes"] != true || req["novelId"] != b || req["boardByEpisode"].(map[string]string)[ep] != b {
 		t.Fatal(req, err)
 	}
-	for _, q := range []string{"checklist=no", "boardByEpisode=bad", "boardByEpisode=null", "boardByEpisode=%7B%22a%22:%22b%22%7D", raw + "&checklist=1"} {
+	for _, q := range []string{"checklist=no", "includeAssetNotes=0", "novelId=workspace/p.md", raw + "&novelId=" + b, "boardByEpisode=bad", "boardByEpisode=null", "boardByEpisode=%7B%22a%22:%22b%22%7D", raw + "&checklist=1"} {
 		if _, err := downloadQuery(q); err == nil {
 			t.Error(q)
 		}
@@ -119,6 +119,18 @@ func TestDownloadChoiceParameters(t *testing.T) {
 		return reply["data"].(studio.M)
 	}
 	preview := request("checklist=1")
+	if preview["novelId"] != nil || preview["includeAssetNotes"] != false || len(preview["files"].([]any)) != 3 {
+		t.Fatal(preview)
+	}
+	novel := preview["sourceNovelId"].(string)
+	withNovel := request("at=4&novelId=" + novel + "&includeAssetNotes=1")
+	if withNovel["novelId"] != novel || withNovel["includeAssetNotes"] != true || len(withNovel["files"].([]any)) != 3 {
+		t.Fatal(withNovel)
+	}
+	onlyNovel := request("at=4&target=" + novel)
+	if onlyNovel["novelId"] != novel || onlyNovel["screenplayTitle"] != nil || len(onlyNovel["files"].([]any)) != 1 {
+		t.Fatal(onlyNovel)
+	}
 	ids, _ := json.Marshal(preview["boardByEpisode"])
 	replay := request("checklist=1&target=" + preview["target"].(string) + "&at=4&boardByEpisode=" + url.QueryEscape(string(ids)))
 	files, _ := json.Marshal(replay["files"])

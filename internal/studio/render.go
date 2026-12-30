@@ -36,7 +36,8 @@ func (s *session) heading(o *Object, at int) (string, string, int) {
 	}
 	for i, k := range ep.Children {
 		if k == o.ID {
-			return fmt.Sprintf("%d-%d　%s　%s　%s", number, i+1, str(o.Fields, "location"), str(o.Fields, "time"), str(o.Fields, "setting")), str(ep.Fields, "title"), number
+			parts := append([]string{fmt.Sprintf("%d-%d", number, i+1)}, nonempty(o.Fields, "location", "time", "setting")...)
+			return strings.Join(parts, "　"), str(ep.Fields, "title"), number
 		}
 	}
 	fail("INVALID_REFERENCE", o.ID)
@@ -74,7 +75,7 @@ func (s *session) script(o *Object, at int) string {
 			scene := s.get(sid, at)
 			head, title, no := s.heading(scene, at)
 			if i == 0 {
-				fmt.Fprintf(&b, "\n## 第 %d 集　%s\n", no, title)
+				fmt.Fprintf(&b, "\n## %s\n", strings.TrimSpace(fmt.Sprintf("第 %d 集　%s", no, title)))
 			}
 			fmt.Fprintf(&b, "\n**%s**\n", head)
 			if cast := as[[]string](scene.Fields["cast"]); len(cast) > 0 {
@@ -84,7 +85,10 @@ func (s *session) script(o *Object, at int) string {
 				p := s.get(k, at).Fields
 				kind := str(p, "kind")
 				label := map[string]string{"action": "△ ", "subtitle": "【字幕】", "sound": "【音效】", "transition": "【转场】", "narration": "【旁白】"}[kind]
-				if kind == "dialogue" || kind == "narration" && character(p) != "" {
+				if kind == "dialogue" && str(p, "speaker") == "" {
+					label = "【对白】"
+				}
+				if (kind == "dialogue" || kind == "narration") && character(p) != "" {
 					label += "**" + character(p) + "**　"
 				}
 				fmt.Fprintf(&b, "\n%s%s\n", label, p["text"])
@@ -163,7 +167,7 @@ func (s *session) board(root *Object, review *cutReview, format string) string {
 		if format == "md" {
 			b.WriteString("# ")
 		}
-		fmt.Fprintf(&b, "《%s》第 %d 集　%s　文字分镜\n", script.Fields["title"], position(script, ep.ID), ep.Fields["title"])
+		fmt.Fprintf(&b, "《%s》第 %d 集　%s　文字分镜\n", script.Fields["title"], position(script, ep.ID), str(ep.Fields, "title"))
 		fmt.Fprintf(&b, "\n已填镜长 %d/%d 镜　｜　已知 %s\n", review.timing["estimatedShots"], len(root.Children), length(integer(review.timing, "knownDurationMs")))
 	}
 	i := 0
@@ -252,7 +256,7 @@ func (s *session) export(r M, freeze bool) M {
 	} else {
 		text = s.script(o, at)
 	}
-	notes := s.collectNoteRefs([]*Object{o}, at, false)
+	notes := s.collectNoteRefs([]*Object{o}, at)
 	current := r["formalVersion"] == nil && at == s.at && (!freeze || r["at"] == nil || r["at"] == "current")
 	if !current {
 		pinnedNotesOnly(notes)

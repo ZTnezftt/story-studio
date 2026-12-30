@@ -59,7 +59,7 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 |---|---|
 | `novelText`、`title`、`shortKeys` | 纯文本导入时 `novelFile` 展开为 `novelText`。按非空行分段，`shortKeys:true` 生成 c1、p1 等短名 |
 | `originalText` | 同时导入结构化小说与 `novelFile` 时，CLI 把原件放在此字段。导入时核对段落和原件 |
-| `inputPolicy`、`sourceBasis` | 新产物默认按 current 核对依据。明确沿用旧输入时可选 pinned。准备工具提供的 sourceBasis 仍须与实际检出凭据一致 |
+| `inputPolicy`、`sourceBasis` | 新产物默认按 current 核对依据。明确沿用旧输入时可选 pinned，按 `sourceKeys` 核对选区时仅允许 current。准备工具提供的 sourceBasis 仍须与实际检出凭据一致 |
 | `records`、`noteRefs` | 前者随稿保存[内部记录](drama-skills.md)。后者从产物引用工作区 Markdown，核对 owner、target 和版本。引用可能使笔记随包交付，先查[导出范围](delivery.md) |
 
 简单改稿优先用 [get 和 save](language.md#局部保存)。需要检出、提交候选或切换依据时使用下方的 `preview` 和 `submit`。读取目标时同时保存版本和对象摘要。read 返回 data.object.version 与 data.hash。catalog 返回每一项的 version 和 hash。assets 中的通用资产也返回 hash。
@@ -78,7 +78,7 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 
 同一个项目换 Agent 时，从 handoff、候选、历史和引用判断上下文。实际处理过的范围和创作决定可以记为 Markdown。无需固定交接文档。一个镜头变更不会自动改写剧本。要发现上游改动，按创作依据的 at 调用 history，设置 scope 为 tree。随后用 diff 和 refs 判断具体变化。
 
-交接写明 `(after, through]`、已审集和镜头、候选及待处理项。`handoff` 指定 after 后可见默认规划和创作配置的修改摘要。`episode-context` 按剧本单集 ID 补充相关分镜的手改和候选。`number` 按集号提取编号规划和适用约束，`planLines` 若与编号范围不一致会返回 plan.issue。若 `changedSinceAfter` 为真请核对变更影响。用 `changes` 的 `workspace=both` 补读规划、内部笔记和未抽样的记录。`search` 区分大小写，默认查 `creative`，可选 `internal` 或 `both`。仅搜索已保存内容。
+交接写明 `(after, through]`、已审集和镜头、候选及待处理项。`handoff` 指定 after 后可见所用规划和创作配置的修改摘要。`episode-context` 按剧本单集 ID 补充相关分镜的手改和候选。`number` 按集号提取编号规划和适用约束，`planLines` 若与编号范围不一致会返回 plan.issue。若 `changedSinceAfter` 为真请核对变更影响。用 `changes` 的 `workspace=both` 补读规划、内部笔记和未抽样的记录。`search` 区分大小写，默认查 `creative`，可选 `internal` 或 `both`。仅搜索已保存内容。
 
 `proposal` 的 `target` 使用候选 ID。审阅时核对 `proposedBy`、`protectedTargets` 和相对查询保存点的 `conflicts`。冲突检查是提示，采用时还会核查基准、输入和外部文件。允许保留旧基准的候选。`adopt` 需要独立请求号、`candidate` 和 `confirm:true`，请用 `reason` 记录结论。处理后可查 `resolvedBy`、`resolvedAt`，管理方用 `workspace=both` 回看理由。受信任本机允许同一身份明确采用，项目另有复核要求时仍须遵循。
 
@@ -116,7 +116,9 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 }
 ```
 
-`baseAt` 是读取分镜时的业务保存号，`basisFile` 是新单集原始检出回执，直接调用时也可以传该集 `data.basis` 作为 `basis`。镜头的 target、base、baseHash 由分镜的原始检出调用 locate 取得。只允许改这份分镜现有镜头的字段，不接受重排、插入、其他稿件或自定义引用。仅切换依据时省略 edits。按新版剧本一次性校验修改后的镜头与未改镜头，不必先在旧版上暂时移除对白。任一项失败都不保存。
+`baseAt` 是读取分镜时的业务保存号，`basisFile` 是新单集原始检出回执，直接调用时也可以传该集 `data.basis` 作为 `basis`。镜头的 target、base、baseHash 由分镜的原始检出调用 locate 取得。`edits` 只改这份分镜现有镜头的字段，不接受其他稿件或自定义引用。仅切换依据时省略 edits。按新版剧本一次性校验修改后的镜头与未改镜头，不必先在旧版上暂时移除对白。任一项失败都不保存。
+
+需要在换版中重排或插镜时，顶层 `boardBasis` 填原分镜完整检出的 `data.basis`，其中 `at` 已包含读取位置。另给 `baseAt` 时须相符。顶层 `order` 填全部原镜头 ID 的排列。顶层 `insert` 使用[插镜请求](manual/save.md)的 `scene`、可选 `before` 和 `shots`，在重排之后按原场次边界插入。省略镜头不会被当成删除。`plan.orderChanges` 按原镜头 ID 列出原序 `from`、重排后 `reorderedTo`、插入后的最终镜号 `to` 和场次变化。`inserted` 列新镜，实际身份以提交或采用回执为准。
 
 先 `preview`，检查 `plan.written` 的显式编辑、`updatedShots` 的实际修订镜头 ID，以及 `scriptChanges` 中的旧文、新文和影响范围。`scope` 为 `shots` 时看镜号，无法精确定位则按 `scene` 或 `episode` 复核。用 `shot-context` 查看原镜和邻镜。没有明确改动 `audio` 时，换版保留本镜台词。
 
@@ -194,9 +196,13 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 
 ## 草稿依据与改稿核验
 
-`handoff` 对默认路径的编号规划给出 `planProgress`。`numbered` 计不同正整数标题，`duplicates`、`gaps`、`outOfRange` 及 `invalidLines` 均为有限样本。`gaps` 用包含首尾的区间。优先读取配置里数字型的 `用户要求.集数`，其次读顶层 `集数`。没有明确正整数时，只在已见编号内报告缺口。不会将自由文本解释成集数。`pending` 表示规划或配置还有待同步改动。`draftProgress` 只表示草稿路径和依据状态，不能证明已采用或已完成。
+`handoff` 对编号规划给出 `planProgress`。与 `episode-context` 一样，可用 `config` 和 `plan` 指定路径，或沿用草稿已记录的唯一路径组合。多套时按 `planningChoices` 明确选择。`numbered` 计不同正整数标题，`duplicates`、`gaps`、`outOfRange` 及 `invalidLines` 均为有限样本。`gaps` 用包含首尾的区间。读取 `用户要求.集数` 或顶层 `集数` 的正整数、数字串或如“6集”的明确数量。不一致或无法读取时给出 `expectedUnknown`，只在已见编号内报告缺口。不会将自由文本解释成集数。`pending` 表示规划或配置还有待同步改动。`draftProgress` 只表示草稿路径和依据状态，不能证明已采用或已完成。
 
-`episode-context` 的 `number` 选取草稿和“第01集”一类编号段。草稿按 planning 保存创作依据，无须小说。只有直接取材才增加 basis 和 selection。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
+`episode-context` 的 `number` 选取草稿和“第01集”一类编号段。草稿按 planning 保存创作依据，无须小说。只有直接取材才增加 basis 和 selection。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。截断时按 `constraintLines` 从原版本读全。总纲范围见 `preambleLines`。约束诊断、草稿的 `preambleChanged` 与是否需要复核分别报告。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
+
+新草稿交回前，指定 `number` 与 `draftKeys` 查短名冲突。`keyConflicts` 给出已保存的集号和冲突键。`previousEpisode` 只用于续写第 2 集及以后，选择已采用的前一集 ID，核实位置、整集检出和父稿。`draftProgress.continuations` 单列接续位置，`firstMissing` 仍按内部路径计算。上集结尾显示 `blockCount`，修订时用 `episode.py` 对读前后版本。只更新自动前情版本不会逐集传递待核。
+
+小说直引按[选区](manual/sources.md#按原文选区核对)的全部段落登记对象。选区外变化不阻断，同时保留原检出与各集旧依据。内部说明的 `noteLines` 指定采用哪几行，`scopes` 指定用到本集哪些部分。另有显式整篇引用的同一份笔记仍按完整版本复核。创作配置仅排除顶层 `创作工具`、`交稿日期`、`交付日期`、`导出说明` 和 `交稿说明`，影响创作的委托要求保留在 `用户要求` 等创作字段中。
 
 `change-summary` 传 `requestIds` 时按现状核对，保留工作区和操作者过滤，只能证明已存改动。`shot-context` 的 `outline` 用于按画面和声音定位，回看原依据与新旧镜的完整对照时省略它。详见[核验流程](manual/shot-context.md#按请求号核对改稿)。
 
@@ -208,4 +214,4 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20,"offset":0}'
 ```
 
-单传 memory 查内部方案、规划、前稿或设定的使用范围，不与 target、number、planLines 等单集参数混用。按 nextOffset 翻页并复核 at。items 分列当前草稿和采用集。version 是引用版本，currentVersion 是记忆现版。keys 限定集、场或块，未指定则适用整集。needsReview 只检查所查依据，编号规划按相关段及约束复核。boards 给出绑定到该集的分镜，需再按实际剧本版本核对。该入口限本机双区查询，未向 HTTP 和交付包开放内部记忆。
+单传 memory 查内部方案、规划、前稿或设定的使用范围，不与 target、number、planLines 等单集参数混用。按 nextOffset 翻页并复核 at。items 分列当前草稿和采用集。version 是引用版本，currentVersion 是记忆现版。lines 表示采用的笔记行，keys 限定集、场或块，未指定则适用整集。needsReview 只检查所查依据，编号规划按相关段及约束复核。boards 给出绑定到该集的分镜，需再按实际剧本版本核对。该入口限本机双区查询，未向 HTTP 和交付包开放内部记忆。

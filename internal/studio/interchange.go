@@ -43,16 +43,20 @@ func (s *session) fountain(root *Object, at int) string {
 		if len(ids) == 1 {
 			number = position(root, id)
 		}
-		fmt.Fprintf(&b, "> 第 %d 集　%s <\n\n", number, singleLine(str(ep.Fields, "title")))
+		fmt.Fprintf(&b, "> %s <\n\n", strings.TrimSpace(fmt.Sprintf("第 %d 集　%s", number, singleLine(str(ep.Fields, "title")))))
 		for j, sid := range ep.Children {
 			scene := s.get(sid, at)
 			f := scene.Fields
 			prefix := fountainSetting(str(f, "setting"))
 			num := fmt.Sprintf("%d-%d", number, j+1)
 			if prefix == "" {
-				prefix = "." + num + " " + singleLine(str(f, "setting"))
+				prefix = strings.TrimSpace("." + num + " " + singleLine(str(f, "setting")))
 			}
-			fmt.Fprintf(&b, "%s %s - %s #%s#\n\n", prefix, singleLine(str(f, "location")), singleLine(str(f, "time")), num)
+			detail := singleLine(strings.Join(nonempty(f, "location", "time"), " - "))
+			if detail != "" {
+				prefix += " " + detail
+			}
+			fmt.Fprintf(&b, "%s #%s#\n\n", prefix, num)
 			for _, bid := range scene.Children {
 				p := s.get(bid, at).Fields
 				t := str(p, "text")
@@ -60,7 +64,10 @@ func (s *session) fountain(root *Object, at int) string {
 				case "dialogue", "narration":
 					name := str(p, "speaker")
 					if name == "" {
-						name = "旁白"
+						name = "未署名"
+						if str(p, "kind") == "narration" {
+							name = "旁白"
+						}
 					}
 					fmt.Fprintf(&b, "@%s", singleLine(name))
 					if str(p, "kind") == "narration" {

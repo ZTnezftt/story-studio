@@ -5,17 +5,18 @@ MAX_MS = 9007199254740991
 
 
 def options(parser):
-    parser.add_argument("--short-drama", action="store_true", help="分段汇总对白和旁白字数，分镜复核重复画面")
-    parser.add_argument("--target-ms", type=int, help="单集目标毫秒数，镜长齐全时与合计对照")
+    parser.add_argument("--short-drama", action="store_true", help="汇总所读范围的发声字数，分镜列出画面同文")
+    parser.add_argument("--target-ms", type=int, help="单集目标毫秒数，和实测试读或已填齐的镜长合计对照")
 
 
 def settings(args):
-    target = args.target_ms
-    if target is not None and target <= 0:
-        raise ValueError("--target-ms 请填写正整数毫秒数")
-    if target is not None and target > MAX_MS:
-        raise ValueError("--target-ms 超出可精确表示的毫秒数")
-    return dict(target_ms=target, short_drama=args.short_drama)
+    trial = getattr(args, "trial_ms", None)
+    for key, value in (("--target-ms", args.target_ms), ("--trial-ms", trial)):
+        if value is not None and value <= 0:
+            raise ValueError(key + " 请填写正整数毫秒数")
+        if value is not None and value > MAX_MS:
+            raise ValueError(key + " 超出可精确表示的毫秒数")
+    return dict(target_ms=args.target_ms, short_drama=args.short_drama, trial_ms=trial)
 
 
 def pace_window(rows, first, last):
@@ -44,9 +45,7 @@ def check_pictures(stats, shots):
         if any(picture):
             signatures.setdefault(picture, []).append(stats["timeline"][index]["key"])
     repeated = [keys for keys in signatures.values() if len(keys) > 1]
-    stats["pace"] = dict(repeatedPictures=repeated)
-    if repeated:
-        stats["warnings"].append("有相同画面描述，检查重复构图是否有意，逐镜复核开场、转折和揭晓")
+    stats["matchingPictureText"] = repeated
 
 
 def board_shots(product):
@@ -62,34 +61,37 @@ def milliseconds(duration):
     return int(value)
 
 
-def stats(episode, shots=None, target_ms=None, short_drama=False):
+def stats(episode, shots=None, target_ms=None, short_drama=False, trial_ms=None):
     """Report the script or cut as supplied. A missing duration breaks the timeline."""
     warnings = []
     result = dict(key=episode["key"], warnings=warnings)
     if target_ms is not None:
         result["targetMs"] = target_ms
 
-    def count(row, cues):
-        dialogue = narration = 0
-        for cue in cues:
-            chars = sum(c.isalnum() for c in cue["text"])
-            is_narration = cue["kind"] == "narration" if shots is None else cue.get("speaker") == "旁白"
-            if is_narration:
-                narration += chars
-            else:
-                dialogue += chars
-        row.update(dialogueChars=dialogue, narrationChars=narration, spokenChars=dialogue+narration)
+    def count(cue):
+        return sum(c.isalnum() for c in cue["text"])
 
     if shots is None:
-        count(result, (b for scene in episode["scenes"] for b in scene["blocks"]
-                       if b["kind"] in ("dialogue", "narration")))
+        lines = [block for scene in episode["scenes"] for block in scene["blocks"]
+                 if block["kind"] in ("dialogue", "narration")]
+        dialogue = sum(count(b) for b in lines if b["kind"] == "dialogue")
+        narration = sum(count(b) for b in lines if b["kind"] == "narration")
+        result.update(dialogueChars=dialogue, narrationChars=narration, spokenChars=dialogue+narration)
+        if trial_ms is not None:
+            result["trialMs"] = trial_ms
+        if target_ms is not None:
+            result["spokenBlocks"] = [dict(key=b["key"], kind=b["kind"], spokenChars=count(b)) for b in lines]
+            if trial_ms is not None:
+                result["trialDifferenceMs"] = trial_ms - target_ms
         return result
 
     elapsed, timeline, long_shots, missing = 0, [], [], []
     for number, shot in enumerate(shots, 1):
         key = shot.get("key", f"#{number:02}")
         row = dict(key=key, number=number)
-        count(row, shot.get("audio", []))
+        # Audio cues have no dialogue/narration kind. A speaker's name
+        # cannot establish whether this is narration.
+        row["spokenChars"] = sum(count(cue) for cue in shot.get("audio", []))
         timeline.append(row)
         if "duration" not in shot:
             missing.append(number)
@@ -100,15 +102,14 @@ def stats(episode, shots=None, target_ms=None, short_drama=False):
         row["durationMs"] = ms
         if not missing:
             row.update(startMs=elapsed, endMs=elapsed+ms)
-        if (target_ms is not None and ms > target_ms) or ms >= 3600000:
+        if target_ms is not None and ms > target_ms:
             long_shots.append(key)
-            warnings.append(f"{key} 单镜 {ms} 毫秒，请核对长镜意图和时间单位")
+            warnings.append(f"{key} 单镜 {ms} 毫秒，超过单集目标，请核对时间单位")
         elapsed += ms
     result.update(estimatedShots=len(shots)-len(missing), shots=len(shots), missingDurations=len(missing),
                   knownDurationMs=elapsed, timeline=timeline, longShots=long_shots,
                   voicedShots=sum(bool(shot.get("audio")) for shot in shots))
-    for field in ("dialogueChars", "narrationChars", "spokenChars"):
-        result[field] = sum(row[field] for row in timeline)
+    result["spokenChars"] = sum(row["spokenChars"] for row in timeline)
     if missing:
         result["untimedShots"] = missing
         warnings.append(f"已填镜长 {len(shots)-len(missing)}/{len(shots)} 镜，已知 {elapsed} 毫秒，后续起止待定")
@@ -116,18 +117,24 @@ def stats(episode, shots=None, target_ms=None, short_drama=False):
         result["durationMs"] = elapsed
         if target_ms is not None:
             result["differenceMs"] = elapsed - target_ms
-            if elapsed > target_ms:
-                warnings.append(f"分镜比单集目标多 {elapsed - target_ms} 毫秒，请核对节奏")
+
     if short_drama:
         check_pictures(result, shots)
     return result
 
 
 def summary(stats):
-    parts = [f"对白 {stats['dialogueChars']} 字", f"旁白 {stats['narrationChars']} 字"]
     if "voicedShots" in stats:
-        parts.append(f"含台词 {stats['voicedShots']} 镜")
-    for key, label in (("targetMs", "目标"), ("durationMs", "分镜")):
+        parts = [f"发声 {stats['spokenChars']} 字", f"含台词 {stats['voicedShots']} 镜"]
+    else:
+        parts = [f"对白 {stats['dialogueChars']} 字", f"旁白 {stats['narrationChars']} 字"]
+    for key, label in (("targetMs", "目标"), ("trialMs", "整集试读"), ("durationMs", "分镜")):
         if key in stats:
             parts.append(f"{label} {stats[key]} 毫秒")
+    for key in ("trialDifferenceMs", "differenceMs"):
+        if key in stats:
+            delta = stats[key]
+            parts.append(f"与目标相差 {delta:+d} 毫秒")
+    if "spokenBlocks" in stats and "trialMs" not in stats:
+        parts.append("尚无试读时长，按表演节奏连读并核对停顿、动作和留白")
     return "，".join(parts + stats["warnings"])

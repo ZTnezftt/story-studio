@@ -111,7 +111,8 @@ def measure(tmp, p):
         if n > 1:
             dependencies[workflow.draft_path(n-1)] = 1
         assert payload == dict(basis=book["data"]["basis"], selection=dict(paragraphs=region), episode=ep,
-                               planning=dict(plan="workspace/分集规划.md", version=1, inputs=dependencies))
+                               planning=dict(config="workspace/创作配置.json",plan="workspace/分集规划.md", version=1, inputs=dependencies,
+                                             sourceIds={key:root["keys"][key] for key in req["sourceKeys"]}))
         assert obj["refs"] == [dict(kind="about", target=root["id"], version=1, at=2)]
         assert review.splitlines()[1] == ep["title"] and "snapshot" not in review
         assert "+△" not in review and "规划 v1" in review
@@ -142,6 +143,7 @@ def measure(tmp, p):
     expected, _ = prepare.prepare(book, dict(title="测试样本", episodes=episodes))
     bundle = read(package)
     provenance, = bundle.pop("records")
+    assert bundle.pop("sourceKeys")==[f"p{i}" for i in range(1,start)]
     assert expected == bundle and len(provenance["uses"]) == 62
     assert [item["hash"] for item in provenance["uses"][:60]] == [read(tmp/f"proof{n}")["hash"] for n in range(1, 61)]
     args = dict(mode="create", productFile=str(package), basisFile=str(tmp/"book.json"), requestId="full")

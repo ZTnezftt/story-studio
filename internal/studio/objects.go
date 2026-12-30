@@ -179,17 +179,9 @@ func (s *session) basisIndex(b *Basis, current bool) map[string]*Object {
 		fail("INPUT_CHANGED", "snapshot mismatch", b.Target)
 	}
 	if current {
-		compare := func(o *Object) {
-			if s.dirty(o.ID) {
-				fail("INPUT_CHANGED", "pending file edit: "+o.ID)
-			}
-			if n := s.get(o.ID, s.at); o.Version != n.Version {
-				fail("INPUT_CHANGED", o.ID, M{"expected": o.Version, "actual": n.Version})
-			}
-		}
-		compare(root)
+		s.checkCurrent(root)
 		for _, n := range idx {
-			compare(n)
+			s.checkCurrent(n)
 		}
 		if root.Kind == "episode" && (s.dirty(root.Parent) || str(s.get(root.Parent, b.At).Fields, "title") != str(s.get(root.Parent, s.at).Fields, "title")) {
 			fail("INPUT_CHANGED", "script title")
@@ -197,6 +189,15 @@ func (s *session) basisIndex(b *Basis, current bool) map[string]*Object {
 	}
 	return idx
 }
+func (s *session) checkCurrent(o *Object) {
+	if s.dirty(o.ID) {
+		fail("INPUT_CHANGED", "pending file edit: "+o.ID)
+	}
+	if n := s.revision(o.ID, s.at, 0); n == nil || o.Version != n.After {
+		fail("INPUT_CHANGED", o.ID, M{"expected": o.Version, "actual": len(s.log.versions[o.ID])})
+	}
+}
+
 func lookup(idx map[string]*Object, key, kind string) *Object {
 	n := idx[key]
 	if n == nil || (kind != "" && n.Kind != kind) {
@@ -283,7 +284,14 @@ func (s *session) create(r M) M {
 			fail("INPUT_CHANGED", "use the original checkout paired with this product")
 		}
 	}
-	prior := s.basisIndex(basis, policy != "pinned")
+	var prior map[string]*Object
+	if r["sourceKeys"] != nil {
+		ensure(kind == "screenplay" && r["sourceBasis"] != nil, "sourceKeys require a screenplay and its sourceBasis")
+		s.inputBasis(r["sourceBasis"], true)
+		prior, _ = s.sourceIndex(s.inputBasis(r["basis"], true), as[[]string](r["sourceKeys"]), policy != "pinned")
+	} else {
+		prior = s.basisIndex(basis, policy != "pinned")
+	}
 	if kind == "storyboard" && (basis == nil || s.get(basis.Target, basis.At).Kind != "episode") {
 		fail("INVALID_REFERENCE", "storyboard requires a single episode basis")
 	}

@@ -9,6 +9,7 @@ bin/studio "$P" restore '{"target":"SHOT_ID","version":1,"base":2,"field":"durat
 ```
 
 - `version` 取历史目标修订，`base` 取当前 `get` 的 `data.version`。历史选择可改用保存号 `at` 或定稿号 `formalVersion`，三选一。定稿整体恢复。
+- 通用资产恢复 `data` 的指定顶层字段，`field` 与 `assets` 筛选同样按完整键名查找。中文、连字符和点号原样保留。核对预览的 `before.fields.data` 和 `source.fields.data`，其他字段及引用保持当前版本。
 - 省略 `field` 默认恢复该对象。整树用 `"scope":"tree"`，与 `field` 互斥。
 - 默认先预览。核对 `data.plan.written[]` 的 `id` 和下列值。单字段恢复看目标字段，历史保存点看 `data.plan.at`。
 

@@ -3,7 +3,7 @@
   "example": "uses 长剑 --related",
   "note": "只读已保存的资产。plan 仅生成请求。运行需要 Python 3.9+。",
   "options": [
-    {"name": "--edition", "choices": ["v3"], "description": "只支持 V3，不回退或转换旧目录"}
+    {"name": "--edition", "choices": ["v4"], "description": "只支持 V4，不回退或转换旧目录"}
   ],
   "actions": [
     {"name": "overview", "description": "查看总体美术风格和角色、道具、场景三类设定目录"},
@@ -11,7 +11,7 @@
     {"name": "find", "description": "按短名、名称或别名搜索", "example": "长剑 --kind prop",
       "arguments": [
         {"name": "text", "optional": true, "description": "忽略大小写，省略时列出全部候选"},
-        {"name": "--kind", "choices": ["character", "location", "prop", "effect", "sound", "costume"], "description": "新建只用 character、location、prop。effect、sound、costume 供历史查询。主场景按 uses 名称 --role setting 查"}
+        {"name": "--kind", "choices": ["character", "location", "prop"], "description": "按三类设定筛选。主场景按 uses 名称 --role setting 查"}
       ]},
     {"name": "read", "description": "一次读取整张设定卡，data 包含短名及全部分组", "example": "stairs",
       "arguments": [
@@ -34,14 +34,14 @@
         {"name": "number", "type": "positive", "description": "镜号，从 1 开始"},
         {"name": "--board", "description": "同集多稿时指定 boards 返回的分镜 ID"},
         {"name": "--expand", "choices": ["current", "recorded"], "exclusive": "view", "description": "展开当前组合或当时选用的版本"},
-        {"name": "--for-plan", "type": "flag", "exclusive": "view", "description": "按当前登记准备修订底稿。新镜头需补 setting，已有登记带 baseHash，填新 requestId 后交 asset plan"}
+        {"name": "--for-plan", "type": "flag", "exclusive": "view", "description": "按当前登记准备修订底稿。新镜头显式填写 setting 数组，可为空或多项，已有登记带 baseHash，填新 requestId 后交 asset plan"}
       ]},
     {"name": "uses", "description": "按镜去重反查，默认含派生并分组列出镜号", "example": "长剑 --related --count",
       "arguments": [
         {"name": "name", "description": "短名、精确名称或别名"},
         {"name": "--exact", "type": "flag", "exclusive": "scope", "description": "仅直接选用"},
         {"name": "--related", "type": "flag", "exclusive": "scope", "description": "加入组合依赖，不推定配件可见"},
-        {"name": "--role", "choices": ["setting", "visible", "screen", "voice", "sound", "effect"], "description": "主拍摄空间用 setting，屏内场景用 screen。限定直接登记的用途"},
+        {"name": "--role", "choices": ["setting", "visible", "screen", "voice"], "description": "现场空间用 setting，屏内场景用 screen。限定直接登记的用途"},
         {"name": "--selection-file", "description": "只统计 ZIP 预览保存号及所选分镜，文件由 episodeIndex=true 和 --json-out 生成"},
         {"name": "--episode", "type": "positive", "description": "限定集号，从 1 开始"},
         {"name": "--count", "type": "flag", "exclusive": "view", "description": "只看去重集数与镜数"},
@@ -50,24 +50,25 @@
         {"name": "--detail", "type": "flag", "exclusive": "view", "description": "含用途、待核原因，配合 --related 查看路径"}
       ]},
     {"name": "compare", "description": "对照名字在画面、声音、场次名单、动作与逐镜登记的差异", "example": "长剑 --episode 2",
-      "note": "查单卡时只算直接绑定，每类最多示例 8 条。--all 按基础人物、道具及其派生合并核对，优先列 first 发声不符或疑似仅提及者出镜，再列 review 其他疑点。--selection-file 固定 ZIP 预览时点与入选稿。文字命中只供复核，不能自动判定在场。",
+      "note": "查单卡仅算直接绑定。--all 合并派生，按已知名称和别名对照实际发声。--text 另列画面及动作词面差异，只供逐镜定位。--selection-file 固定 ZIP 预览和入选稿。",
       "arguments": [
         {"name": "name", "optional": true, "exclusive": "target", "description": "卡片短名、名称、别名或待查文字。省略时须选 --all"},
         {"name": "--all", "type": "flag", "exclusive": "target", "description": "一次核对全部角色与道具，含派生。完整疑点用 --json-out 保存"},
         {"name": "--selection-file", "description": "只查 ZIP 预览保存号及入选稿，需 episodeIndex=true"},
         {"name": "--episode", "type": "positive", "description": "限定集号"},
         {"name": "--board", "description": "限定分镜对象 ID"},
-        {"name": "--literal", "type": "flag", "description": "只搜文字，不要求存在卡片"},
+        {"name": "--literal", "type": "flag", "exclusive":"mode", "description": "只列文字命中，不推断登记"},
+        {"name": "--text", "type": "flag", "exclusive":"mode", "description": "另列卡名或别名和画面文字之间的差异，不推断出镜或缺漏"},
         {"name": "--summary", "type": "flag", "description": "只看统计"}
       ]},
-    {"name": "audit", "description": "检查漏登、版本变化、近名场景和待核镜头", "example": "--summary",
-      "note": "默认查全库结构和登记覆盖，不判断画面与声音是否匹配。交付前用 --selection-file 预览.json 按选稿核对登记、缺稿和待核镜头，同时提示画面与声音疑点。用 compare --all 查看明细。未委托用料时可单独交付文字稿。",
+    {"name": "audit", "description": "分别查看漏登、制作变化、引用变化、同名场景和发声线索", "example": "--summary",
+      "note": "默认查全库结构和登记覆盖，不判断画面与声音是否匹配。交付前用 --selection-file 预览.json 按选稿核对登记、缺稿和待核镜头，referenceOnlyShots 不要求重登。用 asset compare --all --text 逐镜查文字线索。未委托用料时可单独交付文字稿。",
       "arguments": [
         {"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"},
         {"name": "--selection-file", "description": "读取 export 的 ZIP 选稿预览，需 episodeIndex=true 和 --json-out"}
       ]},
     {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
-      "note": "用 asset read 短名 --for-plan 或 asset shot 集号 镜号 --for-plan 取得现行底稿，先核对来源、用途并填写新 requestId。只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜需一张 setting。同组人物 visible 重复三镜以上且画面缺名时，逐镜纠正或在 detail 写明画面依据。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色短名。无卡时可在同批 elements 新建 character 并引用其 key。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
+      "note": "用 asset read 短名 --for-plan 或 asset shot 集号 镜号 --for-plan 取得现行底稿，先核对来源、用途并填写新 requestId。只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜明确填写 setting 地点数组。确认无空间写 []，并列空间可填多张，未定时先不登记该镜。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。角色按已知内容选填 profile、visual、voice 中至少一项。物、景提供 visual。evidence 填公开对象 ID 数组，原创或委托指定可改用 origin 为 original 或 commission。镜头的 voice 指向发声角色短名。无卡时可在同批 elements 新建 character 并引用其 key。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
       "fileExample": {
         "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
         "elements":[

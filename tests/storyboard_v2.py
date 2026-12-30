@@ -185,7 +185,7 @@ def test(tmp):
         target10=alt["shots"][9]["id"]
         update(target10,"time-conflict",dict(duration=1))
         review, = p.call("shot-context",target=alt["id"],targetMs=60000)["items"]
-        assert all(h["issue"]!="speechOverrun" for h in review["hints"])
+        assert "hints" not in review and "speechOverrun" not in json.dumps(review)
         assert review["shots"][9]["durationMs"]==1000 and "readMs" not in review["shots"][9]
         assert [r["shot"] for r in review["review"] if r["issue"]=="missingDuration"]==[6,13]
         assert review["timing"]["knownDurationMs"]==28000 and "differenceMs" not in review["timing"]

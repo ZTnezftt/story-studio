@@ -41,7 +41,7 @@ func (s *session) proposalTargets(p *proposal) []proposalTarget {
 	r := p.Request
 	var targets []proposalTarget
 	if str(r, "mode") == "rebind" {
-		at := integer(r, "baseAt")
+		at := rebindAt(r)
 		for _, id := range append([]string{str(r, "target")}, p.UpdatedShots...) {
 			targets = append(targets, proposalTarget{id, s.get(id, at).Version})
 		}
@@ -142,7 +142,7 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 	}
 	// The entire original board must be current, even the untouched shots.
 	if str(r, "mode") == "rebind" {
-		baseAt := integer(r, "baseAt")
+		baseAt := rebindAt(r)
 		board := s.get(str(r, "target"), baseAt)
 		for _, id := range board.Children {
 			compare(id, s.revision(id, baseAt, 0).After, false)
@@ -151,7 +151,19 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 	if b := as[*Basis](r["basis"]); b != nil && (str(r, "mode") == "rebind" || str(r, "inputPolicy") != "pinned") {
 		root := s.get(b.Target, b.At)
 		compare(root.ID, root.Version, false)
-		idx := s.basisIndex(b, false)
+		var idx map[string]*Object
+		if r["sourceKeys"] != nil {
+			idx, _ = s.sourceIndex(b, as[[]string](r["sourceKeys"]), false)
+			parents := map[string]bool{}
+			for _, p := range idx {
+				parents[p.Parent] = true
+			}
+			for _, parent := range slices.Sorted(maps.Keys(parents)) {
+				compare(parent, s.revision(parent, b.At, 0).After, false)
+			}
+		} else {
+			idx = s.basisIndex(b, false)
+		}
 		for _, key := range slices.Sorted(maps.Keys(idx)) {
 			o := idx[key]
 			compare(o.ID, o.Version, false)

@@ -248,12 +248,46 @@ func TestContinuityPinComparison(t *testing.T) {
 	}
 	first := makeNote(1, 1, "车库")
 	before := first.Hash()
-	if !onlyContinuityPinChanged(first, makeNote(2, 1, "车库"), "previous") || first.Hash() != before {
+	if !onlyContinuityMetadataChanged(first, makeNote(2, 1, "车库"), "previous") || first.Hash() != before {
 		t.Fatal("expected non-mutating pin comparison")
 	}
 	for _, other := range []*Object{nil, makeNote(2, 1, "站台"), makeNote(2, 2, "车库"), makeNote(0, 1, "车库"), {Kind: "note", Fields: M{"text": "{"}}} {
-		if onlyContinuityPinChanged(first, other, "previous") {
+		if onlyContinuityMetadataChanged(first, other, "previous") {
 			t.Fatalf("missed change: %v", other)
+		}
+	}
+}
+
+func TestNumberedPlanAndDirectiveBoundaries(t *testing.T) {
+	for key, want := range map[string]int{"第02集 起点": 2, "- 第〇二集　起点": 2, "# 第一集：起点": 1, "第十二集": 12, "第两百零五集": 205} {
+		res := selectPlan("开头\n"+key+"\n第2集的钥匙不能丢", want, nil)
+		if res.issue != "" || !res.numbered || res.text != key+"\n第2集的钥匙不能丢" || res.preamble != "开头" {
+			t.Fatal(key, res)
+		}
+	}
+	for _, scope := range []string{"1, 3-5", "1 ,3 - 5", "1，3—5", "1 、 3 – 5"} {
+		row := "@约束 " + scope + " 开门"
+		for n := 1; n <= 6; n++ {
+			res := selectPlan(row+"\n自由规划", n, nil)
+			want := n == 1 || n >= 3 && n <= 5
+			if res.issue != "" || (len(res.constraints) == 1) != want || want && res.constraints[0] != row {
+				t.Fatal(scope, n, res)
+			}
+		}
+	}
+	if res := selectPlan("@约束 1 ——保留匿名\n自由规划", 1, nil); res.issue != "" || len(res.constraints) != 1 {
+		t.Fatal(res)
+	}
+	plan := "第1集 起点\n第3集 后来\n@约束 3，4"
+	if res := selectPlan(plan, 1, nil); res.issue != "" || len(res.diagnostics) != 1 {
+		t.Fatal(res)
+	}
+	if res := selectPlan(plan, 3, nil); res.issue == "" {
+		t.Fatal(res)
+	}
+	for _, invalid := range []string{"@约束 3-? 错误", "@约束 1 , 错误", "@约束 *", "@约束"} {
+		if res := selectPlan(plan+"\n"+invalid, 1, nil); res.issue == "" {
+			t.Fatal(invalid, res)
 		}
 	}
 }

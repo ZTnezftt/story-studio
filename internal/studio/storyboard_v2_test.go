@@ -304,7 +304,7 @@ func TestStoryboardV2RebindAfterInsert(t *testing.T) {
 		t.Fatal(view["timing"])
 	}
 	row := as[[]M](view["shots"])[1]
-	if row["id"] != ref || integer(row, "previousNumber") != 1 || row["basisChanged"] != true || integer(row, "version") != 1 ||
+	if row["id"] != ref || integer(row, "previousNumber") != 1 || row["basisSuggested"] != true || row["basisChanged"] != nil || integer(row, "version") != 1 ||
 		!strings.Contains(enc(row["audio"]), "别过去！") || len(as[[]Link](row["refs"])) > 0 {
 		t.Fatal(row)
 	}

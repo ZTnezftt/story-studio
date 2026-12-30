@@ -13,9 +13,64 @@ import (
 
 // A numbered section is anchored by its episode, never by an old line offset.
 // Directives contain plain text, not paths to open or instructions to execute.
-var episodeHeading = regexp.MustCompile("^\\s*(?:(?:#{1,6}|[-*])\\s+)?第\\s*([0-9]+)\\s*集")
+// A heading needs a boundary. "第2集的钥匙" is a sentence, not a new section.
+var episodeHeading = regexp.MustCompile(`^(?:(?:#{1,6}|[-*+])[\s　]+)?第[\s　]*([0-9]+|[零〇一二三四五六七八九十百千两]+)[\s　]*集(?:[\s　:：、·—–\-（(【《]|$)`)
 var actHeading = regexp.MustCompile(`^#{1,6}\s+第\s*[0-9零〇一二三四五六七八九十百千两]+\s*(幕|阶段|篇|卷|单元|段)(?:[\s（(：:·—-]|$)`)
 var draftName = regexp.MustCompile("^workspace/drafts/剧本/([0-9]+)\\.json$")
+
+var chineseDigit = map[rune]int{'零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
+var chinesePlace = map[rune]int{'十': 10, '百': 100, '千': 1000}
+
+func headingNumber(token string) int {
+	if n, err := strconv.Atoi(token); err == nil {
+		return n
+	}
+	// Digit strings (〇二) and conventional place values (一百零二).
+	if !strings.ContainsAny(token, "十百千") {
+		var number strings.Builder
+		for _, c := range token {
+			d, ok := chineseDigit[c]
+			if !ok {
+				return 0
+			}
+			number.WriteByte('0' + byte(d))
+		}
+		n, err := strconv.Atoi(number.String())
+		if err != nil {
+			return 0
+		}
+		return n
+	}
+	var total, digit int
+	unit := 10000
+	wroteZero := false
+	for _, c := range token {
+		if i, ok := chineseDigit[c]; ok {
+			if digit > 0 || wroteZero && i == 0 {
+				return 0
+			}
+			digit = i
+			wroteZero = digit == 0
+			continue
+		}
+		place := chinesePlace[c]
+		if place == 0 || place >= unit || wroteZero {
+			return 0
+		}
+		if digit == 0 {
+			if total != 0 || place != 10 {
+				return 0
+			}
+			digit = 1
+		}
+		total += digit * place
+		unit, digit = place, 0
+	}
+	if wroteZero {
+		return 0
+	}
+	return total + digit
+}
 
 type planSection struct {
 	text            string
@@ -23,6 +78,9 @@ type planSection struct {
 	numbered        bool
 	constraints     []string
 	constraintLines []int
+	diagnostics     []string
+	preamble        string
+	preambleLines   []int
 	issue           string
 }
 
@@ -49,23 +107,60 @@ func appliesTo(scope string, n int) (bool, bool) {
 	return match, true
 }
 
+var scopeSeparators = strings.NewReplacer("，", ",", "、", ",", "—", "-", "–", "-", "－", "-")
+
+// Keep the original line for exact readback. Only normalize scope delimiters.
+// A missing body with a known scope can be diagnosed locally. If the scope
+// itself cannot be established, no episode may silently discard the rule.
+func directive(line string, number, row int) (applies bool, issue string) {
+	parts := strings.Fields(line)
+	if len(parts) < 2 || parts[0] != "@约束" {
+		return true, fmt.Sprintf("规划第%d行应写 @约束 1,3-6 内容", row)
+	}
+	scope := scopeSeparators.Replace(parts[1])
+	i := 2
+	for i < len(parts) {
+		next := scopeSeparators.Replace(parts[i])
+		if !strings.HasSuffix(scope, ",") && !strings.HasSuffix(scope, "-") &&
+			!strings.HasPrefix(next, ",") && !strings.HasPrefix(next, "-") {
+			break
+		}
+		if strings.HasPrefix(next, "-") && len(next) > 1 && (next[1] < '0' || next[1] > '9') {
+			// The body can open with an em dash or a quoted stage direction.
+			break
+		}
+		scope += next
+		i++
+	}
+	match, valid := appliesTo(scope, number)
+	if !valid {
+		return true, fmt.Sprintf("规划第%d行约束范围无效，请明确适用的集号", row)
+	}
+	if i == len(parts) {
+		return match, fmt.Sprintf("规划第%d行约束缺少内容", row)
+	}
+	return match, ""
+}
+
 func selectPlan(text string, n int, requested []int) planSection {
 	lines := strings.Split(text, "\n")
 	result := planSection{lines: requested}
-	bad := func(msg string) planSection { return planSection{issue: msg} }
+	bad := func(msg string) planSection {
+		result.issue = msg
+		return result
+	}
 	start, end := -1, len(lines)
+	var preamble []string
 	for i, line := range lines {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "@约束") {
-			parts := strings.Fields(line)
-			if len(parts) < 3 || parts[0] != "@约束" {
-				return bad(fmt.Sprintf("规划第%d行应写 @约束 1,3-6 内容", i+1))
-			}
-			match, valid := appliesTo(parts[1], n)
-			if !valid {
-				return bad(fmt.Sprintf("规划第%d行约束范围无效", i+1))
-			}
-			if match {
+			match, issue := directive(line, n, i+1)
+			if issue != "" {
+				result.diagnostics = append(result.diagnostics, issue)
+				if match && result.issue == "" {
+					result.issue = issue
+				}
+			} else if match {
 				result.constraints = append(result.constraints, line)
 				result.constraintLines = append(result.constraintLines, i+1)
 			}
@@ -73,11 +168,18 @@ func selectPlan(text string, n int, requested []int) planSection {
 		}
 		m := episodeHeading.FindStringSubmatch(line)
 		if m == nil {
+			if !result.numbered && line != "" {
+				preamble = append(preamble, line)
+				if len(result.preambleLines) == 0 {
+					result.preambleLines = []int{i + 1, i + 1}
+				}
+				result.preambleLines[1] = i + 1
+			}
 			continue
 		}
 		result.numbered = true
-		number, err := strconv.Atoi(m[1])
-		if err != nil || number < 1 {
+		number := headingNumber(m[1])
+		if number < 1 {
 			return bad(fmt.Sprintf("规划第%d行集号无效", i+1))
 		}
 		if start >= 0 && end == len(lines) {
@@ -91,6 +193,7 @@ func selectPlan(text string, n int, requested []int) planSection {
 		}
 	}
 	if result.numbered {
+		result.preamble = strings.Join(preamble, "\n")
 		if start < 0 {
 			return bad(fmt.Sprintf("未找到第%d集规划，请先补写这一集", n))
 		}
@@ -109,6 +212,7 @@ func selectPlan(text string, n int, requested []int) planSection {
 		}
 		result.lines = []int{start + 1, end}
 	} else {
+		result.preambleLines = nil
 		start = 0
 		if len(requested) > 0 {
 			if len(requested) != 2 || requested[0] < 1 || requested[1] < requested[0] || requested[1] > len(lines) {
@@ -129,13 +233,152 @@ func selectPlan(text string, n int, requested []int) planSection {
 
 // Store provenance only inside the private draft. Adding links to creative
 // objects would also make cited workspace Markdown visible in exports.
+type draftTrial struct {
+	TrialMS     int    `json:"trialMs"`
+	TargetMS    int    `json:"targetMs,omitempty"`
+	EpisodeHash string `json:"episodeHash"`
+}
+
 type draftPlanning struct {
-	Plan    string
-	Version int
-	Lines   []int
-	Inputs  map[string]int
-	Notes   []string
-	Scopes  map[string][]string
+	Trial       *draftTrial
+	Previous    *checkoutBasis
+	SourceIDs   map[string]string
+	WholeInputs []string
+	Config      string
+	NoteLines   map[string][]int
+	Plan        string
+	Version     int
+	Lines       []int
+	Inputs      map[string]int
+	Notes       []string
+	Scopes      map[string][]string
+}
+
+type planningPaths struct {
+	Config string `json:"config"`
+	Plan   string `json:"plan"`
+}
+
+// A project may hold unrelated working drafts. Reuse a pair for the draft
+// being read or a unique saved pair. Do not guess between different plans.
+func (s *session) planningPaths(r M, number int) (planningPaths, []planningPaths) {
+	paths := planningPaths{Config: "workspace/创作配置.json", Plan: "workspace/分集规划.md"}
+	explicitConfig, explicitPlan := str(r, "config"), str(r, "plan")
+	if r["config"] != nil {
+		paths.Config = need(r, "config")
+	}
+	if r["plan"] != nil {
+		paths.Plan = need(r, "plan")
+	}
+	for _, path := range []string{paths.Plan, paths.Config} {
+		ensure(notePath(path) && strings.HasPrefix(path, "workspace/"), "expected internal note path")
+	}
+	if explicitConfig != "" && explicitPlan != "" {
+		return paths, nil
+	}
+	var choices []planningPaths
+	for _, id := range s.log.order {
+		n := draftNumber(id)
+		if n == 0 {
+			continue
+		}
+		draft := s.get(id, s.at)
+		body := readContextDraft(draft)
+		if body == nil || body.Planning == nil {
+			continue
+		}
+		p := body.Planning
+		if !strings.HasPrefix(p.Config, "workspace/") || !strings.HasPrefix(p.Plan, "workspace/") ||
+			!notePath(p.Config) || !notePath(p.Plan) || p.Config == p.Plan ||
+			draftNumber(p.Config) != 0 || draftNumber(p.Plan) != 0 ||
+			p.Inputs[p.Config] < 1 || p.Version < 1 ||
+			s.revision(p.Config, draft.Commit, p.Inputs[p.Config]) == nil || s.revision(p.Plan, draft.Commit, p.Version) == nil {
+			continue
+		}
+		pair := planningPaths{p.Config, p.Plan}
+		if explicitConfig != "" && pair.Config != explicitConfig || explicitPlan != "" && pair.Plan != explicitPlan {
+			continue
+		}
+		if number == n {
+			return pair, nil
+		}
+		if !slices.Contains(choices, pair) {
+			choices = append(choices, pair)
+		}
+	}
+	if len(choices) == 1 {
+		return choices[0], nil
+	}
+	return paths, choices
+}
+
+// Only named top-level operational fields are outside the writing brief.
+// Unknown settings, user requirements (including nested keys) and links
+// remain dependencies. Opaque or malformed notes are compared verbatim.
+func creativeConfig(o *Object) string {
+	text := str(o.Fields, "text")
+	var content any = text
+	if settings, err := Parse([]byte(text)); err == nil {
+		for _, key := range []string{"创作工具", "交稿日期", "交付日期", "导出说明", "交稿说明"} {
+			delete(settings, key)
+		}
+		content = settings
+	}
+	return hash([]byte(enc([]any{content, o.Refs})))
+}
+
+func expectedCount(config *Object) (int, string) {
+	if config == nil {
+		return 0, "未找到创作配置"
+	}
+	settings, err := Parse([]byte(str(config.Fields, "text")))
+	if err != nil {
+		return 0, "创作配置不是可读取的 JSON 对象"
+	}
+	request, _ := settings["用户要求"].(M)
+	count := 0
+	for _, obj := range []M{settings, request} {
+		value, ok := obj["集数"]
+		if !ok {
+			continue
+		}
+		var text string
+		switch v := value.(type) {
+		case json.Number:
+			text = v.String()
+		case string:
+			text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(v), "集"))
+		}
+		n, err := strconv.Atoi(text)
+		if err != nil || n < 1 {
+			return 0, "集数未明确，请填写正整数或如 6集"
+		}
+		if count > 0 && count != n {
+			return 0, "集数与用户要求.集数不一致"
+		}
+		count = n
+	}
+	if count == 0 {
+		return 0, "未指定集数"
+	}
+	return count, ""
+}
+
+func selectedLines(text string, bounds []int) (string, bool) {
+	lines := strings.Split(text, "\n")
+	if len(bounds) != 2 || bounds[0] < 1 || bounds[1] < bounds[0] || bounds[1] > len(lines) {
+		return "", false
+	}
+	return strings.Join(lines[bounds[0]-1:bounds[1]], "\n"), true
+}
+
+func sameNoteLines(before, after *Object, lines []int) bool {
+	if before == nil || after == nil || !slices.Equal(before.Refs, after.Refs) {
+		return false
+	}
+	a, ok := selectedLines(str(before.Fields, "text"), lines)
+	b, valid := selectedLines(str(after.Fields, "text"), lines)
+	return ok && valid && a == b
 }
 
 func draftNumber(id string) int {
@@ -150,12 +393,14 @@ func draftNumber(id string) int {
 	return n
 }
 
-// A confirmation of episode N can update its automatic N-1 pin without
+// A confirmation of episode N can update its automatic N-1 pin or trial time without
 // changing anything read by N+1. Compare the saved objects, including all
 // scene fields, sources and other inputs. Never rewrite historical pins.
-func onlyContinuityPinChanged(before, after *Object, previous string) bool {
+func onlyContinuityMetadataChanged(before, after *Object, previous string) bool {
 	var versions [2]int64
+	var targets [2]string
 	var normalized [2]Object
+	var trials, pins [2]string
 	for i, o := range []*Object{before, after} {
 		if o == nil || o.Kind != "note" {
 			return false
@@ -167,27 +412,48 @@ func onlyContinuityPinChanged(before, after *Object, previous string) bool {
 		episode, _ := body["episode"].(M)
 		plan, _ := body["planning"].(M)
 		inputs, _ := plan["inputs"].(M)
+		pins[i] = enc([]any{inputs[previous], plan["previous"]})
+		trials[i] = enc(plan["trial"])
+		delete(plan, "trial")
 		pin, ok := inputs[previous].(json.Number)
-		if !ok || len(episode) == 0 {
+		if official, exists := plan["previous"].(M); exists {
+			if ok || str(official, "target") == "" || str(official, "project") == "" || str(official, "editHead") == "" || str(official, "snapshot") == "" {
+				return false
+			}
+			targets[i] = enc([]any{official["project"], official["target"]})
+			pin, ok = official["at"].(json.Number)
+			delete(plan, "previous")
+		}
+		if len(episode) == 0 {
 			return false
 		}
-		versions[i], err = pin.Int64()
-		if err != nil || versions[i] < 1 {
-			return false
+		if previous != "" || ok || targets[i] != "" {
+			if !ok {
+				return false
+			}
+			versions[i], err = pin.Int64()
+			if err != nil || versions[i] < 1 {
+				return false
+			}
+			delete(inputs, previous)
 		}
-		delete(inputs, previous)
 		normalized[i] = *o
 		normalized[i].Commit, normalized[i].Version = 0, 0
 		normalized[i].Fields = maps.Clone(o.Fields)
 		normalized[i].Fields["text"] = body
 	}
-	return versions[1] > versions[0] && reflect.DeepEqual(normalized[0], normalized[1])
+	pinAdvanced := versions[1] > versions[0]
+	trialOnly := pins[1] == pins[0] && trials[1] != trials[0]
+	return targets[0] == targets[1] && (pinAdvanced || trialOnly) && reflect.DeepEqual(normalized[0], normalized[1])
 }
 
 // Compare the relevant section to the saved input, even across a cold start.
 // Invalid private scratch notes are review items, never fatal to handoff.
 func (s *session) draftReview(o *Object, n int) M {
-	var payload struct{ Planning *draftPlanning }
+	var payload struct {
+		Planning *draftPlanning
+		Basis    *checkoutBasis
+	}
 	if json.Unmarshal([]byte(str(o.Fields, "text")), &payload) != nil || payload.Planning == nil {
 		return M{"untracked": true}
 	}
@@ -196,6 +462,47 @@ func (s *session) draftReview(o *Object, n int) M {
 		return M{"untracked": true}
 	}
 	changed := []string{}
+	if b := payload.Basis; b != nil {
+		if b.Project != s.uid || b.At < 1 || b.At > o.Commit || b.EditHead == "" || b.EditHead != s.editHead(b.At) || len(p.SourceIDs) == 0 {
+			return M{"untracked": true}
+		}
+		ids := map[string]bool{b.Target: true}
+		for _, id := range p.SourceIDs {
+			rev := s.revision(id, b.At, 0)
+			if rev == nil || rev.Root != b.Target || rev.Kind != "paragraph" {
+				return M{"untracked": true}
+			}
+			ids[id], ids[rev.Parent] = true, true
+		}
+		for id := range ids {
+			rev := s.revision(id, b.At, 0)
+			if rev == nil || rev.After != len(s.log.versions[id]) || s.dirty(id) {
+				changed = append(changed, id)
+			}
+		}
+	}
+	if b := p.Previous; b != nil {
+		if b.Project != s.uid || b.At < 1 || b.At > o.Commit || b.EditHead == "" || b.EditHead != s.editHead(b.At) || n < 2 {
+			return M{"untracked": true}
+		}
+		ep := s.find(b.Target, b.At, 0)
+		if ep == nil || ep.Kind != "episode" {
+			return M{"untracked": true}
+		}
+		parent := s.get(ep.Parent, b.At)
+		idx := map[string]*Object{}
+		if position(parent, ep.ID) != n-1 || s.fingerprint(ep, s.assemble(ep, b.At, idx), b.At) != b.Snapshot {
+			return M{"untracked": true}
+		}
+		idx[""] = parent
+		for _, part := range idx {
+			if s.dirty(part.ID) || len(s.log.versions[part.ID]) != part.Version {
+				changed = append(changed, b.Target)
+				break
+			}
+		}
+	}
+	preambleChanged := false
 	old := s.find(p.Plan, o.Commit, p.Version)
 	cur := s.find(p.Plan, s.at, 0)
 	if old == nil || cur == nil || s.dirty(p.Plan) {
@@ -203,9 +510,19 @@ func (s *session) draftReview(o *Object, n int) M {
 	} else if cur.Version != p.Version {
 		before := selectPlan(str(old.Fields, "text"), n, p.Lines)
 		after := selectPlan(str(cur.Fields, "text"), n, p.Lines)
-		if before.issue != "" || after.issue != "" || !before.numbered || !after.numbered ||
+		preambleChanged = before.preamble != after.preamble
+		if slices.Contains(p.WholeInputs, p.Plan) || before.issue != "" || after.issue != "" || before.numbered != after.numbered ||
 			before.text != after.text || !slices.Equal(before.constraints, after.constraints) || !slices.Equal(old.Refs, cur.Refs) {
 			changed = append(changed, p.Plan)
+		}
+	}
+	for path, lines := range p.NoteLines {
+		original := s.find(path, o.Commit, p.Inputs[path])
+		if !slices.Contains(p.Notes, path) || p.Inputs[path] < 1 || original == nil {
+			return M{"untracked": true}
+		}
+		if _, ok := selectedLines(str(original.Fields, "text"), lines); !ok {
+			return M{"untracked": true}
 		}
 	}
 	for path, version := range p.Inputs {
@@ -215,27 +532,57 @@ func (s *session) draftReview(o *Object, n int) M {
 		if s.dirty(path) || s.revision(path, o.Commit, version) == nil {
 			changed = append(changed, path)
 		} else if len(s.log.versions[path]) != version {
-			if n > 2 && draftNumber(path) == n-1 && !slices.Contains(p.Notes, path) &&
-				onlyContinuityPinChanged(s.find(path, o.Commit, version), s.find(path, s.at, 0), fmt.Sprintf("workspace/drafts/剧本/%02d.json", n-2)) {
+			if slices.Contains(p.WholeInputs, path) {
+				changed = append(changed, path)
 				continue
+			}
+			before, after := s.find(path, o.Commit, version), s.find(path, s.at, 0)
+			if path == p.Config && !slices.Contains(p.Notes, path) && draftNumber(path) == 0 && creativeConfig(before) == creativeConfig(after) {
+				continue
+			}
+			if lines, ok := p.NoteLines[path]; ok && sameNoteLines(before, after, lines) {
+				continue
+			}
+			if n > 1 && draftNumber(path) == n-1 && !slices.Contains(p.Notes, path) {
+				previous := ""
+				if n > 2 {
+					previous = fmt.Sprintf("workspace/drafts/剧本/%02d.json", n-2)
+				}
+				if onlyContinuityMetadataChanged(before, after, previous) {
+					continue
+				}
 			}
 			changed = append(changed, path)
 		}
 	}
 	slices.Sort(changed)
-	return M{"plan": p.Plan, "version": p.Version, "changed": changed, "needsReview": len(changed) > 0}
+	out := M{"plan": p.Plan, "config": p.Config, "version": p.Version, "changed": changed, "needsReview": len(changed) > 0}
+	if preambleChanged {
+		out["preambleChanged"] = true
+	}
+	return out
 }
 
 func (s *session) draftProgress(limit int) M {
 	present := map[int]bool{}
 	issues := []int{}
+	var preambles []int
+	var adopted []M
 	for _, id := range s.log.order {
 		n := draftNumber(id)
 		if n == 0 {
 			continue
 		}
 		present[n] = true
-		review := s.draftReview(s.get(id, s.at), n)
+		draft := s.get(id, s.at)
+		review := s.draftReview(draft, n)
+		if d := readContextDraft(draft); d != nil && d.Planning != nil && d.Planning.Previous != nil && review["untracked"] != true {
+			b := d.Planning.Previous
+			adopted = append(adopted, M{"number": n, "previousEpisode": b.Target, "at": b.At})
+		}
+		if review["preambleChanged"] == true {
+			preambles = append(preambles, n)
+		}
 		if s.dirty(id) || review["untracked"] == true || review["needsReview"] == true {
 			issues = append(issues, n)
 		}
@@ -250,44 +597,41 @@ func (s *session) draftProgress(limit int) M {
 	slices.Sort(issues)
 	out := M{"saved": len(present), "firstMissing": next}
 	sampleRows(out, "review", "reviewCount", issues, limit)
+	if conflicts := s.draftKeyConflicts(0, nil); len(conflicts) > 0 {
+		sampleRows(out, "keyConflicts", "keyConflictCount", conflicts, limit)
+	}
+	if len(adopted) > 0 {
+		sampleRows(out, "continuations", "continuationCount", adopted, limit)
+	}
+	if len(preambles) > 0 {
+		slices.Sort(preambles)
+		sampleRows(out, "preambleChanged", "preambleChangedCount", preambles, limit)
+	}
 	return out
 }
 
 // Coverage describes saved headings, never a claim that a story or even an
 // outline is finished. Compute ranges from the headings, not from a count
 // supplied in a free-form note. A large number cannot expand the result.
-func (s *session) planProgress(limit int) M {
-	const configID = "workspace/创作配置.json"
-	const planID = "workspace/分集规划.md"
+func (s *session) planProgress(paths planningPaths, limit int) M {
+	configID, planID := paths.Config, paths.Plan
 	plan := s.find(planID, s.at, 0)
 	if plan == nil {
 		return nil
 	}
-	want := 0
-	if config := s.find(configID, s.at, 0); config != nil {
-		var settings struct {
-			Count   int `json:"集数"`
-			Request struct {
-				Count int `json:"集数"`
-			} `json:"用户要求"`
-		}
-		if json.Unmarshal([]byte(str(config.Fields, "text")), &settings) == nil {
-			want = settings.Request.Count
-			if want == 0 {
-				want = settings.Count
-			}
-		}
-	}
+	want, reason := expectedCount(s.find(configID, s.at, 0))
 	numbers := []int{}
 	counts := map[int]int{}
 	badLines := []int{}
-	for i, line := range strings.Split(str(plan.Fields, "text"), "\n") {
+	text := str(plan.Fields, "text")
+	section := selectPlan(text, 0, nil)
+	for i, line := range strings.Split(text, "\n") {
 		m := episodeHeading.FindStringSubmatch(strings.TrimSpace(line))
 		if m == nil {
 			continue
 		}
-		n, err := strconv.Atoi(m[1])
-		if err != nil || n <= 0 {
+		n := headingNumber(m[1])
+		if n <= 0 {
 			badLines = append(badLines, i+1)
 			continue
 		}
@@ -296,7 +640,7 @@ func (s *session) planProgress(limit int) M {
 		}
 		counts[n]++
 	}
-	if len(numbers) == 0 && len(badLines) == 0 {
+	if len(numbers) == 0 && len(badLines) == 0 && len(section.diagnostics) == 0 {
 		return nil
 	}
 	slices.Sort(numbers)
@@ -319,7 +663,16 @@ func (s *session) planProgress(limit int) M {
 		prev = n
 		total++
 	}
-	out := M{"numbered": len(numbers), "version": plan.Version, "pending": s.dirty(planID) || s.dirty(configID)}
+	out := M{"plan": planID, "config": configID, "numbered": len(numbers), "version": plan.Version, "pending": s.dirty(planID) || s.dirty(configID)}
+	if len(section.preambleLines) > 0 {
+		out["preambleLines"] = section.preambleLines
+	}
+	if len(section.diagnostics) > 0 {
+		sampleRows(out, "constraintIssues", "constraintIssueCount", section.diagnostics, limit)
+	}
+	if want == 0 {
+		out["expectedUnknown"] = reason
+	}
 	if want > 0 {
 		out["expected"], out["unplanned"] = want, want-total
 		if prev < want {
@@ -359,10 +712,14 @@ func (s *session) creativeBasis(draft *Object) M {
 	if plan := s.find(p.Plan, draft.Commit, p.Version); plan != nil {
 		section = selectPlan(str(plan.Fields, "text"), n, p.Lines)
 	}
-	return M{"lines": section.lines, "constraintLines": section.constraintLines,
+	basis := M{"lines": section.lines, "constraintLines": section.constraintLines,
 		"draft": draft.ID, "draftVersion": draft.Version, "number": n,
 		"plan": p.Plan, "planVersion": p.Version, "inputs": p.Inputs, "notes": p.Notes,
-		"scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
+		"config": p.Config, "previous": p.Previous, "noteLines": p.NoteLines, "scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
+	if t := p.Trial; t != nil && t.TrialMS > 0 && t.TrialMS <= maxDurationMs && t.TargetMS >= 0 && t.TargetMS <= maxDurationMs && validDigest(t.EpisodeHash) {
+		basis["draftTrial"] = t
+	}
+	return basis
 }
 
 // A short key is unique only within its product. Pair the actual episode ID
@@ -442,6 +799,9 @@ func (s *session) memoryUses(path string, offset, limit int) M {
 		}
 		row := M{"number": n, "draft": draft.ID, "draftVersion": draft.Version,
 			"version": v, "needsReview": slices.Contains(changed, path)}
+		if lines := p.NoteLines[path]; len(lines) > 0 {
+			row["lines"] = lines
+		}
 		if keys := p.Scopes[path]; len(keys) != 0 {
 			row["keys"] = keys
 		}

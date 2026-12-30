@@ -94,19 +94,7 @@
                       "kind",
                       "text"
                     ],
-                    "additionalProperties": false,
-                    "if": {
-                      "properties": {
-                        "kind": {
-                          "const": "dialogue"
-                        }
-                      }
-                    },
-                    "then": {
-                      "required": [
-                        "speaker"
-                      ]
-                    }
+                    "additionalProperties": false
                   },
                   "minItems": 1
                 },
@@ -115,10 +103,6 @@
                 }
               },
               "required": [
-                "location",
-                "time",
-                "setting",
-                "cast",
                 "blocks"
               ],
               "additionalProperties": false
@@ -134,7 +118,6 @@
           }
         },
         "required": [
-          "title",
           "scenes"
         ],
         "additionalProperties": false

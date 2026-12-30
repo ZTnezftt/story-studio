@@ -79,7 +79,17 @@ func sampleGit(out M, state docdb.GitState, limit int) {
 func (s *session) handoff(r M, limit int) M {
 	out := s.brief(limit)
 	sampleBrief(out, limit)
-	if plan := s.planProgress(limit); plan != nil {
+	paths, choices := s.planningPaths(r, 0)
+	planningIDs := map[string]bool{paths.Config: true, paths.Plan: true}
+	if len(choices) > 1 {
+		clear(planningIDs)
+		for _, pair := range choices {
+			planningIDs[pair.Config], planningIDs[pair.Plan] = true, true
+		}
+	}
+	if len(choices) > 1 {
+		sampleRows(out, "planningChoices", "planningChoiceCount", choices, limit)
+	} else if plan := s.planProgress(paths, limit); plan != nil {
 		out["planProgress"] = plan
 	}
 	if drafts := s.draftProgress(limit); drafts != nil {
@@ -115,7 +125,7 @@ func (s *session) handoff(r M, limit int) M {
 		if r["after"] != nil && e.Seq > after {
 			for i, c := range e.Changes {
 				counts[c.Space]++
-				if c.ID == "workspace/分集规划.md" || c.ID == "workspace/创作配置.json" {
+				if planningIDs[c.ID] {
 					planning = append(planning, eventRow(e, i))
 				}
 			}

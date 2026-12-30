@@ -25,6 +25,14 @@ bin/studio "$P" export '{"format":"zip","at":7,"output":"/作品外已有目录/
 
 先核对预览的稿件、文件清单和警告。多稿时指定剧本根 `target` 和 `boardByEpisode`（单集 ID 映射到分镜根 ID）。沿用选稿条件和实际 `data.at`，`output` 必须是新路径。签发另需授权。
 
+- 剧本包默认不附小说。即使有 `sourceNovelId`，仍须按本次授权从 `novelChoices` 选择 `novelId` 才附送。只归档小说时把小说 ID 作为 `target`，显式传 `format:"zip"`。
+- 默认只附选稿公开引用的笔记。全局资产另有 `noteCounts.assetAvailable` 份公开引用可附，明确需要时加 `includeAssetNotes:true`。`noteCounts.selected` 和 `assetIncluded` 分列两类实附数，按路径和版本去重。
+- 加 `checklist:true` 可随包提供脱敏清单。管理方按 `warnings` 核对具体笔记版本，交付仍保留引用时的内容。
+
+```sh
+bin/studio "$P" export '{"format":"zip","target":"SCREENPLAY_ID","novelId":"NOVEL_ID","includeAssetNotes":true,"checklist":true,"preview":true,"episodeIndex":true}' --json-out "$T/with-attachments.json"
+```
+
 ### 让检查和交付使用同一批稿
 
 ```sh
@@ -38,4 +46,4 @@ bin/studio "$P" export '{"selectionFile":"REVIEW_PATH"}'
 
 先替换 REVIEW_PATH 为实际文件路径。首次返回 AMBIGUOUS 时，使用错误详情的 episodes[].episode 和该集 boards[].id 填 `boardByEpisode`，重新预览并换新的输出文件。集号和 e2 这样的短名不能当键。`episodeIndex` 逐集列出选稿、依据、镜数、时长、缺稿和结构缺项数 `reviewCount`。还要查看 warnings 和 review。全季检查不能代替逐镜复盘。
 
-`selectionFile` 只用于本地 CLI，读取上述成功预览的完整回执，可额外指定新文件 `output`。它复用保存号、剧本、分镜选择和 checklist，并按 `editHead` 校验该保存号的历史。备份分叉后即使保存号和对象 ID 相同也要重新核对。要纳入后续修改就重新预览。预览与索引留在管理方。省略 output 时在作品外的当前目录创建 `deliveries/StoryStudio.zip`，后续自动编号。
+`selectionFile` 只用于本地 CLI，读取上述成功预览的完整回执，可额外指定新文件 `output`。它复用保存号、剧本、分镜选择、附件范围和 checklist，并按 `editHead` 校验该保存号的历史。备份分叉后即使保存号和对象 ID 相同也要重新核对。要纳入后续修改就重新预览。预览与索引留在管理方。省略 output 时在作品外的当前目录创建 `deliveries/StoryStudio.zip`，后续自动编号。

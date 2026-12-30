@@ -118,7 +118,7 @@ func TestShotContextInsertedBlockAndAlternateCuts(t *testing.T) {
 	}
 }
 
-func TestShotContextOrderRestoreFormalAndHints(t *testing.T) {
+func TestShotContextOrderRestoreFormalAndSearch(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	board := read(t, s, a.board)
@@ -155,8 +155,8 @@ func TestShotContextOrderRestoreFormalAndHints(t *testing.T) {
 	if integer(as[[]M](page["items"])[0], "commit") != 6 || !strings.Contains(enc(page["items"]), "m2") {
 		t.Fatal(page)
 	}
-	narrowed := oneBoard(t, s, M{"after": 5, "at": 7, "selection": "changed", "neighbors": 0})
-	if len(as[[]M](narrowed["shots"])) != 2 || !strings.Contains(enc(narrowed["hints"]), "\"quotedChars\":4") ||
+	narrowed := oneBoard(t, s, M{"after": 5, "at": 7, "selection": "changed", "neighbors": 0, "terms": []string{"雨🌙雪，A1"}})
+	if len(as[[]M](narrowed["shots"])) != 2 || !strings.Contains(enc(narrowed["termHits"]), "雨🌙雪，A1") ||
 		!strings.Contains(enc(narrowed["shotChanges"]), "metadataOnly") || strings.Contains(enc(narrowed), "不属于本轮正文") {
 		t.Fatal(narrowed)
 	}

@@ -183,6 +183,7 @@ def continuity(p, tmp):
     old = p.call("read", target=third)
     args = ["assemble", "--count", 3, "--title", "接戏", "--record", "workspace/汇总.md", "--out", tmp/"bundle"]
     save(1, 1, "车库")
+    assert "车库" in run(p, "read", "--number", 2)
     assert p.call("handoff")["draftProgress"]["review"] == [2]
     run(p, *args, error="第2集")
     save(2, 1)
@@ -194,6 +195,137 @@ def continuity(p, tmp):
     save(2, 2, "码头")
     assert p.call("handoff")["draftProgress"]["review"] == [3]
     run(p, *args[:-1], tmp/"later", error="第3集")
+
+
+def continuation(p, tmp):
+    """Adopted predecessors, sparse fields, implicit keys and a real opening edit."""
+    note(p, CFG, '{"集数":3}', "cfg")
+    note(p, PLAN, "第1集 甲\n第2集 乙\n第3集 丙", "plan")
+    first = original(1)
+    for block in first["scenes"][0]["blocks"]:
+        block.pop("from", None)
+    before = p.call("submit", mode="create", requestId="old",
+                    product=dict(format="screenplay/1", title="起点", episodes=[first]))
+    ep = before["keys"]["e1"]
+    basis = p.call("checkout", target=ep)["basis"]
+    path = FIRST.replace("01.json", "02.json")
+    card, draft, proof = tmp/"card", tmp/"draft", tmp/"proof"
+    run(p, "context", 2, "--out", card, error="--previous-episode")
+    run(p, "context", 3, "--previous-episode", ep, "--out", card, error="第2集")
+    text = run(p, "context", 2, "--previous-episode", ep, "--out", card)
+    assert "已采用上集" in text and "2/6" in text and "珠子" not in text
+    sparse = dict(scenes=[dict(blocks=[dict(kind="dialogue", text="有人吗？")])])
+    dump(draft, sparse)
+    save = ["save", card, draft, "--request-id", "new"]
+    result = run(p, *save, "--out", proof)
+    assert "已分配3个短名" in result and "【对白】有人吗？" in result
+    assert "已核回执" in run(p, *save)
+    assert set(read(proof)["generatedKeys"].values()) == {"ep2", "ep2_s1", "ep2_s1_b1"}
+    old = json.loads(p.call("read", target=path)["object"]["fields"]["text"])
+    assert old["planning"]["previous"] == basis
+    assert p.call("handoff")["draftProgress"]["continuations"] == [
+        dict(number=2, previousEpisode=ep, at=basis["at"])]
+    run(p, "context", 3, "--out", tmp/"c3")
+    dump(tmp/"ep3", original(3))
+    run(p, "save", tmp/"c3", tmp/"ep3", "--request-id", "third")
+    tagged = old["episode"]
+    assert set(tagged) == {"scenes", "key"} and set(tagged["scenes"][0]) == {"blocks", "key"}
+    a = ["assemble", "--first", 2, "--count", 1, "--title", "续", "--record", "workspace/续.md", "--out"]
+    assert "未复制前稿" in run(p, *a, tmp/"package")
+    run(p, *a, tmp/"wrong", "--tail-from", 1, error="--tail-from")
+    data = read(tmp/"package")
+    assert data["product"]["episodes"] == [tagged]
+    p.call("submit", mode="edit", requestId="change", basis=basis,
+           edits=[dict(key="b1_0", set=dict(text="窗台上只剩一把伞。"))])
+    p.request("submit", mode="create", requestId="stale", productFile=str(tmp/"package"), error="INPUT_CHANGED")
+    assert p.call("handoff")["draftProgress"]["review"] == [2]
+    run(p, *a, tmp/"late", error="汇总前请核对依据")
+    changed = run(p, "read", "--number", 2)
+    revised = run(p, "context", 2, "--revise", 1, "--out", tmp/"rev")
+    for text in (changed, revised):
+        assert "上集正文变更" in text and "一把伞" in text and "珠子" in text
+    revise = ["save", tmp/"rev", draft, "--request-id", "again", "--revise", 1]
+    run(p, *revise, error="保留原短名")
+    dump(draft, tagged)
+    run(p, *revise)
+    assert p.call("handoff")["draftProgress"]["review"] == []
+    run(p, *a, tmp/"next")
+    adopted = p.call("submit", mode="create", requestId="ok", productFile=str(tmp/"next"))
+    target = adopted["keys"]["ep2"]
+    assert target != ep and p.call("checkout", target=ep)["object"]["parent"] == before["id"]
+    assert p.call("episode-context", target=target)["current"]["creativeBasis"]["number"] == 2
+    checkout = p.call("checkout", target=target)
+    assert checkout["product"]["episodes"] == [tagged]
+    assert "【对白】有人吗？" in p.call("export", target=target, format="md")["content"]
+    assert "@未署名\n有人吗？" in p.call("export", target=target, format="fountain")["content"]
+    dump(tmp/"official", checkout)
+    demo = PREPARE.parents[2]/"demo-screenplay-to-storyboard/scripts/convert.py"
+    subprocess.run([sys.executable, "-B", demo, tmp/"official", tmp/"board"],
+                   env=ENV, check=True, capture_output=True)
+    board = read(tmp/"board")["product"]
+    assert board["scenes"][0]["shots"][0]["audio"] == [dict(text="有人吗？")]
+    p.call("preview", mode="create", product=board, basis=checkout["basis"])
+    p.call("export", target=adopted["id"], format="zip", output=str(tmp/"continuation.zip"))
+    assert p.call("check")["verified"]
+
+
+def ranges(p, tmp):
+    """Two checkouts, scoped reads and candidate adoption must agree."""
+    book=setup(p,tmp)
+    basis=book["data"]["basis"]
+
+    def write(n, para):
+        target = tmp/f"card{n}"
+        text = run(p,"context",tmp/("book" if n==1 else "new"),n,
+                   "--paragraphs",para,"--out",target)
+        script=original(n)
+        script["scenes"][0]["blocks"][0]["from"]=[f"p{para}"]
+        dump(tmp/"ep",script)
+        run(p,"save",target,tmp/"ep","--request-id",f"draft{n}")
+        return text
+
+    write(1,1)
+    newer=p.request("checkout",target=basis["target"])
+    dump(tmp/"new",newer)
+    assert basis["at"]!=newer["data"]["basis"]["at"] and basis["snapshot"]==newer["data"]["basis"]["snapshot"]
+    write(2,3)
+    args=["--count",2,"--title","选段稿","--record","workspace/采用.md","--out"]
+    for checkout in ("book","new"):
+        assert "2 次同一原著检出" in run(p,"assemble",tmp/checkout,*args,tmp/("out-"+checkout))
+    bundle=read(tmp/"out-book")
+    assert bundle["sourceKeys"]==["p1","p3"]
+    request=dict(bundle,mode="create",basis=basis,requestId="chosen")
+    p.request("preview",**dict(request,sourceKeys=["p1"]),error="INVALID_REFERENCE")
+    p.request("preview",**dict(request,inputPolicy="pinned"),error="INVALID_REQUEST")
+    p.request("locate",basis=dict(basis,editHead="wrong"),sourceKeys=["p1"],error="INPUT_CHANGED")
+    p.request("locate",basis=basis,sourceKeys=["c1"],error="INVALID_REFERENCE")
+    p.request("locate",basis=basis,sourceKeys=["p1"],keys=["p1"],error="INVALID_REQUEST")
+    p.request("preview",mode="edit",basis=basis,sourceKeys=["p1"],requestId="bad",
+              edits=[dict(key="p1",set=dict(text="错"))],error="INVALID_REQUEST")
+    candidate=p.call("submit",**dict(request,mode="candidate",requestId="option"))["candidate"]
+
+    def amend(key, text):
+        current=p.call("checkout",target=basis["target"])["basis"]
+        p.call("submit",requestId="change"+str(current["at"]),mode="edit",basis=current,
+               edits=[dict(key=key,set=dict(text=text))])
+
+    amend("p4","另外一段修订")
+    assert p.call("locate",basis=basis,sourceKeys=["p1"])["otherChanges"]==["p4"]
+    p.request("locate",basis=basis,keys=["p1"],error="INPUT_CHANGED")
+    assert not p.call("proposal",target=candidate)["stale"]
+    assert not p.call("handoff")["draftProgress"]["review"]
+    assert "选区外" in run(p,"assemble",tmp/"book",*args,tmp/"different")
+    assert "选区外" in run(p,"context",tmp/"book",3,"--paragraphs","1","--out",tmp/"third")
+    assert p.call("preview",**request)["preview"]
+    # A revision that restores the visible text is still another selected version.
+    amend("p1","有变化")
+    amend("p1",book["data"]["product"]["chapters"][0]["paragraphs"][0]["text"])
+    assert p.call("proposal",target=candidate)["stale"]
+    assert p.call("handoff")["draftProgress"]["review"]==[1]
+    p.request("adopt",candidate=candidate,confirm=True,requestId="adopt",error="INPUT_CHANGED")
+    p.request("submit",**request,error="INPUT_CHANGED")
+    run(p,"context",tmp/"book",3,"--paragraphs","1","--out",tmp/"stale",error="INPUT_CHANGED")
+    assert p.call("check")["verified"]
 
 
 def reading(p, tmp):
@@ -216,7 +348,7 @@ def reading(p, tmp):
 
 
 if __name__ == "__main__":
-    for case in (continuity, pure, mixed, reading):
+    for case in (continuation, ranges, continuity, pure, mixed, reading):
         with TemporaryDirectory() as folder:
             tmp = Path(folder)
             p = Project(tmp/"project")

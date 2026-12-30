@@ -72,12 +72,12 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 ### 统计道具直接出现在哪些镜头
 
-对已按[资产登记约定](asset-extraction.md)建立 V3 资产的作品，已知短名时用 `asset read 短名` 直接读整卡。以下演示按名称查询道具卡并核对同名结果。将 `PROP_ID` 换为选定卡片的 `id`，`USE_ID` 换为第三条查询返回的逐镜选用记录 `id`。多次请求沿用第一页的 `at`。同一组请求可以直接发给 `POST /v1/query`。
+对已按[资产登记约定](asset-extraction.md)建立 V4 资产的作品，已知短名时用 `asset read 短名` 直接读整卡。以下演示按名称查询道具卡并核对同名结果。将 `PROP_ID` 换为选定卡片的 `id`，`USE_ID` 换为第三条查询返回的逐镜选用记录 `id`。多次请求沿用第一页的 `at`。同一组请求可以直接发给 `POST /v1/query`。
 
 ```jsonl
-{"op":"find","collection":"assets","where":{"type":"element-v3","data.kind":"prop","data.name":"工具箱"},"select":["data.name","data.visual"]}
-{"op":"aggregate","collection":"assets","where":{"type":"shot-use-v3"},"link":{"direction":"out","kind":"visible","to":"PROP_ID"},"groupBy":["data.boardId"],"metrics":{"shots":{"count":true}}}
-{"op":"find","collection":"assets","where":{"type":"shot-use-v3"},"link":{"direction":"out","kind":"visible","to":"PROP_ID"},"select":["data.boardId"]}
+{"op":"find","collection":"assets","where":{"type":"element-v4","data.kind":"prop","data.name":"工具箱"},"select":["data.name","data.visual"]}
+{"op":"aggregate","collection":"assets","where":{"type":"shot-use-v4"},"link":{"direction":"out","kind":"visible","to":"PROP_ID"},"groupBy":["data.boardId"],"metrics":{"shots":{"count":true}}}
+{"op":"find","collection":"assets","where":{"type":"shot-use-v4"},"link":{"direction":"out","kind":"visible","to":"PROP_ID"},"select":["data.boardId"]}
 {"op":"find","collection":"shots","link":{"direction":"in","kind":"of_shot","from":"USE_ID"},"select":["key","position"]}
 {"op":"basis","from":"USE_ID","to":"PROP_ID","kind":"visible"}
 ```

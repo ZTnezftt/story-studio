@@ -33,14 +33,42 @@ def output_options(folder, project):
     assert (folder / "deliveries/StoryStudio.zip").is_file()
     indexed = run("export", '{"format":"zip","preview":true,"episodeIndex":true}', "--json-out", "review.json")
     assert indexed.returncode == 0, indexed
-    rows = json.loads((folder / "review.json").read_bytes())["data"]["episodeIndex"]
+    preview = json.loads((folder / "review.json").read_bytes())["data"]
+    rows = preview["episodeIndex"]
+    assert "novelId" not in preview and "novelId" not in preview["selection"]
+    assert preview["includeAssetNotes"] is False and preview["sourceNovelId"] == preview["novelChoices"][0]["id"]
     assert rows and rows[0]["shots"] and rows[0]["durationMs"]
     replay = run("export", '{"selectionFile":"review.json"}')
     assert replay.returncode == 0, replay
     saved = json.loads(replay.stdout)["data"]
     assert saved["output"] == "deliveries/StoryStudio-2.zip"
     assert saved["boardByEpisode"][rows[0]["episode"]] == rows[0]["board"]
-    for opts in ({"selectionFile":"review.json","at":1},{"selectionFile":"review.json","target":"other"},
+    with zipfile.ZipFile(folder / saved["output"]) as z:
+        assert z.namelist() == ["01-剧本.fountain", "02-分镜.csv"]
+    novel = preview["sourceNovelId"]
+    options = dict(format="zip", preview=True, episodeIndex=True, target=preview["target"],
+                   novelId=novel, includeAssetNotes=True, checklist=True)
+    selected = run("export", json.dumps(options), "--json-out", "with-novel.json")
+    assert selected.returncode == 0, selected
+    snapshot = json.loads((folder / "with-novel.json").read_bytes())
+    stamp = snapshot["data"]["selection"]
+    assert stamp["novelId"] == novel and stamp["includeAssetNotes"] is True
+    assert run("asset", "audit", "--selection-file", "with-novel.json").returncode == 0
+    replay = run("export", '{"selectionFile":"with-novel.json","output":"with-novel.zip"}')
+    assert replay.returncode == 0 and json.loads(replay.stdout)["data"]["novelId"] == novel
+    with zipfile.ZipFile(folder / "with-novel.zip") as z:
+        assert z.namelist() == snapshot["data"]["files"] and "小说" in z.namelist()[0]
+        assert "核对清单" in z.namelist()[-1]
+    for key, val in (("novelId", preview["target"]), ("includeAssetNotes", False), ("extra", True)):
+        changed = {**snapshot["data"], "selection": {**stamp, key: val}}
+        (folder / "mismatch.json").write_text(json.dumps({**snapshot, "data": changed}))
+        for args in (("export", '{"selectionFile":"mismatch.json","output":"invalid.zip"}'),
+                     ("asset", "audit", "--selection-file", "mismatch.json")):
+            failed = run(*args)
+            assert failed.returncode and not (folder / "invalid.zip").exists()
+    for opts in ({"selectionFile":"review.json","includeAssetNotes":True},
+                 {"selectionFile":"review.json","novelId":novel},
+                 {"selectionFile":"review.json","at":1},{"selectionFile":"review.json","target":"other"},
                  {"episodeIndex":True}, {"output":str(project.path / "in-project.zip")}):
         p = run("export", json.dumps(opts))
         assert p.returncode and not (project.path / "in-project.zip").exists(), (opts, p.stdout)

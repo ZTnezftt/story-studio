@@ -3,6 +3,7 @@ package studio
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -10,6 +11,15 @@ func (s *session) write(op string, r M) M {
 	// An internal edit can depend on several other reads, e.g. the plan
 	// and preceding episode. Recheck them during submit as well as preview.
 	// Unlike refs, these preconditions must never publish private links.
+	for _, k := range []string{"order", "insert", "boardBasis"} {
+		if _, set := r[k]; set {
+			ensure(str(r, "mode") == "rebind" && r[k] != nil && op == "submit", "top-level "+k+" requires mode=rebind and a non-null value")
+		}
+	}
+	if r["sourceKeys"] != nil {
+		ensure((r["edits"] != nil || r["product"] != nil) && str(r, "mode") != "rebind", "sourceKeys require a draft or product")
+		ensure(r["inputPolicy"] == nil || str(r, "inputPolicy") == "current", "sourceKeys require current inputs")
+	}
 	if r["requires"] != nil {
 		ensure(op == "submit" && str(r, "mode") == "edit", "requires is only for direct edits")
 		pins := as[[]M](r["requires"])
@@ -128,6 +138,23 @@ func (s *session) protectionRow(o *Object) M {
 	return M{"id": o.ID, "key": o.Key, "kind": o.Kind, "version": o.Version, "owner": owner, "reason": reason}
 }
 
+// Reorder only an exact permutation of the original members. Insertions
+// are then anchored in that reviewed order and assigned fresh identities.
+func applyOrder(obj *Object, v any) {
+	ensure(shape[obj.Kind] != "", "not an ordered container")
+	ids := as[[]string](v)
+	ensure(len(ids) == len(obj.Children) && len(ids) > 0, "order must be a permutation")
+	exists := map[string]bool{}
+	for _, cid := range obj.Children {
+		exists[cid] = true
+	}
+	for _, cid := range ids {
+		ensure(exists[cid], "unknown or duplicate child")
+		delete(exists, cid)
+	}
+	obj.Children = ids
+}
+
 func (s *session) edit(r M, adopt, trial bool) M {
 	edits := as[[]M](r["edits"])
 	ensure(len(edits) > 0, "empty edits")
@@ -146,6 +173,9 @@ func (s *session) edit(r M, adopt, trial bool) M {
 	}
 	var hashPins []hashPin
 	var written []M
+	// A batch may edit thousands of shots. All shots on a board use its
+	// single saved (or newly staged) basis for this transaction only.
+	inputs := map[string]shotInput{}
 	for editIndex, edit := range edits {
 		target := need(edit, "target")
 		ensure(!seen[target], "duplicate target")
@@ -210,7 +240,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			}
 		}
 		before := as[M](obj.Fields)
-		oldOrder, oldRefs := obj.Children, obj.Refs
+		oldOrder, oldRefs := slices.Clone(obj.Children), obj.Refs
 		set := as[M](edit["set"])
 		path := fmt.Sprintf("/edits/%d/set", editIndex)
 		if r["op"] == "save" || r["saveBatch"] == true {
@@ -226,15 +256,17 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			fail("INVALID_REQUEST", shotOrderHint)
 		}
 		ensure(len(set) > 0 || edit["refs"] != nil || edit["order"] != nil, "empty edit")
+		if v, ok := edit["order"]; ok {
+			applyOrder(obj, v)
+		}
 		if p, ok := set["blocks"]; ok && obj.Kind == "scene" {
-			ensure(edit["order"] == nil, "cannot reorder and insert together")
 			s.insertBlocks(obj, p)
 			delete(set, "blocks")
 		}
 		var inserted []*Object
 		if obj.Kind == "storyboard" {
 			if p, ok := set["insert"]; ok {
-				ensure(edit["order"] == nil && set["scenes"] == nil, "insert separately from changing order or scenes")
+				ensure(set["scenes"] == nil, "insert separately from changing scene boundaries")
 				inserted = s.insertShots(obj, p, path+"/insert")
 				delete(set, "insert")
 			}
@@ -250,20 +282,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 				obj.Fields[k] = v
 			}
 		}
-		if v, ok := edit["order"]; ok {
-			ensure(shape[obj.Kind] != "", "not an ordered container")
-			ids := as[[]string](v)
-			ensure(len(ids) == len(obj.Children) && len(ids) > 0, "order must be a permutation")
-			exists := map[string]bool{}
-			for _, cid := range obj.Children {
-				exists[cid] = true
-			}
-			for _, cid := range ids {
-				ensure(exists[cid], "unknown or duplicate child")
-				delete(exists, cid)
-			}
-			obj.Children = ids
-		}
+
 		if v, ok := edit["refs"]; ok {
 			ensure(obj.Kind != "shot", "shot links are bound to their input")
 			var basisLink *Link
@@ -320,7 +339,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			checkPatch(obj.Kind, set, path)
 			reconcileAudioLinks(obj.Fields, before, set)
 		}
-		s.validateEditAt(obj, path)
+		s.validateEditAt(obj, path, inputs)
 		if trial {
 			obj.Version++
 		} else {
@@ -374,8 +393,13 @@ func previewChanges(item M, content, references bool) {
 	item["metadataOnly"] = !content && !references
 }
 
-func (s *session) validateEdit(obj *Object) { s.validateEditAt(obj, "") }
-func (s *session) validateEditAt(obj *Object, path string) {
+type shotInput struct {
+	at     int
+	blocks map[string]*Object
+}
+
+func (s *session) validateEdit(obj *Object) { s.validateEditAt(obj, "", nil) }
+func (s *session) validateEditAt(obj *Object, path string, inputs map[string]shotInput) {
 	// A raw external edit may belong to a person even when a later Agent
 	// performs the sync. Keep the actual operator on the event.
 	if !isDoc(obj.Kind) && (strings.HasPrefix(s.actor, "human/") || len(s.inputs) > 0) {
@@ -398,8 +422,15 @@ func (s *session) validateEditAt(obj *Object, path string) {
 		}
 		if obj.Kind == "shot" {
 			// A rebind stages the board first so edits validate against its new input.
-			root := s.get(obj.Root, s.seq)
-			obj.shotLinks(s.basisIndex(root.Basis, false), root.Basis.At, path)
+			input, ok := inputs[obj.Root]
+			if !ok {
+				root := s.get(obj.Root, s.seq)
+				input = shotInput{at: root.Basis.At, blocks: s.basisIndex(root.Basis, false)}
+				if inputs != nil {
+					inputs[obj.Root] = input
+				}
+			}
+			obj.shotLinks(input.blocks, input.at, path)
 		}
 	}
 }

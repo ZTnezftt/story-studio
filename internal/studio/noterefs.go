@@ -15,26 +15,32 @@ func (s *session) noteRefRows(o *Object, at int) []M {
 		if !isWorkspaceNote(l.Target) {
 			continue
 		}
-		pinned := s.find(l.Target, at, l.Version)
-		if pinned == nil {
-			continue
+		if row := s.noteRefRow(o.ID, l, at); row != nil {
+			rows = append(rows, row)
 		}
-		cur := s.find(l.Target, s.at, 0)
-		row := M{"path": l.Target, "kind": l.Kind, "from": o.ID, "version": l.Version,
-			"hash": pinned.Hash(), "text": str(pinned.Fields, "text"), "pending": s.dirty(l.Target)}
-		if cur != nil {
-			row["currentVersion"] = cur.Version
-			row["currentHash"] = cur.Hash()
-			row["stale"] = cur.Version != l.Version
-		}
-		rows = append(rows, row)
 	}
 	return rows
 }
 
+func (s *session) noteRefRow(id string, l Link, at int) M {
+	pinned := s.find(l.Target, at, l.Version)
+	if pinned == nil {
+		return nil
+	}
+	cur := s.find(l.Target, s.at, 0)
+	row := M{"path": l.Target, "kind": l.Kind, "from": id, "version": l.Version,
+		"hash": pinned.Hash(), "text": str(pinned.Fields, "text"), "pending": s.dirty(l.Target)}
+	if cur != nil {
+		row["currentVersion"] = cur.Version
+		row["currentHash"] = cur.Hash()
+		row["stale"] = cur.Version != l.Version
+	}
+	return row
+}
+
 // collectNoteRefs gathers cited notes from the given roots (including
-// descendants) plus every current asset, deduplicated by path+version.
-func (s *session) collectNoteRefs(roots []*Object, at int, includeAssets bool) []M {
+// descendants), deduplicated by path+version.
+func (s *session) collectNoteRefs(roots []*Object, at int) []M {
 	seen := map[string]bool{}
 	rows := []M{}
 	var visit func(o *Object)
@@ -57,15 +63,40 @@ func (s *session) collectNoteRefs(roots []*Object, at int, includeAssets bool) [
 			visit(root)
 		}
 	}
+	sort.SliceStable(rows, func(i, j int) bool { return str(rows[i], "path") < str(rows[j], "path") })
+	return rows
+}
+
+// Count extra public asset citations without opening those notes unless
+// requested. An identical path and revision in the selected works wins.
+func (s *session) withAssetNotes(rows []M, at int, include bool) ([]M, int) {
+	seen := map[string]bool{}
+	for _, row := range rows {
+		seen[fmt.Sprintf("%s@%d", row["path"], row["version"])] = true
+	}
+	selected := len(rows)
 	for _, id := range s.log.order {
-		if includeAssets && s.log.versions[id][0].Kind == "asset" {
-			if o := s.find(id, at, 0); o != nil {
-				visit(o)
+		if s.log.versions[id][0].Kind != "asset" {
+			continue
+		}
+		asset := s.find(id, at, 0)
+		if asset == nil {
+			continue
+		}
+		for _, link := range asset.Refs {
+			key := fmt.Sprintf("%s@%d", link.Target, link.Version)
+			if !isWorkspaceNote(link.Target) || seen[key] {
+				continue
+			}
+			seen[key] = true
+			if include {
+				if row := s.noteRefRow(id, link, at); row != nil {
+					rows = append(rows, row)
+				}
 			}
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return str(rows[i], "path") < str(rows[j], "path") })
-	return rows
+	return rows, len(seen) - selected
 }
 
 // A formal read exposes only what this version cited. Even metadata from

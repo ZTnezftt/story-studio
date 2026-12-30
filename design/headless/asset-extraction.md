@@ -1,8 +1,8 @@
-# 全局制作资产与逐镜选用 · V3
+# 全局制作资产与逐镜选用 · V4
 
 [提取 Skill](../../.agents/skills/asset-extraction/SKILL.md) · [项目管理](../../.agents/skills/story-project/SKILL.md) · [CLI 与 DocDB](asset-runtime.md) · [整卡操作手册](manual/asset-cards.md)
 
-全局资产先定一份**总体美术风格**，再分**角色、道具、场景**三类设计。风格只定义通用的渲染方式、线条、光影和质感。具体形貌、用料、陈设等写在各自的卡片上。分镜用于确认某一镜选了哪些设定、各自处于什么状态。参见[同场设计示例](#同场设计示例)。
+全局资产先定一份**总体美术风格**，再分**角色、道具、场景**三类设计。风格记录默认画法和明确采用的分段、视角或媒介例外。具体形貌、用料、陈设等写在各自的卡片上。分镜用于确认某一镜选了哪些设定、各自处于什么状态。参见[同场设计示例](#同场设计示例)。
 
 只查时无需写锁。用 `bin/studio help asset` 查看操作，`bin/studio help asset uses` 查看单项参数。已知作品目录时也可用 `bin/studio "$P" asset` 和 `bin/studio "$P" asset uses --help`。
 
@@ -28,8 +28,8 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 | 项目内对象 | 正文 | 版本引用 |
 |---|---|---|
 | assets/art-style-v1/global.json | description 记录全作共用的美术风格 | 独立修订，设定卡和分镜无需逐个引用 |
-| assets/element-v3/短名.json | name、kind、aliases、visual、references，可选 profile、voice、base | variant_of 指向唯一派生来源，component 指向每个组成资产，evidence 指向公开创作依据 |
-| assets/shot-use-v3/s-稳定镜头ID.json | boardId、可选 detail | of_shot 指向镜头，其余按用途指向资产 |
+| assets/element-v4/短名.json | name、kind、aliases、references，分组按类别填写，可选 origin、base | variant_of 指向唯一派生来源，component 指向每个组成资产，evidence 指向公开创作依据 |
+| assets/shot-use-v4/s-稳定镜头ID.json | boardId、可选 detail | of_shot 指向镜头，其余按用途指向资产 |
 | workspace/assets/derivations/短名-v版本.md | 选用该派生方案的简短依据 | about 指向同批次的派生版本，只在工作区可见 |
 
 短名在项目的这一版资产库中唯一且稳定。名称与别名可重复。基础卡省略 base。派生卡只写相对 base 的差异。基础和派生都可以引用其他资产或造型，references 中每项给出 asset 短名、role 用途和可选的 note 局部说明。可多用途复用一个目标。公开 JSON 方便读取，CLI refs 保存对应版本。plan 自动同时生成二者。通过其他入口修改引用时也必须同步两处。展开依赖时检查正文与引用是否吻合。
@@ -40,27 +40,27 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 
 ### 分组文本
 
-整张卡用 JSON，`profile`、`visual`、`voice` 和总体风格 `style` 各是一段文本。每行写“中文标签：自然语言描述”。在 JSON 字符串中用 `\n` 表示换行。行标签供人和模型阅读，按具体设计选择。程序只校验分组内容是非空文字，保留原有换行与顺序。默认整张读取，不需要猜测组内标签或逐行查询。
+整张卡用 JSON，`profile`、`visual`、`voice` 和总体风格 `style` 各是一段文本。可按需给自然语言段落加行标签。在 JSON 字符串中用 `\n` 表示换行。行标签供人和模型阅读，按具体设计选择。程序只校验分组内容是非空文字，保留原有换行与顺序。默认整张读取，不需要猜测组内标签或逐行查询。
 
-- `style` 写全片通用的渲染、造型、光影和质感。换一整套人、物、景也能原样使用。
-- `profile` 可写年龄、性别、身份等人物信息。`visual` 是每张卡的必填组，写出能看见的外貌、姿态、材质、尺度或位置关系。
-- 基础人设还要填写 `voice`，说明音调、音色、说话习惯和能听见的情绪变化。造型沿用基础卡声音。道具和场景不填 `voice`。
+- `style` 写默认画法。若存在不同画法，注明适用范围和切换条件，例如回忆段用铅笔线，其他段落用平涂。可用具体物件举例。
+- 角色至少写一个已知分组。`profile` 可写年龄、身份，`visual` 写可见特征，`voice` 写已确定的声音。无声角色和匿名来电都可保留未定项。造型可沿用基础卡声音。
+- 道具和场景填写 `visual`，写能看见的材质、尺度或位置关系，不填 `voice`。交付前按实际委托核对需要的分组。
 - 设定卡交付给美术与配音人员，生图提示词和模型参数留在下游。见[同场设计示例](#同场设计示例)。
 
-每镜只登记一个主空间 `setting`。`visible` 表示现场可见，`screen` 表示屏内或画中画。用 `voice` 登记本镜实际发声的角色。用途可并存，同一主体可选择多个状态。detail 可保留镜内顺序、局部光态和连续性要求。镜头号改变不影响绑定。一个场景引用的布景不自动加入每镜出场清单。
+每镜显式填写现场空间数组 `setting`。`visible` 表示现场可见，`screen` 表示屏内或画中画。用 `voice` 登记本镜实际发声的角色。用途可并存，同一主体可选择多个状态。detail 可保留镜内顺序、局部光态和连续性要求。镜头号改变不影响绑定。一个场景引用的布景不自动加入每镜出场清单。
 
 ## 提取步骤
 
 先核对所选 `storyboard/2` 的 `shot-context`。`outline:true` 返回场次短名、全部已有画面段和实际声音。主空间按本镜所处位置判断，同名场可有不同布景。未写起幅仍须核对动作和落幅。`audio[].speaker` 提供发声线索，画外发言、对白提及或 `notes` 中“不要露出某人”均不能作为可见依据。复核 `durationOnly` 和 `speakerChange` 时分别核对改时长与换声，避免把版本过期直接判作换人。
 
-每条镜头选用必须在 setting 数组填一张主空间 location 卡。只闻其声的镜头也填画面所处的主空间，用 voice 标记已确认的发声角色。若空间仍不明确，保留为未登记并记录待核依据。plan 只准备请求，仍须用 Studio 的 preview 核验格式、引用和修订。
+普通镜头填写所处空间的 location 短名，双地分屏可并列多个现场空间。画面确无空间时显式填 `"setting":[]`，例如全黑来电。空间未核实时先不登记该镜，保留待核依据。plan 只准备请求，仍须用 Studio 的 preview 核验格式、引用和修订。
 
-1. 由管理方独占写入。先核对 `brief`、`changes`、`asset overview`、`asset boards`、`asset audit`，检查 `edition`。用 `asset compare` 的画面、动作、声音、名单与登记差异作逐镜复核线索。近名场景候选不得自行合并。检出正式分镜，回看其依据版本的剧本、原著和双区笔记。对照上下镜和后续复现，避免提前揭露身份。有冲突先保留原稿，记录疑点。
-2. **基础优先**。角色保留跨造型的外貌和声音特征，场景保留空间结构，道具保留可辨识的外观。名称相同的不同物件可以分开。常规专属服装直接写在人物造型里。比如先在橱窗出现、后穿上身且要认出同一件的衣物，可以独立建为道具。
+1. 由管理方独占写入。先核对 `brief`、`changes`、`asset overview`、`asset boards`、`asset audit`，检查 `edition`。用 `asset compare` 的画面、动作、声音、名单与登记差异作逐镜复核线索。同名场景候选不得自行合并。检出正式分镜，回看其依据版本的剧本、原著和双区笔记。对照上下镜和后续复现，避免提前揭露身份。有冲突先保留原稿，记录疑点。
+2. **基础优先**。角色保留跨造型已确定的外貌或声音特征，场景保留空间结构，道具保留可辨识的外观。名称相同的不同物件可以分开。常规专属服装直接写在人物造型里。比如先在橱窗出现、后穿上身且要认出同一件的衣物，可以独立建为道具。
 3. **派生沿用一个同类来源，只写差异，可选引用其他资产。** 服装、场景布置、道具配件都可以这样表达。基础卡和派生卡均可引用其他基础或派生卡，用 role 和可选 note 说明用途。能从基础直接完成时优先浅层派生。确实需继承已有复杂组合时可以继续派生。
 4. 是否值得派生由你判断。考虑观众辨识、跨机位一致性、制作收益与维护成本。只出现一场也可能值得派生。临时动作、摆位、光线、持有关系或物品数量可留在当镜，不按镜数设阈值。新增派生时给一句可核对的创作理由，说明要固定什么，多级时说明为何选这个来源。直接使用无需理由。
 5. 为每镜明确选用。区分现场可见、屏内出现、主空间和角色发声。预览若会意外改变绑定版本，先留该镜待核。同一主体可以以不同状态或用途出现。选用派生即可继承基础。组合中的配件只有当镜明确使用时才另列。用 detail 写必要的局部变化或状态先后，已有分镜表达充分时可省略。
-6. 已核对的镜头可分集交回，也可按[批量登记](manual/asset-plan.md#只改卡和跨稿批量登记)用 assignments 合成一批，固定同一项目和保存号。按 plan、preview、submit、回读、audit 顺序保存，项目变动后重新读取。手改保护、引用差异、缺失和间接影响分别检查，后续处理由人或 Agent 选择。只提出候选时停在预览。内部判断和未决事项留在项目工作区。
+6. 已核对的镜头可分集交回，也可按[批量登记](manual/asset-plan.md#只改卡和跨稿批量登记)用 assignments 合成一批，固定同一项目和保存号。按 plan、preview、submit、回读、audit 顺序保存，若只新增或改动工作区笔记，原读取位置仍可生成同一批次。创作数据变化后重读提示的对象并复核。手改保护、引用差异、缺失和间接影响分别检查，后续处理由人或 Agent 选择。只提出候选时停在预览。内部判断和未决事项留在项目工作区。
 
 ## Agent 交回
 
@@ -73,7 +73,7 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 }
 ```
 
-有正式稿后用 catalog 返回的证据对象 ID，登记镜头另取 boards 返回的 board。下例中沈雁穿出行装说话，用造型卡登记画面，用角色基础卡登记发声。所有短名均须在本批或库内存在。每张卡的 `evidence` 至少指向一条能确认该资产或其使用情境的正式记录。引用只证明原稿实际写明的内容。原稿提到手电就可以设计它的外形，不能据此认定它会突然断电。只做设计提案时直接交付文字，不填批次，不编造出处。
+有正式稿后用 catalog 返回的证据对象 ID，登记镜头另取 boards 返回的 board。下例中沈雁穿出行装说话，用造型卡登记画面，用角色基础卡登记发声。所有短名均须在本批或库内存在。基于正式记录建卡时用 `evidence` 列出可核实的对象。获准先做设定时用 `origin` 声明来源，原创设计填 `original`，委托指定填 `commission`。两者可与正式依据并用，不能引用内部笔记或泄露委托原文。引用只证明原稿实际写明的内容。原稿提到手电就可以设计它的外形，不能据此认定它会突然断电。只做设计提案时直接交付文字，不填批次，不编造出处。
 
 ```json
 {
@@ -96,10 +96,10 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 ```
 
 - style、elements、shots 可分别提交，也可同批提交。修订风格时把 overview 返回的 `data.styleInfo.hash` 填到批次顶层的 `styleBaseHash`，用 `style` 交回完整文本。省略 style 保留原版。
-- aliases 和 references 缺省为空数组。evidence 可用段落、章、块、场、集、分镜根或镜头 ID。对照正式分镜实际采用的剧本版本，依据与现稿不符时先核对，避免把新版本误作证据。
+- aliases 和 references 缺省为空数组。evidence 可用小说、章、段落、剧本、集、场、块、分镜根或镜头 ID。对照正式分镜实际采用的剧本版本，依据与现稿不符时先核对，避免把新版本误作证据。
 - 新增派生或换 base 时填写 reason，工具在相同事务写入内部 Markdown。普通修订可选传新理由。理由本身不改变公开版本，补写笔记可单独用 CLI edit。查询内部依据用 why，命令从 workspace=both 的反向引用读取 about 笔记。
 - 更新卡片时，从 `asset read` 的 `data` 开始，保留未改的组和行，顶层 `hash` 填到这张卡的 `baseHash`。根据 `refs` 里 `kind=evidence` 的 `target` 核对并填写 `evidence`。镜头用 `asset shot` 的 `data.hash` 作 `baseHash`，按整镜交回。重提会使用当前引用版本，先查明差异。未列的对象保持原样，完全相同的输入不生成编辑。人改保护沿用管理 CLI。
-- 制作资产仅查写 V3（可显式指定 `--edition v3`）。不读取旧版卡片，不转换或删除旧目录。总体画风仍使用独立的 art-style-v1。
+- 制作资产仅查写 V4（可显式指定 `--edition v4`）。不读取旧版卡片，不转换或删除旧目录。总体画风仍使用独立的 art-style-v1。
 
 ## 同场设计示例
 
@@ -250,7 +250,7 @@ bin/studio "$P" asset audit
 | audit --summary | 只看统计。missingShotCount 为未登记镜数，issueCount 为登记问题数。去掉 --summary 查看逐项清单 |
 | audit | kinds 仅统计基础卡，variants 单列派生数。selections 统计逐镜用途条数。包括分集覆盖、孤立映射、未用资产、直连版本变化、需要查看的依赖路径、最大深度和组合引用数 |
 
-review 只提示存在版本差异。复核时区分旧版依据、现行组合和直接出镜。旧镜头没有自动重绑，程序也不会改写上游。工具仅校验 plan 的业务结构，直接绕过它写入通用接口时，JSON Schema 和 CLI 负责通用校验，跨对象语义需再经 audit 核对。
+`review` 标出需复核制作影响的变化，原始引用变化另见 `referenceChanged`。复核时区分旧版依据、现行组合和直接出镜。旧镜头没有自动重绑，程序也不会改写上游。工具仅校验 plan 的业务结构，直接绕过它写入通用接口时，JSON Schema 和 CLI 负责通用校验，跨对象语义需再经 audit 核对。
 
 交付逐镜用料时，将 `export` 的带索引预览交给 `asset audit --selection-file 预览.json`，反查同批稿件用 `asset uses 短名 --selection-file 预览.json`。按[逐稿结果](manual/assets.md#只核交付所选的稿)处理缺稿、漏登和待核项。选稿审计同时给出 `accuracy`，用 `asset compare --all --selection-file 预览.json` 对照已建人物、道具与直接登记，逐镜判断可见、屏内和发声。另用全库 audit 处理未使用卡与外部改动。
 
@@ -260,10 +260,12 @@ review 只提示存在版本差异。复核时区分旧版依据、现行组合�
 
 | 原因 | 计数 | 核查内容 |
 | --- | --- | --- |
-| binding | directBindingShotCount | 使用记录绑定的镜头或元素版号已过期 |
-| dependency | reviewShotCount | 选中的卡片或其上游派生、组合、取材关系有变化 |
+| binding | directBindingShotCount | 绑定镜头的画面、发声者或直接选用的相关设计变化 |
+| dependency | reviewShotCount | 上游派生、组合、取材或相关设计变化 |
 | source | sourceChangedShotCount | 镜头指向的场次、画面、声音或字幕依据有变化 |
+
+`impacts` 给出实际差异。只改别名、镜长、同一发声者的措辞，或只改静音画面所用角色的音色时，关联版本仍可查，分列于 `referenceOnlyShots`。单镜人工声音关联的改变记作 `audioLinks`，在该镜标记 `source`，不向整组地点使用者报告画面改变。独立音效字段改变记作 `sound`。`evidenceChanges` 按卡和依据列一次来源版本变化，适合先核对被多镜引用的同一条依据。`show` 和全库 `audit` 区分原始引用变化 `referenceChanged` 和需复核设计的 `review`。调整用料前仍要对照原版，工具不自动换版。
 
 同一镜可有多种原因，`totalReviewShotCount` 按镜头去重。未登记的镜头看 `coverage.missing`。外部待同步的直接来源看 `pendingEdges`，沿派生和组合关系可达的范围看 `pendingReview` 与 `pendingReviewShotCount`。已保存和待同步的范围可能重叠。另查 `impact {"locate":true}`、`status` 和待处理文件。
 
-已登记的每镜只有一个主空间。只听到已知角色在门外说话，画面仍位于室内时，`setting` 填室内 location 卡，用 `voice` 登记该角色。缺少依据时先留待确认。`plan` 检查登记规则并构造请求，项目格式和写入前提仍由 `preview` 与 `submit` 校验。`find` 不区分大小写。`uses --episode` 从 1 开始，已有集未使用返回 0，缺集会报错。查询空结果先核对顶层 `edition`。
+只听到已知角色在门外说话，画面仍位于室内时，`setting` 填室内 location 卡，用 `voice` 登记该角色。缺少依据时先留待确认。`plan` 检查登记规则并构造请求，项目格式和写入前提仍由 `preview` 与 `submit` 校验。`find` 不区分大小写。`uses --episode` 从 1 开始，已有集未使用返回 0，缺集会报错。查询空结果先核对顶层 `edition`。

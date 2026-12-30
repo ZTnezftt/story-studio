@@ -1,6 +1,6 @@
 # 文件、DocDB 和本地 API
 
-本页记录已实现的行为。测试用例在 `internal/studio/assets_test.go` 与 `cmd/studio/serve_test.go`。示例从仓库根目录运行。下例演示通用自定义类型。制作资产的 `art-style-v1`、`element-v3` 和 `shot-use-v3` 见[资产登记约定](asset-extraction.md)。新建一份独立作品可用下列命令。
+本页记录已实现的行为。测试用例在 `internal/studio/assets_test.go` 与 `cmd/studio/serve_test.go`。示例从仓库根目录运行。下例演示通用自定义类型。制作资产的 `art-style-v1`、`element-v4` 和 `shot-use-v4` 见[资产登记约定](asset-extraction.md)。新建一份独立作品可用下列命令。
 
 ```sh
 P=./projects/my-demo
@@ -69,7 +69,7 @@ curl -X POST -H "X-Studio-Session: $SESSION" -H "Authorization: Bearer $TOKEN" "
 | 入口 | 用法 |
 | --- | --- |
 | GET /v1/types | 公开类型定义 |
-| GET /v1/assets | 按 type 筛选，field 和 value 可对一级字段做相等查询。limit 上限 1000，offset 从 0 起。value 优先按 JSON 解读 |
+| GET /v1/assets | 按 type 筛选，field 和 value 同传，按原样匹配一级字段和 JSON 值，支持中文键名，点号不表示嵌套路径。limit 上限 1000，offset 从 0 起。value 优先按 JSON 解读 |
 | GET /v1/assets/{type}/{key} | 读取当前结构化资产，可传 at 查询历史提交 |
 | PUT /v1/assets/{type}/{key} | 传 base、baseHash、requestId、完整 data 和可选 refs。首次创建 base 为 0，省略 refs 会保留原关联 |
 | GET /v1/objects | 作品根目录，可传 kind |

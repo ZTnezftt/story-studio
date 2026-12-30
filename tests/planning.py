@@ -146,6 +146,77 @@ def six_episodes(tmp):
     print("六集 context 输出 UTF-8 字节，含首次、三集后新进程恢复和第六集约束",lengths)
 
 
+def scopes(root):
+    """Only the actual inputs follow a draft, regardless of output scope."""
+    from original_episodes import original
+    import sys
+    cfg, plan = "workspace/本季.json", "workspace/本季.md"
+    p = Project(root/"scope")
+    p.call("init",title="局部依据")
+    with p.lock("agent/plan"):
+        note(p,cfg,'{"用户要求":{"集数":"6集"}}',"cfg")
+        long_rule = "@约束 1 , 2 " + "留"*10001 + "尾"
+        first = "印章归甲。\n# 第一集：见面\n第2集的钥匙交给了甲。\n第2集 领钥匙"
+        outline = first+"\n"+long_rule+"\n@约束 3，4 仅供后续\n@约束 5"
+        note(p,plan,outline,"plan")
+        note(p,NOTE,"甲不知情\n乙有伤","memory")
+        meta = p.call("handoff",config=cfg,plan=plan)["planProgress"]
+        assert meta["expected"]==6 and meta["gaps"]==[[3,6]]
+        assert meta["constraintIssueCount"]==1 and meta["preambleLines"]==[1,1]
+        assert p.call("episode-context",number=2,config=cfg,plan=plan)["plan"]["constraintLines"]==[5]
+        run(p,"context",1,"--config",cfg,"--plan",plan,"--note-lines",NOTE,1,9,
+            "--out",root/"bad-scope",error="笔记行号")
+        info = run(p,"context",1,"--config",cfg,"--plan",plan,"--note-lines",NOTE,1,1,"--out",root/"scoped")
+        assert long_rule in info and "仅供后续" not in info and "总纲" in info
+        assert "甲不知情" in info and "乙有伤" not in info and "第2集的钥匙" in info
+        note(p,NOTE,"甲不知情\n乙无伤","unrelated",1)
+        note(p,cfg,'{"用户要求":{"集数":"6集"},"导出说明":"横排"}',"delivery",1)
+        dump(root/"text",original(1))
+        save = ["save",root/"scoped",root/"text","--cite","b1_1",NOTE,"--request-id","first"]
+        run(p,*save,"--out",root/"seen")
+        whole = run(p,"context",2,"--note",NOTE,"--seen",root/"seen","--out",root/"whole")
+        assert "甲不知情" in whole and "乙无伤" in whole
+        assert p.call("handoff")["planProgress"]["config"]==cfg
+        assert p.call("handoff",after=0)["planningChangeCount"]==3
+        assert p.call("episode-context",number=2)["plan"]["id"]==plan
+        assert "乙无伤" not in run(p,"read","--number",1,"--sources")
+        row, = p.call("episode-context",memory=NOTE)["items"]
+        assert row["lines"]==[1,1] and row["keys"]==["b1_1"]
+        choose = [sys.executable,"-B",workflow.STUDIO.parents[1]/".agents/skills/story-project/scripts/choose.py",
+                  "storyboard","--project",p.path,"--use","screenplay-to-storyboard"]
+        subprocess.run([*choose,"--save","director"],capture_output=True,check=True,
+                       env=dict(ENV,STUDIO_SESSION=p.key))
+        current = json.loads(p.call("read",target=cfg)["object"]["fields"]["text"])
+        assert current["创作工具"]["导演"]=="screenplay-to-storyboard"
+        note(p,NOTE,"甲不知情\n乙病愈","next",2)
+        note(p,plan,outline.replace("印章归甲","印章归乙"),"preamble",1)
+        state = p.call("handoff")["draftProgress"]
+        assert state["preambleChanged"]==[1] and not state["review"]
+        assert "已核回执" in run(p,*save)
+        assert "预览通过" in run(p,"assemble","--title","见面","--count",1,"--record","workspace/汇总.md","--out",root/"assembled")
+        note(p,NOTE,"甲已得知\n乙病愈","actual",3)
+        assert p.call("read",target=FIRST)["draftReview"]["changed"]==[NOTE]
+        current["用户要求"]["交稿说明"]="主角换人"
+        note(p,cfg,json.dumps(current,ensure_ascii=False),"requirement",3)
+        assert sorted(p.call("read",target=FIRST)["draftReview"]["changed"])==sorted([NOTE,cfg])
+        note(p,plan,outline+"\n@约束 * 每集生效","global",2)
+        assert plan in p.call("read",target=FIRST)["draftReview"]["changed"]
+        assert p.call("check")["verified"]
+
+    p = Project(root/"free")
+    p.call("init",title="按行")
+    with p.lock("agent/plan"):
+        note(p,cfg,'{"集数":"待定"}',"cfg")
+        note(p,plan,"打开盒子\n留待后集","plan")
+        run(p,"context",1,"--plan-lines",1,1,"--plan",plan,"--config",cfg,"--out",root/"by-line")
+        note(p,plan,"打开盒子\n下一集","future",1)
+        run(p,"save",root/"by-line",root/"text","--request-id","save")
+        note(p,plan,"打开盒子\n更远的集","future2",2)
+        assert not p.call("handoff")["draftProgress"]["review"]
+        note(p,plan,"关上盒子\n下一集","active",3)
+        assert p.call("handoff")["draftProgress"]["review"]==[1]
+
+
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="studio-plans-") as directory:
         tmp = Path(directory)
@@ -153,5 +224,6 @@ if __name__ == "__main__":
         project.call("init", title="规划测试")
         with project.lock("agent/test"):
             check(project, tmp)
+        scopes(tmp)
         six_episodes(tmp)
     print("按集定位、约束、选区诊断、规划影响、修订、核验及汇总过期保护通过")

@@ -184,7 +184,10 @@ def assets(p, root, groups, picks, script):
         shot = p.list('catalog', parent=groups[2]['board'])[0]
         p.save(dict(mode='edit', requestId='stale', edits=[p.edit(shot['id'], dict(durationMs=2100))]))
     stale = selected(preview('stale.json', groups[2]['board']), 'audit')['data']
-    assert stale['status'] == 'needsReview' and stale['coverage'][1]['review'] == [1], stale
+    assert stale['status'] == 'registered' and stale['coverage'][1]['review'] == [], stale
+    assert stale['referenceOnlyShotCount']==1 and stale['totalReviewShotCount']==0
+    timing, = stale['referenceOnlyShots']
+    assert timing['durationOnly'] and timing['impacts']==['timing'] and timing['no']==1
     assert selected(latest, 'audit')['data']['status'] == 'registered'
 
 

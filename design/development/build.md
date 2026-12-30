@@ -15,6 +15,7 @@ go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/command_registry.py
 python3 -B tests/shot_context.py
 python3 -B tests/storyboard_v2.py
+python3 -B tests/rebind_layout.py
 python3 -B tests/studio_language.py
 python3 -B tests/agent_io.py
 python3 -B tests/agent_receipts.py
@@ -25,6 +26,9 @@ python3 -B tests/delivery.py
 python3 -B tests/agent_scale.py --batch
 python3 -B tests/agent_scale.py
 python3 -B tests/agent_workflow_edges.py
+python3 -B tests/original_episodes.py
+python3 -B tests/planning.py
+python3 -B tests/asset_boundaries.py
 python3 -B tests/agent_workflow.py
 python3 -B tests/skill_adapter.py
 python3 tests/creative.py

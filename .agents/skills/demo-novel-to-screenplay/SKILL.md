@@ -5,7 +5,7 @@ description: 在 StoryStudio 测试小说到剧本的交接时，把带段落 ke
 
 # 小说转剧本演示
 
-在本 Skill 目录执行 `python3 scripts/convert.py novel.json script.json`。输入可为检出的 product 或包含 data.product 的 CLI 回执。每章一集，顺序抽取开头、中间和结尾附近最多五对相邻段落。简单识别引语，未识别的说话者标为「人声」。场景和人物需复核，抽样会省略情节。
+在本 Skill 目录执行 `python3 scripts/convert.py novel.json script.json`。输入可为检出的 product 或包含 data.product 的 CLI 回执。每章一集，顺序抽取开头、中间和结尾附近最多五对相邻段落。简单识别引语，未识别的发声者以及未提供的时空与出场表留空。场景和人物需复核，抽样会省略情节。
 
 可用 `--opening opening.json` 提供针对本次输入的首集编排。文件含作品名 `title`、首段原文 `first`、按 screenplay/1 编写的 `scenes`。每个块另带 `from`，如 `["p1_2","p1_3"]`，只列本章实际来源。换版本后先复核这些段落。脚本为场次和块生成 key。
 

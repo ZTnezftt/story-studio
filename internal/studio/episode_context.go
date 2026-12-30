@@ -18,7 +18,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 	ensure(maxText >= 1 && maxText <= 10000, "textLimit 1..10000")
 	ensure(limit <= 100, "episode-context limit 1..100")
 	if r["memory"] != nil {
-		for _, key := range []string{"target", "number", "plan", "config", "planLines", "after", "textLimit"} {
+		for _, key := range []string{"target", "number", "plan", "config", "planLines", "after", "textLimit", "draftKeys", "previousEpisode"} {
 			ensure(r[key] == nil, "memory cannot be combined with "+key)
 		}
 		return s.memoryUses(need(r, "memory"), integer(r, "offset"), limit)
@@ -29,6 +29,15 @@ func (s *session) episodeBrief(r M, limit int) M {
 	target, number := str(r, "target"), integer(r, "number")
 	ensure(target != "" && r["number"] == nil || number > 0 && r["target"] == nil, "choose one saved episode target or draft number")
 	out := M{"project": s.uid, "at": s.at, "after": after, "pendingCount": len(s.status()), "diagnosticCount": len(s.view.Diagnostics())}
+	if r["previousEpisode"] != nil {
+		ensure(number > 1, "previousEpisode requires draft number greater than one")
+	}
+	if r["draftKeys"] != nil {
+		keys := as[[]string](r["draftKeys"])
+		ensure(number > 0 && len(keys) > 0, "draftKeys require a draft number and nonempty keys")
+		conflicts := s.draftKeyConflicts(number, keys)
+		sampleRows(out, "keyConflicts", "keyConflictCount", conflicts, limit)
+	}
 	related := map[string]bool{}
 	missing := func(path string) M {
 		row := M{"id": path, "missing": true}
@@ -66,14 +75,14 @@ func (s *session) episodeBrief(r M, limit int) M {
 	if r["planLines"] != nil {
 		ensure(len(planLines) == 2 && planLines[0] > 0 && planLines[0] <= planLines[1], "planLines requires [first,last], starting at 1")
 	}
+	paths, choices := s.planningPaths(r, number)
+	if len(choices) > 1 {
+		sampleRows(out, "planningChoices", "planningChoiceCount", choices, limit)
+	}
 	for _, name := range []string{"config", "plan"} {
-		path := "workspace/创作配置.json"
+		path := paths.Config
 		if name == "plan" {
-			path = "workspace/分集规划.md"
-		}
-		if r[name] != nil {
-			path = need(r, name)
-			ensure(notePath(path) && strings.HasPrefix(path, "workspace/"), "expected internal note path")
+			path = paths.Plan
 		}
 		note := s.find(path, s.at, 0)
 		if note == nil {
@@ -81,6 +90,9 @@ func (s *session) episodeBrief(r M, limit int) M {
 			continue
 		}
 		row := describe(note)
+		if name == "config" {
+			row["creativeHash"] = creativeConfig(note)
+		}
 		if r["after"] != nil {
 			row["changedSinceAfter"] = note.Commit > after
 		}
@@ -94,6 +106,12 @@ func (s *session) episodeBrief(r M, limit int) M {
 					row["issue"] = section.issue
 				}
 				row["numbered"] = section.numbered
+				if len(section.preambleLines) > 0 {
+					row["preambleLines"] = section.preambleLines
+				}
+				if len(section.diagnostics) > 0 {
+					sampleRows(row, "constraintIssues", "constraintIssueCount", section.diagnostics, limit)
+				}
 				if len(section.lines) > 0 {
 					row["lines"] = section.lines
 				}
@@ -111,6 +129,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 					row["constraints"], row["constraintCount"] = facts, len(section.constraints)
 					if len(facts) < len(section.constraints) {
 						row["constraintsTruncated"] = true
+						row["constraintLines"] = section.constraintLines
 					}
 				}
 				text = section.text
@@ -143,7 +162,17 @@ func (s *session) episodeBrief(r M, limit int) M {
 		out["draftNumber"] = number
 		current = s.find(target, s.at, 0)
 		if number > 1 {
-			previous = s.find(draft(number-1), s.at, 0)
+			if r["previousEpisode"] != nil {
+				previous = s.get(need(r, "previousEpisode"), s.at)
+				ensure(previous.Kind == "episode", "previousEpisode must be an episode ID")
+			} else if d := readContextDraft(current); d != nil && d.Planning != nil && d.Planning.Previous != nil {
+				prev := s.find(d.Planning.Previous.Target, s.at, 0)
+				if prev != nil && prev.Kind == "episode" {
+					previous = prev
+				}
+			} else {
+				previous = s.find(draft(number-1), s.at, 0)
+			}
 			if previous == nil {
 				out["previous"] = missing(draft(number - 1))
 			}
@@ -153,7 +182,14 @@ func (s *session) episodeBrief(r M, limit int) M {
 		row := describe(previous)
 		blocks := []M{}
 		if previous.Kind == "episode" {
-			row["title"] = previous.Fields["title"]
+			parent := s.get(previous.Parent, s.at)
+			row["adopted"], row["screenplay"], row["position"] = true, parent.ID, position(parent, previous.ID)
+			if s.dirty(parent.ID) {
+				row["pendingParent"] = true
+			}
+			if v := str(previous.Fields, "title"); v != "" {
+				row["title"] = v
+			}
 			for _, id := range previous.Children {
 				scene := s.get(id, s.at)
 				related[id] = true
@@ -188,7 +224,8 @@ func (s *session) episodeBrief(r M, limit int) M {
 			}
 			row["lastBlocks"] = tail
 		}
-		if number > 1 {
+		row["blockCount"] = len(blocks)
+		if number > 1 && previous.Kind == "note" {
 			row["draftReview"] = s.draftReview(previous, number-1)
 		}
 		out["previous"] = row
@@ -228,7 +265,9 @@ func (s *session) episodeBrief(r M, limit int) M {
 		row := describe(current)
 		out["current"] = row
 		if current.Kind == "episode" {
-			row["title"] = current.Fields["title"]
+			if v := str(current.Fields, "title"); v != "" {
+				row["title"] = v
+			}
 			var visit func(*Object)
 			visit = func(o *Object) {
 				selected[o.ID], related[o.ID] = true, true
@@ -315,11 +354,58 @@ type contextDraft struct {
 	Planning *draftPlanning
 	Episode  *struct {
 		Key, Title string
-		Scenes     []struct{ Blocks []M }
+		Scenes     []struct {
+			Key    string
+			Blocks []M
+		}
 	}
 }
 
+// Short names have to be unique in the assembled screenplay. Check a
+// proposed episode before the manager writes a private draft. Arbitrary
+// workspace notes still use ordinary edit semantics.
+func (s *session) draftKeyConflicts(n int, proposed []string) []M {
+	owners := map[string]int{}
+	var conflicts []M
+	mark := func(key string, number int) {
+		if key == "" {
+			return
+		}
+		if prior := owners[key]; prior > 0 {
+			if n == 0 || prior == n {
+				conflicts = append(conflicts, M{"key": key, "number": number, "other": prior})
+			}
+		} else {
+			owners[key] = number
+		}
+	}
+	for _, key := range proposed {
+		mark(key, n)
+	}
+	for _, id := range s.log.order {
+		number := draftNumber(id)
+		if number == 0 || n == number {
+			continue
+		}
+		d := readContextDraft(s.get(id, s.at))
+		if d == nil {
+			continue
+		}
+		mark(d.Episode.Key, number)
+		for _, scene := range d.Episode.Scenes {
+			mark(scene.Key, number)
+			for _, block := range scene.Blocks {
+				mark(str(block, "key"), number)
+			}
+		}
+	}
+	return conflicts
+}
+
 func readContextDraft(o *Object) *contextDraft {
+	if o == nil {
+		return nil
+	}
 	var d contextDraft
 	if json.Unmarshal([]byte(str(o.Fields, "text")), &d) != nil || d.Episode == nil {
 		return nil

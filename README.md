@@ -123,8 +123,8 @@ bin/studio "$P" asset audit --summary
 [创作数据接口](design/headless/content-api.md) 提供目录、子项、对象版本、整集修改记录和引用。[管理 CLI 使用指南](design/headless/management.md) 介绍持锁、同步确认、恢复与备份。DocDB 管理工作文件、引用证据及 Git 正式版本。修改已有对象须持锁。局部修改用 `get` 返回的 `ifMatch` 调用 `save`。使用 `submit` 时带目标 ID、base 和 baseHash，或在一次完整检出的范围内按 key 修订。
 
 ```sh
-bin/studio "$P" catalog '{"type":"element-v3","limit":5}'
-bin/studio "$P" history '{"target":"assets/element-v3/cab.json"}'
+bin/studio "$P" catalog '{"type":"element-v4","limit":5}'
+bin/studio "$P" history '{"target":"assets/element-v4/cab.json"}'
 bin/studio "$P" schema '{"format":"catalog/1"}'
 ```
 
@@ -136,7 +136,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 
 ```sh
 bin/studio "$P" types
-bin/studio "$P" assets '{"type":"element-v3","limit":5}'
+bin/studio "$P" assets '{"type":"element-v4","limit":5}'
 bin/studio "$P" serve '{"port":7357,"watch":true}'
 ```
 

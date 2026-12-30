@@ -102,12 +102,18 @@ func TestShotContextAssetsAndCast(t *testing.T) {
 	if len(linked) != 1 || linked[0]["stale"] != true || as[[]Link](linked[0]["assets"])[0].Target != gateID {
 		t.Fatal(linked)
 	}
-	hints := enc(report["hints"])
-	if !strings.Contains(hints, "角色乙") || strings.Contains(hints, "角色丁") || strings.Contains(hints, "角色丙") {
-		t.Fatal(hints)
+	if report["termHits"] != nil || report["hints"] != nil {
+		t.Fatal(report)
 	}
-	movement := productionHints(M{"action": "他起身去取水杯", "key": "A", "number": 1, "durationMs": 3700, "move": "横摇", "spokenChars": 8})
-	if len(movement) != 1 || movement[0]["issue"] != "speechAndMovement" {
-		t.Fatal(movement)
+	search := oneBoard(t, s, M{"target": board["id"], "terms": []string{"角色乙", "角色丁", "角色丙"}})
+	hits := enc(search["termHits"])
+	for _, term := range []string{"角色乙", "角色丁", "角色丙"} {
+		if !strings.Contains(hits, term) {
+			t.Fatal(hits)
+		}
 	}
+	if !strings.Contains(hits, "speaker") || !strings.Contains(hits, "cast") || !strings.Contains(hits, "action") {
+		t.Fatal(hits)
+	}
+
 }

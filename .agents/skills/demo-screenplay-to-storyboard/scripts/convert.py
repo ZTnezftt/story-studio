@@ -10,7 +10,7 @@ def convert(product):
     scenes, number = [], 0
     for scene in product["episodes"][0]["scenes"]:
         shots = []
-        title = " · ".join(scene[k] for k in ("location","time","setting"))
+        title = " · ".join(scene[k] for k in ("location","time","setting") if k in scene) or scene["key"]
         scenes.append(dict(scene=title, shots=shots))
         previous = None
         for i, block in enumerate(scene["blocks"]):
@@ -24,14 +24,16 @@ def convert(product):
                             links=[dict(kind="scene",target=scene["key"])])
                 shots.append(shot)
             if kind in ("dialogue","narration"):
-                speaker = block.get("speaker","旁白")
-                cue = dict(speaker=speaker, text=block["text"])
+                speaker = block.get("speaker","旁白" if kind=="narration" else "")
+                cue = dict(text=block["text"])
+                if speaker:
+                    cue["speaker"] = speaker
                 note = "，".join(block[k] for k in ("delivery","tone") if k in block)
                 if note:
                     cue["note"] = note
                 shot["audio"] = [cue]
                 shot["links"].append(dict(kind="audio",target=key,cue=0))
-                if previous != "action" and kind=="dialogue" and not block.get("delivery"):
+                if previous != "action" and speaker and kind=="dialogue" and not block.get("delivery"):
                     shot.update(size="近景",action=f"{speaker}开口，镜头停在面部。")
             else:
                 shot["links"].append(dict(kind="source",target=key))
@@ -47,7 +49,7 @@ def convert(product):
                         shot.update(size="近景", move="缓推")
                     elif i and len(block["text"]) <= 16:
                         shot["size"] = "特写"
-            shot.setdefault("action",f"停在{scene['location']}的空镜。")
+            shot.setdefault("action",f"停在{scene['location']}的空镜。" if scene.get("location") else "保持空镜。")
             previous = kind
     if not number:
         raise ValueError("该集没有可用的内容块")

@@ -42,7 +42,7 @@
 | `groupBy` | `aggregate`、`impact` |
 | `countOnly`、`locate` | `impact` |
 | `before` | `context` |
-| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`outline`、`targetMs` | `shot-context` |
+| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
 | `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |
@@ -60,11 +60,11 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `as` | `read`、`checkout` |
-| `basis`、`basisFile` | `locate`、`import`、`preview`、`validate`、`submit` |
+| `basis`、`basisFile`、`sourceKeys` | `locate`、`import`、`preview`、`validate`、`submit` |
 | `product`、`productFile`、`novelFile`、`novelText`、`originalText`、`shortKeys`、`links`、`records`、`noteRefs`、`sourceBasis`、`inputPolicy` | `import`、`preview`、`validate`、`submit` |
 | `title` | `import`、`preview`、`validate`、`submit`、`init` |
 | `ops` | `save` |
-| `mode`、`baseAt`、`edits`、`asCandidate` | `preview`、`validate`、`submit` |
+| `mode`、`baseAt`、`boardBasis`、`order`、`insert`、`edits`、`asCandidate` | `preview`、`validate`、`submit` |
 | `requires` | `save`、`preview`、`validate`、`submit` |
 | `preview` | `save`、`recover`、`export` |
 | `confirm` | `preview`、`validate`、`submit`、`adopt`、`sync`、`finalize`、`restore`、`snapshot`、`recover`、`release` |
@@ -80,7 +80,8 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `number` | `asset shot`、`episode-context` |
-| `memory`、`config`、`plan`、`planLines`、`textLimit` | `episode-context` |
+| `memory`、`planLines`、`textLimit`、`draftKeys`、`previousEpisode` | `episode-context` |
+| `config`、`plan` | `handoff`、`episode-context` |
 | `reviewToken` | `project-diff`、`snapshot` |
 | `message` | `snapshot` |
 | `destination` | `backup`、`rebuild` |
@@ -88,7 +89,7 @@
 | `ttl` | `lock`、`renew` |
 | `port`、`watch`、`allowFinalize` | `serve` |
 | `format` | `schema`、`export`、`release` |
-| `checklist`、`boardByEpisode`、`episodeIndex`、`selectionFile`、`editHead`、`output` | `export` |
+| `checklist`、`boardByEpisode`、`novelId`、`includeAssetNotes`、`episodeIndex`、`selectionFile`、`editHead`、`output` | `export` |
 | `--with-lock` | `save`、`submit`、`import` |
 | `--compact` | `save`、`catalog`、`read`、`checkout`、`locate`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`handoff`、`brief`、`status`、`changes`、`episode-context` |
 | `--raw` | `read`、`original`、`lock`、`export`、`released` |
@@ -101,7 +102,7 @@
 | `--for-plan` | `asset read`、`asset shot` |
 | `--board` | `asset shot`、`asset compare` |
 | `--episode` | `asset uses`、`asset compare` |
-| `--literal`、`--all` | `asset compare` |
+| `--literal`、`--all`、`--text` | `asset compare` |
 | `name` | `asset read`、`asset show`、`asset why`、`asset resolve`、`asset uses`、`asset compare` |
 | `text`、`--kind` | `asset find` |
 | `file` | `asset plan` |

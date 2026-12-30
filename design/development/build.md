@@ -10,6 +10,7 @@ go test -count=1 ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
+go build -trimpath -o bin/studio-qa ./cmd/studioqa
 python3 -B tests/command_registry.py
 python3 -B tests/shot_context.py
 python3 -B tests/studio_language.py
@@ -38,3 +39,5 @@ python3 -B tests/formal_recovery.py
 目前 Go 负责参数、进程隔离、读取授权和正式保存。Python 3.9+ 负责卡片查询、依赖图、逐镜审计与生成待预览请求。缺少解释器时帮助仍可用，资产执行失败。可用 tests/asset_extraction.py 的隔离 PATH 用例核对。
 
 建议分三次独立交付。先移只读查询与名称解析，再移版本图、选稿和审计，最后移计划生成和错误定位。每步用相同临时作品对比 JSON、权限、分页、历史稿和失败无副作用，核对 tests/agent_accuracy.py、tests/agent_receipts.py 和 tests/asset_extraction.py。最后一步通过再移除资产运行时的 Python 依赖。创作脚本仍需 Python。计划生成涉及版本绑定、私有依据和整批预览，风险最高。当前版本保留双语言，避免同时更换实现和登记规则。
+
+QA 工单工具独立构建并使用 QA 工作副本，详见[工单 CLI](qa-cli.md)。不得把它暴露给创作盲测执行者。

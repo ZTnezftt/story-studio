@@ -127,6 +127,14 @@ func dispatchNames(t *testing.T, repo fs.FS, filename, function, variable string
 					}
 				}
 			}
+		case *ast.CallExpr:
+			if f, ok := n.Fun.(*ast.Ident); ok && f.Name == "oneOf" && len(n.Args) > 1 {
+				if selector, ok := n.Args[0].(*ast.Ident); ok && selector.Name == variable {
+					for _, expr := range n.Args[1:] {
+						add(expr)
+					}
+				}
+			}
 		case *ast.BinaryExpr:
 			if n.Op != gotoken.EQL {
 				continue
@@ -173,6 +181,9 @@ func entryPoints(t *testing.T, repo fs.FS) map[string]bool {
 	}
 	for name := range dispatchNames(t, repo, "cmd/docdb/main.go", "client.run", "cmd") {
 		want["DocDB "+name] = true
+	}
+	for name := range dispatchNames(t, repo, "cmd/studioqa/main.go", "run", "cmd") {
+		want["StudioQA "+name] = true
 	}
 	for name := range dispatchNames(t, repo, "cmd/studio/serve.go", "editorRoutes", "kind") {
 		if _, listed := publicQueries[name]; !listed {
@@ -238,7 +249,7 @@ func (m materials) check(t *testing.T, title, key, name string) {
 		t.Errorf("%s / %s: add %q to a listed 说明", guide, title, name)
 	}
 	op, action, script := strings.Cut(name, " ")
-	if key != "DocDB" {
+	if key != "DocDB" && key != "StudioQA" {
 		page, err := commands.help(strings.Fields(name))
 		if err != nil {
 			t.Fatal(err)

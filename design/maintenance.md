@@ -29,6 +29,7 @@ go test -count=1 ./...
 go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
+go build -trimpath -o bin/studio-qa ./cmd/studioqa
 ```
 
 Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3 -B tests/文件名.py` 单独运行，先重建所用的程序。涉及共享入口时还要覆盖对应业务。`tests/agent_scale.py` 分别带 `--batch` 和不带参数运行。基准测试另用 `go test ./internal/studio -run '^$' -bench .`，可选消耗测量见[测量记录](headless/cli-agent-findings.md)。只在新临时目录试验，业务写入只走 `bin/studio`。
@@ -39,7 +40,7 @@ Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3
 
 每个三级标题代表一个功能。先写一段说明，交代上下游和必须保持的行为。沿用下面的列表，每项用反引号包住，路径从仓库根开始。每个条目必须列出实现、说明和验证。将命令放在主要负责的条目，其他条目在正文说明依赖。
 
-- Studio 用 `read`、`write`、`manage` 对应注册权限，脚本写完整命令及子操作。`GET` 列出 `publicQueries` 里的专用查询和允许的参数，`HTTP` 列出路由单独分发的资源名，`DocDB` 列出独立 CLI 的命令。每个入口只登记一次。
+- Studio 用 `read`、`write`、`manage` 对应注册权限，脚本写完整命令及子操作。`GET` 列出 `publicQueries` 里的专用查询和允许的参数，`HTTP` 列出路由单独分发的资源名，`DocDB` 列出独立 CLI 的命令。独立工单 CLI 用 `StudioQA` 登记。每个入口只登记一次。
 - 实现包括生产代码、内嵌资源、交换样例和 Skill。说明指向实际使用文档。验证指向相关测试。文件可以复用。命令要有对应说明和测试，脚本子操作在任务手册使用全名。项目内另装的外接副本按 `studio.json` 与接入规则管理。
 - 快速检查从注册表和分发源码核对入口，从相关文档查原生命令参数、脚本选项和 Schema 字段名，从测试源码查调用线索。它还检查手册索引、引用文档的本地链接、常见 CLI 示例的命令名和 DocDB 内嵌源码摘要。源码分发方式改变时先核对 `dispatchNames`。新增目录或文件类型时核对 `checkFiles`。
 - 名称出现不能证明示例能运行、权限合理或测试有正确断言。已有文件内改变语义、条件或调用关系时，仍要更新规则并实测。不要为通过检查添加无关词、空文件或无效断言。
@@ -360,3 +361,13 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - 实现 `tests/docdb_common.py` `tests/agent_tokens.cjs` `tests/studio_tokens.cjs` `tests/docdb_tokens.cjs` `cmd/studio/maintenance_test.go`
 - 说明 `design/development/workflow.md` `design/development/architecture.md` `design/development/storage.md` `design/development/build.md` `AGENTS.md` `README.md` `design/headless/cli-agent-findings.md`
 - 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py`
+
+
+### QA 工单与研发测试流转
+
+独立 CLI 仅操作 QA 工作副本，保留旧 tk 文件，原生 Markdown 由事件记录生成。QA 的验收契约变更重置待交测状态，历史保留；研发交测后仅 QA 可裁决，Muse 盲测要求不能由强模型或静态对照替代。检查角色门槛、修订冲突、依赖、原子写、旧档摘要、Git staged 与基线差异及拒绝改写历史。提交角色不是身份认证，远端权限需另外配置。切换前沿用旧工单流程，不影响产品或创作 Skill。
+
+- StudioQA `help` `template` `list` `ready` `show` `history` `verify` `new` `amend` `claim` `handoff` `review` `reopen` `note`
+- 实现 `cmd/studioqa/main.go` `cmd/studioqa/model.go` `cmd/studioqa/store.go` `design/development/qa-pre-commit.sh`
+- 说明 `design/development/qa-cli.md` `design/development/qa-branch-readme.md` `design/development/workflow.md` `design/development/build.md`
+- 验证 `cmd/studioqa/main_test.go` `cmd/studio/maintenance_test.go`

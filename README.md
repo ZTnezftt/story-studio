@@ -237,3 +237,5 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 ## 从源码构建
 
 研发请读[构建与回归](design/development/build.md)、[研发流程](design/development/workflow.md)和[功能关联与维护清单](design/maintenance.md)。
+
+研发和测试组织方使用独立的 [QA 工单 CLI](design/development/qa-cli.md)，不属于作品创作运行时。

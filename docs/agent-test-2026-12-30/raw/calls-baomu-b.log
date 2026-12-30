@@ -1,0 +1,531 @@
+preview rc=0 0.02s out=263 err=''
+submit rc=0 0.44s out=111 err=''
+read rc=0 0.02s out=339 err=''
+import rc=0 5.94s out=84 err=''
+checkout rc=0 0.08s out=18400 err=''
+preview rc=0 0.12s out=262 err=''
+submit rc=0 0.22s out=109 err=''
+read rc=0 0.06s out=4215 err=''
+preview rc=0 0.11s out=261 err=''
+submit rc=0 0.17s out=109 err=''
+read rc=0 0.05s out=803 err=''
+episode.py projects/baomu-b rc=0 out=352
+episode.py projects/baomu-b rc=0 out=651
+episode.py projects/baomu-b rc=0 out=318
+episode.py projects/baomu-b rc=0 out=803
+episode.py projects/baomu-b rc=0 out=288
+episode.py projects/baomu-b rc=0 out=606
+episode.py projects/baomu-b rc=1 out=0
+read rc=0 0.06s out=1811 err=''
+read rc=0 0.11s out=1811 err=''
+preview rc=0 0.16s out=3866 err=''
+submit rc=0 0.41s out=119 err=''
+read rc=0 0.05s out=1494 err=''
+read rc=0 0.06s out=1892 err=''
+preview rc=0 0.08s out=4021 err=''
+submit rc=0 0.41s out=119 err=''
+read rc=0 0.06s out=1539 err=''
+read rc=0 0.06s out=1793 err=''
+preview rc=0 0.09s out=3839 err=''
+submit rc=0 0.33s out=120 err=''
+read rc=0 0.07s out=1477 err=''
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=0 out=604
+episode.py projects/baomu-b rc=0 out=356
+episode.py projects/baomu-b rc=0 out=651
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=0 out=1373
+episode.py projects/baomu-b rc=0 out=380
+episode.py projects/baomu-b rc=0 out=1365
+episode.py projects/baomu-b rc=0 out=341
+episode.py projects/baomu-b rc=0 out=1361
+episode.py projects/baomu-b rc=0 out=304
+episode.py projects/baomu-b rc=0 out=1383
+episode.py projects/baomu-b rc=0 out=324
+episode.py projects/baomu-b rc=0 out=1267
+episode.py projects/baomu-b rc=0 out=301
+episode.py projects/baomu-b rc=0 out=1221
+episode.py projects/baomu-b rc=0 out=291
+episode.py projects/baomu-b rc=0 out=1132
+episode.py projects/baomu-b rc=0 out=261
+episode.py projects/baomu-b rc=0 out=1227
+episode.py projects/baomu-b rc=0 out=279
+episode.py projects/baomu-b rc=0 out=1228
+episode.py projects/baomu-b rc=0 out=345
+episode.py projects/baomu-b rc=0 out=1294
+episode.py projects/baomu-b rc=0 out=297
+episode.py projects/baomu-b rc=0 out=1363
+episode.py projects/baomu-b rc=0 out=301
+episode.py projects/baomu-b rc=0 out=1224
+episode.py projects/baomu-b rc=0 out=267
+episode.py projects/baomu-b rc=0 out=1305
+episode.py projects/baomu-b rc=0 out=352
+episode.py projects/baomu-b rc=0 out=1308
+episode.py projects/baomu-b rc=0 out=266
+episode.py projects/baomu-b rc=0 out=1358
+episode.py projects/baomu-b rc=0 out=247
+episode.py projects/baomu-b rc=0 out=1362
+episode.py projects/baomu-b rc=0 out=286
+episode.py projects/baomu-b rc=0 out=1408
+episode.py projects/baomu-b rc=0 out=296
+episode.py projects/baomu-b rc=0 out=1378
+episode.py projects/baomu-b rc=0 out=315
+episode.py projects/baomu-b rc=0 out=1194
+episode.py projects/baomu-b rc=0 out=270
+episode.py projects/baomu-b rc=0 out=1210
+episode.py projects/baomu-b rc=0 out=267
+episode.py projects/baomu-b rc=0 out=1363
+episode.py projects/baomu-b rc=0 out=309
+episode.py projects/baomu-b rc=0 out=1420
+episode.py projects/baomu-b rc=0 out=290
+episode.py projects/baomu-b rc=0 out=1431
+episode.py projects/baomu-b rc=0 out=220
+episode.py projects/baomu-b rc=0 out=1316
+episode.py projects/baomu-b rc=0 out=278
+episode.py projects/baomu-b rc=0 out=1352
+episode.py projects/baomu-b rc=0 out=239
+episode.py projects/baomu-b rc=0 out=1224
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=0 out=1224
+episode.py projects/baomu-b rc=0 out=265
+episode.py projects/baomu-b rc=0 out=1274
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=0 out=1274
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=0 out=2008
+episode.py projects/baomu-b rc=0 out=211
+episode.py projects/baomu-b rc=0 out=2024
+episode.py projects/baomu-b rc=0 out=291
+episode.py projects/baomu-b rc=0 out=2085
+episode.py projects/baomu-b rc=0 out=265
+episode.py projects/baomu-b rc=0 out=2170
+episode.py projects/baomu-b rc=0 out=234
+episode.py projects/baomu-b rc=0 out=2204
+episode.py projects/baomu-b rc=0 out=297
+episode.py projects/baomu-b rc=0 out=2154
+episode.py projects/baomu-b rc=0 out=267
+episode.py projects/baomu-b rc=0 out=2195
+episode.py projects/baomu-b rc=0 out=190
+episode.py projects/baomu-b rc=0 out=2159
+episode.py projects/baomu-b rc=1 out=0
+episode.py projects/baomu-b rc=0 out=3460
+episode.py projects/baomu-b rc=0 out=366
+episode.py projects/baomu-b rc=0 out=3396
+episode.py projects/baomu-b rc=0 out=303
+episode.py projects/baomu-b rc=0 out=3391
+episode.py projects/baomu-b rc=0 out=392
+episode.py projects/baomu-b rc=0 out=3333
+episode.py projects/baomu-b rc=0 out=288
+episode.py projects/baomu-b rc=0 out=3275
+episode.py projects/baomu-b rc=0 out=285
+episode.py projects/baomu-b rc=0 out=3120
+episode.py projects/baomu-b rc=0 out=269
+episode.py projects/baomu-b rc=0 out=3021
+episode.py projects/baomu-b rc=0 out=283
+episode.py projects/baomu-b rc=0 out=2988
+episode.py projects/baomu-b rc=0 out=251
+episode.py projects/baomu-b rc=0 out=3018
+episode.py projects/baomu-b rc=0 out=247
+episode.py projects/baomu-b rc=0 out=2981
+episode.py projects/baomu-b rc=0 out=309
+episode.py projects/baomu-b rc=0 out=3014
+episode.py projects/baomu-b rc=0 out=267
+episode.py projects/baomu-b rc=0 out=3097
+episode.py projects/baomu-b rc=0 out=269
+episode.py projects/baomu-b rc=0 out=3022
+episode.py projects/baomu-b rc=0 out=248
+episode.py projects/baomu-b rc=0 out=2942
+episode.py projects/baomu-b rc=0 out=283
+episode.py projects/baomu-b rc=0 out=2718
+episode.py projects/baomu-b rc=0 out=255
+episode.py projects/baomu-b rc=0 out=2396
+episode.py projects/baomu-b rc=0 out=247
+episode.py projects/baomu-b rc=0 out=2251
+episode.py projects/baomu-b rc=0 out=282
+episode.py projects/baomu-b rc=0 out=2028
+episode.py projects/baomu-b rc=0 out=264
+episode.py projects/baomu-b rc=0 out=1811
+episode.py projects/baomu-b rc=0 out=262
+episode.py projects/baomu-b rc=0 out=1728
+episode.py projects/baomu-b rc=0 out=268
+episode.py projects/baomu-b rc=0 out=1668
+episode.py projects/baomu-b rc=0 out=222
+episode.py projects/baomu-b rc=0 out=1651
+episode.py projects/baomu-b rc=0 out=215
+episode.py projects/baomu-b rc=0 out=1607
+episode.py projects/baomu-b rc=0 out=205
+preview rc=0 0.20s out=144 err=''
+submit rc=0 6.63s out=138 err=''
+catalog rc=0 0.38s out=7486 err=''
+checkout rc=0 0.22s out=1110 err=''
+preview rc=0 0.29s out=89 err=''
+submit rc=0 0.72s out=84 err=''
+checkout rc=0 0.12s out=1108 err=''
+preview rc=0 0.26s out=89 err=''
+submit rc=0 0.87s out=84 err=''
+checkout rc=0 0.16s out=1087 err=''
+preview rc=0 0.34s out=89 err=''
+submit rc=0 0.73s out=84 err=''
+checkout rc=0 0.29s out=915 err=''
+preview rc=0 0.17s out=89 err=''
+submit rc=0 0.42s out=84 err=''
+checkout rc=0 0.27s out=1025 err=''
+preview rc=0 0.35s out=89 err=''
+submit rc=0 0.46s out=84 err=''
+checkout rc=0 0.17s out=836 err=''
+preview rc=0 0.14s out=89 err=''
+submit rc=0 0.48s out=84 err=''
+checkout rc=0 0.18s out=888 err=''
+preview rc=0 0.15s out=89 err=''
+submit rc=0 0.50s out=84 err=''
+checkout rc=0 0.18s out=890 err=''
+preview rc=0 0.19s out=89 err=''
+submit rc=0 0.52s out=84 err=''
+checkout rc=0 0.36s out=930 err=''
+preview rc=0 0.28s out=89 err=''
+submit rc=0 0.46s out=84 err=''
+checkout rc=0 0.37s out=817 err=''
+preview rc=0 0.19s out=89 err=''
+submit rc=0 0.40s out=84 err=''
+checkout rc=0 0.19s out=824 err=''
+preview rc=0 0.21s out=87 err=''
+submit rc=0 0.34s out=83 err=''
+checkout rc=0 0.11s out=794 err=''
+preview rc=0 0.18s out=87 err=''
+submit rc=0 0.36s out=83 err=''
+checkout rc=0 0.18s out=999 err=''
+preview rc=0 0.34s out=89 err=''
+submit rc=0 0.53s out=84 err=''
+checkout rc=0 0.17s out=869 err=''
+preview rc=0 0.12s out=89 err=''
+submit rc=0 0.58s out=84 err=''
+checkout rc=0 0.11s out=837 err=''
+preview rc=0 0.19s out=87 err=''
+submit rc=0 0.62s out=83 err=''
+checkout rc=0 0.27s out=797 err=''
+preview rc=0 0.20s out=87 err=''
+submit rc=0 0.53s out=83 err=''
+checkout rc=0 0.17s out=828 err=''
+preview rc=0 0.17s out=87 err=''
+submit rc=0 0.60s out=83 err=''
+checkout rc=0 0.18s out=850 err=''
+preview rc=0 0.20s out=89 err=''
+submit rc=0 0.55s out=84 err=''
+checkout rc=0 0.16s out=852 err=''
+preview rc=0 0.31s out=89 err=''
+submit rc=0 0.62s out=84 err=''
+checkout rc=0 0.13s out=866 err=''
+preview rc=0 0.18s out=89 err=''
+submit rc=0 0.49s out=84 err=''
+checkout rc=0 0.14s out=838 err=''
+preview rc=0 0.17s out=87 err=''
+submit rc=0 0.59s out=83 err=''
+checkout rc=0 0.28s out=881 err=''
+preview rc=0 0.39s out=89 err=''
+submit rc=0 0.73s out=84 err=''
+checkout rc=0 0.38s out=818 err=''
+preview rc=0 0.31s out=89 err=''
+submit rc=0 0.69s out=84 err=''
+checkout rc=0 0.31s out=816 err=''
+preview rc=0 0.49s out=89 err=''
+submit rc=0 1.02s out=84 err=''
+checkout rc=0 0.40s out=824 err=''
+preview rc=0 0.51s out=87 err=''
+submit rc=0 0.99s out=83 err=''
+checkout rc=0 0.42s out=773 err=''
+preview rc=0 0.29s out=87 err=''
+submit rc=0 0.90s out=83 err=''
+checkout rc=0 0.50s out=712 err=''
+preview rc=0 0.62s out=87 err=''
+submit rc=0 0.63s out=83 err=''
+checkout rc=0 0.55s out=758 err=''
+preview rc=0 0.62s out=87 err=''
+submit rc=0 0.82s out=83 err=''
+checkout rc=0 0.44s out=743 err=''
+preview rc=0 0.48s out=87 err=''
+submit rc=0 0.74s out=83 err=''
+checkout rc=0 0.20s out=701 err=''
+preview rc=0 0.36s out=87 err=''
+submit rc=0 0.58s out=83 err=''
+checkout rc=0 0.48s out=708 err=''
+preview rc=0 0.43s out=87 err=''
+submit rc=0 0.99s out=83 err=''
+checkout rc=0 0.41s out=847 err=''
+preview rc=0 0.49s out=87 err=''
+submit rc=0 0.62s out=84 err=''
+checkout rc=0 0.30s out=828 err=''
+preview rc=0 0.37s out=88 err=''
+submit rc=0 0.80s out=84 err=''
+checkout rc=0 0.63s out=760 err=''
+preview rc=0 0.68s out=88 err=''
+submit rc=0 1.08s out=84 err=''
+checkout rc=0 0.42s out=824 err=''
+preview rc=0 0.60s out=88 err=''
+submit rc=0 1.07s out=84 err=''
+checkout rc=0 0.54s out=760 err=''
+preview rc=0 0.79s out=88 err=''
+submit rc=0 1.01s out=84 err=''
+checkout rc=0 0.60s out=658 err=''
+preview rc=0 0.39s out=88 err=''
+submit rc=0 0.91s out=84 err=''
+checkout rc=0 0.69s out=961 err=''
+preview rc=0 0.40s out=88 err=''
+submit rc=0 0.94s out=84 err=''
+checkout rc=0 0.65s out=813 err=''
+preview rc=0 0.53s out=88 err=''
+submit rc=0 0.65s out=84 err=''
+checkout rc=0 0.43s out=990 err=''
+preview rc=0 0.62s out=90 err=''
+submit rc=0 0.88s out=85 err=''
+checkout rc=0 0.52s out=793 err=''
+preview rc=0 0.68s out=88 err=''
+submit rc=0 1.18s out=84 err=''
+checkout rc=0 0.51s out=713 err=''
+preview rc=0 0.64s out=88 err=''
+submit rc=0 1.10s out=84 err=''
+checkout rc=0 0.50s out=808 err=''
+preview rc=0 0.61s out=90 err=''
+submit rc=0 1.00s out=85 err=''
+checkout rc=0 0.60s out=813 err=''
+preview rc=0 0.58s out=88 err=''
+submit rc=0 1.11s out=84 err=''
+checkout rc=0 0.52s out=818 err=''
+preview rc=0 0.50s out=90 err=''
+submit rc=0 1.10s out=85 err=''
+checkout rc=0 0.68s out=812 err=''
+preview rc=0 0.49s out=90 err=''
+submit rc=0 0.90s out=85 err=''
+checkout rc=0 0.58s out=970 err=''
+preview rc=0 0.69s out=90 err=''
+submit rc=0 0.71s out=85 err=''
+checkout rc=0 0.51s out=778 err=''
+preview rc=0 0.63s out=88 err=''
+submit rc=0 0.89s out=84 err=''
+checkout rc=0 0.64s out=762 err=''
+preview rc=0 0.68s out=88 err=''
+submit rc=0 0.98s out=84 err=''
+checkout rc=0 0.60s out=749 err=''
+preview rc=0 0.60s out=88 err=''
+submit rc=0 1.20s out=84 err=''
+checkout rc=0 0.22s out=860 err=''
+preview rc=0 0.39s out=88 err=''
+submit rc=0 1.20s out=84 err=''
+checkout rc=0 0.61s out=772 err=''
+preview rc=0 0.38s out=88 err=''
+submit rc=0 1.19s out=84 err=''
+checkout rc=0 0.69s out=747 err=''
+preview rc=0 0.59s out=88 err=''
+submit rc=0 1.00s out=84 err=''
+checkout rc=0 0.80s out=860 err=''
+preview rc=0 0.72s out=90 err=''
+submit rc=0 0.65s out=85 err=''
+checkout rc=0 0.52s out=765 err=''
+preview rc=0 0.59s out=88 err=''
+submit rc=0 1.01s out=84 err=''
+checkout rc=0 0.48s out=762 err=''
+preview rc=0 0.72s out=88 err=''
+submit rc=0 1.18s out=84 err=''
+checkout rc=0 0.59s out=775 err=''
+preview rc=0 0.61s out=88 err=''
+submit rc=0 1.08s out=84 err=''
+checkout rc=0 0.41s out=716 err=''
+preview rc=0 0.60s out=88 err=''
+submit rc=0 1.39s out=84 err=''
+checkout rc=0 0.33s out=639 err=''
+preview rc=0 0.39s out=88 err=''
+submit rc=0 1.42s out=84 err=''
+checkout rc=0 0.61s out=677 err=''
+preview rc=0 0.37s out=88 err=''
+submit rc=0 0.73s out=84 err=''
+preview rc=0 0.73s out=908 err=''
+submit rc=0 1.11s out=188 err=''
+find rc=0 0.82s out=846 err=''
+preview rc=0 0.79s out=18412 err=''
+submit rc=0 1.59s out=1919 err=''
+find rc=0 0.70s out=906 err=''
+preview rc=0 0.62s out=11680 err=''
+submit rc=0 2.02s out=1384 err=''
+find rc=0 0.52s out=846 err=''
+preview rc=0 1.08s out=11380 err=''
+submit rc=0 1.60s out=1224 err=''
+find rc=0 0.56s out=666 err=''
+preview rc=0 0.59s out=7895 err=''
+submit rc=0 1.12s out=954 err=''
+find rc=0 0.49s out=786 err=''
+preview rc=0 0.80s out=10512 err=''
+submit rc=0 1.31s out=1281 err=''
+find rc=0 0.71s out=605 err=''
+preview rc=0 0.29s out=5889 err=''
+submit rc=0 0.51s out=936 err=''
+find rc=0 0.31s out=726 err=''
+preview rc=0 0.32s out=9049 err=''
+submit rc=0 0.60s out=1115 err=''
+find rc=0 0.26s out=605 err=''
+preview rc=0 0.26s out=7678 err=''
+submit rc=0 0.78s out=935 err=''
+find rc=0 0.67s out=726 err=''
+preview rc=0 0.30s out=9191 err=''
+submit rc=0 0.52s out=1121 err=''
+find rc=0 0.31s out=605 err=''
+preview rc=0 0.25s out=6143 err=''
+submit rc=0 0.49s out=864 err=''
+find rc=0 0.28s out=547 err=''
+preview rc=0 0.26s out=6351 err=''
+submit rc=0 0.52s out=853 err=''
+find rc=0 0.35s out=547 err=''
+preview rc=0 0.28s out=7402 err=''
+submit rc=0 0.49s out=848 err=''
+find rc=0 0.27s out=726 err=''
+preview rc=0 0.29s out=10200 err=''
+submit rc=0 0.50s out=1121 err=''
+find rc=0 0.30s out=605 err=''
+preview rc=0 0.28s out=8492 err=''
+submit rc=0 0.47s out=936 err=''
+find rc=0 0.25s out=547 err=''
+preview rc=0 0.31s out=7532 err=''
+submit rc=0 0.50s out=851 err=''
+find rc=0 0.32s out=547 err=''
+preview rc=0 0.31s out=6814 err=''
+submit rc=0 0.49s out=846 err=''
+find rc=0 0.33s out=489 err=''
+preview rc=0 0.28s out=10293 err=''
+submit rc=0 0.52s out=1117 err=''
+find rc=0 0.30s out=605 err=''
+preview rc=0 0.26s out=7933 err=''
+submit rc=0 0.52s out=864 err=''
+find rc=0 0.29s out=666 err=''
+preview rc=0 0.33s out=8515 err=''
+submit rc=0 0.54s out=1027 err=''
+find rc=0 0.30s out=605 err=''
+preview rc=0 0.33s out=7880 err=''
+submit rc=0 0.53s out=864 err=''
+find rc=0 0.37s out=547 err=''
+preview rc=0 0.52s out=6513 err=''
+submit rc=0 0.89s out=774 err=''
+find rc=0 0.49s out=605 err=''
+preview rc=0 0.26s out=7797 err=''
+submit rc=0 0.51s out=864 err=''
+find rc=0 0.30s out=605 err=''
+preview rc=0 0.37s out=7154 err=''
+submit rc=0 0.60s out=864 err=''
+find rc=0 0.28s out=605 err=''
+preview rc=0 0.39s out=9726 err=''
+submit rc=0 0.87s out=1011 err=''
+find rc=0 0.71s out=547 err=''
+preview rc=0 0.57s out=7723 err=''
+submit rc=0 0.58s out=774 err=''
+find rc=0 0.55s out=431 err=''
+preview rc=0 0.63s out=5904 err=''
+submit rc=0 0.89s out=735 err=''
+find rc=0 0.56s out=489 err=''
+preview rc=0 0.53s out=6622 err=''
+submit rc=0 0.83s out=684 err=''
+find rc=0 0.53s out=489 err=''
+preview rc=0 0.82s out=6678 err=''
+submit rc=0 1.28s out=754 err=''
+find rc=0 0.36s out=489 err=''
+preview rc=0 0.80s out=5546 err=''
+submit rc=0 0.85s out=684 err=''
+find rc=0 0.55s out=431 err=''
+preview rc=0 0.90s out=4676 err=''
+submit rc=0 1.10s out=594 err=''
+find rc=0 0.82s out=489 err=''
+preview rc=0 0.73s out=5573 err=''
+submit rc=0 1.58s out=684 err=''
+find rc=0 0.82s out=547 err=''
+preview rc=0 0.69s out=6416 err=''
+submit rc=0 1.67s out=774 err=''
+find rc=0 1.01s out=547 err=''
+preview rc=0 0.78s out=7091 err=''
+submit rc=0 1.80s out=774 err=''
+find rc=0 1.19s out=547 err=''
+preview rc=0 0.98s out=5620 err=''
+submit rc=0 1.60s out=774 err=''
+find rc=0 0.70s out=547 err=''
+preview rc=0 0.81s out=6257 err=''
+submit rc=0 1.42s out=774 err=''
+find rc=0 1.10s out=489 err=''
+preview rc=0 0.71s out=7789 err=''
+submit rc=0 0.91s out=684 err=''
+find rc=0 0.57s out=431 err=''
+preview rc=0 0.45s out=4860 err=''
+submit rc=0 0.92s out=594 err=''
+find rc=0 0.61s out=547 err=''
+preview rc=0 0.60s out=7933 err=''
+submit rc=0 1.73s out=774 err=''
+find rc=0 1.17s out=489 err=''
+preview rc=0 1.02s out=7274 err=''
+submit rc=0 1.49s out=754 err=''
+find rc=0 1.00s out=605 err=''
+preview rc=0 1.10s out=8024 err=''
+submit rc=0 1.67s out=864 err=''
+find rc=0 1.12s out=489 err=''
+preview rc=0 0.81s out=5558 err=''
+submit rc=0 1.60s out=684 err=''
+find rc=0 1.09s out=431 err=''
+preview rc=0 0.68s out=5050 err=''
+submit rc=0 1.80s out=668 err=''
+find rc=0 1.20s out=666 err=''
+preview rc=0 0.62s out=6831 err=''
+submit rc=0 1.68s out=954 err=''
+find rc=0 0.79s out=547 err=''
+preview rc=0 0.89s out=7462 err=''
+submit rc=0 1.40s out=842 err=''
+find rc=0 0.90s out=605 err=''
+preview rc=0 1.09s out=7583 err=''
+submit rc=0 1.51s out=936 err=''
+find rc=0 0.96s out=605 err=''
+preview rc=0 0.80s out=7368 err=''
+submit rc=0 1.41s out=1009 err=''
+find rc=0 0.61s out=726 err=''
+preview rc=0 0.81s out=8077 err=''
+submit rc=0 1.88s out=1044 err=''
+find rc=0 1.01s out=489 err=''
+preview rc=0 1.17s out=6216 err=''
+submit rc=0 1.31s out=684 err=''
+find rc=0 0.91s out=489 err=''
+preview rc=0 1.06s out=7076 err=''
+submit rc=0 1.53s out=902 err=''
+find rc=0 1.00s out=547 err=''
+preview rc=0 0.94s out=6056 err=''
+submit rc=0 1.87s out=848 err=''
+find rc=0 0.93s out=547 err=''
+preview rc=0 0.99s out=7602 err=''
+submit rc=0 1.85s out=846 err=''
+find rc=0 1.06s out=489 err=''
+preview rc=0 0.91s out=5550 err=''
+submit rc=0 1.59s out=756 err=''
+find rc=0 1.10s out=489 err=''
+preview rc=0 0.61s out=6632 err=''
+submit rc=0 1.48s out=756 err=''
+find rc=0 1.11s out=605 err=''
+preview rc=0 0.73s out=6467 err=''
+submit rc=0 1.79s out=864 err=''
+find rc=0 0.81s out=547 err=''
+preview rc=0 0.91s out=6668 err=''
+submit rc=0 1.79s out=916 err=''
+find rc=0 1.09s out=547 err=''
+preview rc=0 0.71s out=5548 err=''
+submit rc=0 1.60s out=774 err=''
+find rc=0 0.83s out=489 err=''
+preview rc=0 0.71s out=5040 err=''
+submit rc=0 1.78s out=684 err=''
+find rc=0 0.78s out=489 err=''
+preview rc=0 0.89s out=5974 err=''
+submit rc=0 1.71s out=835 err=''
+find rc=0 0.99s out=373 err=''
+preview rc=0 1.08s out=4902 err=''
+submit rc=0 1.22s out=574 err=''
+find rc=0 1.10s out=431 err=''
+preview rc=0 0.91s out=5317 err=''
+submit rc=0 1.57s out=666 err=''
+preview rc=0 0.80s out=269 err=''
+submit rc=0 1.40s out=116 err=''
+read rc=0 1.01s out=3556 err=''
+preview rc=0 0.98s out=266 err=''
+submit rc=0 1.30s out=114 err=''
+read rc=0 0.61s out=502 err=''
+handoff rc=0 1.61s out=1568 err=''

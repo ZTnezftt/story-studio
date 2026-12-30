@@ -1,0 +1,793 @@
+preview ('--compact',) exit=0 out=263 err=
+submit ('--compact',) exit=0 out=111 err=
+read ('--compact',) exit=0 out=421 err=
+preview ('--compact',) exit=0 out=261 err=
+submit ('--compact',) exit=0 out=109 err=
+read ('--compact',) exit=0 out=866 err=
+preview ('--compact',) exit=0 out=262 err=
+submit ('--compact',) exit=0 out=109 err=
+read ('--compact',) exit=0 out=2032 err=
+import ('--compact',) exit=0 out=84 err=
+renew () exit=0 out=124 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=834
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=545
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=944
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=506
+renew () exit=0 out=124 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=846
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=482
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=759
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=469
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=787
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=397
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=751
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=434
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=655
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=382
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=652
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=438
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=750
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=433
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=769
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=434
+renew () exit=0 out=125 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=760
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=441
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=876
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=475
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=957
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=450
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=811
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=457
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=877
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=428
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=859
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=426
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=773
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=417
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=629
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=400
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=740
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=435
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=587
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=1 out=0
+renew () exit=0 out=125 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=1 out=0
+renew () exit=0 out=125 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=587
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=401
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=731
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=429
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=874
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=416
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=709
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=332
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=701
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=354
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=679
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=418
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=942
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=495
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=804
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=394
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=701
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=317
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=745
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=404
+renew () exit=0 out=125 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=826
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=427
+renew () exit=0 out=125 err=
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=568
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=371
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=759
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=308
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=705
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=327
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=765
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=379
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=640
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=347
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=755
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=349
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=696
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=376
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=726
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=290
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=661
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=390
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=852
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=364
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=793
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=395
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=764
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=349
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=768
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=392
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=723
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=278
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=791
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=423
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=634
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=307
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=693
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=348
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=669
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=316
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=808
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=370
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=802
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=385
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=682
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=344
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=713
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=322
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=639
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=329
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=579
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=333
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=644
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=320
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=635
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=328
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=704
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=280
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=471
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=273
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=681
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=285
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=874
+python3 -B .agents/skills/story-project/scripts/episode.py projects/baomu-a exit=0 out=414
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=2607 err=
+catalog ('--compact',) exit=0 out=2620 err=
+catalog ('--compact',) exit=0 out=2607 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted01.json') exit=0 out=1318 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted01.json .agent-runs/2026-12-30-baomu-a/tmp/board01.draft.json exit=0 out=3109
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board01-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted02.json') exit=0 out=1227 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted02.json .agent-runs/2026-12-30-baomu-a/tmp/board02.draft.json exit=0 out=2853
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board02-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted03.json') exit=0 out=1257 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted03.json .agent-runs/2026-12-30-baomu-a/tmp/board03.draft.json exit=0 out=3035
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board03-receipt.json') exit=0 out=84 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=2607 err=
+catalog ('--compact',) exit=0 out=2620 err=
+catalog ('--compact',) exit=0 out=2607 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted04.json') exit=0 out=1137 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted04.json .agent-runs/2026-12-30-baomu-a/tmp/board04.draft.json exit=0 out=2369
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board04-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted05.json') exit=0 out=1174 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted05.json .agent-runs/2026-12-30-baomu-a/tmp/board05.draft.json exit=0 out=2656
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board05-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted06.json') exit=0 out=1110 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted06.json .agent-runs/2026-12-30-baomu-a/tmp/board06.draft.json exit=0 out=2495
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board06-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted07.json') exit=0 out=1072 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted07.json .agent-runs/2026-12-30-baomu-a/tmp/board07.draft.json exit=0 out=2369
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board07-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted08.json') exit=0 out=1119 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted08.json .agent-runs/2026-12-30-baomu-a/tmp/board08.draft.json exit=0 out=2376
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board08-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted09.json') exit=0 out=1095 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted09.json .agent-runs/2026-12-30-baomu-a/tmp/board09.draft.json exit=0 out=2234
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board09-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted10.json') exit=0 out=1239 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted10.json .agent-runs/2026-12-30-baomu-a/tmp/board10.draft.json exit=0 out=2810
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board10-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted11.json') exit=0 out=1174 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted11.json .agent-runs/2026-12-30-baomu-a/tmp/board11.draft.json exit=0 out=2529
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board11-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted12.json') exit=0 out=1140 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted12.json .agent-runs/2026-12-30-baomu-a/tmp/board12.draft.json exit=0 out=2378
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board12-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted13.json') exit=0 out=1164 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted13.json .agent-runs/2026-12-30-baomu-a/tmp/board13.draft.json exit=0 out=2396
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board13-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted14.json') exit=0 out=1214 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted14.json .agent-runs/2026-12-30-baomu-a/tmp/board14.draft.json exit=0 out=2674
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board14-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted15.json') exit=0 out=1131 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted15.json .agent-runs/2026-12-30-baomu-a/tmp/board15.draft.json exit=0 out=2392
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board15-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted16.json') exit=0 out=1157 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted16.json .agent-runs/2026-12-30-baomu-a/tmp/board16.draft.json exit=0 out=2401
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board16-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted17.json') exit=0 out=1115 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted17.json .agent-runs/2026-12-30-baomu-a/tmp/board17.draft.json exit=0 out=2390
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board17-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted18.json') exit=0 out=1102 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted18.json .agent-runs/2026-12-30-baomu-a/tmp/board18.draft.json exit=0 out=2386
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board18-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted19.json') exit=0 out=1114 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted19.json .agent-runs/2026-12-30-baomu-a/tmp/board19.draft.json exit=0 out=2386
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board19-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted20.json') exit=0 out=1110 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted20.json .agent-runs/2026-12-30-baomu-a/tmp/board20.draft.json exit=0 out=2259
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board20-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted21.json') exit=0 out=1109 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted21.json .agent-runs/2026-12-30-baomu-a/tmp/board21.draft.json exit=0 out=2248
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board21-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted22.json') exit=0 out=1023 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted22.json .agent-runs/2026-12-30-baomu-a/tmp/board22.draft.json exit=0 out=2211
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board22-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted23.json') exit=0 out=1072 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted23.json .agent-runs/2026-12-30-baomu-a/tmp/board23.draft.json exit=0 out=2380
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board23-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted24.json') exit=0 out=1095 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted24.json .agent-runs/2026-12-30-baomu-a/tmp/board24.draft.json exit=0 out=2388
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board24-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted25.json') exit=0 out=1150 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted25.json .agent-runs/2026-12-30-baomu-a/tmp/board25.draft.json exit=0 out=2398
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board25-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted26.json') exit=0 out=1340 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted26.json .agent-runs/2026-12-30-baomu-a/tmp/board26.draft.json exit=0 out=3242
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board26-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted27.json') exit=0 out=1132 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted27.json .agent-runs/2026-12-30-baomu-a/tmp/board27.draft.json exit=0 out=2647
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board27-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted28.json') exit=0 out=963 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted28.json .agent-runs/2026-12-30-baomu-a/tmp/board28.draft.json exit=0 out=2219
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board28-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted29.json') exit=0 out=1114 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted29.json .agent-runs/2026-12-30-baomu-a/tmp/board29.draft.json exit=0 out=2386
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board29-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted30.json') exit=0 out=1173 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted30.json .agent-runs/2026-12-30-baomu-a/tmp/board30.draft.json exit=0 out=2521
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board30-receipt.json') exit=0 out=84 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=2607 err=
+catalog ('--compact',) exit=0 out=2620 err=
+catalog ('--compact',) exit=0 out=2607 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted31.json') exit=0 out=1046 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted31.json .agent-runs/2026-12-30-baomu-a/tmp/board31.draft.json exit=0 out=2240
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board31-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted32.json') exit=0 out=1032 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted32.json .agent-runs/2026-12-30-baomu-a/tmp/board32.draft.json exit=0 out=2377
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board32-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted33.json') exit=0 out=1012 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted33.json .agent-runs/2026-12-30-baomu-a/tmp/board33.draft.json exit=0 out=2243
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board33-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted34.json') exit=0 out=1085 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted34.json .agent-runs/2026-12-30-baomu-a/tmp/board34.draft.json exit=0 out=2252
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board34-receipt.json') exit=0 out=84 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted35.json') exit=0 out=1030 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted35.json .agent-runs/2026-12-30-baomu-a/tmp/board35.draft.json exit=0 out=2109
+preview ('--compact',) exit=0 out=89 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board35-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted36.json') exit=0 out=963 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted36.json .agent-runs/2026-12-30-baomu-a/tmp/board36.draft.json exit=0 out=1952
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board36-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted37.json') exit=0 out=1059 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted37.json .agent-runs/2026-12-30-baomu-a/tmp/board37.draft.json exit=0 out=2113
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board37-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted38.json') exit=0 out=942 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted38.json .agent-runs/2026-12-30-baomu-a/tmp/board38.draft.json exit=0 out=2096
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board38-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted39.json') exit=0 out=1016 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted39.json .agent-runs/2026-12-30-baomu-a/tmp/board39.draft.json exit=0 out=1960
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board39-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted40.json') exit=0 out=1015 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted40.json .agent-runs/2026-12-30-baomu-a/tmp/board40.draft.json exit=0 out=2100
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board40-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted41.json') exit=0 out=987 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted41.json .agent-runs/2026-12-30-baomu-a/tmp/board41.draft.json exit=0 out=1944
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board41-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted42.json') exit=0 out=931 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted42.json .agent-runs/2026-12-30-baomu-a/tmp/board42.draft.json exit=0 out=2079
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board42-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted43.json') exit=0 out=1102 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted43.json .agent-runs/2026-12-30-baomu-a/tmp/board43.draft.json exit=0 out=2381
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board43-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted44.json') exit=0 out=985 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted44.json .agent-runs/2026-12-30-baomu-a/tmp/board44.draft.json exit=0 out=2373
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board44-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted45.json') exit=0 out=1281 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted45.json .agent-runs/2026-12-30-baomu-a/tmp/board45.draft.json exit=0 out=3065
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board45-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted46.json') exit=0 out=873 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted46.json .agent-runs/2026-12-30-baomu-a/tmp/board46.draft.json exit=0 out=1804
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board46-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted47.json') exit=0 out=1018 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted47.json .agent-runs/2026-12-30-baomu-a/tmp/board47.draft.json exit=0 out=2106
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board47-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted48.json') exit=0 out=930 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted48.json .agent-runs/2026-12-30-baomu-a/tmp/board48.draft.json exit=0 out=1950
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board48-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted49.json') exit=0 out=1124 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted49.json .agent-runs/2026-12-30-baomu-a/tmp/board49.draft.json exit=0 out=2529
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board49-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted50.json') exit=0 out=1094 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted50.json .agent-runs/2026-12-30-baomu-a/tmp/board50.draft.json exit=0 out=2518
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board50-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted51.json') exit=0 out=905 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted51.json .agent-runs/2026-12-30-baomu-a/tmp/board51.draft.json exit=0 out=1805
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board51-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted52.json') exit=0 out=892 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted52.json .agent-runs/2026-12-30-baomu-a/tmp/board52.draft.json exit=0 out=1945
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board52-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted53.json') exit=0 out=860 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted53.json .agent-runs/2026-12-30-baomu-a/tmp/board53.draft.json exit=0 out=1667
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board53-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted54.json') exit=0 out=899 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted54.json .agent-runs/2026-12-30-baomu-a/tmp/board54.draft.json exit=0 out=1680
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board54-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted55.json') exit=0 out=884 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted55.json .agent-runs/2026-12-30-baomu-a/tmp/board55.draft.json exit=0 out=1682
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board55-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted56.json') exit=0 out=898 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted56.json .agent-runs/2026-12-30-baomu-a/tmp/board56.draft.json exit=0 out=1811
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board56-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted57.json') exit=0 out=844 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted57.json .agent-runs/2026-12-30-baomu-a/tmp/board57.draft.json exit=0 out=1677
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board57-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted58.json') exit=0 out=801 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted58.json .agent-runs/2026-12-30-baomu-a/tmp/board58.draft.json exit=0 out=1533
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board58-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted59.json') exit=0 out=832 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted59.json .agent-runs/2026-12-30-baomu-a/tmp/board59.draft.json exit=0 out=1672
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board59-receipt.json') exit=0 out=85 err=
+checkout ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/adopted60.json') exit=0 out=1197 err=
+python3 .agents/skills/story-project/scripts/prepare.py .agent-runs/2026-12-30-baomu-a/tmp/adopted60.json .agent-runs/2026-12-30-baomu-a/tmp/board60.draft.json exit=0 out=2796
+preview ('--compact',) exit=0 out=90 err=
+submit ('--compact', '--full-out', '.agent-runs/2026-12-30-baomu-a/tmp/board60-receipt.json') exit=0 out=85 err=
+renew () exit=0 out=126 err=
+bin/studio projects/baomu-a asset overview exit=0 out=145
+bin/studio projects/baomu-a asset plan exit=0 out=558
+renew () exit=0 out=126 err=
+bin/studio projects/baomu-a asset overview exit=0 out=145
+bin/studio projects/baomu-a asset plan exit=1 out=0
+renew () exit=0 out=126 err=
+bin/studio projects/baomu-a asset overview exit=0 out=145
+bin/studio projects/baomu-a asset plan exit=0 out=558
+preview () exit=0 out=918 err=
+submit ('--compact',) exit=0 out=188 err=
+bin/studio projects/baomu-a asset boards exit=0 out=9250
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2023 err=
+bin/studio projects/baomu-a asset overview exit=0 out=482
+bin/studio projects/baomu-a asset plan exit=1 out=87
+renew () exit=0 out=126 err=
+bin/studio projects/baomu-a asset overview exit=0 out=482
+bin/studio projects/baomu-a asset boards exit=0 out=9250
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2023 err=
+bin/studio projects/baomu-a asset overview exit=0 out=482
+bin/studio projects/baomu-a asset plan exit=0 out=12657
+preview () exit=0 out=19886 err=
+submit ('--compact',) exit=0 out=2576 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1917 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1419
+bin/studio projects/baomu-a asset plan exit=0 out=7131
+preview () exit=0 out=10917 err=
+submit ('--compact',) exit=0 out=1584 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2023 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1419
+bin/studio projects/baomu-a asset plan exit=0 out=7669
+preview () exit=0 out=12385 err=
+submit ('--compact',) exit=0 out=1823 err=
+renew () exit=0 out=126 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1602
+bin/studio projects/baomu-a asset boards exit=0 out=9250
+bin/studio projects/baomu-a asset overview exit=0 out=1602
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1705 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1602
+bin/studio projects/baomu-a asset plan exit=0 out=6301
+preview () exit=0 out=10008 err=
+submit ('--compact',) exit=0 out=1476 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1917 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1698
+bin/studio projects/baomu-a asset plan exit=0 out=7275
+preview () exit=0 out=11470 err=
+submit ('--compact',) exit=0 out=1656 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1811 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1787
+bin/studio projects/baomu-a asset plan exit=0 out=6376
+preview () exit=0 out=10282 err=
+submit ('--compact',) exit=0 out=1564 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1705 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1873
+bin/studio projects/baomu-a asset plan exit=0 out=6279
+preview () exit=0 out=9986 err=
+submit ('--compact',) exit=0 out=1476 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1705 err=
+bin/studio projects/baomu-a asset overview exit=0 out=1963
+bin/studio projects/baomu-a asset plan exit=0 out=6897
+preview () exit=0 out=11044 err=
+submit ('--compact',) exit=0 out=1630 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1599 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2227
+bin/studio projects/baomu-a asset plan exit=0 out=6035
+preview () exit=0 out=9525 err=
+submit ('--compact',) exit=0 out=1386 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2041 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2318
+bin/studio projects/baomu-a asset plan exit=0 out=7693
+preview () exit=0 out=12123 err=
+submit ('--compact',) exit=0 out=1746 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1827 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2409
+bin/studio projects/baomu-a asset plan exit=0 out=7335
+preview () exit=0 out=11605 err=
+submit ('--compact',) exit=0 out=1639 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2588
+bin/studio projects/baomu-a asset plan exit=0 out=6161
+preview () exit=0 out=9483 err=
+submit ('--compact',) exit=0 out=1404 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2588
+bin/studio projects/baomu-a asset plan exit=0 out=6500
+preview () exit=0 out=10234 err=
+submit ('--compact',) exit=0 out=1474 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1934 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2674
+bin/studio projects/baomu-a asset plan exit=0 out=7552
+preview () exit=0 out=12003 err=
+submit ('--compact',) exit=0 out=1736 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=2853
+bin/studio projects/baomu-a asset plan exit=0 out=6848
+preview () exit=0 out=10895 err=
+submit ('--compact',) exit=0 out=1547 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3030
+bin/studio projects/baomu-a asset plan exit=0 out=6486
+preview () exit=0 out=10488 err=
+submit ('--compact',) exit=0 out=1545 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3203
+bin/studio projects/baomu-a asset plan exit=0 out=6551
+preview () exit=0 out=10294 err=
+submit ('--compact',) exit=0 out=1474 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3289
+bin/studio projects/baomu-a asset plan exit=0 out=6541
+preview () exit=0 out=10092 err=
+submit ('--compact',) exit=0 out=1476 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3372
+bin/studio projects/baomu-a asset plan exit=0 out=6266
+preview () exit=0 out=9606 err=
+submit ('--compact',) exit=0 out=1404 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3372
+bin/studio projects/baomu-a asset plan exit=0 out=6147
+preview () exit=0 out=9598 err=
+submit ('--compact',) exit=0 out=1389 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3463
+bin/studio projects/baomu-a asset plan exit=0 out=6727
+preview () exit=0 out=10642 err=
+submit ('--compact',) exit=0 out=1531 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3718
+bin/studio projects/baomu-a asset plan exit=0 out=5975
+preview () exit=0 out=9456 err=
+submit ('--compact',) exit=0 out=1386 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3810
+bin/studio projects/baomu-a asset plan exit=0 out=6676
+preview () exit=0 out=10248 err=
+submit ('--compact',) exit=0 out=1473 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3894
+bin/studio projects/baomu-a asset plan exit=0 out=6594
+preview () exit=0 out=10142 err=
+submit ('--compact',) exit=0 out=1476 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3977
+bin/studio projects/baomu-a asset plan exit=0 out=6351
+preview () exit=0 out=9691 err=
+submit ('--compact',) exit=0 out=1404 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2148 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3977
+bin/studio projects/baomu-a asset plan exit=0 out=8226
+preview () exit=0 out=12485 err=
+submit ('--compact',) exit=0 out=1764 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1934 err=
+bin/studio projects/baomu-a asset overview exit=0 out=3977
+bin/studio projects/baomu-a asset plan exit=0 out=7692
+preview () exit=0 out=11731 err=
+submit ('--compact',) exit=0 out=1656 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4065
+bin/studio projects/baomu-a asset plan exit=0 out=6173
+preview () exit=0 out=9498 err=
+submit ('--compact',) exit=0 out=1384 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4145
+bin/studio projects/baomu-a asset plan exit=0 out=6088
+preview () exit=0 out=9392 err=
+submit ('--compact',) exit=0 out=1404 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1827 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4145
+bin/studio projects/baomu-a asset plan exit=0 out=7368
+preview () exit=0 out=11166 err=
+submit ('--compact',) exit=0 out=1564 err=
+renew () exit=0 out=126 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset boards exit=0 out=9250
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5731
+preview () exit=0 out=8821 err=
+submit ('--compact',) exit=0 out=1314 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=6167
+preview () exit=0 out=9480 err=
+submit ('--compact',) exit=0 out=1404 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5660
+preview () exit=0 out=8750 err=
+submit ('--compact',) exit=0 out=1314 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1613 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5977
+preview () exit=0 out=9103 err=
+submit ('--compact',) exit=0 out=1314 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1506 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5392
+preview () exit=0 out=8290 err=
+submit ('--compact',) exit=0 out=1224 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1399 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5003
+preview () exit=0 out=7677 err=
+submit ('--compact',) exit=0 out=1134 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1506 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5584
+preview () exit=0 out=8500 err=
+submit ('--compact',) exit=0 out=1224 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=1506 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5478
+preview () exit=0 out=8385 err=
+submit ('--compact',) exit=0 out=1224 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1399 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4230
+bin/studio projects/baomu-a asset plan exit=0 out=5233
+preview () exit=0 out=8155 err=
+submit ('--compact',) exit=0 out=1204 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1506 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4315
+bin/studio projects/baomu-a asset plan exit=0 out=5488
+preview () exit=0 out=8395 err=
+submit ('--compact',) exit=0 out=1224 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1399 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4315
+bin/studio projects/baomu-a asset plan exit=0 out=4891
+preview () exit=0 out=7556 err=
+submit ('--compact',) exit=0 out=1134 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1506 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4315
+bin/studio projects/baomu-a asset plan exit=0 out=5274
+preview () exit=0 out=8163 err=
+submit ('--compact',) exit=0 out=1224 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4315
+bin/studio projects/baomu-a asset plan exit=0 out=6507
+preview () exit=0 out=10053 err=
+submit ('--compact',) exit=0 out=1472 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1720 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4398
+bin/studio projects/baomu-a asset plan exit=0 out=6203
+preview () exit=0 out=9549 err=
+submit ('--compact',) exit=0 out=1404 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2148 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4398
+bin/studio projects/baomu-a asset plan exit=0 out=8246
+preview () exit=0 out=12533 err=
+submit ('--compact',) exit=0 out=1764 err=
+renew () exit=0 out=125 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4398
+bin/studio projects/baomu-a asset boards exit=0 out=9250
+bin/studio projects/baomu-a asset overview exit=0 out=4398
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1292 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4398
+bin/studio projects/baomu-a asset plan exit=0 out=4501
+preview () exit=0 out=6942 err=
+submit ('--compact',) exit=0 out=1044 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1506 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4398
+bin/studio projects/baomu-a asset plan exit=0 out=5565
+preview () exit=0 out=9148 err=
+submit ('--compact',) exit=0 out=1360 err=
+renew () exit=0 out=125 err=
+catalog ('--compact',) exit=0 out=1399 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4565
+bin/studio projects/baomu-a asset plan exit=0 out=5073
+preview () exit=0 out=8097 err=
+submit ('--compact',) exit=0 out=1202 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1827 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4650
+bin/studio projects/baomu-a asset plan exit=0 out=7319
+preview () exit=0 out=11337 err=
+submit ('--compact',) exit=0 out=1643 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1827 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4827
+bin/studio projects/baomu-a asset plan exit=0 out=6867
+preview () exit=0 out=10673 err=
+submit ('--compact',) exit=0 out=1565 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1292 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4916
+bin/studio projects/baomu-a asset plan exit=0 out=4804
+preview () exit=0 out=7484 err=
+submit ('--compact',) exit=0 out=1116 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1399 err=
+bin/studio projects/baomu-a asset overview exit=0 out=4999
+bin/studio projects/baomu-a asset plan exit=0 out=5032
+preview () exit=0 out=7900 err=
+submit ('--compact',) exit=0 out=1207 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1185 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5083
+bin/studio projects/baomu-a asset plan exit=0 out=4304
+preview () exit=0 out=6856 err=
+submit ('--compact',) exit=0 out=1023 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1185 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5168
+bin/studio projects/baomu-a asset plan exit=0 out=4006
+preview () exit=0 out=6223 err=
+submit ('--compact',) exit=0 out=954 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1185 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5168
+bin/studio projects/baomu-a asset plan exit=0 out=4401
+preview () exit=0 out=6962 err=
+submit ('--compact',) exit=0 out=1026 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1292 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5257
+bin/studio projects/baomu-a asset plan exit=0 out=4934
+preview () exit=0 out=7614 err=
+submit ('--compact',) exit=0 out=1118 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1185 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5343
+bin/studio projects/baomu-a asset plan exit=0 out=4162
+preview () exit=0 out=6696 err=
+submit ('--compact',) exit=0 out=1026 err=
+renew () exit=0 out=124 err=
+catalog ('--compact',) exit=0 out=1078 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5431
+bin/studio projects/baomu-a asset plan exit=0 out=4253
+preview () exit=0 out=6847 err=
+submit ('--compact',) exit=0 out=1005 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=1185 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5604
+bin/studio projects/baomu-a asset plan exit=0 out=4813
+preview () exit=0 out=7293 err=
+submit ('--compact',) exit=0 out=1023 err=
+renew () exit=0 out=126 err=
+catalog ('--compact',) exit=0 out=2041 err=
+bin/studio projects/baomu-a asset overview exit=0 out=5683
+bin/studio projects/baomu-a asset plan exit=0 out=7658
+preview () exit=0 out=12295 err=
+submit ('--compact',) exit=0 out=1814 err=
+renew () exit=0 out=126 err=
+preview ('--compact',) exit=0 out=266 err=
+submit ('--compact',) exit=0 out=113 err=
+read ('--compact',) exit=0 out=2172 err=
+preview ('--compact',) exit=0 out=264 err=
+submit ('--compact',) exit=0 out=112 err=
+read ('--compact',) exit=0 out=580 err=
+preview ('--compact',) exit=0 out=266 err=
+submit ('--compact',) exit=0 out=114 err=
+read ('--compact',) exit=0 out=486 err=

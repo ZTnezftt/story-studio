@@ -1,0 +1,351 @@
+20:02:43 studio preview @.agent-runs/2026-12-30-baomu-c/tmp/config-req.json --compact
+20:02:43 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/config-req.json --compact
+20:02:44 studio read {"target":"workspace/创作配置.json"} --compact
+20:02:45 studio import {"novelFile":"/home/hatch/workspace/user/files/_________________________0_1s46.txt","title":"保姆女儿冒领身份钓金龟婿，宴会上我带全家来打脸了","shortKeys":true,"requestId":"import-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/import-receipt.json
+20:02:49 studio catalog {"kind":"novel"} --compact
+20:02:51 studio checkout {"target":"6da6183db2ec7c62d10aaed7"}
+20:03:18 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/design-req.json --compact
+20:03:18 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/plan-req.json --compact
+20:03:18 studio read {"target":"workspace/分集规划.md"} --compact
+20:03:20 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/design-req.json --compact
+20:03:20 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/plan-req.json --compact
+20:03:29 studio read {"target":"workspace/分集规划.md"} --compact
+20:03:31 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/plan-req2.json --compact
+20:03:33 studio read {"target":"workspace/分集规划.md"}
+20:03:34 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/plan-req2.json --compact
+20:03:36 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 1 --plan-lines 2 2 --paragraphs 2-12 --out .agent-runs/2026-12-30-baomu-c/tmp/c01.json
+20:04:02 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c01.json .agent-runs/2026-12-30-baomu-c/tmp/ep01.json --request-id draft-01 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v01.json
+20:04:02 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 2 --plan-lines 3 3 --paragraphs 13-23 --seen .agent-runs/2026-12-30-baomu-c/tmp/v01.json --out .agent-runs/2026-12-30-baomu-c/tmp/c02.json
+20:04:02 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c02.json .agent-runs/2026-12-30-baomu-c/tmp/ep02.json --request-id draft-02 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v02.json
+20:04:03 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 3 --plan-lines 4 4 --paragraphs 24-34 --seen .agent-runs/2026-12-30-baomu-c/tmp/v02.json --out .agent-runs/2026-12-30-baomu-c/tmp/c03.json
+20:04:03 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c03.json .agent-runs/2026-12-30-baomu-c/tmp/ep03.json --request-id draft-03 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v03.json
+20:04:04 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 4 --plan-lines 5 5 --paragraphs 35-45 --seen .agent-runs/2026-12-30-baomu-c/tmp/v03.json --out .agent-runs/2026-12-30-baomu-c/tmp/c04.json
+20:04:04 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c04.json .agent-runs/2026-12-30-baomu-c/tmp/ep04.json --request-id draft-04 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v04.json
+20:04:08 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 4 --plan-lines 5 5 --paragraphs 32-48 --seen .agent-runs/2026-12-30-baomu-c/tmp/v03.json --out .agent-runs/2026-12-30-baomu-c/tmp/c04.json
+20:04:08 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c04.json .agent-runs/2026-12-30-baomu-c/tmp/ep04.json --request-id draft-04 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v04.json
+20:04:09 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 5 --plan-lines 6 6 --paragraphs 43-59 --seen .agent-runs/2026-12-30-baomu-c/tmp/v04.json --out .agent-runs/2026-12-30-baomu-c/tmp/c05.json
+20:04:10 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c05.json .agent-runs/2026-12-30-baomu-c/tmp/ep05.json --request-id draft-05 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v05.json
+20:04:10 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 6 --plan-lines 7 7 --paragraphs 54-70 --seen .agent-runs/2026-12-30-baomu-c/tmp/v05.json --out .agent-runs/2026-12-30-baomu-c/tmp/c06.json
+20:04:11 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c06.json .agent-runs/2026-12-30-baomu-c/tmp/ep06.json --request-id draft-06 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v06.json
+20:04:13 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 6 --plan-lines 7 7 --paragraphs 51-73 --seen .agent-runs/2026-12-30-baomu-c/tmp/v05.json --out .agent-runs/2026-12-30-baomu-c/tmp/c06.json
+20:04:13 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c06.json .agent-runs/2026-12-30-baomu-c/tmp/ep06.json --request-id draft-06 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v06.json
+20:04:28 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 7 --plan-lines 8 8 --paragraphs 62-84 --seen .agent-runs/2026-12-30-baomu-c/tmp/v06.json --out .agent-runs/2026-12-30-baomu-c/tmp/c07.json
+20:04:28 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c07.json .agent-runs/2026-12-30-baomu-c/tmp/ep07.json --request-id draft-07 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v07.json
+20:04:30 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 7 --plan-lines 8 8 --paragraphs 56-90 --seen .agent-runs/2026-12-30-baomu-c/tmp/v06.json --out .agent-runs/2026-12-30-baomu-c/tmp/c07.json
+20:04:30 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c07.json .agent-runs/2026-12-30-baomu-c/tmp/ep07.json --request-id draft-07 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v07.json
+20:04:30 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 8 --plan-lines 9 9 --paragraphs 67-101 --seen .agent-runs/2026-12-30-baomu-c/tmp/v07.json --out .agent-runs/2026-12-30-baomu-c/tmp/c08.json
+20:04:31 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c08.json .agent-runs/2026-12-30-baomu-c/tmp/ep08.json --request-id draft-08 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v08.json
+20:04:31 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 9 --plan-lines 10 10 --paragraphs 78-112 --seen .agent-runs/2026-12-30-baomu-c/tmp/v08.json --out .agent-runs/2026-12-30-baomu-c/tmp/c09.json
+20:04:31 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c09.json .agent-runs/2026-12-30-baomu-c/tmp/ep09.json --request-id draft-09 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v09.json
+20:04:34 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 9 --plan-lines 10 10 --paragraphs 60-130 --seen .agent-runs/2026-12-30-baomu-c/tmp/v08.json --out .agent-runs/2026-12-30-baomu-c/tmp/c09.json
+20:04:34 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c09.json .agent-runs/2026-12-30-baomu-c/tmp/ep09.json --request-id draft-09 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v09.json
+20:04:35 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 10 --plan-lines 11 11 --paragraphs 71-141 --seen .agent-runs/2026-12-30-baomu-c/tmp/v09.json --out .agent-runs/2026-12-30-baomu-c/tmp/c10.json
+20:04:35 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c10.json .agent-runs/2026-12-30-baomu-c/tmp/ep10.json --request-id draft-10 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v10.json
+20:04:36 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 11 --plan-lines 12 12 --paragraphs 82-152 --seen .agent-runs/2026-12-30-baomu-c/tmp/v10.json --out .agent-runs/2026-12-30-baomu-c/tmp/c11.json
+20:04:36 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c11.json .agent-runs/2026-12-30-baomu-c/tmp/ep11.json --request-id draft-11 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v11.json
+20:04:37 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 12 --plan-lines 13 13 --paragraphs 93-163 --seen .agent-runs/2026-12-30-baomu-c/tmp/v11.json --out .agent-runs/2026-12-30-baomu-c/tmp/c12.json
+20:04:38 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c12.json .agent-runs/2026-12-30-baomu-c/tmp/ep12.json --request-id draft-12 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v12.json
+20:04:52 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 13 --plan-lines 14 14 --paragraphs 104-174 --seen .agent-runs/2026-12-30-baomu-c/tmp/v12.json --out .agent-runs/2026-12-30-baomu-c/tmp/c13.json
+20:04:52 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c13.json .agent-runs/2026-12-30-baomu-c/tmp/ep13.json --request-id draft-13 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v13.json
+20:04:53 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 14 --plan-lines 15 15 --paragraphs 115-185 --seen .agent-runs/2026-12-30-baomu-c/tmp/v13.json --out .agent-runs/2026-12-30-baomu-c/tmp/c14.json
+20:04:53 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c14.json .agent-runs/2026-12-30-baomu-c/tmp/ep14.json --request-id draft-14 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v14.json
+20:04:54 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 15 --plan-lines 16 16 --paragraphs 126-196 --seen .agent-runs/2026-12-30-baomu-c/tmp/v14.json --out .agent-runs/2026-12-30-baomu-c/tmp/c15.json
+20:04:54 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c15.json .agent-runs/2026-12-30-baomu-c/tmp/ep15.json --request-id draft-15 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v15.json
+20:04:57 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 15 --plan-lines 16 16 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v14.json --out .agent-runs/2026-12-30-baomu-c/tmp/c15.json
+20:04:57 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c15.json .agent-runs/2026-12-30-baomu-c/tmp/ep15.json --request-id draft-15 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v15.json
+20:04:58 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 16 --plan-lines 17 17 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v15.json --out .agent-runs/2026-12-30-baomu-c/tmp/c16.json
+20:04:58 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c16.json .agent-runs/2026-12-30-baomu-c/tmp/ep16.json --request-id draft-16 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v16.json
+20:04:59 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 17 --plan-lines 18 18 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v16.json --out .agent-runs/2026-12-30-baomu-c/tmp/c17.json
+20:04:59 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c17.json .agent-runs/2026-12-30-baomu-c/tmp/ep17.json --request-id draft-17 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v17.json
+20:05:00 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 18 --plan-lines 19 19 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v17.json --out .agent-runs/2026-12-30-baomu-c/tmp/c18.json
+20:05:00 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c18.json .agent-runs/2026-12-30-baomu-c/tmp/ep18.json --request-id draft-18 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v18.json
+20:05:11 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 19 --plan-lines 20 20 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v18.json --out .agent-runs/2026-12-30-baomu-c/tmp/c19.json
+20:05:11 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c19.json .agent-runs/2026-12-30-baomu-c/tmp/ep19.json --request-id draft-19 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v19.json
+20:05:12 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 20 --plan-lines 21 21 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v19.json --out .agent-runs/2026-12-30-baomu-c/tmp/c20.json
+20:05:12 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c20.json .agent-runs/2026-12-30-baomu-c/tmp/ep20.json --request-id draft-20 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v20.json
+20:05:13 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 21 --plan-lines 22 22 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v20.json --out .agent-runs/2026-12-30-baomu-c/tmp/c21.json
+20:05:13 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c21.json .agent-runs/2026-12-30-baomu-c/tmp/ep21.json --request-id draft-21 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v21.json
+20:05:13 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 22 --plan-lines 23 23 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v21.json --out .agent-runs/2026-12-30-baomu-c/tmp/c22.json
+20:05:14 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c22.json .agent-runs/2026-12-30-baomu-c/tmp/ep22.json --request-id draft-22 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v22.json
+20:05:14 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 23 --plan-lines 24 24 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v22.json --out .agent-runs/2026-12-30-baomu-c/tmp/c23.json
+20:05:14 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c23.json .agent-runs/2026-12-30-baomu-c/tmp/ep23.json --request-id draft-23 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v23.json
+20:05:15 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 24 --plan-lines 25 25 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v23.json --out .agent-runs/2026-12-30-baomu-c/tmp/c24.json
+20:05:15 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c24.json .agent-runs/2026-12-30-baomu-c/tmp/ep24.json --request-id draft-24 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v24.json
+20:05:26 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 25 --plan-lines 26 26 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v24.json --out .agent-runs/2026-12-30-baomu-c/tmp/c25.json
+20:05:27 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c25.json .agent-runs/2026-12-30-baomu-c/tmp/ep25.json --request-id draft-25 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v25.json
+20:05:28 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 26 --plan-lines 27 27 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v25.json --out .agent-runs/2026-12-30-baomu-c/tmp/c26.json
+20:05:28 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c26.json .agent-runs/2026-12-30-baomu-c/tmp/ep26.json --request-id draft-26 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v26.json
+20:05:29 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 27 --plan-lines 28 28 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v26.json --out .agent-runs/2026-12-30-baomu-c/tmp/c27.json
+20:05:29 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c27.json .agent-runs/2026-12-30-baomu-c/tmp/ep27.json --request-id draft-27 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v27.json
+20:05:30 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 28 --plan-lines 29 29 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v27.json --out .agent-runs/2026-12-30-baomu-c/tmp/c28.json
+20:05:30 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c28.json .agent-runs/2026-12-30-baomu-c/tmp/ep28.json --request-id draft-28 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v28.json
+20:05:31 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 29 --plan-lines 30 30 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v28.json --out .agent-runs/2026-12-30-baomu-c/tmp/c29.json
+20:05:31 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c29.json .agent-runs/2026-12-30-baomu-c/tmp/ep29.json --request-id draft-29 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v29.json
+20:05:32 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 30 --plan-lines 31 31 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v29.json --out .agent-runs/2026-12-30-baomu-c/tmp/c30.json
+20:05:32 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c30.json .agent-runs/2026-12-30-baomu-c/tmp/ep30.json --request-id draft-30 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v30.json
+20:05:44 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 31 --plan-lines 32 32 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v30.json --out .agent-runs/2026-12-30-baomu-c/tmp/c31.json
+20:05:45 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c31.json .agent-runs/2026-12-30-baomu-c/tmp/ep31.json --request-id draft-31 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v31.json
+20:05:45 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 32 --plan-lines 33 33 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v31.json --out .agent-runs/2026-12-30-baomu-c/tmp/c32.json
+20:05:46 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c32.json .agent-runs/2026-12-30-baomu-c/tmp/ep32.json --request-id draft-32 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v32.json
+20:05:47 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 33 --plan-lines 34 34 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v32.json --out .agent-runs/2026-12-30-baomu-c/tmp/c33.json
+20:05:47 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c33.json .agent-runs/2026-12-30-baomu-c/tmp/ep33.json --request-id draft-33 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v33.json
+20:05:48 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 34 --plan-lines 35 35 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v33.json --out .agent-runs/2026-12-30-baomu-c/tmp/c34.json
+20:05:48 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c34.json .agent-runs/2026-12-30-baomu-c/tmp/ep34.json --request-id draft-34 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v34.json
+20:05:49 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 35 --plan-lines 36 36 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v34.json --out .agent-runs/2026-12-30-baomu-c/tmp/c35.json
+20:05:49 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c35.json .agent-runs/2026-12-30-baomu-c/tmp/ep35.json --request-id draft-35 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v35.json
+20:05:51 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 36 --plan-lines 37 37 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v35.json --out .agent-runs/2026-12-30-baomu-c/tmp/c36.json
+20:05:51 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c36.json .agent-runs/2026-12-30-baomu-c/tmp/ep36.json --request-id draft-36 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v36.json
+20:06:01 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 37 --plan-lines 38 38 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v36.json --out .agent-runs/2026-12-30-baomu-c/tmp/c37.json
+20:06:01 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c37.json .agent-runs/2026-12-30-baomu-c/tmp/ep37.json --request-id draft-37 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v37.json
+20:06:01 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 38 --plan-lines 39 39 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v37.json --out .agent-runs/2026-12-30-baomu-c/tmp/c38.json
+20:06:02 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c38.json .agent-runs/2026-12-30-baomu-c/tmp/ep38.json --request-id draft-38 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v38.json
+20:06:02 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 39 --plan-lines 40 40 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v38.json --out .agent-runs/2026-12-30-baomu-c/tmp/c39.json
+20:06:02 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c39.json .agent-runs/2026-12-30-baomu-c/tmp/ep39.json --request-id draft-39 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v39.json
+20:06:03 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 40 --plan-lines 41 41 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v39.json --out .agent-runs/2026-12-30-baomu-c/tmp/c40.json
+20:06:03 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c40.json .agent-runs/2026-12-30-baomu-c/tmp/ep40.json --request-id draft-40 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v40.json
+20:06:04 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 41 --plan-lines 42 42 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v40.json --out .agent-runs/2026-12-30-baomu-c/tmp/c41.json
+20:06:04 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c41.json .agent-runs/2026-12-30-baomu-c/tmp/ep41.json --request-id draft-41 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v41.json
+20:06:05 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 42 --plan-lines 43 43 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v41.json --out .agent-runs/2026-12-30-baomu-c/tmp/c42.json
+20:06:05 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c42.json .agent-runs/2026-12-30-baomu-c/tmp/ep42.json --request-id draft-42 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v42.json
+20:06:14 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 43 --plan-lines 44 44 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v42.json --out .agent-runs/2026-12-30-baomu-c/tmp/c43.json
+20:06:15 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c43.json .agent-runs/2026-12-30-baomu-c/tmp/ep43.json --request-id draft-43 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v43.json
+20:06:15 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 44 --plan-lines 45 45 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v43.json --out .agent-runs/2026-12-30-baomu-c/tmp/c44.json
+20:06:16 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c44.json .agent-runs/2026-12-30-baomu-c/tmp/ep44.json --request-id draft-44 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v44.json
+20:06:16 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 45 --plan-lines 46 46 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v44.json --out .agent-runs/2026-12-30-baomu-c/tmp/c45.json
+20:06:16 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c45.json .agent-runs/2026-12-30-baomu-c/tmp/ep45.json --request-id draft-45 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v45.json
+20:06:17 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 46 --plan-lines 47 47 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v45.json --out .agent-runs/2026-12-30-baomu-c/tmp/c46.json
+20:06:17 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c46.json .agent-runs/2026-12-30-baomu-c/tmp/ep46.json --request-id draft-46 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v46.json
+20:06:18 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 47 --plan-lines 48 48 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v46.json --out .agent-runs/2026-12-30-baomu-c/tmp/c47.json
+20:06:18 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c47.json .agent-runs/2026-12-30-baomu-c/tmp/ep47.json --request-id draft-47 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v47.json
+20:06:19 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 48 --plan-lines 49 49 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v47.json --out .agent-runs/2026-12-30-baomu-c/tmp/c48.json
+20:06:19 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c48.json .agent-runs/2026-12-30-baomu-c/tmp/ep48.json --request-id draft-48 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v48.json
+20:06:29 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 49 --plan-lines 50 50 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v48.json --out .agent-runs/2026-12-30-baomu-c/tmp/c49.json
+20:06:29 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c49.json .agent-runs/2026-12-30-baomu-c/tmp/ep49.json --request-id draft-49 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v49.json
+20:06:30 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 50 --plan-lines 51 51 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v49.json --out .agent-runs/2026-12-30-baomu-c/tmp/c50.json
+20:06:31 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c50.json .agent-runs/2026-12-30-baomu-c/tmp/ep50.json --request-id draft-50 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v50.json
+20:06:31 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 51 --plan-lines 52 52 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v50.json --out .agent-runs/2026-12-30-baomu-c/tmp/c51.json
+20:06:32 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c51.json .agent-runs/2026-12-30-baomu-c/tmp/ep51.json --request-id draft-51 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v51.json
+20:06:33 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 52 --plan-lines 53 53 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v51.json --out .agent-runs/2026-12-30-baomu-c/tmp/c52.json
+20:06:33 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c52.json .agent-runs/2026-12-30-baomu-c/tmp/ep52.json --request-id draft-52 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v52.json
+20:06:34 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 53 --plan-lines 54 54 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v52.json --out .agent-runs/2026-12-30-baomu-c/tmp/c53.json
+20:06:34 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c53.json .agent-runs/2026-12-30-baomu-c/tmp/ep53.json --request-id draft-53 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v53.json
+20:06:35 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 54 --plan-lines 55 55 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v53.json --out .agent-runs/2026-12-30-baomu-c/tmp/c54.json
+20:06:36 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c54.json .agent-runs/2026-12-30-baomu-c/tmp/ep54.json --request-id draft-54 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v54.json
+20:06:47 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 55 --plan-lines 56 56 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v54.json --out .agent-runs/2026-12-30-baomu-c/tmp/c55.json
+20:06:47 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c55.json .agent-runs/2026-12-30-baomu-c/tmp/ep55.json --request-id draft-55 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v55.json
+20:06:48 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 56 --plan-lines 57 57 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v55.json --out .agent-runs/2026-12-30-baomu-c/tmp/c56.json
+20:06:49 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c56.json .agent-runs/2026-12-30-baomu-c/tmp/ep56.json --request-id draft-56 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v56.json
+20:06:50 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 57 --plan-lines 58 58 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v56.json --out .agent-runs/2026-12-30-baomu-c/tmp/c57.json
+20:06:50 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c57.json .agent-runs/2026-12-30-baomu-c/tmp/ep57.json --request-id draft-57 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v57.json
+20:06:51 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 58 --plan-lines 59 59 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v57.json --out .agent-runs/2026-12-30-baomu-c/tmp/c58.json
+20:06:52 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c58.json .agent-runs/2026-12-30-baomu-c/tmp/ep58.json --request-id draft-58 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v58.json
+20:06:53 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 59 --plan-lines 60 60 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v58.json --out .agent-runs/2026-12-30-baomu-c/tmp/c59.json
+20:06:53 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c59.json .agent-runs/2026-12-30-baomu-c/tmp/ep59.json --request-id draft-59 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v59.json
+20:06:54 episode.py context .agent-runs/2026-12-30-baomu-c/tmp/book.json 60 --plan-lines 61 61 --paragraphs 2-646 --seen .agent-runs/2026-12-30-baomu-c/tmp/v59.json --out .agent-runs/2026-12-30-baomu-c/tmp/c60.json
+20:06:55 episode.py save .agent-runs/2026-12-30-baomu-c/tmp/c60.json .agent-runs/2026-12-30-baomu-c/tmp/ep60.json --request-id draft-60 --target-ms 60000 --chars-per-second 4 --out .agent-runs/2026-12-30-baomu-c/tmp/v60.json
+20:06:58 studio renew {"ttl":3600} --raw
+20:06:58 episode.py assemble .agent-runs/2026-12-30-baomu-c/tmp/book.json --count 60 --title 保姆女儿冒领身份钓金龟婿，宴会上我带全家来打脸了 --record workspace/汇总-1.md --out .agent-runs/2026-12-30-baomu-c/tmp/script.json
+20:07:01 studio renew {"ttl":3600}
+20:07:01 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/script.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/book.json","mode":"create"} --compact
+20:07:03 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/script.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/book.json","mode":"create","requestId":"script-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/script-receipt.json
+20:07:11 studio catalog {"kind":"screenplay"} --compact
+20:07:13 studio catalog {"parent":"76336df0c6af7e0b9e0a6d0f","limit":100} --compact
+20:07:17 studio episode-context {"target":"9eaf2a5d903557bc92163699"} --compact
+20:07:17 studio checkout {"target":"9eaf2a5d903557bc92163699"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode01.json
+20:07:27 studio checkout {"target":"9eaf2a5d903557bc92163699"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode01.json
+20:07:29 studio checkout {"target":"9eaf2a5d903557bc92163699"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode01.json
+20:07:35 studio checkout {"target":"9eaf2a5d903557bc92163699"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode01.json
+20:07:36 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board01.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode01.json","mode":"create"} --compact
+20:07:36 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board01.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode01.json","mode":"create","requestId":"board-e1-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board01-receipt.json
+20:07:37 studio checkout {"target":"a493c6188b702de89b9af500"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode02.json
+20:07:37 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board02.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode02.json","mode":"create"} --compact
+20:07:38 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board02.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode02.json","mode":"create","requestId":"board-e2-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board02-receipt.json
+20:07:38 studio checkout {"target":"6b83c86f0bf200aaafd39b2f"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode03.json
+20:07:39 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board03.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode03.json","mode":"create"} --compact
+20:07:40 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board03.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode03.json","mode":"create","requestId":"board-e3-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board03-receipt.json
+20:07:41 studio checkout {"target":"570de50cef328af3f8d61702"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode04.json
+20:07:42 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board04.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode04.json","mode":"create"} --compact
+20:07:42 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board04.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode04.json","mode":"create","requestId":"board-e4-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board04-receipt.json
+20:07:43 studio checkout {"target":"a59d8f0e5138f3334cdf056b"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode05.json
+20:07:44 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board05.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode05.json","mode":"create"} --compact
+20:07:45 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board05.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode05.json","mode":"create","requestId":"board-e5-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board05-receipt.json
+20:07:46 studio checkout {"target":"d69d512b507ecc34f22912fd"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode06.json
+20:07:47 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board06.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode06.json","mode":"create"} --compact
+20:07:47 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board06.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode06.json","mode":"create","requestId":"board-e6-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board06-receipt.json
+20:07:48 studio checkout {"target":"053d8538c73b9327a858e046"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode07.json
+20:07:49 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board07.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode07.json","mode":"create"} --compact
+20:07:50 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board07.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode07.json","mode":"create","requestId":"board-e7-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board07-receipt.json
+20:07:50 studio checkout {"target":"9ed8cfefa4ed329c094dc87f"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode08.json
+20:07:51 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board08.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode08.json","mode":"create"} --compact
+20:07:51 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board08.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode08.json","mode":"create","requestId":"board-e8-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board08-receipt.json
+20:07:52 studio checkout {"target":"703425a8542821ea083b7ccb"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode09.json
+20:07:52 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board09.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode09.json","mode":"create"} --compact
+20:07:53 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board09.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode09.json","mode":"create","requestId":"board-e9-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board09-receipt.json
+20:07:54 studio checkout {"target":"c49a6de36a62b4c453c5e499"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode10.json
+20:07:55 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board10.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode10.json","mode":"create"} --compact
+20:07:55 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board10.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode10.json","mode":"create","requestId":"board-e10-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board10-receipt.json
+20:07:58 studio checkout {"target":"99fe8abaca6cb699b9418200"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode11.json
+20:07:59 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board11.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode11.json","mode":"create"} --compact
+20:08:00 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board11.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode11.json","mode":"create","requestId":"board-e11-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board11-receipt.json
+20:08:01 studio checkout {"target":"f0d4bca0f643202f1fd77bde"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode12.json
+20:08:02 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board12.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode12.json","mode":"create"} --compact
+20:08:03 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board12.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode12.json","mode":"create","requestId":"board-e12-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board12-receipt.json
+20:08:04 studio checkout {"target":"84ecc5034c9f7b7f53799304"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode13.json
+20:08:05 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board13.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode13.json","mode":"create"} --compact
+20:08:06 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board13.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode13.json","mode":"create","requestId":"board-e13-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board13-receipt.json
+20:08:07 studio checkout {"target":"442f78fd1c52c2a64df93b64"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode14.json
+20:08:08 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board14.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode14.json","mode":"create"} --compact
+20:08:08 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board14.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode14.json","mode":"create","requestId":"board-e14-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board14-receipt.json
+20:08:09 studio checkout {"target":"c7c6661ce92040439c664ed2"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode15.json
+20:08:10 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board15.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode15.json","mode":"create"} --compact
+20:08:11 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board15.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode15.json","mode":"create","requestId":"board-e15-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board15-receipt.json
+20:08:12 studio checkout {"target":"fed4bc3b5a42d3400fd270f1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode16.json
+20:08:13 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board16.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode16.json","mode":"create"} --compact
+20:08:13 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board16.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode16.json","mode":"create","requestId":"board-e16-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board16-receipt.json
+20:08:15 studio checkout {"target":"8a5841151f2148a09f9b1825"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode17.json
+20:08:15 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board17.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode17.json","mode":"create"} --compact
+20:08:16 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board17.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode17.json","mode":"create","requestId":"board-e17-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board17-receipt.json
+20:08:17 studio checkout {"target":"ba01f81e5a3d51eb3deb2135"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode18.json
+20:08:18 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board18.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode18.json","mode":"create"} --compact
+20:08:19 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board18.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode18.json","mode":"create","requestId":"board-e18-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board18-receipt.json
+20:08:20 studio checkout {"target":"3540e141e1440e88b6bbf520"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode19.json
+20:08:21 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board19.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode19.json","mode":"create"} --compact
+20:08:22 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board19.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode19.json","mode":"create","requestId":"board-e19-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board19-receipt.json
+20:08:23 studio checkout {"target":"5b6936b63201ad609f6dd53c"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode20.json
+20:08:24 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board20.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode20.json","mode":"create"} --compact
+20:08:25 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board20.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode20.json","mode":"create","requestId":"board-e20-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board20-receipt.json
+20:08:26 studio checkout {"target":"ec25008c8de52b611b7035ae"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode21.json
+20:08:27 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board21.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode21.json","mode":"create"} --compact
+20:08:27 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board21.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode21.json","mode":"create","requestId":"board-e21-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board21-receipt.json
+20:08:28 studio checkout {"target":"cc2b185ce97123db01187e0f"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode22.json
+20:08:29 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board22.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode22.json","mode":"create"} --compact
+20:08:30 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board22.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode22.json","mode":"create","requestId":"board-e22-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board22-receipt.json
+20:08:31 studio checkout {"target":"18e140ceea4d5eef4393e893"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode23.json
+20:08:32 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board23.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode23.json","mode":"create"} --compact
+20:08:32 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board23.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode23.json","mode":"create","requestId":"board-e23-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board23-receipt.json
+20:08:34 studio checkout {"target":"bba738b86f851ced72d8532d"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode24.json
+20:08:35 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board24.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode24.json","mode":"create"} --compact
+20:08:35 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board24.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode24.json","mode":"create","requestId":"board-e24-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board24-receipt.json
+20:08:36 studio checkout {"target":"566e520f1ce483ed3f63ed2c"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode25.json
+20:08:37 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board25.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode25.json","mode":"create"} --compact
+20:08:38 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board25.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode25.json","mode":"create","requestId":"board-e25-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board25-receipt.json
+20:08:39 studio checkout {"target":"14398cbd6e22a8bba79af1fb"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode26.json
+20:08:40 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board26.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode26.json","mode":"create"} --compact
+20:08:41 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board26.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode26.json","mode":"create","requestId":"board-e26-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board26-receipt.json
+20:08:42 studio checkout {"target":"c58e65143d42f4d9fe834010"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode27.json
+20:08:43 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board27.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode27.json","mode":"create"} --compact
+20:08:43 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board27.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode27.json","mode":"create","requestId":"board-e27-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board27-receipt.json
+20:08:45 studio checkout {"target":"ee0d6b4dbb0a7100236a628e"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode28.json
+20:08:46 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board28.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode28.json","mode":"create"} --compact
+20:08:46 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board28.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode28.json","mode":"create","requestId":"board-e28-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board28-receipt.json
+20:08:48 studio checkout {"target":"788ed82a4fe84944937f7a93"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode29.json
+20:08:49 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board29.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode29.json","mode":"create"} --compact
+20:08:49 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board29.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode29.json","mode":"create","requestId":"board-e29-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board29-receipt.json
+20:08:51 studio checkout {"target":"f171492f805a686a24539233"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode30.json
+20:08:52 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board30.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode30.json","mode":"create"} --compact
+20:08:52 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board30.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode30.json","mode":"create","requestId":"board-e30-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board30-receipt.json
+20:08:53 studio checkout {"target":"0460f121e9a6121c3006bfe2"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode31.json
+20:08:54 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board31.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode31.json","mode":"create"} --compact
+20:08:55 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board31.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode31.json","mode":"create","requestId":"board-e31-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board31-receipt.json
+20:08:56 studio checkout {"target":"e423651c0af54b48d4d1d3ad"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode32.json
+20:08:57 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board32.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode32.json","mode":"create"} --compact
+20:08:57 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board32.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode32.json","mode":"create","requestId":"board-e32-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board32-receipt.json
+20:08:59 studio checkout {"target":"15b597f3cdf7f451b815f00c"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode33.json
+20:09:00 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board33.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode33.json","mode":"create"} --compact
+20:09:01 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board33.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode33.json","mode":"create","requestId":"board-e33-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board33-receipt.json
+20:09:02 studio checkout {"target":"8f9a6ff959b50aca4d726fe0"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode34.json
+20:09:02 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board34.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode34.json","mode":"create"} --compact
+20:09:02 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board34.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode34.json","mode":"create","requestId":"board-e34-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board34-receipt.json
+20:09:03 studio checkout {"target":"6f234c5ee941afd1ac4be2ef"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode35.json
+20:09:03 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board35.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode35.json","mode":"create"} --compact
+20:09:04 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board35.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode35.json","mode":"create","requestId":"board-e35-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board35-receipt.json
+20:09:06 studio renew {"ttl":3600}
+20:09:07 studio checkout {"target":"7421cfc72e47695a1d86dd00"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode36.json
+20:09:08 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board36.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode36.json","mode":"create"} --compact
+20:09:09 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board36.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode36.json","mode":"create","requestId":"board-e36-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board36-receipt.json
+20:09:10 studio checkout {"target":"37f543df7e251030674fad49"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode37.json
+20:09:11 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board37.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode37.json","mode":"create"} --compact
+20:09:11 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board37.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode37.json","mode":"create","requestId":"board-e37-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board37-receipt.json
+20:09:12 studio checkout {"target":"eb66d28fb63a4f42e41c4c8c"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode38.json
+20:09:13 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board38.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode38.json","mode":"create"} --compact
+20:09:14 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board38.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode38.json","mode":"create","requestId":"board-e38-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board38-receipt.json
+20:09:15 studio checkout {"target":"079fe3227cd4ef70cc3dfa29"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode39.json
+20:09:15 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board39.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode39.json","mode":"create"} --compact
+20:09:16 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board39.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode39.json","mode":"create","requestId":"board-e39-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board39-receipt.json
+20:09:17 studio checkout {"target":"899c6681fde36979703ca31c"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode40.json
+20:09:18 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board40.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode40.json","mode":"create"} --compact
+20:09:18 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board40.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode40.json","mode":"create","requestId":"board-e40-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board40-receipt.json
+20:09:19 studio checkout {"target":"efa020c494bf37546efd9aa8"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode41.json
+20:09:20 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board41.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode41.json","mode":"create"} --compact
+20:09:20 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board41.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode41.json","mode":"create","requestId":"board-e41-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board41-receipt.json
+20:09:22 studio checkout {"target":"802a7e833c89e53978d7b163"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode42.json
+20:09:23 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board42.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode42.json","mode":"create"} --compact
+20:09:24 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board42.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode42.json","mode":"create","requestId":"board-e42-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board42-receipt.json
+20:09:25 studio checkout {"target":"e592431f2a71e701c9793202"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode43.json
+20:09:26 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board43.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode43.json","mode":"create"} --compact
+20:09:26 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board43.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode43.json","mode":"create","requestId":"board-e43-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board43-receipt.json
+20:09:27 studio checkout {"target":"c46570623e454c89d6a4055b"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode44.json
+20:09:28 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board44.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode44.json","mode":"create"} --compact
+20:09:28 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board44.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode44.json","mode":"create","requestId":"board-e44-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board44-receipt.json
+20:09:29 studio checkout {"target":"6d0be2b4ecbef66ff9b27ef0"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode45.json
+20:09:30 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board45.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode45.json","mode":"create"} --compact
+20:09:30 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board45.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode45.json","mode":"create","requestId":"board-e45-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board45-receipt.json
+20:09:31 studio checkout {"target":"0f8784898d36c0434c6329e4"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode46.json
+20:09:32 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board46.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode46.json","mode":"create"} --compact
+20:09:32 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board46.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode46.json","mode":"create","requestId":"board-e46-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board46-receipt.json
+20:09:33 studio checkout {"target":"07d2468383d35b80c28a2953"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode47.json
+20:09:34 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board47.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode47.json","mode":"create"} --compact
+20:09:34 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board47.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode47.json","mode":"create","requestId":"board-e47-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board47-receipt.json
+20:09:35 studio checkout {"target":"18368de48f231187fce73b01"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode48.json
+20:09:36 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board48.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode48.json","mode":"create"} --compact
+20:09:36 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board48.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode48.json","mode":"create","requestId":"board-e48-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board48-receipt.json
+20:09:37 studio checkout {"target":"3595485ba32c9860e953949e"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode49.json
+20:09:38 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board49.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode49.json","mode":"create"} --compact
+20:09:38 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board49.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode49.json","mode":"create","requestId":"board-e49-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board49-receipt.json
+20:09:39 studio checkout {"target":"6ff7bc8d8eb49591c24b8256"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode50.json
+20:09:40 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board50.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode50.json","mode":"create"} --compact
+20:09:40 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board50.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode50.json","mode":"create","requestId":"board-e50-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board50-receipt.json
+20:09:41 studio checkout {"target":"3352690f4fcce14739791f59"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode51.json
+20:09:42 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board51.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode51.json","mode":"create"} --compact
+20:09:42 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board51.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode51.json","mode":"create","requestId":"board-e51-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board51-receipt.json
+20:09:43 studio checkout {"target":"0e164dc3216c19d32c944bd0"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode52.json
+20:09:44 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board52.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode52.json","mode":"create"} --compact
+20:09:45 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board52.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode52.json","mode":"create","requestId":"board-e52-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board52-receipt.json
+20:09:46 studio checkout {"target":"8854b6469a2a32c1c304d07f"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode53.json
+20:09:46 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board53.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode53.json","mode":"create"} --compact
+20:09:47 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board53.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode53.json","mode":"create","requestId":"board-e53-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board53-receipt.json
+20:09:48 studio checkout {"target":"1bacd8aa8ffb6da55b8a136b"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode54.json
+20:09:49 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board54.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode54.json","mode":"create"} --compact
+20:09:50 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board54.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode54.json","mode":"create","requestId":"board-e54-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board54-receipt.json
+20:09:51 studio checkout {"target":"ba11295eb41e1a88f3d40207"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode55.json
+20:09:52 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board55.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode55.json","mode":"create"} --compact
+20:09:52 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board55.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode55.json","mode":"create","requestId":"board-e55-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board55-receipt.json
+20:09:53 studio checkout {"target":"a3d4305346689cd965034c4d"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode56.json
+20:09:55 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board56.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode56.json","mode":"create"} --compact
+20:09:55 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board56.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode56.json","mode":"create","requestId":"board-e56-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board56-receipt.json
+20:09:57 studio checkout {"target":"3bab91751b3fa15c6babf57f"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode57.json
+20:09:58 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board57.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode57.json","mode":"create"} --compact
+20:09:59 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board57.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode57.json","mode":"create","requestId":"board-e57-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board57-receipt.json
+20:10:00 studio checkout {"target":"7a23ed469dbdfb513fcd584b"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode58.json
+20:10:01 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board58.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode58.json","mode":"create"} --compact
+20:10:02 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board58.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode58.json","mode":"create","requestId":"board-e58-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board58-receipt.json
+20:10:04 studio checkout {"target":"4229b93b79a331607624c552"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode59.json
+20:10:05 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board59.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode59.json","mode":"create"} --compact
+20:10:05 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board59.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode59.json","mode":"create","requestId":"board-e59-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board59-receipt.json
+20:10:07 studio checkout {"target":"4c99e9b4fb875dc7c53decaf"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/episode60.json
+20:10:08 studio preview {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board60.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode60.json","mode":"create"} --compact
+20:10:09 studio submit {"productFile":".agent-runs/2026-12-30-baomu-c/tmp/board60.json","basisFile":".agent-runs/2026-12-30-baomu-c/tmp/episode60.json","mode":"create","requestId":"board-e60-take-1"} --compact --full-out .agent-runs/2026-12-30-baomu-c/tmp/board60-receipt.json
+20:10:16 studio asset overview
+20:10:17 studio asset boards
+20:10:19 studio asset shot 1 1
+20:16:35 studio renew {"ttl":3600}
+20:16:36 studio asset audit --summary
+20:16:39 studio asset overview
+20:16:40 studio asset uses landiamond --count
+20:16:42 studio handoff --compact
+20:16:43 studio export {"preview":true}
+20:16:47 studio export {"format":"zip","target":"76336df0c6af7e0b9e0a6d0f"}
+20:17:03 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/index-req.json --compact
+20:17:04 studio submit @.agent-runs/2026-12-30-baomu-c/tmp/feel-req.json --compact
+20:17:05 studio handoff --compact
+20:17:06 studio unlock

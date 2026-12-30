@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-coverage-noise
-status: in_progress
+status: awaiting_qa
 type: bug
 priority: 2
 tags: [code, friction, workflow]
@@ -22,7 +22,11 @@ created: 2026-12-31T01:20:00Z
 - [ ] 正常拆句pending≈0，真改词删对白仍定位
 - [ ] 计数无重复
 ## 当前研发交测（研发填写）
-- DEV/Codex 已认领 r1，研发基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。正在做正确决策对照和实现验证，未交测。
+- DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
+- 根因与取舍。正确拆句仍会让按单镜查整句的办法产生重复待核。完全关闭比较也会让真正的改词、删词失去定位。增加 `shot-context` 的 `compareSpeech:true`，在原稿顺序和实际发声顺序上按文字及发声人对照，`speechDiff` 单列原块、镜号和片段位置。保留标点、停顿文字和姓名，不推断创作意图，不改写来源、待核或作品。
+- 研发定向对照。`go test -count=1 ./...` 所含 `TestSpeechDiffRepetitionsAndEdits` 正常一句跨 3 镜、两句相同台词、共 8 镜得到 0 处差异。一次改词、删去第二句“等一下。”、换发声人，得到 3 处差异，分别可定位第 2 镜“没有”改为“已经”、块 `wait2` 在第 4 与 5 镜之间、乙改为丙。另加一次有意重放只列 1 处原稿为空的差异。详版与提纲相同，均未计入 `reviewCount`，查询未产生保存。`python3 -B tests/shot_context.py` 验证 JSON 与 Agent 显示及多字节字符。
+- 剩余成本与建议。可选比较需要主动查看，重复语句的对齐并非唯一。请独立长流程混合拆合、跨镜、重排、有意重复和真删改，按每个可核事实分别记录定位、误报、漏报与重复。验证自主发现入口的能力，不能仅以默认待核为零判定。
+- 环境与范围。macOS arm64、Go 1.27.5、新建临时作品。受测文件树 `66c5c8c629a9c867824f3f27ccc5cd1919ad7452` 与交测提交一致，`go test -count=1 ./...` 和 `go vet ./...` 均通过。合入后用 `go build -trimpath -o bin/studio ./cmd/studio` 重建并核实版本。本次为研发定向自测，未做 Muse 免费版独立盲测，待 QA 复测。
 
 ## 当前测试裁决（QA · r1 · 2026-12-30T18:51:45Z）
 - 对应契约 r1，原验收不变。交测 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`，实测构建 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`，两者仅 3 份研发管理 MD 变化。Linux amd64 / Go 1.26.0，Dot 原生默认子代理（未明确具体模型），独立审稿、长流程及旧/新版本定向对照；未做 Muse 免费版独立盲测。B 有旧 checklist 暴露，不计完全盲测。
@@ -44,3 +48,5 @@ coverage已移除（dev 1838a73），V3验收pending全0噪声清零。关单。
 - 2026-12-30T18:51:45Z | QA/Dot | r1 独立复测，awaiting_qa → open，needs-evidence。前 V3 Notes 的关单文字保留；新版正常噪声为零，程序真错裁决同时取消，独立 C 4/4，但尚无本次 Muse 必验结果；证据见本次报告。不变更原契约。
 
 - 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。
+
+- 2026-12-30T20:23:24Z | DEV/Codex | r1 交测 fix，in_progress → awaiting_qa。dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。原认领区见 `qa@8c16acc741d29b3b125bb1a7d30db620a5d8aab4` 本单，现已补入对应版本、方案、对照结果、风险和复测建议。契约及 QA 裁决未改。

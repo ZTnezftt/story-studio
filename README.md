@@ -17,3 +17,5 @@
 
 ## 约定
 tags分类：code/skill/agent + hard/friction/polish。证据写description（文件行号/附件路径）。close权在测试方。
+
+研发可作出无需改代码的推论：打 `wontfix` tag + add-note 理由，或 `discuss` tag 待讨论；保持 in_progress 等测试方裁决，不自行 close。

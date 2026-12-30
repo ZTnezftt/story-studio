@@ -138,7 +138,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			edit["base"], edit["baseHash"] = parseMatch(item, path)
 			rev := s.revision(target, s.at, 0)
 			if rev == nil {
-				fail("NOT_FOUND", target)
+				failAt("NOT_FOUND", path+"/id", target)
 			}
 			if s.dirty(target) {
 				fail("FILE_CONFLICT", "pending edit at target", target)

@@ -1,6 +1,6 @@
 # 功能关联与维护清单
 
-[仓库约定](../AGENTS.md) · [按参数反查命令](headless/parameters.md) · [构建与完整测试](../README.md#从源码构建) · [操作手册](headless/manual/README.md) · [自动检查](../cmd/studio/maintenance_test.go)
+[仓库约定](../AGENTS.md) · [按参数反查命令](headless/parameters.md) · [构建与完整测试](development/build.md) · [操作手册](headless/manual/README.md) · [自动检查](../cmd/studio/maintenance_test.go)
 
 ## 怎么接手一次改动
 
@@ -17,7 +17,7 @@
 | 字段、类型、引用、集合 | Schema、样例、生成与校验、存储映射、读写与查询、引用授权、影响分析、导出、定稿和备份 | 新旧修订对读，往返无丢失，未授权不泄露，校验失败整批不落盘 |
 | 创作、角色、资产或工具交接 | 谁选择、谁读写、谁审核，输入依据、交稿格式、脚本、引用手册、角色限制和接手记录 | 新作与续作、切换角色、拒稿重试、换人回读，保留未采用稿和原始依据 |
 | 依赖、构建、性能 | 共享库、依赖清单、两端 CLI、离线构建、索引复用、错误恢复和平台差异 | 同一输入比对结果、权限和资源开销，保留失败用例和重现命令 |
-| QA 使用障碍与盲测交接 | 对照 [研发判定](../AGENTS.md#muse-免费版盲测与研发判定) 和 qa 分支 README，核对原入口、当时可见提示和实际绕路 | 分开记录 Muse 免费版独立盲测、定向复测和强模型对照，检查能否自主发现、纠错并核实交付 |
+| QA 使用障碍与盲测交接 | 对照 [研发判定](development/workflow.md#muse-免费版盲测与研发判定) 和 qa 分支 README，核对原入口、当时可见提示和实际绕路 | 分开记录 Muse 免费版独立盲测、定向复测和强模型对照，检查能否自主发现、纠错并核实交付 |
 
 ## 怎么验证
 
@@ -47,6 +47,8 @@ Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3
 ## 入口、读写与交接
 
 ### Studio 调用与帮助
+
+核对脚本与原生 INVALID_REQUEST 退出码，NOT_FOUND 和无效引用的 path，空查询成功。
 
 复核导出路径、预览和单项导出分别提示，续期、解锁、目录跨稿分页以及精简字段对照与实际输出一致。
 
@@ -78,6 +80,8 @@ JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐
 - 验证 `internal/studio/docdb_test.go` `cmd/studio/demo_test.go` `tests/agent_io.py` `tests/command_registry.py`
 
 ### 写会话与协作
+
+双客户端抢锁复核 owner、expiresAt 和会话保密，过期后复查。
 
 CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续期、竞争、失效和释放，脚本与输出不得泄露凭据。人工修改保护另按对象检查。 核对超限提示、过期后的拒绝、续期沿用原凭据和竞争写锁。
 
@@ -184,10 +188,12 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 定长短剧按授权试用 --short-drama。保存时在本次提交读取 notesJSON，按十集核对，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/scripts/episode.py` `.agents/skills/story-project/scripts/episode_timing.py` `.agents/skills/story-project/scripts/prepare.py` `internal/studio/planning.go` `.agents/skills/story-project/scripts/rebind.py`
-- 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/agent-workflow-checklist.md`
+- 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
 - 验证 `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
 
 ### 编剧、导演与交稿转换
+
+对读相似台词的实际后果。检查 prepare 失败的 JSON、overrunShots 以及拆分 span 后的复算。
 
 剧本和分镜分别交付。管理方保存剧本后重新检出指定集才转交导演。检查原文选区、局部标识、取材映射、草稿转换、对白覆盖和随稿笔记。演示转换器及样例也要能通过同一协议。角色改名时同步检查 `agents/openai.yaml` 的调用提示和角色选择器。
 
@@ -224,6 +230,8 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 
 ### 制作资产查询与逐镜选用
 
+只查询 V3。复合地点核对 compoundSettingReview，按入选分镜依据回读。
+
 核对新卡类型、历史查询和用途提示。全库审计与选稿疑点的操作提示仅在 Agent 视图显示，保留完整 JSON。
 
 同一次查询固定保存号并取完分页。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。近名与文字匹配只列疑点。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
@@ -236,6 +244,8 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - 验证 `tests/asset_extraction.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py`
 
 ### 资产登记和整卡修订
+
+同组人物重复三镜时核对缺名拦截和 detail 例外。无效 evidence 标出数组位置。
 
 生成计划只读。批次模板、类型定义、整卡保留字段和引用须一致。核对 `at`、项目、镜头、卡片摘要、用途、依据与理由。持锁后重读、预览、提交、回读和审计，检查旧卡片及绑定版本仍可追溯。 多稿 assignments 同一批原子保存，避免为单卡变动捏造镜头。补查跨页和错误时无部分写入。 脚本取编辑计划显式选择 JSON。跨稿无效版本须整批拒绝，核对重放。
 
@@ -348,5 +358,5 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 共享验收助手变更要复查所有调用脚本。可选测量只读测试样本。改本页结构时同步检查解析、入口链接和本页说明，在临时副本中分别试漏登记、失效文档及无关改动。增加源码目录或新种类的入口时扩展发现范围。
 
 - 实现 `tests/docdb_common.py` `tests/agent_tokens.cjs` `tests/studio_tokens.cjs` `tests/docdb_tokens.cjs` `cmd/studio/maintenance_test.go`
-- 说明 `AGENTS.md` `README.md` `design/headless/cli-agent-findings.md`
+- 说明 `design/development/workflow.md` `design/development/architecture.md` `design/development/storage.md` `design/development/build.md` `AGENTS.md` `README.md` `design/headless/cli-agent-findings.md`
 - 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py`

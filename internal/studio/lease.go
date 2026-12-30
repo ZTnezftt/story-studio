@@ -2,6 +2,7 @@ package studio
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"strings"
 
@@ -87,6 +88,10 @@ func (s *session) manageLease(op string, r M, key string) M {
 	actor := need(r, "actor")
 	ensure(len(actor) <= 160 && strings.TrimSpace(actor) == actor && !strings.ContainsAny(actor, "\r\n"), "actor must be at most 160 bytes, without surrounding whitespace or line breaks")
 	info, err := docdb.AcquireSession(dir, opts)
+	if errors.Is(err, docdb.ErrBusy) {
+		// A renewal or a handoff can race the first status read.
+		fail("PROJECT_LOCKED", err.Error(), s.currentLease().info())
+	}
 	must(err)
 	done := false
 	defer func() {

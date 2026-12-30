@@ -1,6 +1,8 @@
 # 04　资产登记
 
-`asset plan` 只生成编辑请求。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，新登记使用 V3，旧版只读。
+`asset plan` 只生成编辑请求。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，只处理 V3。旧作品目录原样保留，不回退或转换。
+
+同一批次同一分镜稿有三镜及以上重复同组人物时，逐镜核对画面。画面未指名的人物如确实在场，在该镜 detail 写明画面依据。画外音用 voice，屏内人物用 screen，纯提及移除。复合地点逐镜选主场景，检查 compare --all 的 compoundSettingReview。
 
 ```sh
 bin/studio "$P" asset shot 1 8
@@ -9,6 +11,8 @@ bin/studio "$P" asset find 值班室
 ```
 
 首次建卡可用[整卡读写练习](practice.md#整卡读写练习)。已有卡片见[只改一行人设](asset-cards.md#只改一行人设)或[只换总体美术风格](asset-cards.md#只换总体美术风格)。
+
+例如门口的人留在画外，镜中只见收信人时，用 `{"setting":["hall"],"visible":["reader"],"voice":["visitor"]}`。若镜头改成双人背影且画面没有写人名，可用 `{"setting":["hall"],"visible":["reader","visitor"],"voice":["visitor"],"detail":"收信人居左，来客在右侧门框内露出背影"}`。短名按实际卡片填写。
 
 ## 从现行登记开始
 

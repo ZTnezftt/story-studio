@@ -191,7 +191,11 @@ func (s *session) export(r M, freeze bool) M {
 	if !freeze && (f == "zip" || f == "" && r["target"] == nil) {
 		return s.delivery(r, at)
 	}
-	o := s.get(need(r, "target"), at)
+	target := need(r, "target")
+	o := s.find(target, at, 0)
+	if o == nil {
+		failAt("NOT_FOUND", "/target", target)
+	}
 	if f == "" {
 		f = "md"
 	}

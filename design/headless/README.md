@@ -49,7 +49,7 @@
 
 | 你要决定什么 | 文档 |
 | --- | --- |
-| 独立工具怎么运行，未来怎么接画布 | [架构与客户端](architecture.md) |
+| 独立工具怎么运行，未来怎么接画布 | [架构与客户端](../development/architecture.md) |
 | 怎样按镜看声音、按整句准备配音 | [镜头与配音设计草案](shot-audio.md) |
 | Skill 该收什么、交什么 | [产物规范](formats.md) · [一集完整 JSON 样例](example.md) |
 | 正文、内部笔记和交付稿怎样共存 | [项目与文档](project.md) |

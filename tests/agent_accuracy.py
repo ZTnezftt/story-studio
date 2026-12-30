@@ -1,4 +1,5 @@
 """Selected-cut accuracy checks use only synthetic text and an isolated project."""
+import json
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,13 +9,15 @@ from agent_receipts import run
 from docdb_common import ENV, STUDIO, Project, dump, read
 
 
-def verify(tmp):
+def verify(tmp, compound=False):
     p = Project(tmp/'project')
     p.call('init', title='逐镜复核')
     blocks = [dict(key='a', kind='action', text='小林放下钥匙。'),
               dict(key='b', kind='dialogue', speaker='林秋', text='赵医生到了吗？'),
               dict(key='c', kind='action', text='屏幕显示赵医生的照片。')]
     scene = dict(key='s', location='北宅', time='日', setting='内景', cast=['林秋','值班员'], blocks=blocks)
+    if compound:
+        scene['location']='北宅客厅/校门口'
     ep = dict(key='e', title='来电', scenes=[scene])
     with p.lock('agent/test'):
         script = p.call('submit', mode='create', requestId='script',
@@ -68,10 +71,29 @@ def verify(tmp):
     def selected(path, *args):
         return p.asset(*args, '--selection-file', path)['data']
 
+    info = p.call('brief')
+    trial = dict(requestId='copied', at=info['through'], project=info['project'], board=first, elements=list(cards),
+                 shots={k:dict(setting=['hall'],visible=['lin','doctor']) for k in ('m1','m2','m3')})
+    path = tmp/'copied.json'
+    dump(path,trial)
+    assert '重复 visible' in run(p,'asset','plan','@'+str(path),fail=True)
+    for k,row in trial['shots'].items():
+        row['detail']=k+' 经核对两人均在背景'
+    dump(path,trial)
+    assert p.asset('plan','@'+str(path))['edits']
+    trial['elements'][0]=dict(cards[0],evidence=['0'*24])
+    dump(path,trial)
+    err=json.loads(run(p,'asset','plan','@'+str(path),fail=True,output='json'))['error']
+    assert err['code']=='INVALID_REFERENCE' and err['path']=='/elements/0/evidence/0'
+    assert p.call('brief')['through']==info['through']
     initial_shot = p.asset('shot',1,1,'--board',first,'--for-plan')
     assert initial_shot['shots']==dict(m1=dict(setting=[]))
     register('art', [assignment(first, False), assignment(second, True)], cards)
     wrong, right = selection(first,'wrong.json'), selection(second,'right.json')
+    if compound:
+        audit = selected(right,'audit')
+        assert audit['status']=='needsReview' and audit['accuracy']['counts']['compoundSettingReview']==3
+        return
     initial = p.call('brief')['through']
     audit = selected(wrong,'audit')
     assert audit['registrationStatus']=='registered' and audit['missingShotCount']==0
@@ -211,4 +233,6 @@ if __name__=='__main__':
     with TemporaryDirectory() as folder:
         verify(Path(folder))
         check_samples(Path(folder))
+    with TemporaryDirectory() as folder:
+        verify(Path(folder),compound=True)
     print('Selected-cut accuracy, speaker, mention, variant, screen and historical checks OK')

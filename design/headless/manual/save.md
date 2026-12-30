@@ -78,3 +78,5 @@ bin/studio "$P" save '{"preview":true,"ops":[{"op":"update","id":"BOARD_ID","ifM
 ```
 
 核对 before.order、after.order、接戏和声音。获准写入后保留同一 ops，去掉 preview，加新 requestId，持锁执行。用 `shot-context` 传换序前的 `after` 查看 orderChanges，再核对总时长和 CSV。换序不会自动改写镜头引用或调整时长。
+
+申请锁返回 PROJECT_LOCKED 时查看 error.details.owner 与 expiresAt，等待到期或由持有人解锁。状态可能变化，用 lock-status 重新确认。

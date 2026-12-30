@@ -11,6 +11,12 @@ import sys
 import episode_timing
 
 
+class InvalidCue(ValueError):
+    def __init__(self, message, path):
+        super().__init__(message)
+        self.path = path
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -164,7 +170,7 @@ def storyboard(raw, plan, report, timing):
     for key in omitted:
         require(key in blocks, f"omit 指向未知内容 {key}")
         text(omitted, key)
-    for shot in plan["shots"]:
+    for shot_index, shot in enumerate(plan["shots"]):
         k = key_of(shot, cuts)
         scene = shot["scene"]
         require(scene in scene_keys, f"{k} 场次不在本集 {scene}")
@@ -202,15 +208,16 @@ def storyboard(raw, plan, report, timing):
             require(blocks[source]["kind"] not in CHANNELS, f"{k} 请将 {source} 放到声音或字幕栏")
             covered.add(source)
         for channel in ("audio", "subtitles"):
-            for cue in shot.get(channel, []):
+            for cue_index, cue in enumerate(shot.get(channel, [])):
                 require(isinstance(cue, dict), f"{k} 的 {channel} 需要对象")
                 if "text" in cue:
                     require(set(cue) <= {"text", "extra"}, f"{k} 自写内容不能混用 use 或 span")
                     text(cue, "text")
                     continue
                 source = text(cue, "use")
-                require(source in blocks and CHANNELS.get(blocks[source]["kind"]) == channel,
-                        f"{k} 的 {channel} 不能引用 {source}")
+                if source not in blocks or CHANNELS.get(blocks[source]["kind"]) != channel:
+                    raise InvalidCue(f"{k} 的 {channel} 不能引用 {source}",
+                                     f"/shots/{shot_index}/{channel}/{cue_index}/use")
                 if places[source] != scene:
                     warnings.append(f"{k} 核查跨场声音或字幕 {source}")
                 last = last_cue.get(channel)
@@ -386,7 +393,11 @@ def main():
             out.write("\n")
         print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
     except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
-        print(f"准备失败　{exc}", file=sys.stderr)
+        code = "PREPARE_IO" if isinstance(exc, OSError) else "INVALID_REQUEST"
+        error = dict(code=code, message=f"准备失败　{exc}")
+        if isinstance(exc, InvalidCue):
+            error["path"] = exc.path
+        print(json.dumps(dict(ok=False, error=error), ensure_ascii=False), file=sys.stderr)
         raise SystemExit(1)
 
 

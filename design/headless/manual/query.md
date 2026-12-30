@@ -69,3 +69,7 @@ bin/studio "$P" asset compare 钥匙 --summary
 ```
 
 看 `location`、`shotCount` 和 `shots`。重复组按完整对白或画面文字相等统计，示例最多八项。分页固定 `data.at`，把 `nextOffset` 作为下一次 offset。`impact` 的 `groupBy=episode` 返回 `unit=episode`、`total` 集和跨页去重的 `totalShots` 镜。先取计数再决定需要哪些明细，未读完的页明确标为未核。
+
+## 排查请求失败
+
+单次 CLI 收到 INVALID_REQUEST 时退出码为 1。启动或命令行解析失败可能返回 2。NOT_FOUND 请按 error.path 核对 /target、/parent 或 /collection。asset read 名称缺失查 /name，asset find 无匹配时正常返回空列表。asset plan 的失效来源按 /elements/序号/evidence/序号 定位，编辑引用按 /edits/序号/refs/序号/target 定位，save 对应 /ops/序号/refs/序号/target，均从零计。脚本需要结构化错误时显式传 --format json。

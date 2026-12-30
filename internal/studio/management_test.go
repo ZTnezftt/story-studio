@@ -33,6 +33,11 @@ func TestProjectLeaseAndRecovery(t *testing.T) {
 	defer other.Close()
 	key := claim(t, p, "agent/first")
 	rawOK(t, p, M{"op": "renew", "session": key, "ttl": 60})
+	conflict := as[M](other.Run(M{"op": "lock", "actor": "agent/second"})["error"])
+	details := as[M](conflict["details"])
+	if details["owner"] != "agent/first" || details["expiresAt"] == nil || strings.Contains(enc(conflict), key) {
+		t.Fatal("missing or unsafe lease details")
+	}
 	for _, actor := range []string{"agent/first", "agent/second", "human/ui"} {
 		rawFail(t, other, "PROJECT_LOCKED", M{"op": "lock", "actor": actor})
 		for _, op := range []string{"submit", "release", "sync", "restore", "backup", "track", "snapshot", "adopt", "import", "reject"} {

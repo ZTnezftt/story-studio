@@ -134,12 +134,12 @@ func TestScriptFlags(t *testing.T) {
 			t.Errorf("accepted %s", line)
 		}
 	}
-	args, display, err := parseOutput(strings.Fields("DIR asset --edition v2 uses 长剑 --role=visible --episode 2 --related --count --format agent --json-out result.json"))
+	args, display, err := parseOutput(strings.Fields("DIR asset --edition v3 uses 长剑 --role=visible --episode 2 --related --count --format agent --json-out result.json"))
 	if err != nil || !display.jsonOut || display.format != "agent" {
 		t.Fatal(args, err)
 	}
 	op, fields, err := script.parse(args[2:])
-	if err != nil || op != "uses" || fields["edition"] != "v2" || fields["episode"] != 2 || fields["role"] != "visible" || fields["count"] != true || len(fields) != 6 {
+	if err != nil || op != "uses" || fields["edition"] != "v3" || fields["episode"] != 2 || fields["role"] != "visible" || fields["count"] != true || len(fields) != 6 {
 		t.Fatal(op, fields, err)
 	}
 	for _, name := range []string{"--raw", "--format", "--help"} {

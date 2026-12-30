@@ -45,6 +45,8 @@ def prepare(*args, fails=None):
                             capture_output=True, timeout=20)
     if fails:
         assert result.returncode and fails in result.stderr.decode(), result.stderr
+        if fails=="INVALID_REQUEST":
+            assert json.loads(result.stderr)["error"]["path"]=="/shots/1/audio/0/use"
     else:
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout)
@@ -115,6 +117,7 @@ def check_drafts(book, episode):
         ("start", "  ", "start"),
         ("move", "", "move"),
         ("sources", ["missing"], "未知画面依据"),
+        ("audio", [{"use":"missing"}], "INVALID_REQUEST"),
     ]:
         changed = copy.deepcopy(draft)
         changed["shots"][1][field] = value

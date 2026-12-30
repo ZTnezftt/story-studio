@@ -111,10 +111,9 @@ class Graph:
         edges = {}
         for key, obj in cards.items():
             data = obj['data']
-            if kind != 'element-v1':
-                actual = [(r['kind'], r['target']) for r in dependencies(obj)]
-                expected = [(r['kind'], r['target']) for r in declared(data, kind)]
-                need(sorted(actual) == sorted(expected), '资产正文和版本引用不一致 ' + key)
+            actual = [(r['kind'], r['target']) for r in dependencies(obj)]
+            expected = [(r['kind'], r['target']) for r in declared(data, kind)]
+            need(sorted(actual) == sorted(expected), '资产正文和版本引用不一致 ' + key)
             edges[key] = []
             for link in dependencies(obj):
                 target = link['target']
@@ -259,6 +258,40 @@ def discrepancies(hits, roles, kind):
     return reasons
 
 
+def picture_names(cards, target):
+    while target in cards:
+        card = cards[target]
+        yield card['data']['name']
+        yield from card['data'].get('aliases', [])
+        target = parent(card)
+
+
+def review_batch(lib, board, rows, cards):
+    # Only fetch the saved cut when repeated casting could be a bulk copy.
+    groups = defaultdict(list)
+    for key, row in rows.items():
+        people = tuple(sorted({asset(v) for v in row.get('visible', [])
+                               if cards[asset(v)]['data']['kind']=='character'}))
+        if people:
+            groups[people].append(key)
+    repeated = {k:people for people, keys in groups.items() if len(keys)>=3 for k in keys}
+    if not repeated:
+        return
+    view, = lib.call('shot-context', target=board, at=lib.at, outline=True)['items']
+    issues = []
+    for shot in view['shots']:
+        key = shot['key']
+        if key not in repeated or rows[key].get('detail'):
+            continue
+        picture = [shot.get(k) or '' for k in ('visual','start','action','end')]
+        missing = [short(t) for t in repeated[key]
+                   if not any(name and name in text for name in picture_names(cards,t) for text in picture)]
+        if missing:
+            issues.append(key+'='+','.join(missing))
+    need(not issues, f'{board} 多镜重复 visible，画面未找到对应人物：{"；".join(issues[:12])}（共 {len(issues)} 镜）。'
+         '逐镜移除仅提及者，屏内改 screen，只出声改 voice。确认可见时在该镜 detail 写明画面依据。')
+
+
 class Library:
     def __init__(self, call, edition=None, read_name=None, selection=None):
         self.call = call
@@ -272,22 +305,13 @@ class Library:
             need(self.selection['selection'] == selection, '选稿与保存点不符，请重新预览')
             self.at = self.selection['at']
             self.chosen = set(self.selection['boardByEpisode'].values())
-        self.edition = edition or EDITION
-        self.cards = {}
-        for candidate in ([edition] if edition else [EDITION, 'v2', 'v1']):
-            kind = 'element-' + candidate
-            # A known short name needs only an ID lookup and the selected card.
-            if read_name and SLUG.fullmatch(read_name):
-                target = asset(read_name, kind)
-                if any(o['id'] == target for o in self.rows(type=kind, fields=['id'])):
-                    self.cards = {target: self.one(target)}
-                    self.edition = candidate
-                    break
-            self.cards = {o['id']: o for o in self.rows(type=kind)}
-            if self.cards:
-                self.edition = candidate
-                break
-        self.el, self.use = 'element-' + self.edition, 'shot-use-' + self.edition
+        need(edition in (None, EDITION), '仅支持 V3 制作资产')
+        self.edition, self.el, self.use = EDITION, EL, USE
+        target = asset(read_name) if read_name and SLUG.fullmatch(read_name) else None
+        if target and any(o['id']==target for o in self.rows(type=EL,fields=['id'])):
+            self.cards = {target:self.one(target)}
+        else:
+            self.cards = {o['id']:o for o in self.rows(type=EL)}
         self._graph = None
         self._history = {}
         self._boards = None
@@ -375,7 +399,8 @@ class Library:
         if SLUG.fullmatch(term) and asset(term,self.el) in self.cards:
             return asset(term,self.el)
         found = [k for k,c in self.cards.items() if term in [c['data']['name'], *c['data']['aliases']]]
-        need(found, f'{self.edition} 资产不存在或名称未精确匹配，请用 asset find 检索 {term} 后指定短名')
+        if not found:
+            raise ScriptInputError('NOT_FOUND','/name',f'{self.edition} 资产不存在或名称未精确匹配，请用 asset find 检索 {term} 后指定短名')
         need(len(found)==1, f'{self.edition} 资产重名，请用 asset find 检索后指定短名')
         return found[0]
 
@@ -606,6 +631,22 @@ class Library:
                     if observe({label}, evidence):
                         ambiguous.add(label)
                 flagged = False
+                scene = scenes[shot['scene']]
+                if re.search(r'[/／、→]', scene.get('location','')):
+                    for ref in elements(link):
+                        if ref['kind']!='setting':
+                            continue
+                        target = ref['target']
+                        if any(name and name in text for name in picture_names(self.cards,target)
+                               for text in evidence['picture']):
+                            continue
+                        flagged = True
+                        total += 1
+                        counts['compoundSettingReview'] += 1
+                        if not summary and (sample is None or len(findings)<sample):
+                            findings.append(dict(pos, no=shot['number'], key=shot['key'], asset=short(target),
+                                bindings=['setting='+short(target)], evidence=['location'],
+                                reasons=['compoundSettingReview']))
                 for root, names in labels.items():
                     hits = observe(names, evidence)
                     bindings = registered.get(root, [])
@@ -629,7 +670,7 @@ class Library:
         result = dict(boardCount=len(selected), checkedFamilies=len(labels), checkedShots=scanned,
                       skippedShots=skipped, suspectShots=suspects, findingCount=total, counts=dict(counts),
                       ambiguousLabelCount=len(ambiguous), castGapCount=len(cast_gaps),
-                      notice='按已建人物和道具卡的名称与别名核对，合并派生，跳过重名词和无绑定镜。疑点请回看画面与声音。')
+                      notice='按已建人物和道具卡的名称与别名核对，合并派生，跳过重名词和无绑定镜。复合地点未见主场景名称时逐镜复核。疑点请回看画面与声音。')
         if not summary:
             result.update(items=findings, omittedFindings=total-len(findings),
                           ambiguousLabels=sorted(ambiguous)[:sample], castGaps=cast_gaps[:sample])
@@ -882,7 +923,6 @@ def check_text(value, where):
 
 def plan(lib, spec):
     """Compile the agent's explicit decisions to an ordinary transaction. No inference."""
-    need(lib.edition == EDITION, '旧版资产只读。请在新作品中使用 V3。')
     allowed_keys(spec, {'project','at','requestId','board','style','styleBaseHash','elements','shots','assignments'},
                  required=('project','at','requestId'))
     if 'assignments' in spec:
@@ -1000,7 +1040,13 @@ def plan(lib, spec):
         for target in row['evidence']:
             need(isinstance(target,str) and re.fullmatch('[a-f0-9]{24}',target),f'{short(key)} 的 evidence 需用 catalog 返回的对象 ID')
             if target not in evidence:
-                evidence[target] = lib.one(target)
+                try:
+                    evidence[target] = lib.one(target)
+                except StudioReadError as exc:
+                    if exc.code != 'NOT_FOUND':
+                        raise
+                    raise ScriptInputError('INVALID_REFERENCE',f'/elements/{rows.index(row)}/evidence/{row["evidence"].index(target)}',
+                                           f'{short(key)} 的 evidence 来源不存在，请用 catalog 核对对象 ID') from exc
             source = evidence[target]
             need(source['kind'] in ('shot','scene','block','paragraph','episode','chapter','storyboard'),
                  '不支持该类公开来源 '+target)
@@ -1046,6 +1092,7 @@ def plan(lib, spec):
                 put(key,dict(data=data,refs=links),existing.get(key),row.get('baseHash'))
             except ValueError as exc:
                 raise ValueError(f'{where} 的绑定无法更新，{exc}') from exc
+        review_batch(lib, board, batch["shots"], staged)
     if retyped:
         for key, item in existing.items():
             if key not in changed_ids and any(r['target'] in retyped for r in elements(item)):
@@ -1057,7 +1104,6 @@ def plan(lib, spec):
 
 def plan_template(lib, action, args):
     """Prepare editable input, never an authorized edit or a version upgrade."""
-    need(lib.edition==EDITION, '旧版资产只读，不能生成 V3 修订底稿')
     need(not lib.head.get('pendingFiles'), '先核对未同步文件')
     spec = dict(project=lib.head['project'], at=lib.at, requestId='')
     if action=='read':

@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"fmt"
 	"path"
 	"strings"
 )
@@ -145,7 +146,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 	}
 	var hashPins []hashPin
 	var written []M
-	for _, edit := range edits {
+	for editIndex, edit := range edits {
 		target := need(edit, "target")
 		ensure(!seen[target], "duplicate target")
 		seen[target] = true
@@ -265,7 +266,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			if basisLink != nil {
 				obj.Refs = append(obj.Refs, *basisLink)
 			}
-			for _, l := range as[[]M](v) {
+			for refIndex, l := range as[[]M](v) {
 				linkTarget := need(l, "target")
 				if basisLink != nil && linkTarget == basisLink.Target && str(l, "kind") == "basis" {
 					continue
@@ -291,7 +292,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 					fail("INPUT_CHANGED", "pending file edit: "+linkTarget)
 				}
 				if t == nil || obj.space() == "creative" && t.space() == "internal" && !(isWorkspaceNote(t.ID) && t.Kind == "note") {
-					fail("INVALID_REFERENCE", "missing or private reference")
+					failAt("INVALID_REFERENCE", fmt.Sprintf("/edits/%d/refs/%d/target", editIndex, refIndex), "missing or private reference")
 				}
 				obj.link(need(l, "kind"), t, t.Commit)
 				if h := str(l, "hash"); h != "" {

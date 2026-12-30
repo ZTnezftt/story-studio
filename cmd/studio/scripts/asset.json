@@ -3,7 +3,7 @@
   "example": "uses 长剑 --related",
   "note": "只读已保存的资产。plan 仅生成请求。运行需要 Python 3.9+。",
   "options": [
-    {"name": "--edition", "choices": ["v1", "v2", "v3"], "description": "默认优先 V3，旧版只读"}
+    {"name": "--edition", "choices": ["v3"], "description": "只支持 V3，不回退或转换旧目录"}
   ],
   "actions": [
     {"name": "overview", "description": "查看总体美术风格和角色、道具、场景三类设定目录"},
@@ -67,7 +67,7 @@
         {"name": "--selection-file", "description": "读取 export 的 ZIP 选稿预览，需 episodeIndex=true 和 --json-out"}
       ]},
     {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
-      "note": "用 asset read 短名 --for-plan 或 asset shot 集号 镜号 --for-plan 取得现行底稿，先核对来源、用途并填写新 requestId。只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜需一张 setting。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
+      "note": "用 asset read 短名 --for-plan 或 asset shot 集号 镜号 --for-plan 取得现行底稿，先核对来源、用途并填写新 requestId。只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜需一张 setting。同组人物 visible 重复三镜以上且画面缺名时，逐镜纠正或在 detail 写明画面依据。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。卡片用 visual 写外观，角色可加 profile，基础人设另填 voice。每组用多行文本，每行写“中文标签：描述”。镜头的 voice 指向发声角色。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
       "fileExample": {
         "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
         "elements":[

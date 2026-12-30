@@ -7,6 +7,45 @@ import (
 	"testing"
 )
 
+func TestReferenceFailurePaths(t *testing.T) {
+	s := project(t)
+	refs := []M{{"kind": "about", "target": "workspace/missing.md"}}
+	for _, test := range []struct {
+		req  M
+		path string
+	}{
+		{M{"op": "save", "preview": true, "ops": []M{{"op": "create", "id": "workspace/new.md", "set": M{"text": "note"}, "refs": refs}}}, "/ops/0/refs/0/target"},
+		{M{"op": "preview", "mode": "edit", "edits": []M{{"target": "workspace/new.md", "base": 0, "set": M{"text": "note"}, "refs": refs}}}, "/edits/0/refs/0/target"},
+	} {
+		reply := s.Run(test.req)
+		e := as[M](reply["error"])
+		if e["code"] != "INVALID_REFERENCE" || e["path"] != test.path {
+			t.Errorf("%s", enc(reply))
+		}
+	}
+}
+
+func TestLookupFailurePaths(t *testing.T) {
+	s := project(t)
+	for _, row := range []struct {
+		req  M
+		path string
+	}{
+		{M{"op": "read", "target": "workspace/missing.md"}, "/target"},
+		{M{"op": "catalog", "parent": "missing"}, "/parent"},
+		{M{"op": "checkout", "target": "missing"}, "/target"},
+		{M{"op": "refs", "target": "missing"}, "/target"},
+		{M{"op": "export", "target": "missing"}, "/target"},
+		{M{"op": "find", "collection": "missing"}, "/collection"},
+	} {
+		reply := s.Run(row.req)
+		e := as[M](reply["error"])
+		if e["code"] != "NOT_FOUND" || e["path"] != row.path {
+			t.Errorf("%s: %s", row.req["op"], enc(reply))
+		}
+	}
+}
+
 func TestStudioLanguageStrict(t *testing.T) {
 	s := project(t)
 	d := rawOK(t, s, M{"op": "describe", "collection": "shots"})

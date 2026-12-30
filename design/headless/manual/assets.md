@@ -86,3 +86,5 @@ bin/studio "$P" asset compare 手机 --literal
 `asset compare` 默认按当前卡片名称与别名匹配，登记只算本卡直接绑定。`--literal` 仅查文字，不匹配任何登记。`--episode` 和 `--board` 可限范围。`--summary` 只看计数。每类最多列八个例子，truncated 标出未列完的类别。场次名单按场统计，动作来自本镜 sources，声音和字幕按分镜原依据展开。画面文字、现场 visible、屏内 screen、声音 voice 和说话人分别看。场次名单里有名、台词里提到或只听见声音都不能直接当作可见。
 
 先查 `audit --summary` 的 missingShotCount、totalReviewShotCount、locationCandidateCount。需要时再看 `audit` 的 locationCandidates。相同名称或别名及部分首尾相近的基础场景会列为候选，最多二十组。逐项核对场地、用途和派生关系，再决定是否处理。
+
+复合地点出现 compoundSettingReview 时，按该镜画面核对 setting，确认是否切换地点。名称未出现仅提示人工复核。

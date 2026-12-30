@@ -199,7 +199,7 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"admin", "init", "manage", "初始化新作品", "title", `{"title":"新作品"}`, "保留已有作品和旧库。"},
 	{"admin", "demo", "manage", "在新目录创建示例作品", "", "", ""},
 	{"admin", "lock-status", "read", "检查当前写锁", "", "", ""},
-	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION，失败看标准错误。到期前 renew，退出时 unlock，凭据不要写进日志。已审查的单笔 save、submit、import 可改用 --with-lock ACTOR，独占 120 秒以内，结束即释放。"},
+	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION，失败看标准错误。申请冲突看 error.details.owner 和 expiresAt，状态变化时用 lock-status 复查。到期前 renew，退出时 unlock，凭据不要写进日志。已审查的单笔 save、submit、import 可改用 --with-lock ACTOR，独占 120 秒以内，结束即释放。"},
 	{"admin", "renew", "manage", "续期当前会话", "ttl", `{"ttl":900}`, "使用现有 STUDIO_SESSION，默认 900 秒，上限 3600 秒。返回 expiresAt。无需 --raw。过期后重新领锁并核对版本和回执。"},
 	{"admin", "unlock", "manage", "释放当前写锁", "", "", "沿用当前 STUDIO_SESSION，执行 unlock 不加 --raw，核对 locked=false。"},
 	{"admin", "check", "read", "检查存储和历史完整性", "", "", ""},

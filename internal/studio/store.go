@@ -65,12 +65,16 @@ type session struct {
 }
 
 type Failure struct {
+	Path    string `json:"path,omitempty"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Details any    `json:"details,omitempty"`
 }
 
 // A failed assertion discards the in-memory request before publication.
+func failAt(code, path, msg string) {
+	panic(Failure{Code: code, Path: path, Message: msg})
+}
 func fail(code, msg string, detail ...any) {
 	f := Failure{Code: code, Message: msg}
 	if len(detail) > 0 {
@@ -262,6 +266,11 @@ func (st *Store) run(r M, public bool) (result M) {
 	defer st.mu.Unlock()
 	defer func() {
 		if v := recover(); v != nil {
+			// save translates ops to edits without changing their order.
+			if f, ok := v.(Failure); ok && r["op"] == "save" && strings.HasPrefix(f.Path, "/edits/") {
+				f.Path = "/ops/" + strings.TrimPrefix(f.Path, "/edits/")
+				v = f
+			}
 			result = errorReply(v)
 		}
 	}()

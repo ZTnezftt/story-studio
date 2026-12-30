@@ -258,6 +258,9 @@ func (r registry) runScript(c command, dir, op string, args studio.M) (studio.M,
 	out, err := cmd.Output()
 	if err != nil {
 		if exit, ok := err.(*exec.ExitError); ok {
+			if failure, parseErr := studio.Parse(out); parseErr == nil && failure["code"] != nil {
+				return failure, fmt.Errorf("studio %s: %v", c.Name, failure["message"])
+			}
 			return nil, fmt.Errorf("studio %s: %s", c.Name, strings.TrimSpace(string(exit.Stderr)))
 		}
 		return nil, fmt.Errorf("studio %s requires Python 3.9+ (python3): %w", c.Name, err)
@@ -390,15 +393,18 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 		delete(args, "selection-file")
 	}
 	var result studio.M
-	code, status := "SCRIPT_ERROR", 1
+	code := "SCRIPT_ERROR"
 	if runErr == nil {
 		result, runErr = r.runScript(c, dir, op, args)
 	} else {
-		code, status = "INVALID_REQUEST", 2
+		code = "INVALID_REQUEST"
 		runErr = fmt.Errorf("studio %s: %v. Use studio help %s", c.Name, runErr, c.Name)
 	}
 	if runErr != nil {
-		result = studio.M{"api": 1, "ok": false, "error": studio.M{"code": code, "message": runErr.Error()}}
+		if result == nil {
+			result = studio.M{"code": code, "message": runErr.Error()}
+		}
+		result = studio.M{"api": 1, "ok": false, "error": result}
 	}
 	if stream != nil {
 		err = json.NewEncoder(stream).Encode(result)
@@ -430,7 +436,7 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 		return 1
 	}
 	if runErr != nil {
-		return status
+		return 1
 	}
 	return 0
 }

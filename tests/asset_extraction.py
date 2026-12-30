@@ -62,7 +62,7 @@ def check_entry_point():
     missing=call(project,'asset','boards')
     assert missing.returncode and b'NO_PROJECT' in missing.stderr and not project.exists()
     unsupported=call(project,'asset','submit')
-    assert unsupported.returncode==2 and not unsupported.stdout and not project.exists()
+    assert unsupported.returncode==1 and not unsupported.stdout and not project.exists()
     assert call('help','asset',PATH=str(outside)).stdout==index.stdout
     no_python=call(project,'asset','boards',PATH=str(outside))
     assert no_python.returncode and b'Python 3.9+' in no_python.stderr
@@ -244,7 +244,11 @@ def run():
     assert overview['location']==helper('find','--kind','location')
     assert {item['key'] for item in overview['prop']}=={'box','opened'}
     assert studio('assets',type='element-v3')['items']
-    assert not helper('--edition','v1','find')
+    for version in ('v1','v2'):
+        rejected=outside(project,'asset','--edition',version,'find','--format','json')
+        assert rejected.returncode==1 and json.loads(rejected.stdout)['error']['code']=='INVALID_REQUEST'
+    missing=outside(project,'asset','read','absent','--format','json')
+    assert missing.returncode==1 and json.loads(missing.stdout)['error']['path']=='/name'
     assert helper('--edition','v3','find','箱子')[0]['key']=='box'
     assert helper('find','带空格的 "名称"')==[]
     report=outside(project,'asset','find','箱子','--format','agent')
@@ -255,7 +259,7 @@ def run():
     assert not (project/'unsafe.json').exists() and json.loads(request_file.read_bytes())==req
     fail_file=project.parent/'invalid.json'
     invalid=outside(project,'asset','uses','箱子','--rel','--json-out',fail_file,'--format','agent')
-    assert invalid.returncode==2 and b'<error code="INVALID_REQUEST"' in invalid.stdout
+    assert invalid.returncode==1 and b'<error code="INVALID_REQUEST"' in invalid.stdout
     assert json.loads(fail_file.read_bytes())['ok'] is False
     assert 'reason' not in helper('show','opened')['data']
     assert not helper('why','box')['reasons']

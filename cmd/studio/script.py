@@ -9,6 +9,18 @@ if sys.version_info < (3, 9):
     sys.exit('Studio requires Python 3.9+ (python3)')
 
 
+class StudioReadError(ValueError):
+    def __init__(self, op, error):
+        super().__init__(f"{op} {error['code']} {error['message']}")
+        self.code = error['code']
+
+
+class ScriptInputError(ValueError):
+    def __init__(self, code, path, message):
+        super().__init__(message)
+        self.code, self.path = code, path
+
+
 def _studio_main():
     executable, project, request = sys.argv[1:]
     spec = json.loads(request)
@@ -26,7 +38,7 @@ def _studio_main():
             reply = json.loads(line)
             if not reply['ok']:
                 error = reply['error']
-                raise ValueError(f"{op} {error['code']} {error['message']}")
+                raise StudioReadError(op, error)
             return reply['data']
 
         result = run(call, spec['action'], spec['arguments'])
@@ -38,5 +50,8 @@ def _studio_main():
 def _studio_start():
     try:
         _studio_main()
+    except ScriptInputError as exc:
+        print(json.dumps(dict(code=exc.code, path=exc.path, message=str(exc)), ensure_ascii=False))
+        raise SystemExit(1)
     except (KeyError, ValueError, OSError, IndexError, AttributeError, TypeError, StopIteration) as exc:
         sys.exit(str(exc))

@@ -149,9 +149,17 @@ def estimate(episode, shots=None, target_ms=None, rate=None, short_drama=False):
                 long_shots.append(key)
                 warnings.append(f"{key} 单镜 {ms} 毫秒，请核对长镜意图和时间单位")
             if row.get("readMs", 0) > ms:
-                warnings.append(f"{key} 估读 {row['readMs']} 毫秒超过镜长 {ms} 毫秒，请试读")
+                excess = row["readMs"] - ms
+                result.setdefault("overrunShots", []).append(dict(key=key, excessMs=excess))
+                warnings.append(f"{key} 估读 {row['readMs']} 毫秒超过镜长 {ms} 毫秒，超出 {excess} 毫秒，请试读")
             timeline.append(row)
             elapsed += ms
+        if result.get("overrunShots"):
+            budget = min(elapsed, target_ms) if target_ms else elapsed
+            if sum(v["spokenChars"] for v in timeline)*1000 > budget*rate:
+                warnings.append("整集估读超过可用时间，先复核语速与台词量，单靠跨镜无法解决。")
+            else:
+                warnings.append("将长句按语意用相邻 span 连读到反应镜，或调整镜长，再核对字幕和试读。")
         voiced = [v for v in speeds if v > 0]
         if rate is None and len(voiced) >= 3:
             typical = median(voiced)

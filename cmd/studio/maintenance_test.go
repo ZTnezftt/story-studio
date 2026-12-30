@@ -342,6 +342,14 @@ func checkFiles(t *testing.T, repo fs.FS, covered map[string]bool) {
 	}
 }
 
+var developerInstructions = regexp.MustCompile(`git (merge|push|rebase|cherry-pick)\b|合入开发分支|合并主线|盲测工单`)
+
+func TestMaintenanceAudience(t *testing.T) {
+	if !developerInstructions.MatchString("git merge dev") || developerInstructions.MatchString("合并角色，保留原分支剧情") {
+		t.Fatal("audience rule must distinguish product instructions")
+	}
+}
+
 func checkLinks(t *testing.T, repo fs.FS, covered map[string]bool) {
 	const manual = "design/headless/manual/README.md"
 	links := regexp.MustCompile(`\]\(([^()# :]*)(?:#([^ )]+))?(?: "[^"]*")?\)`)
@@ -355,6 +363,11 @@ func checkLinks(t *testing.T, repo fs.FS, covered map[string]bool) {
 			continue
 		}
 		text := source(t, repo, name)
+		if strings.HasPrefix(name, ".agents/skills/") || path.Dir(name) == path.Dir(manual) {
+			if hit := developerInstructions.FindString(text); hit != "" {
+				t.Errorf("%s: move developer instructions %q to design/development", name, hit)
+			}
+		}
 		// Check literal examples in active instructions, without evaluating
 		// shell text, reading @files or treating historical notes as commands.
 		if name == "README.md" || strings.HasPrefix(name, ".agents/skills/") || path.Dir(name) == path.Dir(manual) {

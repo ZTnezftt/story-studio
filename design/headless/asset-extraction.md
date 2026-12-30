@@ -97,7 +97,7 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 - aliases 和 references 缺省为空数组。evidence 可用段落、章、块、场、集、分镜根或镜头 ID。对照正式分镜实际采用的剧本版本，依据与现稿不符时先核对，避免把新版本误作证据。
 - 新增派生或换 base 时填写 reason，工具在相同事务写入内部 Markdown。普通修订可选传新理由。理由本身不改变公开版本，补写笔记可单独用 CLI edit。查询内部依据用 why，命令从 workspace=both 的反向引用读取 about 笔记。
 - 更新卡片时，从 `asset read` 的 `data` 开始，保留未改的组和行，顶层 `hash` 填到这张卡的 `baseHash`。根据 `refs` 里 `kind=evidence` 的 `target` 核对并填写 `evidence`。镜头用 `asset shot` 的 `data.hash` 作 `baseHash`，按整镜交回。重提会使用当前引用版本，先查明差异。未列的对象保持原样，完全相同的输入不生成编辑。人改保护沿用管理 CLI。
-- V3 使用新的卡片和选用类型。已有 V1、V2 卡片可按 `asset --edition v1 find` 或 `asset --edition v2 find` 查阅。命令按 V3、V2、V1 顺序选取有卡片的版本，旧版只读，不自动转换、合并或删除。
+- 制作资产仅查写 V3（可显式指定 `--edition v3`）。不读取旧版卡片，不转换或删除旧目录。总体画风仍使用独立的 art-style-v1。
 
 ## 同场设计示例
 

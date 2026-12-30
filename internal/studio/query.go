@@ -148,7 +148,7 @@ func (s *session) query(op string, r M) M {
 		need(r, "target")
 		o := s.find(target, at, integer(r, "version"))
 		if o == nil {
-			fail("NOT_FOUND", target)
+			failAt("NOT_FOUND", "/target", target)
 		}
 		if integer(r, "version") > 0 {
 			at = o.Commit

@@ -190,6 +190,9 @@ func (st *Store) language(s *session, r M, public bool) M {
 	rd := st.queryReader(s, point, space)
 	result, err := rd.Execute(r)
 	if err != nil {
+		if err == docdb.ErrNotFound && r["collection"] != nil && (op == "find" || op == "aggregate" || op == "describe") {
+			failAt("NOT_FOUND", "/collection", err.Error())
+		}
 		if errors.Is(err, docdb.ErrPageTooSmall) {
 			fail("PAGE_TOO_SMALL", err.Error())
 		}

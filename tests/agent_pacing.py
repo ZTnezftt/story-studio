@@ -42,6 +42,14 @@ def boundaries():
     shots[1]["durationMs"]=10801
     row = timing.estimate(episode(1,40),shots,**preset)
     assert row["pace"]["pauseShots"]==["m2"] and any("15%" in w for w in row["warnings"])
+    fast = timing.estimate(episode(1,60),shots,**preset)
+    assert fast["overrunShots"]==[dict(key="m2",excessMs=4199)] and any("整集估读" in w for w in fast["warnings"])
+    shots[1]["durationMs"]=9000
+    assert any("span" in w for w in timing.estimate(episode(1,40),shots,**preset)["warnings"])
+    shots[0]["audio"]=[dict(use="b1",span=[0,4])]
+    shots[1]["audio"]=[dict(use="b1",span=[4,41])]
+    assert "overrunShots" not in timing.estimate(episode(1,40),shots,**preset)
+    shots[0].pop("audio")
     silent = timing.estimate(episode(1,0),shots[:1],**preset)
     assert silent["readMs"]==0 and not silent["pace"]["pauseShots"]
     assert any("无声" in w for w in silent["warnings"])

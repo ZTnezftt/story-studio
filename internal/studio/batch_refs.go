@@ -81,7 +81,7 @@ func (s *session) exactRefs(r M, space string, at, limit int) M {
 	ensure(offset >= 0, "offset")
 	o := s.find(target, at, version)
 	if o == nil {
-		fail("NOT_FOUND", target)
+		failAt("NOT_FOUND", "/target", target)
 	}
 	incoming := map[string][]M{target: nil}
 	s.incomingRefs(incoming, space, at)

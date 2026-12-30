@@ -1,6 +1,6 @@
 # Studio 操作手册
 
-已知命令用 `bin/studio help 命令名`。查作品字段用 `describe`。按任务打开一页即可。
+创作与交接先读[制作约定](creation.md)。已知命令用 `bin/studio help 命令名`。查作品字段用 `describe`。按任务打开一页即可。
 
 | 查询 | 编辑 | 交付与练习 |
 |---|---|---|

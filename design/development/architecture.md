@@ -1,8 +1,8 @@
 # 架构与客户端
 
-> 下文保留早期设计。当前运行规则和示例请以[管理 CLI 使用指南](management.md)和[创作数据接口](content-api.md)为准。
+> 下文保留早期设计。当前运行规则和示例请以[管理 CLI 使用指南](../headless/management.md)和[创作数据接口](../headless/content-api.md)为准。
 
-[设计总览](README.md) · [产物规范](formats.md) · [DocDB 存储设计](storage.md) · [首版接口](api.md)
+[设计总览](../headless/README.md) · [产物规范](../headless/formats.md) · [DocDB 存储设计](../headless/storage.md) · [首版接口](../headless/api.md)
 
 ## 一、首版运行方式
 

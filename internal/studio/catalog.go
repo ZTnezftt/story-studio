@@ -51,7 +51,7 @@ func (s *session) catalog(r M, at, limit int) M {
 		ensure(offset == 0, "offset not allowed with target")
 		o := s.find(target, at, integer(r, "version"))
 		if o == nil || o.space() != "creative" || o.Kind == "type" {
-			fail("NOT_FOUND", "unknown content")
+			failAt("NOT_FOUND", "/target", "unknown content")
 		}
 		if r["version"] != nil {
 			at = o.Commit
@@ -60,7 +60,7 @@ func (s *session) catalog(r M, at, limit int) M {
 	case parent != "":
 		o := s.find(parent, at, 0)
 		if o == nil || o.space() != "creative" || o.Kind == "type" {
-			fail("NOT_FOUND", "unknown parent")
+			failAt("NOT_FOUND", "/parent", "unknown parent")
 		}
 		if r["limit"] == nil && o.Kind == "screenplay" {
 			limit = 100

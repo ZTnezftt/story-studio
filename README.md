@@ -4,7 +4,7 @@
 
 ## 开始使用
 
-本机运行需要 Git。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
+本机运行需要 Git。制作资产命令 `asset` 由 Go 调用内嵌的 Python 脚本，执行时需要 Python 3.9+，查看帮助无需 Python。创作 Skill 脚本也需要 Python 3.9+。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
 
 ```sh
 P=./projects/my-story
@@ -236,35 +236,4 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 
 ## 从源码构建
 
-开发或接手改动先看[功能关联与维护清单](design/maintenance.md)。新增功能时一起维护入口、说明和验证。快速核对清单可运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，无需预先构建 CLI。
-
-Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](design/headless/storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
-
-```sh
-(cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
-go test -count=1 ./...
-go vet ./...
-go build -trimpath -o bin/studio ./cmd/studio
-go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
-python3 -B tests/command_registry.py
-python3 -B tests/shot_context.py
-python3 -B tests/studio_language.py
-python3 -B tests/agent_io.py
-python3 -B tests/agent_receipts.py
-python3 -B tests/agent_accuracy.py
-python3 -B tests/agent_pacing.py
-python3 -B tests/agent_session.py
-python3 -B tests/delivery.py
-python3 -B tests/agent_scale.py --batch
-python3 -B tests/agent_scale.py
-python3 -B tests/agent_workflow_edges.py
-python3 -B tests/agent_workflow.py
-python3 -B tests/skill_adapter.py
-python3 tests/creative.py
-python3 tests/asset_extraction.py
-python3 tests/management.py
-python3 tests/docdb_integrity.py
-python3 -B tests/formal_recovery.py
-```
-
-作品放在独立目录。提交源码时请排除作品库、导出稿和本机二进制文件。
+研发请读[构建与回归](design/development/build.md)、[研发流程](design/development/workflow.md)和[功能关联与维护清单](design/maintenance.md)。

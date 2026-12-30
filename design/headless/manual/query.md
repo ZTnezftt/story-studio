@@ -10,6 +10,21 @@ bin/studio "$P" describe '{"collection":"shots"}'
 
 列剧本各集时用 `catalog` 的 `parent` 指向剧本 ID，按需选 `fields` 中的 id、key、title。该查询及 `kind=episode`、`kind=storyboard` 默认每页 100 条。仍有 `nextOffset` 时沿用 `at` 和原筛选续页。
 
+多稿并存时，`kind=episode` 会列出各稿的集对象。保留 `root` 才能分辨所属剧本。第一页有 100 行不能据此判断全季集数。只看一稿用 `catalog '{"parent":"SCRIPT_ID","fields":["id","root","position","title"]}'`。其余普通目录查询默认每页 40 条。
+
+## read 和 checkout 的精简字段
+
+两列均从 `data` 开始。需要完整依据时用 `--compact --full-out "$T/"`，传已有的作品外目录会自动生成新文件名。提交用完整文件，精简结果只供阅读。
+
+| 完整结果 | `--compact` |
+|---|---|
+| `object.id/kind/key/version/protected` | 同名字段移到顶层，空 key 省略 |
+| `object.refs` | 非空时给 `refCount`，明细查完整结果 |
+| `product` 或 `tree` | `content`。小说段落为 `[key,text,附加字段?]`，剧本块为 `[key,kind,text,附加字段?]` |
+| 笔记、批注的 `object.fields.text` | `text`。可解析的单集草稿给 `episode`，其余信息去掉 basis 后放入 `details` |
+| 其他对象的 `object.fields`、`object.children` | 无正文或树时给 `fields`，有子项时给 `childCount` |
+| `basis.at`、`hash`、`draftReview` | `at`、`hash`、`draftReview`（有值时）。`referencedNotes` 省略正文及哈希 |
+
 ## 查内部笔记
 
 接手时如需核对修订说明，先列出获准查看的笔记，再按需取正文。

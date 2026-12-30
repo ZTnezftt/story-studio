@@ -33,6 +33,7 @@ type scriptSpec struct {
 	Note        string     `json:"note"`
 	Options     []argument `json:"options"`
 	Actions     []action   `json:"actions"`
+	name        string
 	source      []byte
 }
 
@@ -68,7 +69,7 @@ func registerScripts(r *registry) {
 		if err != nil {
 			panic(err)
 		}
-		var spec scriptSpec
+		spec := scriptSpec{name: name}
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&spec); err != nil {
@@ -139,6 +140,9 @@ func (s *scriptSpec) parseArgs(argv []string, help bool) (string, studio.M, erro
 			var ok bool
 			a, ok = options[key]
 			if !ok {
+				if s.name == "asset" && op == "uses" && key == "--kind" {
+					return "", nil, fmt.Errorf("unknown option --kind. 查镜头用途用 asset uses 名称 --role setting，查场景卡用 asset find --kind location")
+				}
 				return "", nil, fmt.Errorf("unknown option %s", key)
 			}
 			if a.Type == "flag" {
@@ -195,6 +199,9 @@ func (s *scriptSpec) parseArgs(argv []string, help bool) (string, studio.M, erro
 			args[key] = n
 		default:
 			if len(a.Choices) > 0 && !slices.Contains(a.Choices, value) {
+				if s.name == "asset" && op == "find" && key == "kind" && value == "setting" {
+					return "", nil, fmt.Errorf("setting 是用途。查场景卡用 asset find --kind location，查主场景用 asset uses 名称 --role setting")
+				}
 				return "", nil, fmt.Errorf("%s requires one of %s", a.Name, strings.Join(a.Choices, ", "))
 			}
 			args[key] = value
@@ -294,6 +301,9 @@ func assetDisplay(op string, fields studio.M) {
 			fields["accuracy"] = fmt.Sprintf("按 %v 组角色与道具核对 %v 镜，跳过 %v 镜。%v 镜有 %v 条疑点。按同份选稿用 asset compare --all 复核",
 				accuracy["checkedFamilies"], accuracy["checkedShots"], accuracy["skippedShots"], accuracy["suspectShots"], accuracy["findingCount"])
 			fields["signals"] = accuracy["counts"]
+			if fields["status"] == "needsReview" && fields["registrationStatus"] == "registered" {
+				fields["reviewHint"] = "登记齐全，仍有用途疑点。先核对画面、发声和仅提及的区别。按集查 asset compare --all --selection-file 预览.json --episode 集号"
+			}
 			for _, k := range []string{"ambiguousLabelCount", "ambiguousLabels", "castGapCount", "castGaps"} {
 				if v, ok := accuracy[k]; ok {
 					fields[k] = v
@@ -307,6 +317,8 @@ func assetDisplay(op string, fields studio.M) {
 				}
 				fields["omittedFindings"] = accuracy["omittedFindings"]
 			}
+		} else {
+			fields["reviewHint"] = "全库只查结构与登记，未核画面和发声。交付前用 asset audit --selection-file 预览.json，逐集检查用 asset compare --all --episode 集号"
 		}
 		if items, ok := fields["coverage"].([]any); ok {
 			fields["items"] = items

@@ -97,6 +97,10 @@ def verify(tmp):
     assert 'pictureWithoutVisible' in text and read(side)['data']==scan
     tags = run(p,'asset','audit','--selection-file',wrong)
     assert 'needsReview' in tags and 'check1' in tags and 'pictureWithoutVisible' in tags
+    assert '登记齐全，仍有用途疑点' in tags and '--episode' in tags
+    assert '未核画面和发声' in run(p,'asset','audit','--summary')
+    assert 'reviewHint' not in run(p,'asset','audit','--selection-file',right)
+    assert 'reviewHint' not in audit
     single = run(p,'asset','compare','key','--selection-file',wrong)
     assert 'matchScope' in single and 'pictureWithoutVisible' in single and 'selection' in single
     for opts in [(), ('--all','key'), ('--all','--literal'), ('--all','--board',second),

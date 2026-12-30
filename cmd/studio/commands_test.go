@@ -153,3 +153,27 @@ func TestScriptFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestRecoveryHints(t *testing.T) {
+	for input, want := range map[string]string{
+		`{"preview":true,"output":"result.zip"}`:              "preview 不写 ZIP",
+		`{"output":""}`:                                       "非空文件路径",
+		`{"target":"BOARD","format":"md","output":"item.md"}`: "--raw",
+	} {
+		if _, err := prepare("export", input); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", input, err)
+		}
+	}
+	for _, line := range []string{"uses 门厅 --kind setting", "find --kind setting"} {
+		_, _, err := commands.commands["asset"].Script.parse(strings.Fields(line))
+		if err == nil || !strings.Contains(err.Error(), "--role setting") || !strings.Contains(err.Error(), "--kind location") {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+	for _, op := range []string{"unlock", "renew"} {
+		_, _, err := parseOutput([]string{"DIR", op, "--raw"})
+		if err == nil || !strings.Contains(err.Error(), "without --raw") {
+			t.Errorf("%s: %v", op, err)
+		}
+	}
+}

@@ -48,6 +48,8 @@ Go 功能测试由全量命令覆盖。下方列出的 Python 用例用 `python3
 
 ### Studio 调用与帮助
 
+复核导出路径、预览和单项导出分别提示，续期、解锁、目录跨稿分页以及精简字段对照与实际输出一致。
+
 原生命令从注册表走参数校验、`prepare` 和核心分发。核对 `help`、`--help` 的文本、JSON 与 Agent 输出，区分单次 CLI、NDJSON 和仅本地入口。脚本声明和同名 Python 一起编译，逐项检查位置参数、互斥、值域及文件输入。把原生命令标为 `read` 会自动允许脚本调用，先确认无写入、无凭据暴露。写入交给调用者审查。 CLI 特有的 selectionFile 只接受保存的 ZIP 预览。脚本入口误用 NDJSON 要提示本地命令。
 
 本地命令表以 withLock 标明哪些原生写入可用 --with-lock。同步单项帮助、参数索引和命令解析。脚本的位置参数也能与选项互斥，核对 asset compare 的名称与 --all 二选一。
@@ -108,6 +110,8 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 - 验证 `internal/studio/catalog_test.go` `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `cmd/studio/catalog_test.go` `tests/agent_io.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_session.py`
 
 ### 接手、进度和单集上下文
+
+三集联查 read、handoff 和汇总。上集仅更新自动关联的前集版本时不继续传播待核。改场景或其他输入仍要提示，历史草稿不改写。
 
 改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。本机 episode-context 用 memory 和 offset 分页反查草稿、采用集和绑定分镜。creativeBasis 从同次汇总的 outputs、uses 还原各集创作依据。核对版本、范围、隐私与规划局部变化。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。 单独的 Markdown 分幕标题紧接下一集时不计入前集。验证保留正文、约束和已写稿依据。
 
@@ -219,6 +223,8 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 - 验证 `internal/studio/assets_test.go` `internal/studio/language_test.go` `cmd/studio/serve_test.go`
 
 ### 制作资产查询与逐镜选用
+
+核对新卡类型、历史查询和用途提示。全库审计与选稿疑点的操作提示仅在 Agent 视图显示，保留完整 JSON。
 
 同一次查询固定保存号并取完分页。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。近名与文字匹配只列疑点。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
 

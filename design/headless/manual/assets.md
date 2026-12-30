@@ -33,6 +33,10 @@ bin/studio "$P" asset audit
 
 `data.coverage[].missing` 列出漏登记的镜号，`reviewShots` 列待核原因。未登记不能证明未出场。[补登记](asset-plan.md)前核对 `pendingFiles`。`asset why` 的内部说明勿对外交付。
 
+新卡的类型为角色 `character`、道具 `prop`、场景 `location`。`asset find --kind` 还可查历史服装 `costume`、特效 `effect` 和声音 `sound`，这些类型不能用来新建卡。主场景是用途，先用 `asset find --kind location` 找卡，再用 `asset uses 门厅 --role setting` 找镜头。
+
+全库审计只检查结构与登记。即使没有漏登，仍要核对可见、屏内和发声。按稿用 `asset compare --all --board BOARD_ID`，不要按演员表顺序填充用途。
+
 ## 只核交付所选的稿
 
 按[导出与核对](export.md#让检查和交付使用同一批稿)保存 `episodeIndex=true` 的 ZIP 预览。以下命令不写作品。

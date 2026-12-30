@@ -241,3 +241,19 @@ func TestZipSelectionRejectsOtherHistory(t *testing.T) {
 	bad(t, peer, "INPUT_CHANGED", "export", pick)
 	bad(t, s, "INVALID_REQUEST", "export", M{"target": a.board, "editHead": pick["editHead"]})
 }
+
+func TestContinuityPinComparison(t *testing.T) {
+	makeNote := func(pin, note int, location string) *Object {
+		return &Object{Kind: "note", Fields: M{"text": fmt.Sprintf(`{"episode":{"scenes":[{"location":%q}]},"planning":{"inputs":{"previous":%d,"memory":%d}}}`, location, pin, note)}}
+	}
+	first := makeNote(1, 1, "车库")
+	before := first.Hash()
+	if !onlyContinuityPinChanged(first, makeNote(2, 1, "车库"), "previous") || first.Hash() != before {
+		t.Fatal("expected non-mutating pin comparison")
+	}
+	for _, other := range []*Object{nil, makeNote(2, 1, "站台"), makeNote(2, 2, "车库"), makeNote(0, 1, "车库"), {Kind: "note", Fields: M{"text": "{"}}} {
+		if onlyContinuityPinChanged(first, other, "previous") {
+			t.Fatalf("missed change: %v", other)
+		}
+	}
+}

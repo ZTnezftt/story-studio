@@ -11,7 +11,7 @@
     {"name": "find", "description": "按短名、名称或别名搜索", "example": "长剑 --kind prop",
       "arguments": [
         {"name": "text", "optional": true, "description": "忽略大小写，省略时列出全部候选"},
-        {"name": "--kind", "choices": ["character", "location", "prop", "effect", "sound", "costume"]}
+        {"name": "--kind", "choices": ["character", "location", "prop", "effect", "sound", "costume"], "description": "新建只用 character、location、prop。effect、sound、costume 供历史查询。主场景按 uses 名称 --role setting 查"}
       ]},
     {"name": "read", "description": "一次读取整张设定卡，data 包含短名及全部分组", "example": "stairs",
       "arguments": [
@@ -61,7 +61,7 @@
         {"name": "--summary", "type": "flag", "description": "只看统计"}
       ]},
     {"name": "audit", "description": "检查漏登、版本变化、近名场景和待核镜头", "example": "--summary",
-      "note": "默认查全库。交付前用 --selection-file 预览.json 按选稿核对登记、缺稿和待核镜头，同时提示画面与声音疑点。用 compare --all 查看明细。未委托用料时可单独交付文字稿。",
+      "note": "默认查全库结构和登记覆盖，不判断画面与声音是否匹配。交付前用 --selection-file 预览.json 按选稿核对登记、缺稿和待核镜头，同时提示画面与声音疑点。用 compare --all 查看明细。未委托用料时可单独交付文字稿。",
       "arguments": [
         {"name": "--summary", "type": "flag", "description": "只看统计，省略逐项清单"},
         {"name": "--selection-file", "description": "读取 export 的 ZIP 选稿预览，需 episodeIndex=true 和 --json-out"}

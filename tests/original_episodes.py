@@ -163,6 +163,39 @@ def mixed(p, tmp):
     assert p.call("check")["verified"]
 
 
+def continuity(p, tmp):
+    note(p, CFG, '{"集数":3}', "cfg")
+    note(p, PLAN, "第1集 甲\n第2集 乙\n第3集 丙", "plan")
+
+    def save(n, rev=0, location=None):
+        key = f"ep-{n}-{rev}"
+        extra = ["--revise", rev] if rev else []
+        run(p, "context", n, "--out", tmp/key, *extra)
+        episode = original(n)
+        if location:
+            episode["scenes"][0]["location"] = location
+        dump(tmp/"draft", episode)
+        run(p, "save", tmp/key, tmp/"draft", "--request-id", key, *extra)
+
+    for n in range(1, 4):
+        save(n)
+    third = FIRST.replace("01.json", "03.json")
+    old = p.call("read", target=third)
+    args = ["assemble", "--count", 3, "--title", "接戏", "--record", "workspace/汇总.md", "--out", tmp/"bundle"]
+    save(1, 1, "车库")
+    assert p.call("handoff")["draftProgress"]["review"] == [2]
+    run(p, *args, error="第2集")
+    save(2, 1)
+    current = p.call("read", target=third)
+    assert current["hash"] == old["hash"]
+    assert not current["draftReview"]["needsReview"], current["draftReview"]
+    assert p.call("handoff")["draftProgress"]["review"] == []
+    assert "预览通过" in run(p, *args)
+    save(2, 2, "码头")
+    assert p.call("handoff")["draftProgress"]["review"] == [3]
+    run(p, *args[:-1], tmp/"later", error="第3集")
+
+
 def reading(p, tmp):
     book = setup(p, tmp)
     dump(tmp/"whole", dict(title="改写", episodes=[original(1)]))
@@ -183,7 +216,7 @@ def reading(p, tmp):
 
 
 if __name__ == "__main__":
-    for case in (pure, mixed, reading):
+    for case in (continuity, pure, mixed, reading):
         with TemporaryDirectory() as folder:
             tmp = Path(folder)
             p = Project(tmp/"project")

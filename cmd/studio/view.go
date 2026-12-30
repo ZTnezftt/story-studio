@@ -161,6 +161,9 @@ func parseOutput(args []string) ([]string, outputFlags, error) {
 	if o.lockActor != "" && (len(args) < 2 || !commands.commands[args[1]].WithLock) {
 		return nil, o, fmt.Errorf("--with-lock ACTOR is only available for a single save, submit or import")
 	}
+	if len(args) > 1 && args[1] == "unlock" && o.raw {
+		return nil, o, fmt.Errorf("unlock --raw is unsupported. Set STUDIO_SESSION and run studio DIR unlock without --raw. Check locked=false")
+	}
 	if len(args) > 1 && args[1] == "renew" && o.raw {
 		return nil, o, fmt.Errorf("renew --raw is unsupported. Set STUDIO_SESSION and run studio DIR renew without --raw. Keep the existing session")
 	}

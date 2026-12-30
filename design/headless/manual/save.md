@@ -23,6 +23,8 @@ export STUDIO_SESSION
 bin/studio "$P" get '{"id":"SHOT_ID"}'
 ```
 
+只有领锁时用 `--raw` 提取会话值。续期和解锁沿用原会话，不加 `--raw`，分别核对 `expiresAt` 和 `locked=false`。
+
 长任务在 expiresAt 前执行 `bin/studio "$P" renew '{"ttl":3600}'`，仍用原来的 STUDIO_SESSION。上限一小时。暂停前解锁，恢复后重新核对。会话已过期时先查状态和回执，不要凭空重发写入。
 
 核对目标、`data.version` 和 `durationMs`。把 `data.ifMatch` 原样填入请求。缺失时检查读取版本、可编辑性和待同步手改。

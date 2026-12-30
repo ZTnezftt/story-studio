@@ -3,6 +3,8 @@ package studio
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -148,6 +150,40 @@ func draftNumber(id string) int {
 	return n
 }
 
+// A confirmation of episode N can update its automatic N-1 pin without
+// changing anything read by N+1. Compare the saved objects, including all
+// scene fields, sources and other inputs. Never rewrite historical pins.
+func onlyContinuityPinChanged(before, after *Object, previous string) bool {
+	var versions [2]int64
+	var normalized [2]Object
+	for i, o := range []*Object{before, after} {
+		if o == nil || o.Kind != "note" {
+			return false
+		}
+		body, err := Parse([]byte(str(o.Fields, "text")))
+		if err != nil {
+			return false
+		}
+		episode, _ := body["episode"].(M)
+		plan, _ := body["planning"].(M)
+		inputs, _ := plan["inputs"].(M)
+		pin, ok := inputs[previous].(json.Number)
+		if !ok || len(episode) == 0 {
+			return false
+		}
+		versions[i], err = pin.Int64()
+		if err != nil || versions[i] < 1 {
+			return false
+		}
+		delete(inputs, previous)
+		normalized[i] = *o
+		normalized[i].Commit, normalized[i].Version = 0, 0
+		normalized[i].Fields = maps.Clone(o.Fields)
+		normalized[i].Fields["text"] = body
+	}
+	return versions[1] > versions[0] && reflect.DeepEqual(normalized[0], normalized[1])
+}
+
 // Compare the relevant section to the saved input, even across a cold start.
 // Invalid private scratch notes are review items, never fatal to handoff.
 func (s *session) draftReview(o *Object, n int) M {
@@ -176,7 +212,13 @@ func (s *session) draftReview(o *Object, n int) M {
 		if !strings.HasPrefix(path, "workspace/") || !notePath(path) || version < 1 || path == o.ID {
 			return M{"untracked": true}
 		}
-		if s.dirty(path) || len(s.log.versions[path]) != version || s.revision(path, o.Commit, version) == nil {
+		if s.dirty(path) || s.revision(path, o.Commit, version) == nil {
+			changed = append(changed, path)
+		} else if len(s.log.versions[path]) != version {
+			if n > 2 && draftNumber(path) == n-1 && !slices.Contains(p.Notes, path) &&
+				onlyContinuityPinChanged(s.find(path, o.Commit, version), s.find(path, s.at, 0), fmt.Sprintf("workspace/drafts/剧本/%02d.json", n-2)) {
+				continue
+			}
 			changed = append(changed, path)
 		}
 	}

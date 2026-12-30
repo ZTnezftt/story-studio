@@ -16,6 +16,8 @@ bin/studio "$P" export '{"target":"BOARD_ID","at":7,"format":"md"}' --raw > "$T/
 
 ## 项目 ZIP
 
+预览不接受 `output`。要保留预览，在命令末尾加 `--format agent --json-out "$T/review.json"`。实际打包时才用 `output` 指定作品外的新文件名，省略时自动命名。
+
 ```sh
 bin/studio "$P" export '{"format":"zip","preview":true}'
 bin/studio "$P" export '{"format":"zip","at":7,"output":"/作品外已有目录/交付.zip"}'

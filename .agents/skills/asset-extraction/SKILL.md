@@ -85,6 +85,8 @@ bin/studio "$P" asset audit --summary
 - `shot` 按当前集、镜顺序从 1 查询，多稿用 `boards` 和 `--board`。展开时 `recorded` 读选用时绑定的各版，`current` 看当前组合。
 - 看 `pendingFiles` 和 `audit` 的 `totalReviewShotCount`，已保存的待核数与未同步影响分别核对。需要清单时去掉 `--summary`，按[审计说明](../../../design/headless/asset-extraction.md#外部改动)复核。
 
+禁止按演员表顺序批量填 visible 或 voice。登记齐全但 status 为 needsReview 时，按同一份选稿加 `--episode 集号` 逐集复核用途疑点，记录未决项。
+
 逐集登记后用 `asset compare --all --board 分镜ID` 检查整稿，不能靠抽几镜推断全稿。交付核对用 `asset audit --selection-file 预览.json`。反查同一批稿用 `asset uses 名称 --selection-file 预览.json`。分开报告缺稿、未登记、无效绑定、版本待核和未选稿数，详见[按选稿核对](../../../design/headless/manual/assets.md#只核交付所选的稿)。不得从别稿自动继承可见性。准确性看 `accuracy`，按同份选稿用 `asset compare --all --selection-file 预览.json` 取全表。名单有人却缺少动作、发言和镜头依据时回看 `castGaps`，遇到 `ambiguousLabels` 先核对重名所指。全库统计不能代替入选稿的检查。
 
 1. 回看只闻其声、电话、门外、旁白和屏幕里的角色。逐镜区分发声、现场可见、屏内出现。台词提到的物件也要回看画面。

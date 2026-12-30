@@ -161,8 +161,15 @@ func prepare(op, arg string) (studio.M, error) {
 	if v, provided := r["output"]; provided {
 		path, ok := v.(string)
 		isZip := r["format"] == "zip" || r["format"] == nil && r["target"] == nil
-		if !ok || path == "" || op != "export" || !isZip || r["preview"] == true {
-			return nil, fmt.Errorf("output requires a ZIP export and an unused filename. 单项导出请去掉 output，用 studio DIR export '{\"target\":\"ID\",\"format\":\"md\"}' --raw 读取正文")
+		switch {
+		case op != "export":
+			return nil, fmt.Errorf("output 仅供本地 export 命令保存 ZIP，请去掉 output")
+		case !ok || path == "":
+			return nil, fmt.Errorf("output 需要非空文件路径，请指定作品外的新文件名或省略 output")
+		case r["preview"] == true:
+			return nil, fmt.Errorf("preview 不写 ZIP，请去掉 output。保存预览用 --format agent --json-out 新文件")
+		case !isZip:
+			return nil, fmt.Errorf("output 仅用于 ZIP。单项导出请去掉 output，用 --raw 读取正文")
 		}
 	}
 	if path, ok := r["novelFile"].(string); ok {

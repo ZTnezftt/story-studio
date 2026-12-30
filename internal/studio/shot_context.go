@@ -9,13 +9,13 @@ import (
 )
 
 type shotReview struct {
-	s                         *session
-	at, after, neighbors      int
-	compare, summary, outline bool
-	focus, selection          string
-	rate                      float64
-	related                   map[string][]M
-	cast                      map[*revision][]string
+	s                              *session
+	at, after, neighbors, targetMs int
+	compare, summary, outline      bool
+	focus, selection               string
+	rate                           float64
+	related                        map[string][]M
+	cast                           map[*revision][]string
 }
 
 type reviewBoard struct {
@@ -38,6 +38,10 @@ func (s *session) shotContext(r M, at, limit int) M {
 	}
 	ensure(q.selection == "all" || q.selection == "affected" || q.selection == "changed" && q.compare,
 		"selection must be all, affected, or changed with after")
+	if r["targetMs"] != nil {
+		q.targetMs = integer(r, "targetMs")
+		ensure(q.targetMs > 0 && q.targetMs <= maxDurationMs, "targetMs must be a positive integer in the exact millisecond range")
+	}
 	if v, ok := r["charsPerSecond"]; ok {
 		q.rate = as[float64](v)
 		ensure(q.rate > 0 && !math.IsInf(1000/q.rate, 0), "charsPerSecond must be a positive finite number")
@@ -269,23 +273,42 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	outstanding, pending := scriptDelta(current, head, !q.summary && !q.outline)
 	out["basisChanges"], out["pendingScriptChanges"] = applied, outstanding
 	shots := s.shotsAt(board, q.at)
-	coverage := measureCoverage(shots, current.byKey)
-	counts := map[string]int{"boards": 1, "shots": len(shots), "revisedShots": 0, "directShots": 0, "pendingShots": 0}
-	for _, changes := range [][]M{applied, outstanding} {
-		for _, change := range changes {
-			if c := coverage[str(change, "key")]; c != nil {
-				change["shots"] = append([]int{}, c.shots...)
-			}
+	cut := current.reviewCut(board, shots, q.rate)
+	coverage := cut.coverage
+	if q.targetMs > 0 {
+		cut.timing["targetMs"] = q.targetMs
+		if ms, ok := cut.timing["durationMs"].(int); ok {
+			cut.timing["differenceMs"] = ms - q.targetMs
 		}
 	}
-	out["coverageIssues"] = current.coverageIssues(coverage, bound, counts)
+	out["timing"] = cut.timing
+	out["scenes"] = board.Fields["scenes"]
+	var oldCut *cutReview
+	if oldBoard != nil {
+		oldCut = previous.reviewCut(oldBoard, s.shotsAt(oldBoard, q.after), q.rate)
+	}
+	counts := map[string]int{"boards": 1, "shots": len(shots), "revisedShots": 0, "directShots": 0, "pendingShots": 0}
+	for _, change := range outstanding {
+		cut.locateChange(change, nil)
+	}
+	for _, change := range applied {
+		cut.locateChange(change, oldCut)
+	}
+	issues := append(cut.issues, current.coverageIssues(coverage, bound, counts)...)
+	if q.summary {
+		for _, issue := range issues {
+			delete(issue, "text")
+		}
+	}
+	counts["coverageIssues"] = len(issues)
+	out["coverageIssues"] = issues
 	rows := []M{}
 	focus := map[int]bool{}
 	changes := map[string][]string{}
 	movedKeys := []M{}
-	hints := q.castHints(current, board.Basis.At, shots, coverage)
+	hints := q.castHints(current, board.Basis.At, shots, cut.rows, coverage)
 	for i, shot := range shots {
-		row := current.shot(shot, i+1, q.rate)
+		row := cut.rows[i]
 		var old *Object
 		if oldNumber[shot.ID] != 0 {
 			old = s.get(shot.ID, q.after)
@@ -307,8 +330,11 @@ func (q *shotReview) inspect(b reviewBoard) M {
 			movedKeys = append(movedKeys, M{"key": shot.Key, "from": oldNumber[shot.ID], "to": i + 1})
 			row["previousNumber"] = oldNumber[shot.ID]
 		}
-		direct := usesChanged(shot, bound) || usesChanged(old, bound)
-		stale := usesChanged(shot, pending)
+		direct := usesChanged(shot, bound) || usesChanged(old, bound) || current.matchChanged(row, bound)
+		if old != nil {
+			direct = direct || previous.matchChanged(oldCut.rows[oldNumber[shot.ID]-1], bound)
+		}
+		stale := usesChanged(shot, pending) || current.matchChanged(row, pending)
 		if direct {
 			row["basisChanged"] = true
 			counts["directShots"]++
@@ -318,7 +344,7 @@ func (q *shotReview) inspect(b reviewBoard) M {
 			counts["pendingShots"]++
 		}
 		if !q.summary && !q.outline && old != nil && (revised || moved || direct) {
-			row["before"] = previous.shot(old, oldNumber[shot.ID], q.rate)
+			row["before"] = oldCut.rows[oldNumber[shot.ID]-1]
 		}
 		if v := q.related[shot.ID]; len(v) > 0 {
 			row["related"] = v
@@ -365,30 +391,26 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 		}
 		if q.outline {
 			light := M{}
-			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "scene", "sources", "visual", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "spokenChars", "readMs"} {
+			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "spokenChars", "readMs"} {
 				if v, ok := row[key]; ok {
 					light[key] = v
-				}
-			}
-			for _, channel := range []string{"audio", "subtitles"} {
-				if cues, ok := row[channel].([]M); ok {
-					items := []M{}
-					for _, cue := range cues {
-						item := M{}
-						for _, key := range []string{"use", "text", "speaker", "kind", "version", "span"} {
-							if v, ok := cue[key]; ok {
-								item[key] = v
-							}
-						}
-						items = append(items, item)
-					}
-					light[channel] = items
 				}
 			}
 			selected = append(selected, light)
 			continue
 		}
 		selected = append(selected, row)
+		for _, key := range as[[]string](row["scriptScenes"]) {
+			relevant[script.byKey[key].ID] = true
+		}
+		for _, match := range row["matches"].([]M) {
+			for _, k := range []string{"targets", "candidates"} {
+				for _, key := range as[[]string](match[k]) {
+					n := script.byKey[key]
+					relevant[n.ID], relevant[n.Parent] = true, true
+				}
+			}
+		}
 		refs := row["refs"].([]Link)
 		if prev, ok := row["before"].(M); ok {
 			refs = append(slices.Clone(refs), prev["refs"].([]Link)...)
@@ -430,6 +452,8 @@ func (current *shotScript) coverageIssues(coverage map[string]*blockCoverage, bo
 			counts["changed"+strings.ToUpper(kind[:1])+kind[1:]+"Blocks"]++
 		}
 		for _, issue := range c.issues(key) {
+			issue["scene"] = current.byID[block.Parent].Key
+			issue["text"] = block.Fields["text"]
 			if len(c.shots) > 0 {
 				issue["shots"] = c.shots
 			}

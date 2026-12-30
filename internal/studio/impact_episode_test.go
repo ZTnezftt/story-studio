@@ -18,8 +18,8 @@ func TestEpisodeImpactAndShotLocations(t *testing.T) {
 	res := call(t, s, "import", M{"product": script})
 	keys := as[map[string]string](res["keys"])
 	board := fixture(t, "storyboard")
-	for _, row := range board["shots"].([]any)[4:] {
-		row.(M)["scene"] = "s2"
+	for _, row := range board["scenes"].([]any)[0].(M)["shots"].([]any)[4:] {
+		row.(M)["links"].([]any)[0].(M)["target"] = "s2"
 	}
 	b := call(t, s, "submit", M{"product": board, "basis": call(t, s, "checkout", M{"target": keys["e1"]})["basis"]})
 	group := M{"groupBy": "episode"}

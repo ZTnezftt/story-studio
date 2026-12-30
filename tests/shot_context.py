@@ -32,14 +32,14 @@ def verify(tmp):
                                                                baseHash=old['hash'], set={field: value})])
             p.save(args)
 
-        edit(ids['lastShot'], 'visual', '试版', 'temporary')
+        edit(ids['lastShot'], 'action', '试版', 'temporary')
         restore = dict(target=ids['lastShot'], at=4)
         preview = p.call('restore', **restore)
         p.call('restore', confirm=True, previewId=preview['previewId'], requestId='restore-shot', **restore)
         edit(ids['dialogue'], 'text', '再来一次🌙。', 'line')
         basis = p.call('checkout', target=ids['episode'])['basis']
         p.save(dict(mode='rebind', target=ids['board'], baseAt=7, basis=basis, confirm=True, requestId='new-input'))
-        edit(ids['lastShot'], 'visual', '注释含 <result> 和 | 换行\n安全展示', 'last-shot')
+        edit(ids['lastShot'], 'action', '注释含 <result> 和 | 换行\n安全展示', 'last-shot')
 
     before = fingerprint(p.path)
     summary = p.call('change-summary', workspace='both', limit=2)
@@ -53,8 +53,8 @@ def verify(tmp):
     full = read(out)['data']
     assert '旧镜|' in text and '镜头|' in text and 'v1@2' in text and 'v2@7' in text
     assert '原文|b9 v2 dialogue 角色丙 delivery=录音 再来一次🌙。' in text
-    assert 'audio b9 v1@2 dialogue 角色丙 delivery=录音 对白九。' in text
-    assert 'audio b9 v2@7 dialogue 角色丙 delivery=录音 再来一次🌙。' in text
+    assert 'audio b9 v1@2' in text
+    assert 'audio b9 v2@7' in text
     assert '<result>' not in text and text.count('</result>') == 1
     assert full == p.call('shot-context', **params)
     item, = full['items']
@@ -63,20 +63,20 @@ def verify(tmp):
     assert all(light[k] == item[k] for k in ('hints','coverageIssues','counts','basisAt'))
     assert 'script' not in light and 'related' not in light
     assert [s['key'] for s in light['shots']] == ['m7', 'm8']
-    assert light['shots'][0]['audio'][1]['text'] == '再来一次🌙。'
+    assert light['shots'][0]['audio'][0]['text'] == '对白九。'
     assert all('related' not in s and 'before' not in s and 'refs' not in s for s in light['shots'])
     p.request('shot-context', error='INVALID_REQUEST', outline=True, summaryOnly=True, **params)
     slim_text = subprocess.check_output([STUDIO, p.path, 'shot-context', json.dumps(dict(outline=True, **params)),
                                         '--format', 'agent'], text=True, env=ENV)
-    assert '镜头|' in slim_text and '<result>' not in slim_text and '再来一次' in slim_text
+    assert '镜头|' in slim_text and '<result>' not in slim_text and '对白九' in slim_text
     sizes = [len(json.dumps(p.call('shot-context', target=ids['board'], outline=small), ensure_ascii=False, separators=(',', ':')).encode()) for small in (False, True)]
     print('shot-context full and outline data bytes', *sizes)
     assert sizes[1] < sizes[0]
     a, b = item['shots']
-    assert b['key'] == 'm8' and b['before']['visual'] == '画面8' and '<result>' in b['visual']
+    assert b['key'] == 'm8' and b['before']['action'] == '画面8' and '<result>' in b['action']
     assert a['key'] == 'm7' and a['changedFields'] == [] and a['change'] == 'refsOnly'
-    assert a['before']['audio'][1]['text'] == '对白九。' and a['audio'][1]['text'] == '再来一次🌙。'
-    assert a['readMs'] == 1000 and item['counts']['directShots'] == 1
+    assert a['before']['audio'][0]['text'] == '对白九。' and a['audio'][0]['text'] == '对白九。'
+    assert a['readMs'] == 750 and a['matches'][0]['status']=='changed' and item['counts']['directShots'] == 1
     batch = p.call('batch-refs', targets=[a['id'], dict(target=ids['dialogue'], version=1), 'missing'])
     assert batch['missingCount'] == 1 and batch['items'][0]['sources'] == a['refs']
     assert batch['items'][1]['users'] == [] and batch['items'][2]['error'] == 'NOT_FOUND'

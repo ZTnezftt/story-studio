@@ -34,8 +34,8 @@ func TestChangeSummaryReceipts(t *testing.T) {
 		}
 		return rows
 	}
-	before := read(t, s, a.m8).Fields["visual"]
-	r := edit(a.m8, 1, "visual", "修改八号镜")
+	before := read(t, s, a.m8).Fields["action"]
+	r := edit(a.m8, 1, "action", "修改八号镜")
 	r["requestId"] = "modify"
 	call(t, s, "submit", r)
 	n := edit("workspace/a.md", 0, "text", "已全部改完")
@@ -46,13 +46,13 @@ func TestChangeSummaryReceipts(t *testing.T) {
 		t.Fatal(rows)
 	}
 	check([]string{"claim", "modify"}, a.b9, "both", "noTargetWrite", "noTargetWrite")
-	h := edit(a.m8, 2, "visual", before)
+	h := edit(a.m8, 2, "action", before)
 	h["actor"], h["requestId"] = "human/reviewer", "restore-by-hand"
 	call(t, s, "submit", h)
-	blocked := edit(a.m8, 3, "visual", "改不动")
+	blocked := edit(a.m8, 3, "action", "改不动")
 	blocked["requestId"] = "blocked"
 	bad(t, s, "PROTECTED", "submit", blocked)
-	c := edit(a.m8, 3, "visual", "建议修改")
+	c := edit(a.m8, 3, "action", "建议修改")
 	c["mode"], c["requestId"] = "candidate", "suggestion"
 	candidate := call(t, s, "submit", c)
 	rows := check([]string{"blocked", "suggestion", "modify", "restore-by-hand"}, a.board, "both", "notFound", "candidate", "superseded", "current")
@@ -68,7 +68,7 @@ func TestChangeSummaryReceipts(t *testing.T) {
 	if first["stale"] != false || len(as[[]M](first["conflicts"])) != 0 {
 		t.Fatal(first)
 	}
-	second := edit(a.m8, 3, "visual", "同一人再次修改")
+	second := edit(a.m8, 3, "action", "同一人再次修改")
 	second["actor"], second["requestId"] = "human/reviewer", "second-by-hand"
 	call(t, s, "submit", second)
 	review := inspect()
@@ -235,8 +235,8 @@ func TestZipSelectionRejectsOtherHistory(t *testing.T) {
 	call(t, s, "backup", M{"destination": path})
 	peer := Open(path)
 	defer peer.Close()
-	call(t, s, "submit", edit(a.m2, 1, "visual", "核对过的画面"))
-	call(t, peer, "submit", edit(a.m2, 1, "visual", "同号异稿"))
+	call(t, s, "submit", edit(a.m2, 1, "action", "核对过的画面"))
+	call(t, peer, "submit", edit(a.m2, 1, "action", "同号异稿"))
 	pick := as[M](call(t, s, "export", M{"preview": true, "episodeIndex": true})["selection"])
 	bad(t, peer, "INPUT_CHANGED", "export", pick)
 	bad(t, s, "INVALID_REQUEST", "export", M{"target": a.board, "editHead": pick["editHead"]})

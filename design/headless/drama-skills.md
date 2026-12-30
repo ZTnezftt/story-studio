@@ -8,11 +8,11 @@
 | --- | --- |
 | [开发](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-develop/SKILL.md) · [原著改编](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-develop/references/adaptation-craft.md) · [分集组织](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-develop/references/episode-architecture.md) | 先找到人物选择和后果，再确定选区、集尾与下一集的起点。检查删并后谁还能提供关键证据。保留原著事实、改编新增和待证疑点的区别 |
 | [编剧](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/SKILL.md) · [场次](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/references/script-craft.md) · [对白](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/references/dialogue-craft.md) | 同一位编剧把改编方案写成能表演的动作和能听懂的对白。用角色行动、信息差和物件推进冲突，按实际取材关联原段落 |
-| [分镜](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/SKILL.md) · [镜头](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/shot-craft.md) · [调度](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/blocking-playbooks.md) | 按观众看到的变化拆镜。设计站位、首尾动作、切点和时长。原句可跨镜，字幕与音轨各自核对，记录影响下一镜的状态 |
+| [分镜](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/SKILL.md) · [镜头](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/shot-craft.md) · [调度](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/blocking-playbooks.md) | 按观众看到的变化拆镜。设计站位、首尾动作、切点和时长。原句可跨镜，画面文字与声音各自核对，记录影响下一镜的状态 |
 
 上游将开发、编剧和导演分开。仓库随附 [novel-to-screenplay](../../.agents/skills/novel-to-screenplay/SKILL.md) 和 [screenplay-to-storyboard](../../.agents/skills/screenplay-to-storyboard/SKILL.md) 作为没有外接编剧或导演时的内置实现。自有方法用 [studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 一次性接入。项目按[交付物选择创作者](../../.agents/skills/story-project/references/creative.md#选择与保存)。同一个编剧可以自由组合多种技巧。项目自己的决定、原稿与版本随作品保留。
 
-未移植上游的项目目录、独立进度表、模型接入和图像视频生产环节。分集可以跨章，集长按作品需要决定。外部 Skill 仍可以提交原生的 [screenplay/1 和 storyboard/1](formats.md)。
+未移植上游的项目目录、独立进度表、模型接入和图像视频生产环节。分集可以跨章，集长按作品需要决定。外部 Skill 仍可以提交原生的 [screenplay/1 和 storyboard/2](formats.md)。
 
 ## 一次创作只输出一种正文
 
@@ -32,12 +32,12 @@
 
 ## 内容和内部记录如何分开
 
-准备工具只做本地转换与一致性检查。用 `--format screenplay/1` 或 `--format storyboard/1` 核对目标格式，省略时从检出类型推断。提供稿件的 Skill 名称不参与校验。工具能发现混合草稿，无法根据两份独立文件判断 Agent 的实际创作顺序。它消费一份完整 checkout 和人或 Agent 写好的草稿。使用 --chapters 或 --paragraphs 可以只交给创作方选中的材料。该选区不改变底层范围凭据，小说仍按整本核对，选区以外的内容变动也可能要求重新检出。
+准备工具只做本地转换与一致性检查。用 `--format screenplay/1` 或 `--format storyboard/2` 核对目标格式，省略时从检出类型推断。提供稿件的 Skill 名称不参与校验。工具能发现混合草稿，无法根据两份独立文件判断 Agent 的实际创作顺序。它消费一份完整 checkout 和人或 Agent 写好的草稿。使用 --chapters 或 --paragraphs 可以只交给创作方选中的材料。该选区不改变底层范围凭据，小说仍按整本核对，选区以外的内容变动也可能要求重新检出。
 
 | 交回包字段 | 用途 |
 | --- | --- |
-| product | 标准剧本或分镜，可单独导出。起幅、动作、落幅在镜头顶层。目的与连续性信息可放在公开 extra 中 |
-| links | 可选。把本次剧本的内容块精确关联到原文段落。镜头则使用原生 scene、sources、audio 和 subtitles |
+| product | 标准剧本或分镜，可单独导出。起幅、动作、落幅按需写在镜头顶层。公开调度写在 notes，连续性信息可放在公开 extra 中 |
+| links | 可选。把本次剧本的内容块精确关联到原文段落。分镜稿的显式细节关联另放在场次 scriptScenes 与镜头 links 中 |
 | sourceBasis | 准备工具记录的输入凭据。CLI 将它和管理者提供的 basisFile 对比，用于发现拿错项目、集或版本。仍需管理者核对实际创作内容 |
 | records | 可选。仅允许新增 workspace/ 下的 Markdown。每篇带 path 和 text，可用 sources、outputs 关联本次输入和产物，用 uses 指向实际读过的旧对象及其 version、hash |
 
@@ -45,11 +45,9 @@
 
 ## 核对一个具体镜头
 
-以测试草稿为例，镜 1 引用前七个字符，镜 2 接后六个字符。两镜引用同一条对白，起止为 `[0,7]` 和 `[7,13]`。以后如果改了这句话，查询该块的使用者可直接找到两个镜头。
+以测试草稿为例，镜 1 和镜 2 只写各自听到的半句。用 `shot-context` 核对 `matches` 中同一条原文的自动比对区间。只有明确记录的来源才会出现在 `refs` 中。
 
-准备工具校验同一原句的片段按 Unicode 码点计数、顺序完整、没有重叠。整块不拍需在 omit 写理由，说明只进入笔记。连续性检查只比较显式填写的同名状态，跨场引用仅提示复核。估时、镜头美感、取舍是否合理仍要由人或 Agent 判断。独立音效或字幕在相应数组内新增 text 项。原句需要有意重播或重复字幕时，可直接使用原生格式，另行核对。
-
-如果人将末镜从「钥匙留在锁孔里」改为「拔走钥匙」，系统能指出上一版和相关剧本块。是否要改下一集、是否回写剧本、是否保留小说差异由人或 Agent 决定。没有自动重写和传播规则。
+准备工具接受单场或多场，逐镜核对字段、实际声音、可选秒数及手工关联的目标。对照时才计算与已选剧本的对应关系。跨镜片段按听到的文字书写，音效写入 `sound`，画面文字写在相应画面。重复、倒序与未匹配的对白交由创作者复核。原文和现有分镜均保留。详见[分镜交接](../../.agents/skills/story-project/references/storyboard.md)。
 
 ## 离线复现
 
@@ -60,4 +58,4 @@ python3 tests/creative.py
 python3 tests/creative.py --export test-preview
 ```
 
-样例涉及五段原文、一集十二个内容块、八个镜头及两份内部记录。检查包括同一 Agent 的分步创作、换人接手、混合草稿拒绝、局部修改隔离、重复请求、候选和正式内容隔离、字幕略过理由、跨镜对白与输出保护。Go 测试另验证错误回滚、磁盘冲突以及采用阶段的依据变化。
+样例涉及五段原文、一集十二个内容块、八个镜头及两份内部记录。检查包括同一 Agent 的分步创作、换人接手、混合草稿拒绝、局部修改隔离、重复请求、候选和正式内容隔离、画面文字、跨镜对白与输出保护。Go 测试另验证错误回滚、磁盘冲突以及采用阶段的依据变化。

@@ -313,14 +313,19 @@ func (o *Object) plain() string {
 		text = append(text, enc(o.Fields["data"]))
 	}
 	if o.Kind == "shot" {
-		text = append(text, visualText(o.Fields))
+		text = append(text, visualText(o.Fields), str(o.Fields, "size"), str(o.Fields, "angle"), str(o.Fields, "move"), str(o.Fields, "notes"), str(o.Fields, "sound"))
+	}
+	if o.Kind == "storyboard" {
+		for _, sc := range as[[]M](o.Fields["scenes"]) {
+			text = append(text, str(sc, "scene"))
+		}
 	}
 	for _, k := range []string{"title", "summary", "speaker", "text", "location", "synopsis"} {
 		if v := str(o.Fields, k); v != "" {
 			text = append(text, v)
 		}
 	}
-	for _, k := range []string{"audio", "subtitles", "cast"} {
+	for _, k := range []string{"audio", "cast"} {
 		if v, ok := o.Fields[k]; ok {
 			text = append(text, enc(v))
 		}

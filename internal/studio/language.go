@@ -164,7 +164,7 @@ func (st *Store) queryReader(s *session, point any, space string) *docdb.Reader 
 	projected, err := rd.WithModel(docdb.ReadModel{
 		Key: modelKey, Schemas: schemas, ChildrenField: "children", PositionField: "position", Project: logicalObject,
 		Header:  M{"api": 1, "commit": s.at, "at": point},
-		PageRow: logicalRow, ExcerptFields: []string{"text", "visual", "action", "start", "title", "location", "summary"},
+		PageRow: logicalRow, ExcerptFields: []string{"text", "action", "start", "end", "title", "location", "summary"},
 	})
 	must(err)
 	if cacheable {

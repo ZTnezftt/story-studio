@@ -45,17 +45,13 @@ def prepare(*args, fails=None):
                             capture_output=True, timeout=20)
     if fails:
         assert result.returncode and fails in result.stderr.decode(), result.stderr
-        if fails=="非法片段":
-            error = json.loads(result.stderr)["error"]
-            assert error["path"] == "/shots/1/audio/0/span" and error["code"] == "INVALID_REQUEST"
-            assert "原文长度 13" in error["message"] and "0 <= start < end <= 13" in error["message"]
         if fails=="PREPARE_IO":
             error = json.loads(result.stderr)["error"]
             assert error["existingMtimeNs"] == args[-1].stat().st_mtime_ns
             assert error["path"] == str(args[-1]) and "勿提交旧稿" in error["message"]
             assert not result.stdout
         if fails=="INVALID_REQUEST":
-            assert json.loads(result.stderr)["error"]["path"]=="/shots/1/audio/0/use"
+            assert json.loads(result.stderr)["error"]["path"]=="/scenes/0/shots/1/audio/0/use"
     else:
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout)
@@ -87,13 +83,17 @@ def check_metrics(book, episode):
     assert metrics["durationMs"] == 26000 and metrics["differenceMs"] == 6000
     assert metrics["spokenChars"] == 25 and metrics["readMs"] == 25000
     assert [r["dialogueChars"] for r in metrics["timeline"][:2]] == [6, 5]
-    assert any("m1 " in w for w in metrics["warnings"]) and any("目标" in w for w in metrics["warnings"])
+    assert metrics["overrunShots"][0]["key"] == "m1" and any("目标" in w for w in metrics["warnings"])
     fast = load(episode)
     fast["data"]["product"]["episodes"][0]["scenes"][0]["blocks"][4]["text"] = "长台词。" * 25
     save(tmp / "fast.json", fast)
     metrics = prepare(tmp / "fast.json", source, tmp / "fast-board.json")
+    assert metrics["spokenChars"]==25
+    draft["shots"][2]["audio"][0]["text"]="长台词。" * 25
+    save(source,draft)
+    metrics=prepare(episode, source, tmp/"fast-shot.json")
     assert any("m3 " in w and "试读" in w for w in metrics["warnings"])
-    draft["shots"][0]["durationMs"] = 99999999
+    draft["shots"][0]["duration"] = 99999.999
     save(source, draft)
     metrics = prepare(episode, source, tmp / "long-take.json")
     assert metrics["longShots"] == ["m1"] and any("m1 " in w for w in metrics["warnings"])
@@ -123,70 +123,58 @@ def check_drafts(book, episode):
     assert old.read_bytes() == b"prior"
     prepare(episode, DRAFTS / "board.draft.json", tmp / "retry-board.json")
     for field, value, reason in [
-        *(("audio", [{"use":"b2", "span":s}], "非法片段")
-          for s in ([7,14], [-1,2], [7,7], [True,13], [7], None)),
-        ("audio", [{"use":"b2", "span":[8,13]}], "缺漏"),
-        ("audio", [{"use":"b2", "span":[6,13]}], "重复"),
-        ("audio", [{"use":"b4"}], "不能引用"),
-        ("scene", "wrong", "场次不在本集"),
-        ("durationMs", 0, "正整数"),
+        ("audio", [{"use":"missing"}], "INVALID_REQUEST"),
+        ("audio", [{"text":"你好","span":[1,2]}], "不支持 span"),
+        ("audio", [{"speaker":"甲"}], "text"),
+        ("audio", [{"text":"甲","speaker":False}], "speaker"),
+        ("scene", "wrong", "不支持 scene"),
+        ("duration", 0, "正数"),
+        ("duration", True, "正数"),
+        ("duration", 1.0001, "整数毫秒"),
         ("start", "  ", "start"),
         ("move", "", "move"),
-        ("sources", ["missing"], "未知画面依据"),
-        ("audio", [{"use":"missing"}], "INVALID_REQUEST"),
+        ("sources", ["missing"], "不支持 sources"),
+        ("links", [dict(kind="source",target="missing")], "关联目标"),
+        ("links", [dict(kind="added"), dict(kind="audio",cue=0,target="b2")], "不能与其他关联混用"),
+        ("links", [dict(kind="unlinked",cue=0), dict(kind="added",cue=0)], "冲突"),
+        ("links", [dict(kind="source",target="b2")]*2, "重复关联"),
     ]:
         changed = copy.deepcopy(draft)
         changed["shots"][1][field] = value
         save(source, changed)
         prepare(episode, source, dest, fails=reason)
         assert not dest.exists()
-    # Extra sound and titles do not claim coverage of any script lines.
     custom = copy.deepcopy(draft)
     first = custom["shots"][0]
-    first["audio"].append({"text": "衣料摩擦声"})
-    first["subtitles"] = [{"text": "凌晨三点"}]
+    first.update(sound="衣料摩擦声", start="表盘上写着凌晨三点。")
+    first["audio"].append({"text":"等一等"})
+    custom["shots"].append({})
     save(source, custom)
     custom_out = tmp / "with-extras.json"
-    prepare(episode, source, custom_out)
-    shot = load(custom_out)["product"]["shots"][0]
-    assert shot["audio"][-1] == {"text":"衣料摩擦声"} and shot["subtitles"] == [{"text":"凌晨三点"}]
-    assert "visual" not in shot and all(k in shot and k not in shot.get("extra",{}) for k in ("start","action","end"))
-    for cue, why in [({"use":"b2","text":"替换"},"不能混用"),({"text":"独立声音","span":[0,1]},"不能混用"),({"text":"  "},"缺少文本")]:
-        first["audio"][-1]=cue
-        save(source,custom)
-        prepare(episode,source,tmp/"mixed-cue.json",fails=why)
-    reversed_cues = copy.deepcopy(draft)
-    shots = reversed_cues["shots"]
-    shots[2]["audio"], shots[4]["audio"] = shots[4]["audio"], shots[2]["audio"]
-    save(source, reversed_cues)
-    warnings = prepare(episode, source, tmp / "reordered.json")["warnings"]
-    assert any("顺序" in w for w in warnings)
-    draft["shots"][2].pop("subtitles")
+    report = prepare(episode, source, custom_out)
+    shot = load(custom_out)["product"]["scenes"][0]["shots"][0]
+    assert shot == first and report["missingDurations"]==1
+    assert {i["issue"] for i in report["issues"]}=={"missingPicture","unknownSpeaker"}
+    assert report["spokenChars"]==28 and "durationMs" not in report
+    draft["shots"][2].pop("audio")
     save(source, draft)
-    prepare(episode, source, dest, fails="b4")
-    draft["omit"] = {"b4": "先试无字幕剪辑"}
-    draft["shots"][1]["continuity"]["in"]["盒盖"] = "已打开"
-    save(source, draft)
-    report = prepare(episode, source, dest)
-    assembled = load(dest)
-    assert len(report["warnings"]) == 1 and report["omitted"] == draft["omit"]
-    assert "无字幕剪辑" in assembled["records"][0]["text"]
-    assert "无字幕剪辑" not in json.dumps(assembled["product"], ensure_ascii=False)
-    prepare(episode, source, dest, fails="准备失败")
-    print("选段、跨镜切分、声音与字幕、略过理由、连续性和输出保护通过")
+    report=prepare(episode,source,dest)
+    assert not load(dest)["product"].get("omit") and report["shots"]==8
+    prepare(episode,source,dest,fails="准备失败")
+    print("分镜独立文字、缺项提示、字段路径与输出保护通过")
 
 
 def check_boundaries(novel, episode):
     script = load(DRAFTS / "script.draft.json")
     board = load(DRAFTS / "board.draft.json")
     src, dest = tmp / "mixed.json", tmp / "mixed-result.json"
-    writer, director = "screenplay/1", "storyboard/1"
+    writer, director = "screenplay/1", "storyboard/2"
     for checkout_file, expected, draft, reason in [
         (novel, writer, dict(script, shots=board["shots"]), "只接受 screenplay/1"),
-        (episode, director, dict(board, episodes=script["episodes"]), "只接受 storyboard/1"),
-        (episode, director, dict(board, edits=[{"target": "upstream"}]), "只接受 storyboard/1"),
+        (episode, director, dict(board, episodes=script["episodes"]), "只接受 storyboard/2"),
+        (episode, director, dict(board, edits=[{"target": "upstream"}]), "只接受 storyboard/2"),
         (novel, writer, board, "只接受 screenplay/1"),
-        (episode, director, script, "只接受 storyboard/1"),
+        (episode, director, script, "只接受 storyboard/2"),
         (episode, writer, board, "检出输入不匹配"),
         (novel, director, script, "检出输入不匹配"),
     ]:
@@ -241,13 +229,13 @@ def check_local_edits(ep, board, block, shot):
     assert "旧依据" in result and "分镜 27000 毫秒" in result and "对白 21 字" in result
     pinned, target, path = checkout(board, "rebind-board.json"), checkout(ep, "rebind-ep.json"), tmp / "rebind.json"
     shots = tmp / "shots.json"
-    save(shots, load(pinned)["data"]["product"]["shots"])
+    save(shots, load(pinned)["data"]["product"]["scenes"][0]["shots"])
     preview = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
                               shots, path, "--request-id", "timed-rebind", "--target-ms", "30000"],
                              env=ENV, capture_output=True, timeout=20)
     assert preview.returncode == 0, preview.stderr
     timing = json.loads(preview.stdout)["timing"]
-    assert timing["differenceMs"] == -3000 and timing["dialogueChars"] == 29 and "timing" not in load(path)
+    assert timing["differenceMs"] == -3000 and timing["dialogueChars"] == 21 and "timing" not in load(path)
     candidate = tmp/"candidate-rebind.json"
     result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
                              shots, candidate, "--request-id", "rebind-option", "--candidate",
@@ -363,14 +351,14 @@ def exercise(out, handoff):
     prior = run("read", target=note)["data"]
     draft = load(DRAFTS / "board.draft.json")
     draft["records"][0]["uses"] = [dict(target=note, version=prior["object"]["version"], hash=prior["hash"])]
-    draft["shots"][0]["audio"].append({"text":"门外脚步声"})
-    draft["shots"][0]["subtitles"]=[{"text":"凌晨三点"}]
+    draft["shots"][0]["sound"]="门外脚步声"
+    draft["shots"][0]["start"]="字幕写着凌晨三点"
     save(tmp / "draft.json", draft)
     board = tmp / "board.json"
-    stats = prepare(episode, tmp / "draft.json", board, "--format", "storyboard/1")
-    assert load(board)["product"]["format"] == "storyboard/1"
+    stats = prepare(episode, tmp / "draft.json", board, "--format", "storyboard/2")
+    assert load(board)["product"]["format"] == "storyboard/2"
     assert load(board)["sourceBasis"] == load(episode)["data"]["basis"]
-    assert stats["shots"] == 8 and stats["coveredBlocks"] == 12 and not stats["warnings"]
+    assert stats["shots"] == 8 and not stats["issues"] and not stats["warnings"]
     assert stats["durationMs"] == 26000 and stats["timeline"][-1]["endMs"] == 26000
     assert stats["dialogueChars"] == 21 and stats["narrationChars"] == 4
     args = dict(mode="candidate", productFile=str(board), basisFile=str(episode), requestId="board")
@@ -390,7 +378,7 @@ def exercise(out, handoff):
     assert (project / board_note).is_file()
     assert board_note in str(run("refs", target=note, workspace="both"))
     assert board_note in str(run("refs", target=adopted["keys"]["m8"], workspace="both"))
-    assert len(run("refs", target=story["keys"]["b2"])["data"]["users"]) == 2
+    assert len(run("refs", target=story["keys"]["b2"])["data"]["users"]) == 0
     assert board_note in str(run("changes", after=0, workspace="both", limit=200))
     for name, fields in [("changes",dict(after=0,limit=200)), ("catalog",{}),
                          ("history",dict(target=ep,scope="tree"))]:

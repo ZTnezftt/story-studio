@@ -24,7 +24,7 @@ def request(call, episode, board, shots, request_id):
     script = verified(call, episode, "episode")
     old = verified(call, board, "storyboard")
     require(old["object"]["basis"]["target"] == script["object"]["id"], "分镜不属于该集")
-    previous = old["product"]["shots"]
+    previous = episode_timing.board_shots(old["product"])
     keys = [s["key"] for s in previous]
     require(isinstance(shots, list) and [s["key"] for s in shots] == keys,
             "须保留全部镜头的 key 和顺序，增删重排请另行处理")

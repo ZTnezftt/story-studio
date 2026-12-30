@@ -139,7 +139,7 @@ func (g *episodeImpact) add(loc, doc M) {
 	for _, link := range links {
 		if link.Status == "changed" {
 			switch link.Kind {
-			case "scene", "audio", "subtitles", "source":
+			case "scene", "audio", "source":
 				g.shots[id][link.Kind] = true
 			}
 		}
@@ -189,7 +189,7 @@ func (l *impactLocator) episodes(q docdb.Query, key string) M {
 		g := groups[str(item, "id")]
 		row := g.row
 		row["boardCount"], row["shotCount"] = len(g.boards), len(g.shots)
-		counts := map[string]int{"assets": 0, "scene": 0, "source": 0, "audio": 0, "subtitles": 0}
+		counts := map[string]int{"assets": 0, "scene": 0, "source": 0, "audio": 0}
 		for _, shot := range g.shots {
 			for reason := range shot {
 				counts[reason]++

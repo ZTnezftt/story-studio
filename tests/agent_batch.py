@@ -35,12 +35,12 @@ def populate(stream, episode_count=60, shot_count=15):
         ep = script['keys'][f'e{i}']
         basis = call('checkout',target=ep)['basis']
         other = len(groups)==episode_count
-        shots = [dict(key=f'm{j}',scene=f's{i}',durationMs=2222 if other else 2000,size='中景',
-                      angle='平视',move='固定',visual='乙握着钥匙。' if j==1 else '空门厅',
-                      sources=[f'a{i}'],audio=[dict(use=f'b{i}')] if j==2 else [])
+        shots = [dict(key=f'm{j}',duration=2.222 if other else 2,size='中景',
+                      angle='平视',move='固定',action='乙握着钥匙。' if j==1 else '空门厅',
+                      links=[dict(kind='source',target=f'a{i}')],audio=[dict(speaker='甲',text='你回来啦。')] if j==2 else [])
                  for j in range(1,shot_count+1)]
         board = call('submit',mode='create',requestId=f'board-{len(groups)}',basis=basis,
-                     product=dict(format='storyboard/1',shots=shots))
+                     product=dict(format='storyboard/2',scenes=[dict(scene='门厅',shots=shots)]))
         picks[ep] = board['id']
         use = {s['key']:dict(setting=['room']) for s in shots}
         use['m1']['visible'] = ['key']

@@ -2,6 +2,7 @@ package studio
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -16,8 +17,8 @@ func TestRebindEditsAtomic(t *testing.T) {
 	shot := read(t, s, m7)
 	call(t, s, "submit", edit(a.b9, 1, "text", "对白九加长了一句。"))
 	basis := call(t, s, "read", M{"target": a.ep, "as": "screenplay/1"})["basis"]
-	// Only the new basis can resolve this span.
-	patch := M{"audio": []M{{"use": "b9", "span": []int{4, 8}}}}
+	// Explicitly revise the board text and confirm its relation to the new block.
+	patch := M{"audio": []M{{"speaker": "角色丙", "text": "对白九加长了一句。"}}, "links": []M{{"kind": "audio", "cue": 0, "target": "b9"}}}
 	req := M{"mode": "rebind", "target": a.board, "baseAt": 4, "basis": basis, "edits": []M{
 		{"target": m7, "base": 1, "baseHash": shot.Hash(), "set": patch},
 		{"target": a.m8, "base": 1, "baseHash": read(t, s, a.m8).Hash(), "set": M{"size": "中景"}},
@@ -70,7 +71,7 @@ func TestRebindEditGuards(t *testing.T) {
 		{"VERSION_CONFLICT", M{"target": a.m2, "base": 2, "set": M{"size": "近景"}}},
 		{"BASE_REQUIRED", M{"target": a.m2, "base": 1, "set": M{"size": "近景"}}},
 		{"INVALID_FORMAT", M{"target": a.m2, "base": 1, "baseHash": read(t, s, a.m2).Hash(), "set": M{"durationMs": -1}}},
-		{"INVALID_REFERENCE", M{"target": a.m2, "base": 1, "baseHash": read(t, s, a.m2).Hash(), "set": M{"audio": []M{{"use": "b10"}}}}},
+		{"INVALID_REFERENCE", M{"target": a.m2, "base": 1, "baseHash": read(t, s, a.m2).Hash(), "set": M{"links": []M{{"kind": "source", "target": "unknown"}}}}},
 	} {
 		req["edits"] = []any{first, test.second}
 		bad(t, s, test.code, "submit", req)
@@ -86,34 +87,29 @@ func TestRebindEditGuards(t *testing.T) {
 	}
 }
 
-// A shorter line can invalidate the entire old board before any per-shot
-// edit can run. Its replacement must validate as a unit, even in compact mode.
+// Shortening the script does not invalidate the actual words on the cut.
 func TestRebindShorterLineAcrossShots(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	board := read(t, s, a.board)
 	left, right := board.Children[6], board.Children[7]
-	cue := func(lo, hi int) []M { return []M{{"use": "b9", "span": []int{lo, hi}}} }
-	call(t, s, "submit", edit(left, 1, "audio", cue(0, 2)))
-	call(t, s, "submit", edit(right, 1, "audio", cue(2, 4)))
+	cue := func(text string) []M { return []M{{"speaker": "角色丙", "text": text}} }
+	call(t, s, "submit", edit(left, 1, "audio", cue("对白")))
+	call(t, s, "submit", edit(right, 1, "audio", cue("九。")))
 	call(t, s, "submit", edit(a.b9, 1, "text", "走吧。"))
-	input := call(t, s, "checkout", M{"target": a.ep})
-	req := M{"mode": "rebind", "target": a.board, "baseAt": 5, "basis": input["basis"], "confirm": true}
-	bad(t, s, "INVALID_REFERENCE", "preview", req)
-	patch := func(id string, lo, hi int) M {
+	req := M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 5, "confirm": true}
+	preview := call(t, s, "preview", as[M](req))
+	if !strings.Contains(enc(preview), "unmatchedDialogue") || read(t, s, left).Version != 2 || read(t, s, a.board).Version != 1 {
+		t.Fatal(preview)
+	}
+	patch := func(id, text string) M {
 		o := read(t, s, id)
-		return M{"target": id, "base": o.Version, "baseHash": o.Hash(), "set": M{"audio": cue(lo, hi)}}
+		return M{"target": id, "base": o.Version, "baseHash": o.Hash(), "set": M{"audio": cue(text)}}
 	}
-	req["edits"] = []M{patch(left, 0, 1)}
-	bad(t, s, "INVALID_REFERENCE", "submit", as[M](req))
-	if read(t, s, left).Version != 2 || read(t, s, a.board).Version != 1 {
-		t.Fatal("failed rebind changed history")
-	}
-	req["edits"] = []M{patch(left, 0, 1), patch(right, 1, 3)}
-	pre := call(t, s, "preview", req)
-	plan := as[M](compactWrite(pre, false)["plan"])
+	req["edits"] = []M{patch(left, "走"), patch(right, "吧。")}
+	plan := as[M](compactWrite(call(t, s, "preview", req), false)["plan"])
 	if enc(plan["coverageChanges"]) != "[]" || len(as[[]M](plan["written"])) != 2 {
-		t.Fatal(pre)
+		t.Fatal(plan)
 	}
 	call(t, s, "submit", req)
 	for _, id := range []string{left, right} {

@@ -73,7 +73,7 @@ curl -X POST -H "X-Studio-Session: $SESSION" -H "Authorization: Bearer $TOKEN" "
 | GET /v1/assets/{type}/{key} | 读取当前结构化资产，可传 at 查询历史提交 |
 | PUT /v1/assets/{type}/{key} | 传 base、baseHash、requestId、完整 data 和可选 refs。首次创建 base 为 0，省略 refs 会保留原关联 |
 | GET /v1/objects | 作品根目录，可传 kind |
-| GET /v1/objects/{id} | 按 24 位对象 ID 读取，入口对象可传 as=novel/1、screenplay/1 或 storyboard/1 |
+| GET /v1/objects/{id} | 按 24 位对象 ID 读取，入口对象可传 as=novel/1、screenplay/1 或 storyboard/2 |
 | PATCH /v1/objects/{id} | 传 base、baseHash、requestId、set 和可选 refs。同一 human/ui 可连续改稿 |
 | GET /v1/assets/{type}/{key}/refs 或 /v1/objects/{id}/refs | 公开依据和公开使用者 |
 | GET /v1/changes?after=0 | 创作区增量，按 next 返回的 after、through、limit、offset 续读 |

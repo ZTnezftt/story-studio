@@ -3,9 +3,9 @@
   "type": "object",
   "properties": {
     "format": {
-      "const": "storyboard/1"
+      "const": "storyboard/2"
     },
-    "shots": {
+    "scenes": {
       "type": "array",
       "items": {
         "type": "object",
@@ -18,194 +18,190 @@
             "type": "string",
             "pattern": "\\S"
           },
-          "visual": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "durationMs": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "size": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "angle": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "move": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "sources": {
+          "scriptScenes": {
             "type": "array",
             "items": {
               "type": "string",
               "pattern": "\\S"
             },
-            "minItems": 0
+            "uniqueItems": true
           },
-          "audio": {
+          "shots": {
             "type": "array",
             "items": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "text": {
-                      "type": "string",
-                      "pattern": "\\S"
-                    },
-                    "extra": {
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "text"
-                  ],
-                  "additionalProperties": false
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "\\S"
                 },
-                {
-                  "type": "object",
-                  "properties": {
-                    "use": {
-                      "type": "string",
-                      "pattern": "\\S"
-                    },
-                    "span": {
-                      "type": "array",
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "items": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 2147483647
+                "size": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "angle": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "move": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "action": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "sound": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "notes": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "duration": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "multipleOf": 0.001,
+                  "maximum": 9007199254740.991
+                },
+                "audio": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "speaker": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "text": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "note": {
+                        "type": "string",
+                        "pattern": "\\S"
                       }
                     },
-                    "extra": {
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "use"
-                  ],
-                  "additionalProperties": false
-                }
-              ]
-            },
-            "minItems": 0
-          },
-          "subtitles": {
-            "type": "array",
-            "items": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "text": {
-                      "type": "string",
-                      "pattern": "\\S"
-                    },
-                    "extra": {
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "text"
-                  ],
-                  "additionalProperties": false
+                    "required": [
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
-                {
-                  "type": "object",
-                  "properties": {
-                    "use": {
-                      "type": "string",
-                      "pattern": "\\S"
-                    },
-                    "span": {
-                      "type": "array",
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "items": {
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "scene",
+                          "source",
+                          "audio",
+                          "unlinked",
+                          "added"
+                        ]
+                      },
+                      "target": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "cue": {
                         "type": "integer",
-                        "minimum": 0,
-                        "maximum": 2147483647
+                        "minimum": 0
                       }
                     },
-                    "extra": {
-                      "type": "object"
-                    }
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "scene",
+                                "source",
+                                "audio"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "target"
+                          ]
+                        },
+                        "else": {
+                          "not": {
+                            "required": [
+                              "target"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "const": "audio"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "cue"
+                          ]
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "scene",
+                                "source"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "not": {
+                            "required": [
+                              "cue"
+                            ]
+                          }
+                        }
+                      }
+                    ]
                   },
-                  "required": [
-                    "use"
-                  ],
-                  "additionalProperties": false
+                  "uniqueItems": true
+                },
+                "extra": {
+                  "type": "object"
                 }
-              ]
-            },
-            "minItems": 0
-          },
-          "extra": {
-            "type": "object"
-          },
-          "start": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "action": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "end": {
-            "type": "string",
-            "pattern": "\\S"
+              },
+              "required": [],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
           "scene",
-          "durationMs"
+          "shots"
         ],
-        "additionalProperties": false,
-        "oneOf": [
-          {
-            "required": [
-              "start",
-              "action",
-              "end"
-            ],
-            "not": {
-              "required": [
-                "visual"
-              ]
-            }
-          },
-          {
-            "required": [
-              "visual"
-            ],
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "start"
-                  ]
-                },
-                {
-                  "required": [
-                    "action"
-                  ]
-                },
-                {
-                  "required": [
-                    "end"
-                  ]
-                }
-              ]
-            }
-          }
-        ]
+        "additionalProperties": false
       },
       "minItems": 1
     },
@@ -215,7 +211,7 @@
   },
   "required": [
     "format",
-    "shots"
+    "scenes"
   ],
   "additionalProperties": false
 }

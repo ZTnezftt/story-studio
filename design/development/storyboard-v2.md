@@ -1,6 +1,6 @@
 # 文字分镜 V2 设计与改造清单
 
-> 设计提案，尚未实现。基线为 dev `fd4caf18e14e2c65497bf40223f0e0b30eb8b310`。现行协议见[分镜交接](../../.agents/skills/story-project/references/storyboard.md)。文末有完整的单场 JSON 样例。
+> V2 实现与验收记录。基线为 dev `fd4caf18e14e2c65497bf40223f0e0b30eb8b310`。现行协议见[分镜交接](../../.agents/skills/story-project/references/storyboard.md)。文末有完整的单场 JSON 样例。
 
 ## 产品边界
 
@@ -10,7 +10,7 @@ Studio 管理身份、顺序、依据、版本、资产和交付。创作者只�
 
 ## 创作协议
 
-单场写成 `{ "scene": "宴会厅 · 夜内", "shots": [...] }`。多场按出现顺序组成 `scenes` 数组。集数、稿名、目标时长和依据可由项目上下文提供。场次标题允许重复，返回同一地点也可另起一段。系统使用稳定身份区分场次，不能用标题当主键。标准交换格式拟标记为 `storyboard/2`，由工具封装。
+单场写成 `{ "scene": "宴会厅 · 夜内", "shots": [...] }`。多场按出现顺序组成 `scenes` 数组。集数、稿名、目标时长和依据可由项目上下文提供。场次标题允许重复，返回同一地点也可另起一段。系统使用稳定身份区分场次，不能用标题当主键。标准交换格式为 `storyboard/2`，由工具封装。
 
 | 镜头字段 | 表达内容 | 填写方式 |
 | --- | --- | --- |
@@ -67,22 +67,42 @@ Studio 管理身份、顺序、依据、版本、资产和交付。创作者只�
 
 以下为基线上的入口。实施时同步[维护清单](../maintenance.md)、帮助、接口说明、Skill、示例和测试。采用新格式，旧作品目录原样保留，不自动覆盖、转换或删除。
 
-- [ ] **协议与入库**　[Schema](../../internal/studio/schema/storyboard.json)、[对象和引用](../../internal/studio/objects.go)、[画面组合](../../internal/studio/picture.go)、[创作准备](../../.agents/skills/story-project/scripts/prepare.py)。同时调整导入、局部写入、机器可读字段和演示转换器。移除三段齐填、手写 key、use/span、sources 和 omit 的强制要求。
-- [ ] **查询与换版**　[镜头展开](../../internal/studio/shot_script.go)、[精简视图](../../internal/studio/shot_context.go)、[覆盖比较](../../internal/studio/rebind_coverage.go)、[换版](../../internal/studio/rebind_edit.go)。保留本镜正文，补齐视图字段。整稿与局部修改使用相同的依据逻辑。
-- [ ] **估时与检查**　[估读脚本](../../.agents/skills/story-project/scripts/episode_timing.py)、[镜头复核](../../internal/studio/shot_checks.go)。避免只计有 use 的台词，处理缺少时长和空镜。CLI、脚本与页面共享确定性规则。
-- [ ] **资产**　[资产工具](../../cmd/studio/scripts/asset.py) 通过 shot-context 的 outline 读取镜头。核对字段白名单、说话人、场景定位和缺少 sources 的路径。覆盖 plan、compare、uses、audit 以及单镜回读。
-- [ ] **交付**　[单项导出](../../internal/studio/render.go)、[制作表](../../internal/studio/interchange.go)、[打包](../../internal/studio/delivery.go)、[选稿](../../internal/studio/delivery_selection.go)。同步修改两套表头、声音渲染、缺起幅警告和交付时重新执行的旧覆盖检查。
-- [ ] **创作入口**　更新内置和外接导演交接、项目管理、资产提取和换版说明。保留剧本入库后重新检出单集、分角色交稿、审查与写入权限。
+- [x] **协议与入库**　[Schema](../../internal/studio/schema/storyboard.json)、[对象和引用](../../internal/studio/objects.go)、[画面组合](../../internal/studio/picture.go)、[创作准备](../../.agents/skills/story-project/scripts/prepare.py)。同时调整导入、局部写入、机器可读字段和演示转换器。移除三段齐填、手写 key、use/span、sources 和 omit 的强制要求。
+- [x] **查询与换版**　[镜头展开](../../internal/studio/shot_script.go)、[精简视图](../../internal/studio/shot_context.go)、[覆盖比较](../../internal/studio/rebind_coverage.go)、[换版](../../internal/studio/rebind_edit.go)。保留本镜正文，补齐视图字段。整稿与局部修改使用相同的依据逻辑。
+- [x] **估时与检查**　[估读脚本](../../.agents/skills/story-project/scripts/episode_timing.py)、[镜头复核](../../internal/studio/shot_checks.go)。避免只计有 use 的台词，处理缺少时长和空镜。CLI、脚本与页面共享确定性规则。
+- [x] **资产**　[资产工具](../../cmd/studio/scripts/asset.py) 通过 shot-context 的 outline 读取镜头。核对字段白名单、说话人、场景定位和缺少 sources 的路径。覆盖 plan、compare、uses、audit 以及单镜回读。
+- [x] **交付**　[单项导出](../../internal/studio/render.go)、[制作表](../../internal/studio/interchange.go)、[打包](../../internal/studio/delivery.go)、[选稿](../../internal/studio/delivery_selection.go)。同步修改两套表头、声音渲染、缺起幅警告和交付时重新执行的旧覆盖检查。
+- [x] **创作入口**　更新内置和外接导演交接、项目管理、资产提取和换版说明。保留剧本入库后重新检出单集、分角色交稿、审查与写入权限。
 
 ## 验收场景
 
-用下方样例在新临时项目内走完准备、保存、回读、局部修改、资产核查、选稿和导出。以下为预期结果，尚待实现后验证。
+用下方样例在新临时项目内走完准备、保存、回读、局部修改、资产核查、选稿和导出。以下用例由 CLI 和 Go 回归覆盖，独立 QA 验收另行进行。
 
 - 13 镜合计 36.5 秒。02 至 05 镜承接一句话，09 至 10 镜承接另一句。无需手写字符位置。06 只有起幅，08 没有起幅，11 无对白。导出无空箭头或虚构内容。
 - 03 镜沈栀出镜、沈母发声。10 镜沈父出镜、沈母发声。不得仅因画外音登记沈母可见。画面、对白、声音和公开备注能在各稿件中完整找到。
 - 变体覆盖七种非空画面组合、占位镜头、重复台词、多场同名、缺少镜长、同镜多人发声。删去 06 和 13 的时长后应显示已估 11/13 镜、已知 31 秒。
 - 无 AI 时也能手动修订和管理依据。插镜后按原身份追踪批注，剧本换版不覆盖现稿。对照历史回读、签发原件和选稿审计，确认候选关联没有污染正式证据。
 - 关联 QA 工单 `qw-t7xh`。建议评估明显时间冲突的发现能力、创作操作负担和误报，不以消除全部估读偏差为目标。验收契约由 QA 裁决，本提案不改变工单状态。
+
+## 实现与复现
+
+- 已采用的单集仍是整稿依据。分镜根的 `scenes` 以稳定短名和 `count` 划分有序子镜头，交换稿还原为嵌套场次。保留镜头 ID 和版本语义，详见[局部修改、插镜与复制](../headless/manual/save.md#分镜局部修改)。一拆多、多合一以备选分镜和私有 `records.uses/outputs` 记录新旧对应，保留原稿并显式选稿。
+- 只持久化明确决定。`scriptScenes`、镜头 `links` 和 `audio` 分别表达核对范围、确定的关系和本镜原话。自动匹配、疑点与字符区间按每稿的绑定版本计算，见[声音对照](../headless/shot-audio.md)。匹配采用文字、发声者和场次，语义、重播和接戏由人复核。
+- 面向创作者的交换稿使用十进制秒，内部用整数毫秒。可在 `shot-context` 单独指定 `targetMs` 和 `charsPerSecond`，与准备报告对读。仅 `--short-drama` 预设一分钟和每秒四字。缺项不补时，估读不改变稿件。
+- Headless 存储格式升至 6，旧作品不原地迁移。沿用公开读写和下载权限、已有锁、手改保护、候选采用、历史与签发流程。未新增页面、硬性节奏门槛或多轨时间线。
+
+按[构建说明](build.md)重建两项命令后，在仓库根执行下列用例，均自行创建临时项目。
+
+```sh
+go test -count=1 ./internal/studio -run '^TestStoryboardV2'
+python3 -B tests/storyboard_v2.py
+python3 -B tests/skill_adapter.py
+python3 -B tests/agent_pacing.py
+```
+
+[端到端用例](../../tests/storyboard_v2.py)直接读取下方样例，检查完整稿、缺时长稿、选稿、逐镜选用、用途疑点、导出和签发原件。[局部与历史用例](../../internal/studio/storyboard_v2_test.go)覆盖多场同名、重复台词、跨块拼接、手工确认与解除、插镜后换版、复制与拆合以及整笔失败。`qw-t7xh` 的状态和裁决仍由 QA 管理。
+
+样例中 79 个可计数字符按每秒 4 字估读为 19.75 秒，导演估时为 36.5 秒。原稿没有单镜估读超时。仅把第 10 镜从 4 秒改为 1 秒后，准备报告和逐镜提示均定位到第 10 镜，11 字估读 2.75 秒，超过镜长 1.75 秒。反应和静默可以解释估读与总时长的差距。此对照用于验证计算和提示，不代表实际配音或质量达标。
 
 ## 附录 · 宴会厅对峙
 

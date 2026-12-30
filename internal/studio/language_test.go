@@ -50,7 +50,7 @@ func TestStudioLanguageStrict(t *testing.T) {
 	s := project(t)
 	d := rawOK(t, s, M{"op": "describe", "collection": "shots"})
 	ms := as[M](as[M](d["fields"])["durationMs"])
-	if ms["type"] != "integer" || ms["unit"] != "ms" || ms["required"] != true {
+	if ms["type"] != "integer" || ms["unit"] != "ms" || ms["required"] == true {
 		t.Fatal(d)
 	}
 	totals := func(wantN, wantMS int, opts M) {
@@ -67,7 +67,7 @@ func TestStudioLanguageStrict(t *testing.T) {
 	a := seed(t, s, false)
 	totals(8, 24000, M{})
 	where := M{"durationMs": M{">": 3000}}
-	totals(2, 8000, M{"where": where, "parent": a.board, "groupBy": []string{"parent", "scene"}})
+	totals(2, 8000, M{"where": where, "parent": a.board, "groupBy": []string{"parent", "angle"}})
 	rows := as[[]M](rawOK(t, s, M{"op": "find", "collection": "shots", "where": where, "select": []string{"key", "durationMs"}, "sort": []string{"key"}})["items"])
 	if len(rows) != 2 || rows[0]["key"] != "m3" || rows[1]["key"] != "m5" || integer(rows[0], "durationMs") != 4000 || len(rows[0]) != 3 {
 		t.Fatal(rows)
@@ -376,7 +376,7 @@ func TestStudioLanguageDeclaredFieldsAndPatches(t *testing.T) {
 	s := project(t)
 	d := rawOK(t, s, M{"op": "describe", "collection": "shots"})
 	fields := as[M](d["fields"])
-	if as[M](fields["audio.text"])["type"] != "string" || as[M](fields["audio.use"])["required"] == true || as[M](fields["subtitles.span"])["type"] != "array" {
+	if as[M](fields["audio.text"])["type"] != "string" || as[M](fields["audio.speaker"])["type"] != "string" || as[M](fields["audio.note"])["type"] != "string" || fields["audio.use"] != nil {
 		t.Fatal(fields)
 	}
 	rawOK(t, s, M{"op": "find", "collection": "shots", "where": M{"audio": M{"elem": M{"text": "line"}}}})

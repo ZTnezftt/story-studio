@@ -98,7 +98,7 @@ func (s *session) restoreVersion(r M, dry bool) M {
 			// Use the normal validators and rebuild native shot links from
 			// the currently selected episode when only a field is restored.
 			if next.Kind == "shot" {
-				normalizeShot(next.Fields, current.Fields, patch)
+				reconcileAudioLinks(next.Fields, current.Fields, patch)
 			}
 			s.validateEdit(next)
 			old = next

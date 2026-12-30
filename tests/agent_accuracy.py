@@ -26,12 +26,12 @@ def verify(tmp, compound=False):
         basis = p.call('checkout', target=eid)['basis']
 
         def cut(label):
-            shots = [dict(key='m'+str(n), scene='s', durationMs=3000, size='近景', angle='平视',
-                          move='固定', visual=text, sources=[blocks[n-1]['key']],
-                          audio=[dict(use='b')] if n==2 else [])
+            shots = [dict(key='m'+str(n), duration=3, size='近景', angle='平视',
+                          move='固定', action=text, links=[dict(kind='source',target=blocks[n-1]['key'])],
+                          audio=[dict(speaker='林秋',text='赵医生到了吗？')] if n==2 else [])
                      for n,text in enumerate(('小林放下钥匙。', '电话指示灯亮起。', '屏幕显示赵医生的照片。'),1)]
             return p.call('submit', mode='create', requestId=label, basis=basis,
-                          product=dict(format='storyboard/1', shots=shots))['id']
+                          product=dict(format='storyboard/2', scenes=[dict(scene=scene['location'],shots=shots)]))['id']
 
         first, second = cut('first'), cut('second')
 

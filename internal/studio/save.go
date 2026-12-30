@@ -98,6 +98,8 @@ func checkPatch(kind string, fields M, path string) {
 			if k == "data" {
 				continue
 			}
+		case kind == "shot" && k == "duration", kind == "storyboard" && k == "insert":
+			continue
 		case kind == "scene" && k == "blocks":
 			continue
 		case props[k] != nil && !reservedField(k) && k != "format":
@@ -201,7 +203,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 		}
 		edits[i] = edit
 	}
-	req := M{"op": "submit", "mode": "edit", "edits": edits}
+	req := M{"op": "submit", "mode": "edit", "edits": edits, "saveBatch": true}
 	if v, ok := r["requires"]; ok {
 		inputs := as[[]M](v)
 		for j, input := range inputs {

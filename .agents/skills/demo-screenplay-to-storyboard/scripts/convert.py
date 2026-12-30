@@ -14,42 +14,52 @@ def length(block):
 def convert(product):
     if product.get("format") != "screenplay/1" or len(product["episodes"]) != 1:
         raise ValueError("请检出单集 screenplay/1")
-    shots = []
+    scenes, number = [], 0
     for scene in product["episodes"][0]["scenes"]:
+        shots = []
+        title = " · ".join(scene[k] for k in ("location","time","setting"))
+        scenes.append(dict(scene=title, shots=shots))
         previous = None
         for i, block in enumerate(scene["blocks"]):
             kind, key = block["kind"], block["key"]
-            channel = {"dialogue": "audio", "narration": "audio", "sound": "audio",
-                       "subtitle": "subtitles"}.get(kind)
-            # A line or a sound immediately following an action plays over that shot.
-            if channel and previous == "action":
-                shots[-1][channel] = [{"use": key}]
-                shots[-1]["durationMs"] = max(shots[-1]["durationMs"], length(block))
-                previous = kind
-                continue
-            shot = {"key": f"m{len(shots)+1}", "scene": scene["key"], "durationMs": length(block),
-                    "angle": "平视", "size": "全景" if i == 0 else "中景", "move": "固定"}
-            if channel:
-                shot[channel] = [{"use": key}]
-                if kind == "dialogue":
-                    speaker = block["speaker"]
-                    shot["size"] = "近景"
-                    shot["visual"] = f"{speaker}开口，镜头停在面部。" if speaker != "人声" else "切向说话人。"
-                else:
-                    shot["visual"] = f"停在{scene['location']}的空镜。"
+            if previous == "action" and kind in ("dialogue","narration","sound","subtitle"):
+                shot = shots[-1]
+                shot["duration"] = max(shot["duration"], length(block)/1000)
             else:
-                shot.update(sources=[key], visual=block["text"])
-                if any(word in block["text"] for word in ("奔", "追", "冲进", "跑", "钻进")):
-                    shot["move"] = "跟拍"
-                elif i and any(word in block["text"] for word in ("望", "抬头", "抬眼", "盯", "看清")):
-                    shot.update(size="近景", move="缓推")
-                elif i and len(block["text"]) <= 16:
-                    shot["size"] = "特写"
-            shots.append(shot)
+                number += 1
+                shot = dict(key=f"m{number}", duration=length(block)/1000, angle="平视",
+                            size="全景" if i == 0 else "中景", move="固定",
+                            links=[dict(kind="scene",target=scene["key"])])
+                shots.append(shot)
+            if kind in ("dialogue","narration"):
+                speaker = block.get("speaker","旁白")
+                cue = dict(speaker=speaker, text=block["text"])
+                note = "，".join(block[k] for k in ("delivery","tone") if k in block)
+                if note:
+                    cue["note"] = note
+                shot["audio"] = [cue]
+                shot["links"].append(dict(kind="audio",target=key,cue=0))
+                if previous != "action" and kind=="dialogue" and not block.get("delivery"):
+                    shot.update(size="近景",action=f"{speaker}开口，镜头停在面部。")
+            else:
+                shot["links"].append(dict(kind="source",target=key))
+                if kind=="sound":
+                    shot["sound"] = block["text"]
+                elif kind=="subtitle":
+                    shot["action"] = shot.get("action","") + "画面文字“" + block["text"] + "”"
+                else:
+                    shot["action"]=block["text"]
+                    if any(word in block["text"] for word in ("奔", "追", "冲进", "跑", "钻进")):
+                        shot["move"] = "跟拍"
+                    elif i and any(word in block["text"] for word in ("望", "抬头", "抬眼", "盯", "看清")):
+                        shot.update(size="近景", move="缓推")
+                    elif i and len(block["text"]) <= 16:
+                        shot["size"] = "特写"
+            shot.setdefault("action",f"停在{scene['location']}的空镜。")
             previous = kind
-    if not shots:
+    if not number:
         raise ValueError("该集没有可用的内容块")
-    return {"product": {"format": "storyboard/1", "shots": shots}}
+    return {"product": {"format": "storyboard/2", "scenes": scenes}}
 
 
 if __name__ == "__main__":

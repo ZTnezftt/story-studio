@@ -12,7 +12,7 @@ import sys
 import episode_timing
 
 
-class InvalidCue(ValueError):
+class InvalidField(ValueError):
     def __init__(self, message, path):
         super().__init__(message)
         self.path = path
@@ -56,7 +56,7 @@ def selection(spec, count):
 # has no part in choosing the schema or establishing the input version.
 PRODUCTS = {
     "novel/1": ("screenplay/1", "episodes", {"title", "synopsis"}),
-    "screenplay/1": ("storyboard/1", "shots", {"omit"}),
+    "screenplay/1": ("storyboard/2", "scenes", set()),
 }
 
 
@@ -153,100 +153,96 @@ def screenplay(raw, plan, report, timing, full):
     return dict(product=dict(plan, format="screenplay/1"), links=links)
 
 
-CHANNELS = dict(dialogue="audio", narration="audio", sound="audio", subtitle="subtitles")
-
-
 def storyboard(raw, plan, report, timing):
-    scenes = raw["episodes"][0]["scenes"]
-    scene_keys = {s["key"] for s in scenes}
-    blocks = {b["key"]: b for s in scenes for b in s["blocks"]}
-    places = {b["key"]: s["key"] for s in scenes for b in s["blocks"]}
-    sequence = {key: i for i, key in enumerate(blocks)}
-    last_cue = {}
-    covered, ranges, cuts = set(), {}, set()
-    previous = {}
-    warnings = []
-    omitted = plan.pop("omit", {})
-    require(isinstance(omitted, dict), "omit 应为内容块 key 到理由的映射")
-    for key in omitted:
-        require(key in blocks, f"omit 指向未知内容 {key}")
-        text(omitted, key)
-    for shot_index, shot in enumerate(plan["shots"]):
-        k = key_of(shot, cuts)
-        scene = shot["scene"]
-        require(scene in scene_keys, f"{k} 场次不在本集 {scene}")
-        ms = shot["durationMs"]
-        require(type(ms) is int and ms > 0, f"{k} 需要正整数毫秒数")
-        for field in ("start", "action", "end"):
-            text(shot, field)
-        for field in ("size", "angle", "move"):
-            if field in shot:
-                text(shot, field)
-        require("visual" not in shot, f"{k} 用 start、action、end 编排画面")
-        extra = shot.setdefault("extra", {})
-        require(isinstance(extra, dict), f"{k} extra 应为对象")
-        require(not {"start", "action", "end"}.intersection(extra), f"{k} 重复定义起止动作")
-        if "purpose" in shot:
-            extra["purpose"] = shot.pop("purpose")
-        if "continuity" in shot:
-            current = shot.pop("continuity")
-            require(isinstance(current, dict), k + ' 的 continuity 需要 in 和 out，例如 {"in":{"门":"开"},"out":{"门":"关"}}')
-            for side in ("in", "out"):
-                require(isinstance(current.get(side), dict), f"{k} 缺少 continuity.{side}")
-            for name, value in current["in"].items():
-                if name in previous and previous[name] != value:
-                    warnings.append(f"{k} 核查 {name} 从 {previous[name]} 到 {value} 的衔接")
-            previous.update(current["out"])
-            extra["continuity"] = current
-        if not extra:
-            del shot["extra"]
-        for field in ("sources", "audio", "subtitles"):
-            require(isinstance(shot.get(field, []), list), f"{k} 的 {field} 应为数组")
-        for source in shot.get("sources", []):
-            require(source in blocks, f"{k} 未知画面依据 {source}")
-            if places[source] != scene:
-                warnings.append(f"{k} 跨场引用画面 {source}")
-            require(blocks[source]["kind"] not in CHANNELS, f"{k} 请将 {source} 放到声音或字幕栏")
-            covered.add(source)
-        for channel in ("audio", "subtitles"):
-            for cue_index, cue in enumerate(shot.get(channel, [])):
-                require(isinstance(cue, dict), f"{k} 的 {channel} 需要对象")
-                if "text" in cue:
-                    require(set(cue) <= {"text", "extra"}, f"{k} 自写内容不能混用 use 或 span")
-                    text(cue, "text")
-                    continue
-                source = text(cue, "use")
-                if source not in blocks or CHANNELS.get(blocks[source]["kind"]) != channel:
-                    raise InvalidCue(f"{k} 的 {channel} 不能引用 {source}",
-                                     f"/shots/{shot_index}/{channel}/{cue_index}/use")
-                if places[source] != scene:
-                    warnings.append(f"{k} 核查跨场声音或字幕 {source}")
-                last = last_cue.get(channel)
-                if last is not None and sequence[source] < sequence[last]:
-                    warnings.append(f"{k} 核查 {channel} 在 {last} 后回到 {source} 的顺序")
-                last_cue[channel] = source
-                n = len(blocks[source]["text"])
-                span = cue.get("span", [0, n])
-                if not (isinstance(span, list) and len(span) == 2 and
-                        all(type(offset) is int for offset in span) and 0 <= span[0] < span[1] <= n):
-                    raise InvalidCue(f"{k} 非法片段 {source}，原文长度 {n} 个 Unicode 码点（含标点），"
-                                     f"span 需为整数对 [start,end]，左闭右开，0 <= start < end <= {n}",
-                                     f"/shots/{shot_index}/{channel}/{cue_index}/span")
-                a, b = span
-                ranges.setdefault(source, []).append((a, b))
-                covered.add(source)
-    for key, intervals in ranges.items():
-        end = 0
-        for a, b in intervals:
-            require(a == end, f"{key} 的声音或字幕在第 {end} 字后缺漏、重复或乱序")
-            end = b
-        require(end == len(blocks[key]["text"]), f"{key} 最后一个片段没有覆盖结尾")
-    require(not set(omitted).intersection(covered), "已使用的内容不能同时标为略过")
-    missing = sorted(set(blocks) - covered - set(omitted))
-    require(not missing, "尚未落镜或说明略过理由 " + ", ".join(missing))
-    report.update(episode_timing.estimate(raw["episodes"][0], plan["shots"], **timing))
-    report.update(shots=len(cuts), coveredBlocks=len(covered), omitted=omitted, warnings=warnings + report["warnings"])
-    return dict(product=dict(plan, format="storyboard/1"))
+    episode, = raw["episodes"]
+    scene_keys = {s["key"] for s in episode["scenes"]}
+    blocks = {b["key"]: b for s in episode["scenes"] for b in s["blocks"]}
+    keys, issues = set(), []
+
+    def check(ok, path, message):
+        if not ok:
+            raise InvalidField(message, path)
+
+    def fields(row, allowed, path):
+        check(isinstance(row, dict), path, "应为对象")
+        for name in row:
+            check(name in allowed, path + "/" + name, f"分镜不支持 {name}")
+
+    def words(row, required, optional, path):
+        for name in required | (optional & row.keys()):
+            value = row.get(name)
+            check(isinstance(value, str) and value.strip(), path + "/" + name, f"{name} 需为非空文本")
+        if "key" in row:
+            check(row["key"] not in keys, path + "/key", f"重复 key {row['key']}")
+            keys.add(row["key"])
+
+    check(isinstance(plan.get("extra", {}), dict), "/extra", "extra 应为对象")
+    elapsed = 0
+    text_fields = {"key", "start", "action", "end", "size", "angle", "move", "sound", "notes"}
+    for i, scene in enumerate(plan["scenes"]):
+        base = f"/scenes/{i}"
+        fields(scene, {"key", "scene", "shots", "scriptScenes"}, base)
+        words(scene, {"scene"}, {"key"}, base)
+        check(isinstance(scene.get("shots"), list), base+"/shots", "shots 应为数组")
+        targets = scene.get("scriptScenes", [])
+        check(isinstance(targets, list), base+"/scriptScenes", "scriptScenes 应为数组")
+        for j, target in enumerate(targets):
+            check(isinstance(target, str) and target in scene_keys, f"{base}/scriptScenes/{j}", "无效场次")
+            check(target not in targets[:j], f"{base}/scriptScenes/{j}", "重复场次")
+        if not scene["shots"]:
+            issues.append(dict(issue="emptyScene", path=base))
+        for j, shot in enumerate(scene["shots"]):
+            path = f"{base}/shots/{j}"
+            fields(shot, text_fields | {"duration", "audio", "extra", "links"}, path)
+            words(shot, set(), text_fields, path)
+            check(isinstance(shot.get("extra", {}), dict), path+"/extra", "extra 应为对象")
+            if not any(k in shot for k in ("start", "action", "end")):
+                issues.append(dict(issue="missingPicture", path=path))
+            if "duration" in shot:
+                try:
+                    elapsed += episode_timing.milliseconds(shot["duration"])
+                    if elapsed > episode_timing.MAX_MS:
+                        raise ValueError("整稿超出可精确表示的毫秒数")
+                except ValueError as exc:
+                    raise InvalidField(str(exc), path+"/duration") from exc
+            audio = shot.get("audio", [])
+            check(isinstance(audio, list), path+"/audio", "audio 应为数组")
+            for k, cue in enumerate(audio):
+                pos = f"{path}/audio/{k}"
+                fields(cue, {"speaker", "text", "note"}, pos)
+                words(cue, {"text"}, {"speaker", "note"}, pos)
+                if "speaker" not in cue:
+                    issues.append(dict(issue="unknownSpeaker", path=pos, text=cue["text"]))
+            links = shot.get("links", [])
+            check(isinstance(links, list), path+"/links", "links 应为数组")
+            decisions = {}
+            for k, link in enumerate(links):
+                pos = f"{path}/links/{k}"
+                fields(link, {"kind", "target", "cue"}, pos)
+                kind, target = link.get("kind"), link.get("target")
+                check(kind in ("added","unlinked","source","scene","audio"), pos+"/kind", "关联类型无效")
+                if kind in ("added","unlinked"):
+                    check("target" not in link, pos+"/target", "此决定不指定目标")
+                else:
+                    check(isinstance(target,str) and target in (scene_keys if kind=="scene" else blocks),
+                          pos+"/target", "关联目标不在本集")
+                if kind == "audio":
+                    check(blocks[target]["kind"] in ("dialogue","narration"), pos+"/target", "请关联对白或旁白")
+                if "cue" in link or kind == "audio":
+                    cue = link.get("cue")
+                    check(kind not in ("source","scene") and type(cue) is int and 0 <= cue < len(audio),
+                          pos+"/cue", "需填写本镜声音序号，从 0 开始")
+                check(link not in links[:k], pos, "重复关联")
+                cue = link.get("cue")
+                decision = kind if kind in ("added", "unlinked") else "confirmed"
+                check(decisions.get(cue, decision) == decision, pos+"/kind", "同一项的关联决定冲突")
+                check(decisions.get(None, "confirmed") == "confirmed" and
+                      not (cue is None and decision != "confirmed" and decisions),
+                      pos+"/kind", "整镜新增或解除不能与其他关联混用")
+                decisions[cue] = decision
+    shots = episode_timing.board_shots(plan)
+    report.update(episode_timing.estimate(episode, shots, **timing), issues=issues)
+    return dict(product=dict(plan, format="storyboard/2"))
 
 
 def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timing=None):
@@ -259,6 +255,10 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timi
         raw = extract(checkout, chapters, paragraphs, expected)
         output, body, optional = PRODUCTS[raw["format"]]
     require(isinstance(draft, dict), "每次只接收一份创作草稿")
+    if output == "storyboard/2" and "scene" in draft:
+        single = {k: v for k, v in draft.items() if k in ("key","scene","shots","scriptScenes")}
+        require("scenes" not in draft, "scene 与 scenes 只选一种")
+        draft = dict({k: v for k, v in draft.items() if k not in single}, scenes=[single])
     unknown = set(draft) - {"format", "extra", "records", body} - optional
     require(not unknown, f"本次只接受 {output}，请移除字段 {sorted(unknown)}")
     require(draft.get("format", output) == output, f"本次只接受 {output}")
@@ -281,13 +281,7 @@ def prepare(checkout, draft, chapters=None, paragraphs=None, expected=None, timi
         result = screenplay(raw, plan, report, timing or {}, full)
     else:
         result = storyboard(raw, plan, report, timing or {})
-        if report["omitted"]:
-            require(records, "请在 records 中提供一份内部记录，承载本次未拍内容的理由")
-            notes = report["omitted"]
-            records[0]["text"] += "\n\n## 本版未拍内容\n\n" + "\n".join(
-                f"- {k}　{reason}" for k, reason in notes.items())
-            records[0]["sources"] = list(dict.fromkeys(records[0].get("sources", []) + list(notes)))
-    if output == "storyboard/1" or result["links"] or any(r.get("sources") for r in records):
+    if output == "storyboard/2" or result["links"] or any(r.get("sources") for r in records):
         result["sourceBasis"] = checkout["data"]["basis"]
     if records:
         result["records"] = records
@@ -321,7 +315,7 @@ def validate_episode(episode):
         for block in scene["blocks"]:
             require(isinstance(block, dict) and set(block) <= {"key", "kind", "text", "speaker", "delivery",
                                                              "tone", "extra", "from"}, "请只提供剧本内容块")
-            require(text(block, "kind") in {*CHANNELS, "action", "transition"}, "未知剧本内容块类型")
+            require(text(block, "kind") in {"dialogue", "sound", "narration", "subtitle", "action", "transition"}, "未知剧本内容块类型")
             text(block, "text")
             attributes(block, "speaker", "delivery", "tone")
             origins = block.get("from", [])
@@ -411,7 +405,7 @@ def main():
                 modified = "（无法读取修改时间）"
             error["path"] = str(output)
             error["message"] = f"准备失败　输出已存在 {output}{modified}。本次未生成文件，勿提交旧稿，请换新路径重试。"
-        if isinstance(exc, InvalidCue):
+        if isinstance(exc, InvalidField):
             error["path"] = exc.path
         print(json.dumps(dict(ok=False, error=error), ensure_ascii=False), file=sys.stderr)
         raise SystemExit(1)

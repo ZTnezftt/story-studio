@@ -30,9 +30,9 @@ func TestReleaseMakesSelectionAndOutstandingReviewExplicit(t *testing.T) {
 	if clean["source"] != "work" || clean["hasDraft"] != false || integer(clean, "latestFormalVersion") != 1 {
 		t.Error(clean)
 	}
-	call(t, s, "submit", edit(a.m2, 1, "visual", "新工作稿画面"))
+	call(t, s, "submit", edit(a.m2, 1, "action", "新工作稿画面"))
 	basis := call(t, s, "checkout", M{"target": a.board})["basis"]
-	proposal := M{"mode": "candidate", "basis": basis, "edits": []M{{"key": "m8", "set": M{"visual": "未采用的镜头内容"}}}}
+	proposal := M{"mode": "candidate", "basis": basis, "edits": []M{{"key": "m8", "set": M{"action": "未采用的镜头内容"}}}}
 	cid := call(t, s, "submit", proposal)["candidate"]
 	other := edit(a.b8, 1, "text", "无关的剧本候选")
 	other["mode"] = "candidate"
@@ -72,7 +72,7 @@ func TestPreviewShowsContentReferencesOrMetadataOnly(t *testing.T) {
 	approve(t, s, a.board)
 	plan := func(q M) M { return as[M](call(t, s, "preview", q)["plan"]) }
 	for _, value := range []string{"画面2", "另一个画面"} {
-		row := as[[]M](plan(edit(a.m2, 1, "visual", value))["written"])[0]
+		row := as[[]M](plan(edit(a.m2, 1, "action", value))["written"])[0]
 		if row["contentChanged"] != (value != "画面2") || row["referencesChanged"] != false || row["metadataOnly"] != (value == "画面2") {
 			t.Error(row)
 		}

@@ -2,7 +2,7 @@
 
 ## 单项导出
 
-从 `asset boards` 的 `data[].board` 选分镜根。导演分镜表用 `md`，表格用 `shotlist`（CSV）。单项不传 `preview`。
+从 `asset boards` 的 `data[].board` 选分镜根。逐镜文字稿用 `text`，分镜表用 `md` 或 `csv`，制作表用 `shotlist`（CSV）。单项不传 `preview`。
 
 ```sh
 bin/studio "$P" export '{"target":"BOARD_ID","format":"md"}'
@@ -12,7 +12,7 @@ bin/studio "$P" export '{"target":"BOARD_ID","at":7,"format":"md"}' --raw > "$T/
 先查 `data.content`、`durationMs`、`warnings`、`coverageIssues`。把 7 换成 `data.at`，输出到新文件。`--raw` 将正文写到标准输出，警告或错误写到标准错误，核对退出码后使用文件。
 
 - 剧本更新后，分镜仍按[采用版](sources.md)导出。
-- `missingCue` 看 `channel`、`key` 和 `shots`。文字相同也可能缺少 `{"use":"b8"}` 这样的显式引用。
+- `reviewAudio` 和 `unmatchedDialogue` 要对读实际声音和原话。`missingPicture`、`emptyScene`、`unknownSpeaker`、`missingDuration` 分别提示制作缺项。时长不齐时只报 `estimatedShots`、`missingDurations`、`knownDurationMs`，后续起止留空。
 
 ## 项目 ZIP
 

@@ -244,7 +244,7 @@ func TestCurrentFormatOnly(t *testing.T) {
 	for _, name := range []string{"previous", "unknown", "config"} {
 		t.Run(name, func(t *testing.T) {
 			s := project(t)
-			if v := integer(rawOK(t, s, M{"op": "brief"}), "dbVersion"); v != 5 {
+			if v := integer(rawOK(t, s, M{"op": "brief"}), "dbVersion"); v != dbVersion {
 				t.Fatalf("new project created with format %d", v)
 			}
 			seedAssets(t, s)

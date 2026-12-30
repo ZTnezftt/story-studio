@@ -18,7 +18,7 @@ func TestEpisodeHandoffIncludesBoardEditsAndPlanChanges(t *testing.T) {
 	}
 	call(t, s, "submit", edit("workspace/分集规划.md", 1, "text", "第一行\n新版不可漏"))
 	call(t, s, "submit", edit("workspace/other.md", 0, "text", "未引用的私密资料"))
-	c := edit(a.m8, 1, "visual", "候选画面")
+	c := edit(a.m8, 1, "action", "候选画面")
 	c["mode"] = "candidate"
 	id := str(call(t, s, "submit", c), "candidate")
 	ctx := call(t, s, "episode-context", M{"target": a.ep, "after": before, "planLines": []int{1, 1}})

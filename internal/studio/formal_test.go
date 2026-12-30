@@ -118,7 +118,7 @@ func TestFormalGlobalTrees(t *testing.T) {
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": paragraph, "base": 1, "set": M{"text": "新段落"}},
 		{"target": a.b9, "base": 1, "set": M{"text": "新台词"}},
-		{"target": a.m2, "base": 1, "set": M{"visual": "新镜头"}},
+		{"target": a.m2, "base": 1, "set": M{"action": "新镜头"}},
 	}})
 	p["session"] = claim(t, s, "human/test")
 	rawFail(t, s, "PREVIEW_CHANGED", p)

@@ -2,7 +2,6 @@ package studio
 
 import (
 	"maps"
-	"math"
 	"slices"
 	"unicode"
 )
@@ -107,40 +106,21 @@ func spokenLength(text string) int {
 	return count
 }
 
-// Expand cues before counting. Inline sound descriptions have no declared
-// speaker or category. Preserve them without guessing a reading duration.
 func (x *shotScript) shot(o *Object, number int, rate float64) M {
 	row := maps.Clone(o.Fields)
 	row["id"], row["key"], row["number"], row["version"], row["commit"] = o.ID, o.Key, number, o.Version, o.Commit
 	row["refs"] = o.Refs
 	spoken := 0
-	for _, channel := range []string{"audio", "subtitles"} {
-		cues := as[[]M](o.Fields[channel])
-		if len(cues) == 0 {
-			continue
-		}
+	if row["audio"] != nil {
+		cues := as[[]M](row["audio"])
 		for _, cue := range cues {
-			if key := str(cue, "use"); key != "" {
-				block := lookup(x.byKey, key, "block")
-				text := cueText(cue, block.Fields)
-				cue["text"], cue["version"] = text, block.Version
-				for _, k := range []string{"kind", "speaker", "delivery", "tone"} {
-					if v, ok := block.Fields[k]; ok {
-						cue[k] = v
-					}
-				}
-				if cue["kind"] == "dialogue" || cue["kind"] == "narration" {
-					spoken += spokenLength(text)
-				}
-			}
+			spoken += spokenLength(str(cue, "text"))
 		}
-		row[channel] = cues
+		row["audio"] = cues
 	}
 	row["spokenChars"] = spoken
 	if rate > 0 {
-		estimate := math.Ceil(float64(spoken) * 1000 / rate)
-		ensure(estimate <= 9007199254740991, "charsPerSecond too small for an estimate")
-		row["readMs"] = int(estimate)
+		row["readMs"] = readTime(spoken, rate)
 	}
 	return row
 }

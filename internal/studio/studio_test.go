@@ -188,12 +188,12 @@ func TestHistoryAndRetry(t *testing.T) {
 func TestCandidateAndConflict(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	r := edit(a.m8, 1, "visual", "角色乙拔钥匙。")
+	r := edit(a.m8, 1, "action", "角色乙拔钥匙。")
 	r["actor"] = "human/director"
 	call(t, s, "submit", r)
-	bad(t, s, "VERSION_CONFLICT", "submit", edit(a.m8, 1, "visual", "被覆盖"))
-	bad(t, s, "PROTECTED", "submit", edit(a.m8, 2, "visual", "被覆盖"))
-	p := edit(a.m8, 2, "visual", "角色乙抢先拔走了钥匙。")
+	bad(t, s, "VERSION_CONFLICT", "submit", edit(a.m8, 1, "action", "被覆盖"))
+	bad(t, s, "PROTECTED", "submit", edit(a.m8, 2, "action", "被覆盖"))
+	p := edit(a.m8, 2, "action", "角色乙抢先拔走了钥匙。")
 	p["mode"] = "candidate"
 	candidate := call(t, s, "submit", p)
 	if read(t, s, a.m8).Version != 2 {
@@ -226,7 +226,7 @@ func TestAtomicFailure(t *testing.T) {
 	}})
 	bad(t, s, "NOT_FOUND", "read", M{"target": "workspace/progress.md"})
 	b := fixture(t, "storyboard")
-	b["shots"].([]any)[7].(M)["scene"] = "bad"
+	b["scenes"].([]any)[0].(M)["scriptScenes"] = []string{"bad"}
 	bad(t, s, "INVALID_REFERENCE", "submit", M{"product": b, "basis": a.input["basis"]})
 	if s.Run(M{"op": "overview"})["commit"] != 3 {
 		t.Fatal("partial write")
@@ -314,8 +314,9 @@ func TestExplicitRebind(t *testing.T) {
 		integer(summary, "pictureChanged") != 0 || summary["orderChanged"] != false {
 		t.Fatal(summary)
 	}
-	if !strings.Contains(str(call(t, s, "export", M{"target": a.board}), "content"), "改稿九。") {
-		t.Fatal("new dialogue missing")
+	cut := call(t, s, "export", M{"target": a.board})
+	if !strings.Contains(str(cut, "content"), "对白九。") || strings.Contains(str(cut, "content"), "改稿九。") || !strings.Contains(enc(cut["coverageIssues"]), "改稿九。") {
+		t.Fatal("rebind replaced dialogue or hid the new source", cut)
 	}
 	if !strings.Contains(str(call(t, s, "export", M{"target": a.board, "at": 2}), "content"), "对白九。") {
 		t.Fatal("history changed")
@@ -370,7 +371,7 @@ func TestHandoffBasisAndBatchRefs(t *testing.T) {
 	a := seed(t, s, false)
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": "comments/director.md", "base": 0, "set": M{"text": "保留这一镜"}, "refs": []M{{"target": a.m8, "kind": "about"}}},
-		{"target": a.m8, "base": 1, "set": M{"visual": "角色乙拔钥匙。"}},
+		{"target": a.m8, "base": 1, "set": M{"action": "角色乙拔钥匙。"}},
 	}})
 	ref := read(t, s, "comments/director.md").Refs[0]
 	if ref.Version != 2 || ref.At != 3 {
@@ -380,12 +381,12 @@ func TestHandoffBasisAndBatchRefs(t *testing.T) {
 	proposal["basis"] = call(t, s, "checkout", M{"target": a.board})["basis"]
 	proposal["mode"] = "candidate"
 	result := call(t, s, "submit", proposal)
-	call(t, s, "submit", edit(a.m8, 2, "visual", "角色甲没抬手。"))
+	call(t, s, "submit", edit(a.m8, 2, "action", "角色甲没抬手。"))
 	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": result["candidate"], "confirm": true})
 	if read(t, s, a.b10).Version != 1 {
 		t.Fatal("stale candidate adopted")
 	}
-	stale := edit(a.m8, 1, "visual", "早期备选。")
+	stale := edit(a.m8, 1, "action", "早期备选。")
 	stale["mode"] = "candidate"
 	saved := call(t, s, "submit", stale)
 	bad(t, s, "VERSION_CONFLICT", "adopt", M{"candidate": saved["candidate"], "confirm": true})

@@ -51,6 +51,8 @@ bin/studio "$P" asset shot 2 17 --expand recorded
 
 ## 提取步骤
 
+先核对所选 `storyboard/2` 的 `shot-context`。`outline:true` 返回场次短名、全部已有画面段和实际声音。主空间按本镜所处位置判断，同名场可有不同布景。未写起幅仍须核对动作和落幅。`audio[].speaker` 提供发声线索，画外发言、对白提及或 `notes` 中“不要露出某人”均不能作为可见依据。复核 `durationOnly` 和 `speakerChange` 时分别核对改时长与换声，避免把版本过期直接判作换人。
+
 每条镜头选用必须在 setting 数组填一张主空间 location 卡。只闻其声的镜头也填画面所处的主空间，用 voice 标记已确认的发声角色。若空间仍不明确，保留为未登记并记录待核依据。plan 只准备请求，仍须用 Studio 的 preview 核验格式、引用和修订。
 
 1. 由管理方独占写入。先核对 `brief`、`changes`、`asset overview`、`asset boards`、`asset audit`，检查 `edition`。用 `asset compare` 的画面、动作、声音、名单与登记差异作逐镜复核线索。近名场景候选不得自行合并。检出正式分镜，回看其依据版本的剧本、原著和双区笔记。对照上下镜和后续复现，避免提前揭露身份。有冲突先保留原稿，记录疑点。

@@ -608,9 +608,9 @@ def review(call, number, target, keys, board=None, timing=None, sources=False):
         board_basis = obj["basis"]
         source = ep
         if board_basis["snapshot"] != data["basis"]["snapshot"]:
-            rows.append(f"分镜沿用旧依据 @{board_basis['at']}，按原对白复核")
+            rows.append(f"分镜沿用旧依据 @{board_basis['at']}，按分镜实际对白复核")
             source, = call("checkout", target=target, at=board_basis["at"])["data"]["product"]["episodes"]
-        stats = episode_timing.estimate(source, selected["product"]["shots"], **timing)
+        stats = episode_timing.estimate(source, episode_timing.board_shots(selected["product"]), **timing)
         rows.append(board + " " + episode_timing.summary(stats))
     rows.append(render(ep, keys or sources))
     if sources and basis:

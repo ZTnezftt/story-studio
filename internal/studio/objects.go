@@ -2,10 +2,13 @@ package studio
 
 import (
 	"embed"
-	js "github.com/santhosh-tekuri/jsonschema/v6"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
+
+	js "github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 )
 
 //go:embed schema/*.json
@@ -13,13 +16,20 @@ var files embed.FS
 var shape = map[string]string{"novel": "chapters", "chapter": "paragraphs", "screenplay": "episodes", "episode": "scenes", "scene": "blocks", "storyboard": "shots"}
 var child = map[string]string{"novel": "chapter", "chapter": "paragraph", "screenplay": "episode", "episode": "scene", "scene": "block", "storyboard": "shot"}
 
+func productFormat(kind string) string {
+	if kind == "storyboard" {
+		return "storyboard/2"
+	}
+	return kind + "/1"
+}
+
 func schemaDoc(format string) M {
 	switch format {
-	case "novel/1", "screenplay/1", "storyboard/1", "catalog/1", "history/1":
+	case "novel/1", "screenplay/1", "storyboard/2", "catalog/1", "history/1":
 	default:
-		fail("INVALID_FORMAT", "expected novel/1, screenplay/1, storyboard/1, catalog/1 or history/1")
+		fail("INVALID_FORMAT", "expected novel/1, screenplay/1, storyboard/2, catalog/1 or history/1")
 	}
-	b, e := files.ReadFile("schema/" + strings.TrimSuffix(format, "/1") + ".json")
+	b, e := files.ReadFile("schema/" + strings.SplitN(format, "/", 2)[0] + ".json")
 	must(e)
 	var doc M
 	decode(string(b), &doc)
@@ -31,7 +41,7 @@ var compiled = sync.OnceValue(func() map[string]*js.Schema {
 	for _, name := range []string{"novel", "screenplay", "storyboard"} {
 		c := js.NewCompiler()
 		uri := "https://local.invalid/" + name + ".json"
-		must(c.AddResource(uri, schemaDoc(name+"/1")))
+		must(c.AddResource(uri, schemaDoc(productFormat(name))))
 		for k := name; k != ""; k = child[k] {
 			sh, e := c.Compile(uri)
 			must(e)
@@ -39,18 +49,43 @@ var compiled = sync.OnceValue(func() map[string]*js.Schema {
 			if k == name {
 				uri += "#"
 			}
+			if k == "storyboard" {
+				uri += "/properties/scenes/items"
+			}
 			uri += "/properties/" + shape[k] + "/items"
 		}
 	}
 	return result
 })
 
-func validate(k string, p M) {
+func validate(k string, p M) { validateAt(k, p, "") }
+func validateAt(k string, p M, path string) {
 	sh := compiled()[k]
 	if sh == nil {
 		fail("INVALID_FORMAT", "unknown product "+k)
 	}
 	if err := sh.Validate(as[M](p)); err != nil {
+		if path != "" {
+			if v, ok := err.(*js.ValidationError); ok {
+				for len(v.Causes) > 0 {
+					v = v.Causes[0]
+				}
+				for _, key := range v.InstanceLocation {
+					path = keyPath(path, key)
+				}
+				switch k := v.ErrorKind.(type) {
+				case *kind.Required:
+					if len(k.Missing) > 0 {
+						path = keyPath(path, k.Missing[0])
+					}
+				case *kind.AdditionalProperties:
+					if len(k.Properties) > 0 {
+						path = keyPath(path, k.Properties[0])
+					}
+				}
+			}
+			failAt("INVALID_FORMAT", path, err.Error())
+		}
 		fail("INVALID_FORMAT", err.Error())
 	}
 }
@@ -93,6 +128,9 @@ func (o *Object) space() string {
 }
 func (s *session) assemble(o *Object, at int, index map[string]*Object) M {
 	p := as[M](o.Fields)
+	if o.Kind == "shot" {
+		exchangeShot(p)
+	}
 	if o.Key != "" {
 		p["key"] = o.Key
 		if index != nil {
@@ -104,7 +142,11 @@ func (s *session) assemble(o *Object, at int, index map[string]*Object) M {
 		for _, cid := range o.Children {
 			items = append(items, s.assemble(s.get(cid, at), at, index))
 		}
-		p[field] = items
+		if o.Kind == "storyboard" {
+			expandBoard(p, items)
+		} else {
+			p[field] = items
+		}
 	}
 	return p
 }
@@ -171,33 +213,6 @@ func (o *Object) link(k string, t *Object, at int) {
 	}
 	o.Refs = append(o.Refs, link)
 }
-func (o *Object) shotLinks(idx map[string]*Object, at int) {
-	o.Refs = nil
-	o.link("scene", lookup(idx, str(o.Fields, "scene"), "scene"), at)
-	for _, key := range as[[]string](o.Fields["sources"]) {
-		o.link("source", lookup(idx, key, "block"), at)
-	}
-	for _, field := range []string{"audio", "subtitles"} {
-		for _, cue := range as[[]M](o.Fields[field]) {
-			k := str(cue, "use")
-			if k == "" {
-				continue
-			}
-			t := lookup(idx, k, "block")
-			kind := str(t.Fields, "kind")
-			if field != cueChannel(kind) {
-				fail("INVALID_REFERENCE", "invalid cue type "+k)
-			}
-			if span := as[[]int](cue["span"]); span != nil {
-				if len(span) != 2 || span[0] < 0 || span[0] >= span[1] || span[1] > len([]rune(str(t.Fields, "text"))) {
-					fail("INVALID_REFERENCE", "bad span "+k)
-				}
-			}
-			o.link(field, t, at)
-		}
-	}
-}
-
 func build(kind string, p M, root, parent string, index map[string]*Object, all *[]*Object) *Object {
 	key := str(p, "key")
 	oid := id()
@@ -250,11 +265,14 @@ func (s *session) create(r M) M {
 		p = M{"format": "novel/1", "title": need(r, "title"), "chapters": []M{chapter}}
 	}
 	format := str(p, "format")
-	kind := strings.TrimSuffix(format, "/1")
-	if format != kind+"/1" || (kind != "novel" && kind != "screenplay" && kind != "storyboard") {
-		fail("INVALID_FORMAT", "unknown format")
+	kind := strings.SplitN(format, "/", 2)[0]
+	if format != productFormat(kind) || (kind != "novel" && kind != "screenplay" && kind != "storyboard") {
+		failAt("INVALID_FORMAT", "/product/format", "expected novel/1, screenplay/1 or storyboard/2")
 	}
-	validate(kind, p)
+	validateAt(kind, p, "/product")
+	if kind == "storyboard" {
+		flattenBoard(p)
+	}
 	basis := s.inputBasis(r["basis"], false)
 	policy := str(r, "inputPolicy")
 	ensure(policy == "" || policy == "pinned" || policy == "current", "inputPolicy")
@@ -278,6 +296,9 @@ func (s *session) create(r M) M {
 	if basis != nil {
 		root.Basis = basis
 		root.link("basis", s.get(basis.Target, basis.At), basis.At)
+		if kind == "storyboard" {
+			root.sceneLinks(prior, basis.At)
+		}
 	}
 	for _, l := range as[[]M](r["links"]) {
 		if basis == nil {
@@ -312,10 +333,17 @@ func (s *session) create(r M) M {
 		owner.link(need(l, "kind"), t, t.Commit)
 	}
 	keys := M{}
-	for _, o := range all {
+	var shotPaths []string
+	if kind == "storyboard" {
+		for i, scene := range as[[]M](root.Fields["scenes"]) {
+			for j := range integer(scene, "count") {
+				shotPaths = append(shotPaths, fmt.Sprintf("/product/scenes/%d/shots/%d", i, j))
+			}
+		}
+	}
+	for i, o := range all {
 		if o.Kind == "shot" {
-			normalizeShot(o.Fields, nil, nil)
-			o.shotLinks(prior, basis.At)
+			o.shotLinks(prior, basis.At, shotPaths[i-1])
 		}
 		s.save(o, "create")
 		if o.Key != "" {
@@ -337,6 +365,10 @@ func (s *session) create(r M) M {
 		s.event.Originals = map[string]string{root.ID: original}
 	}
 	out := M{"id": root.ID, "keys": keys, "count": len(all)}
+	if kind == "storyboard" {
+		out["scenes"] = root.Fields["scenes"]
+		out["shots"] = shotReceipt(all[1:])
+	}
 	if r["records"] != nil {
 		out["records"] = s.attachRecords(r, root, prior, idx)
 	}

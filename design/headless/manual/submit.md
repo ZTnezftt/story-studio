@@ -41,7 +41,7 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 ## 新交一份分镜
 
-剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/1` 产物。以下仅用于新稿。
+剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/2` 产物。以下仅用于新稿。导演可先交 `scene` 与 `shots`，多场用 `scenes`，由 [prepare.py](../../../.agents/skills/story-project/references/creative.md#开始独立的分镜任务) 封装。场镜短名可省略。按实际回执 `data.scenes` 和 `data.shots` 核对身份、顺序、镜号及版本，预览生成的短名和 ID 不用于后续编辑。
 
 ```json
 {
@@ -52,4 +52,4 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 提交后用 `asset boards` 和 `checkout` 回读，释放自己的锁。
 
-prepare.py 校验失败时标准错误输出 JSON，error.code 为 INVALID_REQUEST，文件系统错误为 PREPARE_IO。错误的声音或字幕引用可按 error.path 找到对应的 use，再检查 message 中的镜号。按语速估时的 overrunShots 列出 key 与 excessMs，局部超时可跨镜使用连续 span，整集超时先核对台词量。
+prepare.py 校验失败时标准错误输出 JSON，error.code 为 INVALID_REQUEST，文件系统错误为 PREPARE_IO。按 error.path 定位场、镜、声音项或手工关联。按语速估时的 overrunShots 列出 key、number 与 excessMs，局部超时可让反应镜承接后半句，整集超时先核对台词量。

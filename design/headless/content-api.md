@@ -4,7 +4,7 @@
 
 当前版本提供 CLI 和本机 HTTP 两种读取方式。两者在同一项目、同一提交号下读取同一份公开创作数据。本机 CLI 另有内部工作区权限。将来前端可以按类型显示内容。节点位置、外观和选择状态由前端另行设计。
 
-导出页面、只读下载凭据、`GET /v1/export?preview=1` 与按版本下载 ZIP 见[作品导出](delivery.md)。镜头的 data 可能是新版 start、action、end，也可能是旧版 visual，两种形式都能展示。
+导出页面、只读下载凭据、`GET /v1/export?preview=1` 与按版本下载 ZIP 见[作品导出](delivery.md)。`storyboard/2` 交换稿按 `scenes[].shots` 排列。局部读取时根对象有 `scenes`（key、scene、count 及可选 scriptScenes），镜头按子项顺序定位。镜头的 data 可含任意非空画面段 start、action、end，时长用可选的整数 durationMs。
 
 [结构化查询和局部保存](language.md)支持 `POST /v1/query` 和 `POST /v1/save`。查询正文直接使用 `op`、`collection`、`where`、`select`、`groupBy`、`metrics` 等参数。完整目录、历史、导出和定稿仍有专用入口。
 
@@ -50,7 +50,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
 | `/v1/history?target=BOARD&scope=tree&after=3` | 仅列出第 3 次提交后该对象及其下属对象的新版本。跨资产的引用不算父子关系 |
 | `/v1/refs?target=SHOT` | 直接依据 sources 与使用者 users，可选 version 和 at。按对象版本筛选引用 |
 | `/v1/diff?target=SHOT&from=1&to=2` | 返回两份原始对象 before、after，比较对象自身的版本。镜头正文在 fields，通用资产在 fields.data |
-| `/v1/schema?format=catalog%2F1` | catalog/1、history/1 对应成功回执中的 data。novel/1、screenplay/1、storyboard/1 对应完整的交换产物 |
+| `/v1/schema?format=catalog%2F1` | catalog/1、history/1 对应成功回执中的 data。novel/1、screenplay/1、storyboard/2 对应完整的交换产物 |
 | `/v1/types` | 项目注册的通用资产 JSON Schema。按 type 对应 catalog 里的自定义数据 |
 | `/v1/changes?after=3` | 获取创作区的正式变更，包括候选和签发事件。多页需保留 through |
 | `/v1/objects/ID?version=1`、`/v1/assets/prop/mallet?version=1` | 既有单项接口也可按对象版本读取 |
@@ -83,7 +83,7 @@ bin/studio "$P" schema '{"format":"catalog/1"}'
       "commit": 8,
       "protected": false,
       "hash": "73de5d789fb9df758970f90ae4fc6ec2e570d4889424908d09d031d873c4631b",
-      "data": {"scene":"s1","start":"门前空地","action":"人走到门前","end":"停步","durationMs":3000},
+      "data": {"start":"门前空地","action":"人走到门前","end":"停步","durationMs":3000},
       "refs": [{
         "kind": "scene",
         "target": "164744731384aa7832553314",

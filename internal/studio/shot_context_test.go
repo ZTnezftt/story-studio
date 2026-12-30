@@ -32,7 +32,7 @@ func TestShotContextUsesEachBoardsBasis(t *testing.T) {
 	if integer(page, "boardCount") != 2 || integer(next, "at") != 8 || integer(next, "after") != 6 {
 		t.Fatal(page)
 	}
-	call(t, s, "submit", edit(b.m8, 1, "visual", "晚于分页，不应该出现"))
+	call(t, s, "submit", edit(b.m8, 1, "action", "晚于分页，不应该出现"))
 	other := call(t, s, "shot-context", next)
 	boards := append(as[[]M](page["items"]), as[[]M](other["items"])...)
 	if len(boards) != 2 || boards[0]["board"] == boards[1]["board"] || other["next"] != nil {
@@ -50,9 +50,10 @@ func TestShotContextUsesEachBoardsBasis(t *testing.T) {
 		}
 		cur := rows[1]
 		before := as[M](cur["before"])
-		cue := as[[]M](cur["audio"])[1]
-		if cur["change"] != "refsOnly" || cur["basisChanged"] != true || cue["text"] != text || cue["speaker"] != "角色丙" || cue["delivery"] != "录音" ||
-			integer(cue, "version") != 2 || as[[]M](before["audio"])[1]["text"] != "对白九。" || integer(as[[]M](before["audio"])[1], "version") != 1 ||
+		cue := as[[]M](cur["audio"])[0]
+		if cur["change"] != "refsOnly" || cur["basisChanged"] != true || cue["text"] != "对白九。" || cue["speaker"] != "角色丙" || cue["note"] != "录音" ||
+			!strings.Contains(enc(board["basisChanges"]), text) || as[[]M](cur["matches"])[0]["status"] != "changed" ||
+			enc(before["audio"]) != enc(cur["audio"]) ||
 			integer(as[M](board["counts"]), "directShots") != 1 || enc(cur["changedFields"]) != "[]" {
 			t.Fatal(cur)
 		}
@@ -63,7 +64,7 @@ func TestShotContextUsesEachBoardsBasis(t *testing.T) {
 	latest := oneBoard(t, s, M{"after": 8, "at": 9, "selection": "affected", "neighbors": 0})
 	rows := as[[]M](latest["shots"])
 	if len(rows) != 1 || rows[0]["scriptChanged"] != true || rows[0]["change"] != nil || !strings.Contains(enc(latest["pendingScriptChanges"]), "尚未换版") ||
-		strings.Contains(enc(rows), "尚未换版") || as[[]M](rows[0]["audio"])[1]["text"] != "新🌙字！" {
+		strings.Contains(enc(rows), "尚未换版") || as[[]M](rows[0]["audio"])[0]["text"] != "对白九。" {
 		t.Fatal(latest)
 	}
 	single := oneBoard(t, s, M{"target": a.m8})
@@ -107,7 +108,7 @@ func TestShotContextInsertedBlockAndAlternateCuts(t *testing.T) {
 	}
 	call(t, s, "submit", M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 4, "confirm": true})
 	board := oneBoard(t, s, M{"after": 4})
-	if !strings.Contains(enc(board["basisChanges"]), "门开了") || !strings.Contains(enc(board["coverageIssues"]), enc(M{"issue": "unused", "key": "new"})) ||
+	if !strings.Contains(enc(board["basisChanges"]), "门开了") || strings.Contains(enc(board["coverageIssues"]), "unused") ||
 		enc(board["pendingScriptChanges"]) != "[]" {
 		t.Fatal(board)
 	}
@@ -138,7 +139,7 @@ func TestShotContextOrderRestoreFormalAndHints(t *testing.T) {
 	restore["previewId"] = call(t, s, "restore", restore)["previewId"]
 	restore["confirm"] = true
 	call(t, s, "restore", restore)
-	call(t, s, "submit", edit(a.m2, 1, "visual", "手机转向窗户，输入「雨🌙雪，A1」后发送。"))
+	call(t, s, "submit", edit(a.m2, 1, "action", "手机转向窗户，输入「雨🌙雪，A1」后发送。"))
 	call(t, s, "submit", edit(a.m8, 1, "size", read(t, s, a.m8).Fields["size"]))
 	call(t, s, "submit", edit("workspace/test.md", 0, "text", "不属于本轮正文"))
 	hint := as[M](call(t, s, "handoff", nil)["recentBoardHint"])
@@ -171,7 +172,7 @@ func TestShotContextSpanOrderAndTiming(t *testing.T) {
 		return M{"target": shot.ID, "base": 1, "baseHash": shot.Hash(), "set": M{"audio": audio}}
 	}
 	req := M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 3, "confirm": true,
-		"edits": []M{patch(7, []M{{"use": "b8"}, {"use": "b9", "span": []int{2, 4}}}), patch(8, []M{{"text": "声音不计入"}, {"use": "b9", "span": []int{0, 2}}})}}
+		"edits": []M{patch(7, []M{{"speaker": "角色丙", "text": "乙1"}}), patch(8, []M{{"speaker": "角色丙", "text": "月🌙"}})}}
 	plan := as[M](call(t, s, "preview", req)["plan"])
 	result := call(t, s, "submit", req)
 	for _, r := range []M{plan, result, call(t, s, "export", M{"preview": true})} {
@@ -186,16 +187,20 @@ func TestShotContextSpanOrderAndTiming(t *testing.T) {
 	}
 	out := oneBoard(t, s, M{"target": a.board, "charsPerSecond": 0.5})
 	shots := as[[]M](out["shots"])
-	if as[[]M](shots[6]["audio"])[1]["text"] != "乙1" || as[[]M](shots[7]["audio"])[1]["text"] != "月🌙" ||
+	if as[[]M](shots[6]["audio"])[0]["text"] != "乙1" || as[[]M](shots[7]["audio"])[0]["text"] != "月🌙" ||
 		integer(shots[6], "spokenChars") != 2 || integer(shots[6], "readMs") != 4000 || integer(shots[7], "readMs") != 2000 ||
 		!strings.Contains(enc(out["hints"]), "speechOverrun") || integer(as[M](out["counts"]), "splitDialogue") != 1 {
 		t.Fatal(out)
 	}
-	call(t, s, "submit", edit(board.Children[6], 2, "audio", []M{{"use": "b8"}, {"use": "b9", "span": []int{0, 2}}}))
-	call(t, s, "submit", edit(a.m8, 2, "audio", []M{{"use": "b9", "span": []int{2, 4}}}))
-	call(t, s, "submit", edit(board.Children[0], 1, "subtitles", []M{{"use": "b2", "span": []int{2, 4}}, {"use": "b2", "span": []int{0, 2}}}))
+	call(t, s, "submit", edit(board.Children[6], 2, "audio", []M{{"speaker": "角色丙", "text": "月🌙"}}))
+	call(t, s, "submit", edit(a.m8, 2, "audio", []M{{"speaker": "角色丙", "text": "乙1"}}))
+	if issues := oneBoard(t, s, M{"target": a.board})["coverageIssues"]; enc(issues) != "[]" {
+		t.Fatal(issues)
+	}
+	// Reversals inside one shot are also visible without editor-supplied offsets.
+	call(t, s, "submit", edit(a.m8, 3, "audio", []M{{"speaker": "角色丙", "text": "1"}, {"speaker": "角色丙", "text": "乙"}}))
 	issues := as[[]M](oneBoard(t, s, M{"target": a.board})["coverageIssues"])
-	if len(issues) != 1 || issues[0]["issue"] != "outOfOrder" || issues[0]["channel"] != "subtitles" || integer(issues[0], "previousShot") != 1 {
+	if len(issues) != 1 || issues[0]["issue"] != "outOfOrder" || integer(issues[0], "previousShot") != 8 {
 		t.Fatal(issues)
 	}
 }
@@ -262,7 +267,7 @@ func TestShotContextTracksNewEdgesAndPinOnly(t *testing.T) {
 		return M{"target": id, "base": 1, "baseHash": read(t, s, id).Hash(), "set": set}
 	}
 	rebind := M{"mode": "rebind", "target": a.board, "baseAt": 3, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "confirm": true,
-		"edits": []M{patch(a.m2, M{"sources": []string{"b3", "b10"}}), patch(board.Children[0], M{"visual": "画面1"})}}
+		"edits": []M{patch(a.m2, M{"links": []M{{"kind": "source", "target": "b3"}, {"kind": "source", "target": "b10"}}}), patch(board.Children[0], M{"action": "画面1，画面文字“字幕2。”"})}}
 	call(t, s, "submit", rebind)
 	current := oneBoard(t, s, M{"after": 3, "selection": "changed", "neighbors": 0})
 	counts := as[M](current["counts"])

@@ -19,15 +19,15 @@ bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact --full-out "$T/board.js
 bin/studio "$P" checkout "{\"target\":\"$E\"}" --compact --full-out "$T/episode.json"
 ```
 
-在原 shots 数组上合并经审查的改动，另存为 shots.json。该文件是完整数组，缺少可选字段表示删除。保持 key 与顺序。不要交局部字段数组或未采用的候选。
+将 `board.json` 中的 `data.product.scenes` 按顺序展开所有镜头（如 `jq '[.data.product.scenes[].shots[]]' "$T/board.json" > "$T/shots.json"`）。在该数组上合并经审查的改动。该文件是完整数组，缺少可选字段表示删除。保持 key 与顺序。不要交局部字段数组或未采用的候选。
 
 ```sh
 python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json" "$T/board.json" "$T/shots.json" "$T/request.json" --request-id "$RID"
 ```
 
-工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots、coverageChanges 与接戏提醒。越界先修正新版 span 再联合预览，不能先在旧依据下临时合句、删引用或分多次覆盖。增删镜头、换序和受保护手改需另行处理。
+工具核实两份原件，调用 locate 生成仅含差异的 edits，输出预览并另存未确认请求。核对 plan.written、updatedShots、scriptChanges 和 coverageChanges。对照旧文、新文及现有分镜。换依据保留本镜台词，按需在同一请求明确修改 audio 和人工 links。增删镜头、换序和受保护手改需另行处理。
 
-新增块只放到画面来源时，核对 missingCue 提示的声音或字幕栏。按 gap 和 overlap 给出的 Unicode 区间检查新增对白与跨镜切点。`outOfOrder` 表示同一块按镜头和栏内顺序播放时起点倒退，核对前一段和当前段。保留创作上有意的省略或重播时可传 `--reason '审阅理由'`。提交后查导出预览的 coverageIssues，它包含沿用的缺口和分步改镜留下的问题。
+unmatchedDialogue 和 reviewAudio 提示复核未匹配的原文和实际声音。未匹配不能证明没有表现。按 gap 和 overlap 给出的 Unicode 区间检查新增对白与跨镜切点。`outOfOrder` 表示同一块按镜头和栏内顺序播放时起点倒退，核对前一段和当前段。保留创作上有意的省略或重播时可传 `--reason '审阅理由'`。提交后查导出预览的 coverageIssues，它包含沿用的缺口和分步改镜留下的问题。
 
 若报 PROTECTED，核对 details.blockers 中的镜头、修订和归属。代同步的外部手改归 human/files，不能自行切换身份。获得授权后可加 `--candidate` 重做预览，核对 plan.proposed.protectedTargets。以新请求号提交该候选文件，不加 confirm。用 proposal 的 target 查询返回的 candidate ID，核对原件、conflicts 和保护对象。经授权审阅后再用另一请求号 adopt，填写 candidate、confirm=true 和 reason。若版本已变，重读并重新准备，旧候选可保留。
 
@@ -38,6 +38,6 @@ bin/studio "$P" submit "@$T/confirmed.json" --compact
 bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact
 ```
 
-检查单集回执、绑定的剧本版本、镜头数与顺序、对白与字幕覆盖、接戏和预计时长。用 history 的 tree 范围确认换版和改镜同一提交、每镜至多一个新修订。最后重新查 impact 与导出预览。零条差异只能说明已登记的引用跟上了，不能证明表演和语义正确。
+检查单集回执、绑定的剧本版本、镜头数与顺序、听到的对白和画面文字、接戏和预计时长。用 history 的 tree 范围确认换版和改镜同一提交、每镜至多一个新修订。最后重新查 impact 与导出预览。零条差异只能说明已登记的引用跟上了，不能证明表演和语义正确。
 
 换版准备时可给 rebind.py 加 `--target-ms` 或 `--chars-per-second`。预览中的 `timing` 按新依据和拟采用的全部镜头计算，[时长提示](creative.md#核对时长与覆盖)只供复盘，不写入换版请求。

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -169,7 +170,7 @@ func (s *session) delivery(r M, at int) M {
 			var row M
 			if r["episodeIndex"] == true {
 				ep := s.get(epID, at)
-				row = M{"number": i + 1, "episode": epID, "episodeVersion": ep.Version, "shots": 0, "durationMs": 0, "missingBoard": board == nil}
+				row = M{"number": i + 1, "episode": epID, "episodeVersion": ep.Version, "shots": 0, "missingBoard": board == nil}
 				index = append(index, row)
 			}
 			if board == nil {
@@ -178,23 +179,21 @@ func (s *session) delivery(r M, at int) M {
 			}
 			picks[epID] = board.ID
 			roots = append(roots, board)
-			alerts, coverage := s.boardReview(board, at, i+1, true)
+			cut := s.boardReviewAt(board, at)
+			alerts, coverage := s.boardReview(board, at, i+1, true, cut)
 			warnings = append(warnings, alerts...)
 			issues = append(issues, coverage...)
-			start := table.ms
-			s.addShots(table, board, at, i+1)
+			s.addShots(table, board, cut, i+1)
 			if row != nil {
 				row["board"], row["boardVersion"], row["basisAt"] = board.ID, board.Version, board.Basis.At
-				row["shots"], row["durationMs"] = len(board.Children), table.ms-start
+				maps.Copy(row, cut.timing)
 				row["boardWarnings"], row["coverageIssues"] = len(alerts), len(coverage)
 			}
 		}
 		if table.shots > 0 {
 			add("分镜", "csv", table.finish())
 		}
-		if table.fallback > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d 镜未单独标明起落幅，完整画面已保留在动作列。", table.fallback))
-		}
+
 	} else {
 		warnings = append(warnings, "剧本和分镜尚未入库。")
 	}
@@ -223,7 +222,12 @@ func (s *session) delivery(r M, at int) M {
 		add("引用笔记-"+label, "md", str(row, "text"))
 		warnings = append(warnings, noteRefWarnings([]M{row})...)
 	}
-	out := M{"title": s.title, "at": at, "format": "zip", "files": names, "warnings": warnings, "episodes": count, "shots": table.shots, "durationMs": table.ms}
+	out := M{"title": s.title, "at": at, "format": "zip", "files": names, "warnings": warnings, "episodes": count, "shots": table.shots}
+	maps.Copy(out, timingSummary(table.shots, table.estimated, table.ms))
+	if len(picks) != count {
+		// The available boards are timed, but a missing episode has no runtime.
+		delete(out, "durationMs")
+	}
 	if len(issues) > 0 {
 		out["coverageIssues"] = issues
 	}

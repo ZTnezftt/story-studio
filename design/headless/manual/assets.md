@@ -29,7 +29,7 @@ bin/studio "$P" asset shot 1 4 --expand recorded
 bin/studio "$P" asset audit
 ```
 
-集号和镜号从 1 起，多稿加 `--board BOARD_ID`。`recorded` 展开当时绑定，`current` 看当前组合。镜头正文是现稿，原修订看 `usedShotVersion`。
+集号和镜号从 1 起，多稿加 `--board BOARD_ID`。`recorded` 展开当时绑定，`current` 看当前组合。镜头正文是现稿，原修订看 `usedShotVersion`。`picture` 按选中稿返回本镜已有画面段、声音和场次。`durationOnly` 表示只改了估时，仍需核对所绑版本。`speakerChange` 的 `before`、`after` 给出发声者变化，复核声音资产。画外发声、对白提名和导演备注不能单独证明可见。
 
 `data.coverage[].missing` 列出漏登记的镜号，`reviewShots` 列待核原因。未登记不能证明未出场。[补登记](asset-plan.md)前核对 `pendingFiles`。`asset why` 的内部说明勿对外交付。
 

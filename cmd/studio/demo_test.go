@@ -29,7 +29,7 @@ func TestDirectorHandoff(t *testing.T) {
 	}
 	keys := p["data"].(M)
 	change := submitTest(first, M{"op": "submit", "actor": "human/director", "requestId": "d1", "mode": "edit", "edits": []M{
-		{"target": keys["lastShot"], "base": 1, "set": M{"visual": "角色乙拔钥匙。"}},
+		{"target": keys["lastShot"], "base": 1, "set": M{"action": "角色乙拔钥匙。"}},
 		{"target": "comments/director.md", "base": 0, "set": M{"text": "先不解释他为什么拔钥匙。"}},
 	}})
 	if change["ok"] != true {

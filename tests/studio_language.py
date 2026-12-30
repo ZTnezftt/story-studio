@@ -52,7 +52,7 @@ def verify(tmp):
     delta = show('save', dict(write, preview=True), '--json-out', plan)
     assert 'preview' in delta and '3000' in delta and '3500' in delta
     change = read(plan)['data']['plan']['written'][0]
-    assert change['before']['visual'] == change['after']['visual'] == '画面8'
+    assert change['before']['action'] == change['after']['action'] == '画面8'
     assert '画面8' not in delta and 'baseHash' not in delta and 'baseHash' in change
     with project.lock('agent/check'):
         # Validate presentation before invoking any side effects.

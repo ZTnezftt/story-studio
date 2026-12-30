@@ -247,19 +247,26 @@ def handoff(tmp, examples):
             package = read(dst)
             assert package["sourceBasis"] == checkout["data"]["basis"]
             result = project.save(dict(mode="create", requestId=file.name, basisFile=str(file), productFile=str(dst)))
-            assert project.call("checkout", target=result["id"])["product"] == package["product"]
+            saved = project.call("checkout", target=result["id"])["product"]
+            if fmt == "storyboard/2":
+                scene, = saved["scenes"]
+                assert scene.pop("key") == result["scenes"][0]["key"]
+                assert scene["shots"][0].pop("key") == result["shots"][0]["key"]
+            assert saved == package["product"]
             return result
 
         script = submit(novel["id"], dict(title="来客", episodes=[examples["screenplay"]]), "screenplay/1")
-        board = submit(script["keys"]["e1"], examples["storyboard"], "storyboard/1")
-        for target, owner in ((novel["keys"]["p1"], script["keys"]["b1"]),
-                              (script["keys"]["b1"], board["keys"]["m1"])):
-            assert owner in {item["id"] for item in project.call("refs", target=target)["users"]}
+        board = submit(script["keys"]["e1"], examples["storyboard"], "storyboard/2")
+        assert script["keys"]["b1"] in {item["id"] for item in project.call("refs", target=novel["keys"]["p1"])["users"]}
+        shot, = board["shots"]
+        assert shot["id"] not in {item["id"] for item in project.call("refs", target=script["keys"]["b1"])["users"]}
+        match, = project.call("shot-context", target=board["id"])["items"][0]["shots"][0]["matches"]
+        assert match["status"] == "automatic" and match["targets"] == ["b1"]
         # After two external creative returns, the built-in asset helper still handles the adopted board.
         brief = project.call("brief")
         plan = dict(project=brief["project"], at=brief["through"], board=board["id"], requestId="assets",
                     elements=[dict(key="hall", kind="location", name="门厅", visual="门窗设计：门上有一扇磨砂玻璃。",
-                                   evidence=[board["keys"]["m1"]])], shots={"m1": {"setting": ["hall"]}})
+                                   evidence=[shot["id"]])], shots={shot["key"]: {"setting": ["hall"]}})
         dump(tmp / "plan.json", plan)
         project.save(project.asset("plan", tmp / "plan.json"))
         assert project.asset("shot", 1, 1)["data"]["linked"]

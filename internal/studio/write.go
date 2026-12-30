@@ -212,7 +212,12 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		before := as[M](obj.Fields)
 		oldOrder, oldRefs := obj.Children, obj.Refs
 		set := as[M](edit["set"])
+		path := fmt.Sprintf("/edits/%d/set", editIndex)
+		if r["op"] == "save" || r["saveBatch"] == true {
+			path = fmt.Sprintf("/ops/%d/set", editIndex)
+		}
 		if obj.Kind == "shot" {
+			storeDuration(set, path)
 			_, order := set["order"]
 			_, swap := set["swap"]
 			ensure(!order && !swap && edit["order"] == nil, shotOrderHint)
@@ -225,6 +230,17 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			ensure(edit["order"] == nil, "cannot reorder and insert together")
 			s.insertBlocks(obj, p)
 			delete(set, "blocks")
+		}
+		var inserted []*Object
+		if obj.Kind == "storyboard" {
+			if p, ok := set["insert"]; ok {
+				ensure(edit["order"] == nil && set["scenes"] == nil, "insert separately from changing order or scenes")
+				inserted = s.insertShots(obj, p, path+"/insert")
+				delete(set, "insert")
+			}
+			if _, ok := set["scenes"]; ok {
+				set["scenes"] = s.checkedScenes(obj, set["scenes"], path+"/scenes")
+			}
 		}
 		for k, v := range set {
 			ensure(k != "key" && k != "format" && k != shape[obj.Kind], "use a dedicated operation for key, format or membership")
@@ -301,16 +317,20 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			}
 		}
 		if obj.Kind == "shot" {
-			normalizeShot(obj.Fields, before, set)
+			checkPatch(obj.Kind, set, path)
+			reconcileAudioLinks(obj.Fields, before, set)
 		}
-		s.validateEdit(obj)
+		s.validateEditAt(obj, path)
 		if trial {
 			obj.Version++
 		} else {
 			s.save(obj, "edit")
 		}
 		item := M{"id": target, "version": obj.Version, "protected": obj.Protected}
-		if obj.Kind == "shot" && visualText(before) != visualText(obj.Fields) {
+		if len(inserted) > 0 {
+			item["inserted"] = s.numberedShots(obj, inserted)
+		}
+		if obj.Kind == "shot" && pictureChanged(before, obj.Fields) {
 			old, _ := before["extra"].(M)
 			cur, _ := obj.Fields["extra"].(M)
 			if old["continuity"] != nil && enc(old["continuity"]) == enc(cur["continuity"]) {
@@ -354,7 +374,8 @@ func previewChanges(item M, content, references bool) {
 	item["metadataOnly"] = !content && !references
 }
 
-func (s *session) validateEdit(obj *Object) {
+func (s *session) validateEdit(obj *Object) { s.validateEditAt(obj, "") }
+func (s *session) validateEditAt(obj *Object, path string) {
 	// A raw external edit may belong to a person even when a later Agent
 	// performs the sync. Keep the actual operator on the event.
 	if !isDoc(obj.Kind) && (strings.HasPrefix(s.actor, "human/") || len(s.inputs) > 0) {
@@ -371,11 +392,14 @@ func (s *session) validateEdit(obj *Object) {
 			asJSON(str(obj.Fields, "text"))
 		}
 	} else {
-		validate(obj.Kind, s.assemble(obj, s.seq, nil))
+		validateAt(obj.Kind, s.assemble(obj, s.seq, nil), path)
+		if obj.Kind == "storyboard" {
+			obj.sceneLinks(s.basisIndex(obj.Basis, false), obj.Basis.At)
+		}
 		if obj.Kind == "shot" {
 			// A rebind stages the board first so edits validate against its new input.
 			root := s.get(obj.Root, s.seq)
-			obj.shotLinks(s.basisIndex(root.Basis, false), root.Basis.At)
+			obj.shotLinks(s.basisIndex(root.Basis, false), root.Basis.At, path)
 		}
 	}
 }

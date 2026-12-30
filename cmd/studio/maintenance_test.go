@@ -528,7 +528,22 @@ func TestMaintenanceSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range paths {
-		format := strings.TrimSuffix(path.Base(name), ".json") + "/1"
+		kind := strings.TrimSuffix(path.Base(name), ".json")
+		format := kind + "/1"
+		var schema struct {
+			Properties map[string]struct {
+				Const string `json:"const"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal([]byte(source(t, repo, name)), &schema); err != nil {
+			t.Fatal(err)
+		}
+		if spec, ok := schema.Properties["format"]; ok {
+			if !strings.HasPrefix(spec.Const, kind+"/") {
+				t.Fatalf("%s: missing or invalid format.const", name)
+			}
+			format = spec.Const
+		}
 		reply := s.Run(studio.M{"op": "schema", "format": format})
 		if reply["ok"] != true || !exactWord(commands.commands["schema"].Note, format) {
 			t.Errorf("%s: missing schema dispatch or help for %s", name, format)

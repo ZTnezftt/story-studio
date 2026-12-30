@@ -19,7 +19,7 @@ go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/docdb_integrity.py
 ```
 
-开发期只维护当前 Headless 格式 5。初始化直接写入当前项目头和集合配置，包括 notes 的引用授权设置。项目格式或配置不匹配时，Studio 拒绝打开、写入或恢复，不在原地迁移。DocDB 的通用 FileBatch.ConfigChange 仍可执行受限的集合配置变更。恢复日志只接受当前字段，未知字段会中止恢复并保留日志。
+开发期只维护当前 Headless 格式 6。初始化直接写入当前项目头和集合配置，包括 notes 的引用授权设置。项目格式或配置不匹配时，Studio 拒绝打开、写入或恢复，不在原地迁移。DocDB 的通用 FileBatch.ConfigChange 仍可执行受限的集合配置变更。恢复日志只接受当前字段，未知字段会中止恢复并保留日志。
 
 Studio 通过 `OpenWithOptions` 打开作品。达到 1 MiB 的纯附件在扫描和检出 Git 历史时分块计算 SHA-256，保留路径、大小和摘要。配置、Schema、集合正文和取材快照始终按原方式读取。显式读取附件时再次核对摘要，若工作目录中的原件已被替换或移除，则返回冲突。备份在临时目录中分块复制，逐个核对工作稿及 Git 文件，独立重开并通过校验后才发布。
 

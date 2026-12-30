@@ -114,13 +114,13 @@ PACK=.agents/skills/story-project/scripts/prepare.py
 bin/studio "$P" catalog '{"parent":"剧本根ID"}' --compact
 bin/studio "$P" episode-context '{"target":"该集ID"}'
 bin/studio "$P" checkout '{"target":"该集ID"}' --compact --full-out "$T/episode.json"
-python3 "$PACK" "$T/episode.json" --format storyboard/1 --excerpt > "$T/selected.json"
+python3 "$PACK" "$T/episode.json" --format storyboard/2 --excerpt > "$T/selected.json"
 ```
 
 到这里才开始创作新分镜。使用本集检出结果和相关项目材料。交回后核对镜头、笔记和来源。
 
 ```sh
-python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/1 &&
+python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/2 &&
 bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}" --compact &&
 bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\",\"requestId\":\"board-e1-take-1\"}" --compact --full-out "$T/board-receipt.json"
 ```
@@ -129,11 +129,11 @@ bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/ep
 
 离线单集草稿用 `prepare.py --draft-request 集号 --request-id 请求号` 仅准备内部笔记请求。项目内连续创作仍用 `episode.py context` 和 `save` 核对规划、采用范围及真实保存结果。
 
-定长对白短剧可在 prepare.py、逐集脚本和 rebind.py 加 `--short-drama`，参考值见[短剧复盘](episodes.md#短剧复盘)。分镜报告的 `pace.readGapMs` 是总镜长减实际声音片段估读，`pauseShots` 列出剩余超过 800 毫秒的有声镜。`oneBlockPerShot` 和 `repeatedPictures` 提醒回看机械拆镜与重复画面。它们不判断切点优劣，也不改变产物、时长或审批。
+定长对白短剧可在 prepare.py、逐集脚本和 rebind.py 加 `--short-drama`，参考值见[短剧复盘](episodes.md#短剧复盘)。分镜报告的 `pace.readGapMs` 是总镜长减实际声音片段估读，`pauseShots` 列出剩余超过 800 毫秒的有声镜。`repeatedPictures` 提醒回看重复画面。它们不判断切点优劣，也不改变产物、时长或审批。
 
-prepare.py 生成草稿包时可加 `--target-ms` 指定每集目标毫秒数，按试读加 `--chars-per-second` 估算朗读时间。两项均可省略，不能用于 `--excerpt`。工具只写准备报告，不会把估算写入作品。剧本按全文统计，分镜按声音轨上引用的对白、旁白及实际片段统计，计入汉字、字母和数字，排除标点、空格、音效、字幕和未标类型的自写声音。外语、数字、重叠发声和留白需现场试读。
+prepare.py 生成草稿包时可加 `--target-ms` 指定每集目标毫秒数，按试读加 `--chars-per-second` 估算朗读时间。两项均可省略，不能用于 `--excerpt`。工具只写准备报告，不会把估算写入作品。剧本按全文统计，分镜按实际 `audio[].text` 的字母与数字（含汉字）统计，含未匹配的台词。发声者名、标点、空格、备注和音效不计。外语、数字、重叠发声和留白需现场试读。
 
-分镜报告的 `durationMs` 为总镜长，`differenceMs` 为总镜长减目标，`timeline` 逐镜列出起止、字数与所需语速。单镜超过全集目标或达到一小时会提示核对单位。指定语速后检查能否说完，未指定且至少三镜有对白或旁白时，提醒所需语速超过本集中位数三倍的镜头。以上都只提示复核。核对漏块时一次列出全部尚未落镜或说明略过的块，错误声画分类或非法片段要先修正再查。
+`duration` 输入为秒。报告中 `estimatedShots` 和 `knownDurationMs` 给出已估镜数与已知毫秒数。`untimedShots` 列出缺时长的镜号，从首个缺项起不再给起止。全部已估时，`durationMs` 为总镜长，`differenceMs` 为总镜长减目标，`timeline` 逐镜列出起止、字数与所需语速。单镜超过全集目标或达到一小时会提示核对单位。指定语速后检查能否说完，未指定且至少三镜有对白或旁白时，提醒所需语速超过本集中位数三倍的镜头。以上都只提示复核。用 `shot-context` 核对待确认对白和原文，按导演意图决定取舍。
 
 ## 修改已有正文
 
@@ -146,6 +146,6 @@ records 是可选数组。每条用 path 指定新的 workspace/ 下的 .md 路�
 - sources 为原检出内容的短名数组，outputs 为刚写的产物短名数组。系统自动关联取材根和本次新产物。读写路径都由管理者审查。
 - uses 可选。重用项目中已有笔记或资产时，给出读取到的 target、version 和 hash，确保生成期间依据未被替换。下游从集 ID 或上层根 ID 用 refs 加 workspace=both 查笔记，再用 read 读取。外部工具不需要知道内部资产标识，管理者可在打包之前补上 uses。
 - 调用分镜前可执行 `bin/studio "$P" refs '{"target":"该集ID","workspace":"both"}'`。找到改编说明后对笔记 read。假设它是第 1 版，给分镜记录加 `"uses":[{"target":"workspace/adaptation/test-v1.md","version":1,"hash":"read 返回的 data.hash"}]`。这只覆盖读过的单个对象，剧本整集快照仍用 basis。
-- `storyboard/1` 的新镜头直接交付 start、action、end。只有展示时拼接画面。audio、subtitles 均可混排原句引用与独立 text 项。修改动作后检查回执中的接戏提醒，避免把旧状态带给下一位 Agent。
-- 公开产品和 extra 只含计划公开的正文和制作数据。分镜未拍项在草稿 omit 中逐块给理由，附一份内部记录。任何超出授权的改编主张留在候选或内部记录。
+- `storyboard/2` 按[分镜交接](storyboard.md)交单场或多场，起幅、动作、落幅可以任意组合。按回执 `data.scenes` 和 `data.shots` 核对实际身份与显示顺序，复核缺画面、未估时、发声者和接戏。
+- 公开产品和 extra 只含计划公开的正文和制作数据。影响后续的取舍单独附内部记录。任何超出授权的改编主张留在候选或内部记录。
 - 旧稿微调可用[同次检出的短名](cli.md#四提出修订与保留依据)，也可以按对象 ID、base、baseHash 更新。不要用新建整稿替代局部编辑。创作结束核对 history、refs 和变化。需要交付时再核对生成的文件。完成项目操作后释放会话。

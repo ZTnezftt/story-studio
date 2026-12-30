@@ -30,7 +30,7 @@ func TestDeliveryFollowsSelectedBoards(t *testing.T) {
 	}
 	before := call(t, s, "export", M{"target": sa, "format": "zip", "preview": true})
 	newBoard := fixture(t, "storyboard")
-	newBoard["shots"].([]any)[0].(M)["visual"] = "备选稿专用画面"
+	newBoard["scenes"].([]any)[0].(M)["shots"].([]any)[0].(M)["action"] = "备选稿专用画面"
 	alt := str(call(t, s, "submit", M{"basis": a.input["basis"], "product": newBoard}), "id")
 	attachPlan(t, s, alt, "C")
 	r := s.Run(M{"op": "export", "target": sa, "format": "zip", "preview": true})

@@ -19,7 +19,7 @@ var commandOptions = map[string][]string{
 	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
 	"change-summary": {"requestIds", "workspace", "target", "after", "through", "offset", "limit"},
-	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "charsPerSecond", "offset", "limit", "summaryOnly", "outline"},
+	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "charsPerSecond", "targetMs", "offset", "limit", "summaryOnly", "outline"},
 	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates"},
 	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
@@ -98,7 +98,7 @@ func checkOptions(op string, r M) {
 				_, ok := v.(string)
 				ensure(ok, "version must be a project version string, work or empty")
 			}
-		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset", "neighbors":
+		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset", "neighbors", "targetMs":
 			if k == "at" && v == "current" {
 				continue
 			}

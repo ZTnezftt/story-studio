@@ -21,7 +21,7 @@ try {
   const samples = {};
   const requests = {
     describe: {collection: "shots"},
-    find: {collection: "shots", parent: board, select: ["key", "durationMs", "visual"]},
+    find: {collection: "shots", parent: board, select: ["key", "durationMs", "action"]},
     aggregate: {collection: "shots", metrics: {n: {count: true}, ms: {sum: "durationMs"}}},
     get: {id: lastShot},
     refs: {id: lastShot, direction: "out", depth: 2},

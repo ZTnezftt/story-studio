@@ -69,7 +69,7 @@ def receipts(p, root, board):
                                                                set=dict(text='仅为内部记录'))])
         assert '仅内部笔记' in run(p, 'submit', json.dumps(note))
         assert p.call('submit', **note)['summary']['status'] == 'notesOnly'
-        cand = p.edit(shots[1]['id'], dict(visual='候选画面'))
+        cand = p.edit(shots[1]['id'], dict(action='候选画面'))
         suggestion = p.call('submit', mode='candidate', requestId='candidate', edits=[cand])
         assert suggestion['summary']['status'] == 'candidate' and not suggestion['summary']['objectCount']
         assert p.call('adopt', candidate=suggestion['candidate'], confirm=True,

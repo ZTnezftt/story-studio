@@ -32,22 +32,24 @@ def boundaries():
     assert not timing.pace_window(rows,1,10)["warnings"]
     partial = timing.pace_window(rows,2,11)
     assert partial["missing"]==[11] and "meanChars" not in partial
-    shots = [dict(key="m1",durationMs=1000,visual="侧脸",sources=["a1"]),
-             dict(key="m2",durationMs=10500,visual="侧脸",audio=[dict(use="b1")])]
+    shots = [dict(key="m1",duration=1,action="侧脸"),
+             dict(key="m2",duration=10.5,action="侧脸",audio=[dict(speaker="甲",text="看"*40)])]
     row = timing.estimate(episode(1,40),shots,**preset)
-    assert row["pace"]["oneBlockPerShot"] and row["pace"]["repeatedPictures"]==[["m1","m2"]]
+    assert "oneBlockPerShot" not in row["pace"] and row["pace"]["repeatedPictures"]==[["m1","m2"]]
     assert row["pace"]["readGapMs"]==1500 and not any("15%" in w for w in row["warnings"])
-    shots[1]["durationMs"]=10800
+    shots[1]["duration"]=10.8
     assert not timing.estimate(episode(1,40),shots,**preset)["pace"]["pauseShots"]
-    shots[1]["durationMs"]=10801
+    shots[1]["duration"]=10.801
     row = timing.estimate(episode(1,40),shots,**preset)
     assert row["pace"]["pauseShots"]==["m2"] and any("15%" in w for w in row["warnings"])
+    shots[1]["audio"][0]["text"]="看"*60
     fast = timing.estimate(episode(1,60),shots,**preset)
-    assert fast["overrunShots"]==[dict(key="m2",excessMs=4199)] and any("整集估读" in w for w in fast["warnings"])
-    shots[1]["durationMs"]=9000
-    assert any("span" in w for w in timing.estimate(episode(1,40),shots,**preset)["warnings"])
-    shots[0]["audio"]=[dict(use="b1",span=[0,4])]
-    shots[1]["audio"]=[dict(use="b1",span=[4,41])]
+    assert fast["overrunShots"]==[dict(key="m2",number=2,excessMs=4199)] and any("整集估读" in w for w in fast["warnings"])
+    shots[1]["duration"]=9
+    shots[1]["audio"][0]["text"]="看"*40
+    assert any("反应镜" in w for w in timing.estimate(episode(1,40),shots,**preset)["warnings"])
+    shots[0]["audio"]=[dict(speaker="甲",text="看"*4)]
+    shots[1]["audio"]=[dict(speaker="甲",text="看"*36+"！")]
     assert "overrunShots" not in timing.estimate(episode(1,40),shots,**preset)
     shots[0].pop("audio")
     silent = timing.estimate(episode(1,0),shots[:1],**preset)

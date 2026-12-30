@@ -17,7 +17,7 @@ import (
 // no second editable copy of a work, nor a separate mutable database index.
 // A formal DocDB version may include many headless saves.
 const pointer = "studio/meta/project.json"
-const dbVersion = 5
+const dbVersion = 6
 const engine = "docdb/0.5.0"
 
 type projectHead struct {

@@ -224,13 +224,12 @@ def cast_only(scene, labels):
                         for b in scene['blocks']))
 
 
-def shot_evidence(shot, blocks, scene):
-    return dict(picture=[shot.get(k) or '' for k in ('visual','start','action','end')],
+def shot_evidence(shot, blocks, scenes):
+    return dict(picture=[shot.get(k) or '' for k in ('start','action','end')],
                 speaker=[c.get('speaker','') for c in shot.get('audio',[])],
                 audioText=[c.get('text','') for c in shot.get('audio',[])],
-                subtitleText=[c.get('text','') for c in shot.get('subtitles',[])],
                 action=[blocks[k]['text'] for k in shot.get('sources',[]) if blocks[k]['kind']=='action'],
-                cast=scene.get('cast',[]))
+                cast=[name for key in shot['scriptScenes'] for name in scenes[key].get('cast',[])])
 
 
 def observe(labels, evidence):
@@ -246,7 +245,7 @@ def discrepancies(hits, roles, kind):
     if 'visible' in roles and 'picture' not in hits:
         if 'speaker' in hits:
             reasons.append('speakerVisibleWithoutPicture')
-        elif hits.intersection(('audioText','subtitleText')) and 'action' not in hits:
+        elif 'audioText' in hits and 'action' not in hits:
             reasons.append('mentionVisibleWithoutPicture')
         else:
             reasons.append('visibleWithoutPicture')
@@ -287,7 +286,7 @@ def review_batch(lib, board, rows, cards):
         key = shot['key']
         if key not in repeated or rows[key].get('detail'):
             continue
-        picture = [shot.get(k) or '' for k in ('visual','start','action','end')]
+        picture = [shot.get(k) or '' for k in ('start','action','end')]
         missing = [short(t) for t in repeated[key]
                    if not any(name and name in text for name in picture_names(cards,t) for text in picture)]
         if missing:
@@ -453,7 +452,7 @@ class Library:
         for r in refs(o,'evidence'):
             obj = self.one_at_version(r['target'],r['version'])
             d = obj['data']
-            text = d.get('text') or d.get('action') or d.get('location') or d.get('title','')
+            text = d.get('text') or ' → '.join(d[k] for k in ('start','action','end') if k in d) or d.get('location') or d.get('title','')
             detail['evidence'].append(dict(kind=obj['kind'],key=obj['key'],id=obj['id'],
                                            version=obj['version'],excerpt=text[:150]))
         return detail
@@ -471,18 +470,39 @@ class Library:
         return dict(key=short(key),mode='recorded' if version else 'current',
                     nodes=nodes)
 
+    def shot_delta(self, shot, assignment):
+        """Explain a stale binding from its own cut. A new length is not a cast change."""
+        pins = refs(assignment, 'of_shot')
+        if len(pins) != 1 or pins[0]['target'] != shot['id'] or pins[0]['version'] >= shot['version']:
+            return {}
+        prior = self.one_at_version(shot['id'], pins[0]['version'])['data']
+        current = shot['data']
+        fields = sorted(k for k in prior.keys() | current.keys() if prior.get(k) != current.get(k))
+        before, after = ([c.get('speaker','') for c in data.get('audio',[])] for data in (prior,current))
+        delta = dict(changedFields=fields, durationOnly=fields == ['durationMs'])
+        if before != after:
+            delta['speakerChange'] = dict(before=before, after=after)
+        return delta
+
     def shot(self, ep, index, board, expand=None):
         bid = self.locate(ep, board)
         count = self.boards()[bid]['shots']
         need(1<=index<=count, f'第 {ep} 集镜号 {index} 超出范围，请指定 1 到 {count}')
         shot = self.call('catalog', at=self.at, parent=bid, offset=index-1, limit=1)['items'][0]
+        view, = self.call('shot-context', target=shot['id'], at=self.at, outline=True, neighbors=0)['items']
+        picture, = view['shots']
         key = usage(shot['id'],self.use)
         selected = any(o['id']==key and o['kind']=='of_shot' for o in self.users(shot['id']))
         row = self.one(key) if selected else None
         result = dict(board=bid,episode=ep,number=index,shotId=shot['id'],key=shot['key'],
-                      version=shot['version'],picture=shot['data'],linked=bool(row),
+                      version=shot['version'],picture=picture,linked=bool(row),
                       sourceChanges=changed(shot),assets=[])
+        for delta in view['pendingScriptChanges']:
+            if (index in delta.get('shots', []) or delta['scope']=='episode'
+                    or delta['scope']=='scene' and delta.get('scene') in picture['scriptScenes']):
+                result['sourceChanges'].append(delta)
         if row:
+            result.update(self.shot_delta(shot, row))
             need(row['data']['boardId']==bid, '关联了其他分镜 '+key)
             result.update(mapping=key,hash=row['hash'],mappingVersion=row['version'],
                           usedShotVersion=refs(row,'of_shot')[0]['version'],
@@ -524,7 +544,7 @@ class Library:
                 found[bid][sid] = (used,item) if detail else None
         groups = []
         # Keep the board's saved order and reject dangling bindings even for counts.
-        fields = ('key', 'refs') if detail else ()
+        fields = ('key', 'refs', 'version', 'data') if detail else ()
         for b,by_id in found.items():
             shot_list = []
             for i,s in enumerate(self.shots(b, *fields),1):
@@ -535,7 +555,7 @@ class Library:
                     used,o = by_id[s['id']]
                     reasons = review_reasons(s,o,self.graph)
                     shot_list.append(dict(no=i,key=s['key'],id=s['id'],review=bool(reasons),reasons=reasons,
-                        roles=[r['kind']+':'+short(r['target']) for r in used]))
+                        roles=[r['kind']+':'+short(r['target']) for r in used], **self.shot_delta(s,o)))
                     if related:
                         shot_list[-1]['via'] = {short(r['target']):paths[r['target']] for r in used}
             need(len(shot_list)==len(by_id),'关联镜头不在分镜中 '+b)
@@ -627,7 +647,7 @@ class Library:
         scanned = skipped = suspects = 0
         for pos, scenes, blocks, shots in self.observations(selected):
             # Count a stray cast entry once per scene, never once per shot.
-            shown = {shot['scene'] for shot in shots}
+            shown = {key for shot in shots for key in shot['scriptScenes']}
             silent = {scene_key: {root for root, names in labels.items()
                                   if self.cards[root]['data']['kind']=='character' and cast_only(scene,names)}
                       for scene_key,scene in scenes.items() if scene_key in shown}
@@ -636,20 +656,21 @@ class Library:
                 if not link or link['data']['boardId']!=pos['board'] or (
                         [r['target'] for r in refs(link,'of_shot')]!=[shot['id']]):
                     skipped += 1
-                    silent[shot['scene']].clear()  # coverage is incomplete
+                    for key in shot['scriptScenes']:
+                        silent[key].clear()  # coverage is incomplete
                     continue
                 scanned += 1
                 registered = defaultdict(list)
                 for ref in elements(link):
                     if ref['target'] in roots:
                         registered[roots[ref['target']]].append(ref)
-                evidence = shot_evidence(shot, blocks, scenes[shot['scene']])
+                evidence = shot_evidence(shot, blocks, scenes)
                 for label in shared - ambiguous:
                     if observe({label}, evidence):
                         ambiguous.add(label)
                 flagged = False
-                scene = scenes[shot['scene']]
-                if re.search(r'[/／、→]', scene.get('location','')):
+                locations = [shot['scene'], *(scenes[k]['location'] for k in shot['scriptScenes'])]
+                if any(re.search(r'[/／、→]', text) for text in locations):
                     for ref in elements(link):
                         if ref['kind']!='setting':
                             continue
@@ -663,7 +684,8 @@ class Library:
                     hits = observe(names, evidence)
                     bindings = registered.get(root, [])
                     if bindings or hits.intersection(('picture','speaker')):
-                        silent[shot['scene']].discard(root)
+                        for key in shot['scriptScenes']:
+                            silent[key].discard(root)
                     roles = {r['kind'] for r in bindings}
                     reasons = discrepancies(hits, roles, self.cards[root]['data']['kind'])
                     if not reasons:
@@ -724,7 +746,7 @@ class Library:
                     flag('pendingReview',where)
                 for role in roles:
                     counts[role] += 1
-                hits = observe(labels, shot_evidence(shot, blocks, scenes[shot['scene']]))
+                hits = observe(labels, shot_evidence(shot, blocks, scenes))
                 counts.update(sorted(hits-{'cast'}))
                 if 'picture' in hits and 'visible' not in roles:
                     flag('pictureWithoutVisible',where)
@@ -796,7 +818,7 @@ class Library:
             seen(self._board_rows[b])
             missing = []
             reviews, invalid = [], []
-            for i,s in enumerate(self.shots(b, 'key', 'refs'),1):
+            for i,s in enumerate(self.shots(b, 'key', 'refs', 'version', 'data'),1):
                 seen(s)
                 o = links.pop(usage(s['id'],self.use),None)
                 if not o:
@@ -806,7 +828,7 @@ class Library:
                 if reasons:
                     reviews.append(i)
                     review_shots.append(dict(episode=info['episode'],board=b,no=i,key=s['key'],
-                                             id=s['id'],reasons=reasons))
+                                             id=s['id'],reasons=reasons,**self.shot_delta(s,o)))
                 seen(o)
                 previous_issues = len(issues)
                 ids = [r['target'] for r in refs(o,'of_shot')]

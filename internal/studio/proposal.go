@@ -15,6 +15,9 @@ func (s *session) recordCandidate(r, plan M) M {
 	if str(r, "op") == "preview" || str(r, "op") == "validate" {
 		delete(plan, "keys")
 		delete(plan, "id")
+		// Generated identities belong only to the adopted cut.
+		delete(plan, "scenes")
+		delete(plan, "shots")
 		s.n = 1
 		return M{"mode": "candidate", "proposed": plan}
 	}

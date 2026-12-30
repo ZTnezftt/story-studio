@@ -63,10 +63,10 @@ func TestPublicContentContract(t *testing.T) {
 	if row(get("catalog?type=prop", 200))["data"].(M)["name"] != "棒槌" {
 		t.Fatal("custom schema not projected")
 	}
-	if get("schema?format=storyboard%2F1", 200)["type"] != "object" {
+	if get("schema?format=storyboard%2F2", 200)["type"] != "object" {
 		t.Fatal("schema not exposed")
 	}
-	update := submitTest(s, M{"op": "submit", "requestId": "hidden-request", "actor": "agent/editor", "reason": "hidden-reason", "mode": "edit", "edits": []M{{"target": shot, "base": 1, "set": M{"visual": "第二版"}}}})
+	update := submitTest(s, M{"op": "submit", "requestId": "hidden-request", "actor": "agent/editor", "reason": "hidden-reason", "mode": "edit", "edits": []M{{"target": shot, "base": 1, "set": M{"action": "第二版"}}}})
 	if update["ok"] != true {
 		t.Fatal(update)
 	}
@@ -83,7 +83,7 @@ func TestPublicContentContract(t *testing.T) {
 		t.Fatal("wrong asset revision")
 	}
 	delta := get("diff?target="+shot+"&from=1&to=2", 200)
-	if delta["after"].(M)["fields"].(M)["visual"] != "第二版" {
+	if delta["after"].(M)["fields"].(M)["action"] != "第二版" {
 		t.Fatal(delta)
 	}
 	get("refs?target="+shot+"&version=1", 200)

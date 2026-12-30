@@ -16,6 +16,8 @@ bin/studio "$P" find '{"collection":"shots","where":{"durationMs":{">":3000}},"s
 bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":{"shots":{"count":true},"ms":{"sum":"durationMs"}}}'
 ```
 
+分镜根 `boards.scenes` 按场记录标题、短名和镜头数，镜头 `shots` 用 `parent` 和 `position` 定位。查同名场和预估起止可用 `shot-context`。镜长可缺，核对完整性用每稿的 `timing`，不要将聚合值当作已估完整的证明。
+
 演示项目中筛选出 m3 和 m5，各 4000 毫秒。整份分镜有 8 镜，共 24000 毫秒。标签和留存的 JSON 来自同一个结果。留存文件包含这次请求的投影和这一页，路径必须在作品目录之外且尚未占用。脚本可用 `@请求文件`，也可启动 `bin/studio "$P"` 逐行发送 NDJSON。每行带 `op`，需要标签的行加 `"view":"agent"`。流式命令也支持整体使用 `--format agent --json-out 新文件`。
 
 ### 选择输出
@@ -56,9 +58,9 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 ```jsonl
 {"op":"find","collection":"paragraphs","search":"归来","select":["key","text"],"limit":5}
 {"op":"find","collection":"blocks","where":{"kind":"dialogue","speaker":"阿青"},"select":["key","speaker","text"]}
-{"op":"find","collection":"shots","parent":"BOARD_ID","select":["position","key","scene","durationMs"]}
-{"op":"find","collection":"shots","link":{"direction":"out","kind":"source","status":"changed"},"select":["key","scene"]}
-{"op":"aggregate","collection":"shots","groupBy":["parent","scene"],"metrics":{"shots":{"count":true},"ms":{"sum":"durationMs"}},"sort":["-ms"]}
+{"op":"find","collection":"shots","parent":"BOARD_ID","select":["position","key","action","durationMs"]}
+{"op":"find","collection":"shots","link":{"direction":"out","kind":"source","status":"changed"},"select":["key","action"]}
+{"op":"aggregate","collection":"shots","groupBy":["parent"],"metrics":{"shots":{"count":true},"ms":{"sum":"durationMs"}},"sort":["-ms"]}
 {"op":"find","collection":"assets","where":{"type":"prop","data.quantity":{">":0}},"select":["type","data.name"]}
 {"op":"refs","id":"BLOCK_ID","direction":"in","kind":"source"}
 {"op":"basis","from":"SHOT_ID","to":"BLOCK_ID","kind":"source"}
@@ -66,7 +68,7 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 用真实 ID 和项目已注册的资产类型替换示例值。`id` 在项目中唯一，`key` 仅在所属稿件内定位。指定 `parent` 查子项时，默认按父对象的业务顺序返回，`position` 从 1 开始。跨稿统计同名场次时应同时按 `parent` 和 `scene` 分组。
 
-内置正文直接查询 `text`、`visual`、`durationMs` 等创作字段。`blocks.kind` 是正文块的业务种类。自定义资产保留 `type` 和 `data`，自定义属性使用 `data.name` 等路径，避免与系统的 `id`、`version` 冲突。`types` 和 `schema` 提供完整的业务校验规则。字段标记为 `observed` 表示来自所选视图的实际内容。单集合 `describe` 的 JSON `data.fields` 以字段名为键。Agent 展示才把各字段拆行。批量核实对象修订的来源和使用方用本地 [batch-refs](manual/shot-context.md#批量查准确引用)。旧 `query.filter`、`fields.durationMs`、Mongo 实验命令不再作为 Studio 查询语法。
+内置正文直接查询 `text`、`start`、`action`、`end`、`audio`、`durationMs` 等创作字段。`blocks.kind` 是正文块的业务种类。自定义资产保留 `type` 和 `data`，自定义属性使用 `data.name` 等路径，避免与系统的 `id`、`version` 冲突。`types` 和 `schema` 提供完整的业务校验规则。字段标记为 `observed` 表示来自所选视图的实际内容。单集合 `describe` 的 JSON `data.fields` 以字段名为键。Agent 展示才把各字段拆行。批量核实对象修订的来源和使用方用本地 [batch-refs](manual/shot-context.md#批量查准确引用)。旧 `query.filter`、`fields.durationMs`、Mongo 实验命令不再作为 Studio 查询语法。
 
 ### 统计道具直接出现在哪些镜头
 

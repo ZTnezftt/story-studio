@@ -121,7 +121,7 @@ func TestRestoreTreeAndOrder(t *testing.T) {
 	order := original.Children
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": a.board, "base": 1, "order": append([]string{a.m8}, order[:len(order)-1]...)},
-		{"target": a.m2, "base": 1, "set": M{"visual": "second version"}},
+		{"target": a.m2, "base": 1, "set": M{"action": "second version"}},
 	}})
 	key := claim(t, s, "agent/test")
 	r := M{"session": key, "op": "restore", "target": a.board, "scope": "tree", "at": 3}
@@ -138,7 +138,7 @@ func TestRestoreTreeAndOrder(t *testing.T) {
 	if enc(read(t, s, a.board).Children) != enc(order) || read(t, s, a.m2).Version != 3 || read(t, s, a.m8).Version != 1 {
 		t.Fatal("restore changed unrelated content")
 	}
-	if readAtObject(t, s, a.m2, 4).Fields["visual"] != "second version" {
+	if readAtObject(t, s, a.m2, 4).Fields["action"] != "second version" {
 		t.Fatal("lost V2")
 	}
 	if enc(call(t, s, "status", nil)["files"]) != "[]" {

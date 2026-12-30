@@ -69,7 +69,7 @@ func agentShots(reply studio.M) studio.M {
 
 func agentLine(row studio.M) string {
 	parts := []string{}
-	for _, k := range []string{"kind", "speaker", "delivery", "tone", "text"} {
+	for _, k := range []string{"kind", "speaker", "delivery", "tone", "note", "text"} {
 		if v, ok := row[k].(string); ok {
 			if k == "delivery" || k == "tone" {
 				v = k + "=" + v
@@ -89,8 +89,13 @@ func agentDetail(v any) string {
 }
 
 func agentShot(row studio.M, keys map[string]string) string {
-	parts := []string{fmt.Sprintf("%v %v v%v@%v %vms", row["number"], row["key"], row["version"], row["commit"], row["durationMs"])}
-	for _, k := range []string{"change", "size", "angle", "move"} {
+	parts := []string{fmt.Sprintf("%v %v v%v@%v", row["number"], row["key"], row["version"], row["commit"])}
+	if row["durationMs"] != nil {
+		parts = append(parts, fmt.Sprintf("%vms", row["durationMs"]))
+	} else {
+		parts = append(parts, "未估时")
+	}
+	for _, k := range []string{"change", "scene", "size", "angle", "move"} {
 		if v, ok := row[k].(string); ok {
 			parts = append(parts, v)
 		}
@@ -103,39 +108,35 @@ func agentShot(row studio.M, keys map[string]string) string {
 	if fields, ok := row["changedFields"].([]string); ok && len(fields) > 0 {
 		parts = append(parts, "改 "+strings.Join(fields, ","))
 	}
-	if picture, ok := row["visual"].(string); ok {
-		parts = append(parts, picture)
-	} else {
-		parts = append(parts, fmt.Sprintf("%v → %v → %v", row["start"], row["action"], row["end"]))
+	picture := []string{}
+	for _, k := range []string{"start", "action", "end"} {
+		if v, ok := row[k].(string); ok {
+			picture = append(picture, v)
+		}
 	}
-	// A short key is unique inside the board's episode. Bind the timestamp
-	// to each use, even when unchanged edges predate the board's new basis.
-	pins := map[string]string{}
+	if len(picture) > 0 {
+		parts = append(parts, strings.Join(picture, " → "))
+	} else {
+		parts = append(parts, "待补画面")
+	}
 	for _, link := range row["refs"].([]studio.Link) {
 		key := keys[link.Target]
 		if key == "" {
 			key = link.Target
 		}
-		pin := fmt.Sprintf("%s v%d@%d", key, link.Version, link.At)
-		switch link.Kind {
-		case "scene", "source":
-			parts = append(parts, link.Kind+" "+pin)
-		default:
-			pins[key] = pin
+		parts = append(parts, fmt.Sprintf("%s %s v%d@%d", link.Kind, key, link.Version, link.At))
+	}
+	cues, _ := row["audio"].([]studio.M)
+	for _, cue := range cues {
+		parts = append(parts, "audio "+agentLine(cue))
+	}
+	for _, k := range []string{"sound", "notes"} {
+		if v, ok := row[k].(string); ok {
+			parts = append(parts, k+" "+v)
 		}
 	}
-	for _, k := range []string{"audio", "subtitles"} {
-		cues, _ := row[k].([]studio.M)
-		for _, cue := range cues {
-			label := k
-			if key, ok := cue["use"].(string); ok {
-				label += " " + pins[key]
-				if span, ok := cue["span"].([]any); ok {
-					label += fmt.Sprintf("[%v,%v)", span[0], span[1])
-				}
-			}
-			parts = append(parts, label+" "+agentLine(cue))
-		}
+	if matches, ok := row["matches"].([]studio.M); ok && len(matches) > 0 {
+		parts = append(parts, agentDetail(matches))
 	}
 	if n, ok := row["spokenChars"].(int); ok && n > 0 {
 		parts = append(parts, fmt.Sprintf("%d字", n))

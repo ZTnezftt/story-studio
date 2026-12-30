@@ -3,7 +3,7 @@ package studio
 import (
 	"encoding/csv"
 	"fmt"
-	"strconv"
+	"maps"
 	"strings"
 )
 
@@ -14,7 +14,7 @@ func sec(ms int) string {
 	}
 	return t
 }
-func length(ms int) string { return strconv.FormatFloat(float64(ms)/1000, 'f', -1, 64) + " 秒" }
+func length(ms int) string { return seconds(ms) + " 秒" }
 func character(p M) string {
 	who := str(p, "speaker")
 	if d := str(p, "delivery"); d != "" {
@@ -94,24 +94,56 @@ func (s *session) script(o *Object, at int) string {
 	}
 	return b.String()
 }
-func cues(m M, field string, idx map[string]*Object) string {
-	var b strings.Builder
-	for _, c := range as[[]M](m[field]) {
-		if v := str(c, "text"); v != "" {
-			b.WriteString(v)
-			continue
+func dialogue(m M) string {
+	var parts []string
+	for _, cue := range as[[]M](m["audio"]) {
+		name := str(cue, "speaker")
+		if note := str(cue, "note"); note != "" {
+			name += "（" + note + "）"
 		}
-		t := lookup(idx, str(c, "use"), "block").Fields
-		if name := character(t); name != "" {
-			b.WriteString(name + "：")
+		if name != "" {
+			name += "："
 		}
-		b.WriteString(cueText(c, t))
+		parts = append(parts, name+str(cue, "text"))
 	}
-	if b.Len() == 0 {
-		return "—"
-	}
-	return b.String()
+	return strings.Join(parts, "\n")
 }
+
+func nonempty(m M, keys ...string) []string {
+	parts := []string{}
+	for _, key := range keys {
+		if v := str(m, key); v != "" {
+			parts = append(parts, v)
+		}
+	}
+	return parts
+}
+func writeShot(b *strings.Builder, n int, m M) {
+	title := append([]string{fmt.Sprintf("%02d", n)}, nonempty(m, "size", "angle", "move")...)
+	if m["durationMs"] != nil {
+		title = append(title, "约 "+length(integer(m, "durationMs")))
+	}
+	fmt.Fprintf(b, "\n%s\n", strings.Join(title, "　"))
+	if len(nonempty(m, "start", "action", "end")) == 1 {
+		fmt.Fprintf(b, "画面：%s\n", visualText(m))
+	} else {
+		for _, field := range [][2]string{{"start", "起幅"}, {"action", "动作"}, {"end", "落幅"}} {
+			if v := str(m, field[0]); v != "" {
+				fmt.Fprintf(b, "%s：%s\n", field[1], v)
+			}
+		}
+	}
+	if v := dialogue(m); v != "" {
+		fmt.Fprintln(b, v)
+	}
+	if v := str(m, "sound"); v != "" {
+		fmt.Fprintf(b, "声音：%s\n", v)
+	}
+	if v := str(m, "notes"); v != "" {
+		fmt.Fprintf(b, "备注：%s\n", v)
+	}
+}
+
 func line(parts []string) string {
 	escaped := []string{}
 	for _, p := range parts {
@@ -119,66 +151,59 @@ func line(parts []string) string {
 	}
 	return "| " + strings.Join(escaped, " | ") + " |\n"
 }
-func (s *session) board(root *Object, at int, format string) (string, int) {
-	basis := root.Basis
-	idx := s.basisIndex(basis, false)
-	ep := s.get(basis.Target, basis.At)
-	script := s.get(ep.Parent, basis.At)
-	shots := []*Object{}
-	total := 0
-	for _, cid := range root.Children {
-		shot := s.get(cid, at)
-		shots = append(shots, shot)
-		total += integer(shot.Fields, "durationMs")
-	}
+func (s *session) board(root *Object, review *cutReview, format string) string {
+	ep := s.get(root.Basis.Target, root.Basis.At)
+	script := s.get(ep.Parent, root.Basis.At)
 	var b strings.Builder
 	writer := csv.NewWriter(&b)
-	columns := []string{"镜号", "起止（秒）", "时长", "景别 / 机位 / 运镜", "画面与动作", "台词 / 声音", "字幕"}
+	columns := []string{"镜号", "预估起止（秒）", "预估时长", "景别 / 机位 / 运镜", "画面", "对白 / 旁白", "声音", "备注"}
 	if format == "csv" {
 		must(writer.Write(append([]string{"场次"}, columns...)))
-	}
-	start := 0
-	last := ""
-	for i, shot := range shots {
-		m := shot.Fields
-		scene := lookup(idx, str(m, "scene"), "scene")
-		head, title, no := s.heading(scene, basis.At)
+	} else {
 		if format == "md" {
-			if i == 0 {
-				fmt.Fprintf(&b, "# 《%s》文字分镜表\n\n## 第 %d 集　%s\n", script.Fields["title"], no, title)
-				if len(ep.Children) > 1 {
-					fmt.Fprintf(&b, "\n全 %d 镜　｜　预计 %s\n", len(shots), length(total))
+			b.WriteString("# ")
+		}
+		fmt.Fprintf(&b, "《%s》第 %d 集　%s　文字分镜\n", script.Fields["title"], position(script, ep.ID), ep.Fields["title"])
+		fmt.Fprintf(&b, "\n已估 %d/%d 镜　｜　已知 %s\n", review.timing["estimatedShots"], len(root.Children), length(integer(review.timing, "knownDurationMs")))
+	}
+	i := 0
+	for _, sc := range as[[]M](root.Fields["scenes"]) {
+		head := str(sc, "scene")
+		switch format {
+		case "text":
+			fmt.Fprintf(&b, "\n%s\n", head)
+		case "md":
+			fmt.Fprintf(&b, "\n## %s\n\n%s|%s\n", head, line(columns), strings.Repeat(" --- |", len(columns)))
+		}
+		for range integer(sc, "count") {
+			m := review.rows[i]
+			i++
+			if format == "text" {
+				writeShot(&b, i, m)
+				continue
+			}
+			stamp, duration := "", ""
+			if m["startMs"] != nil {
+				stamp = sec(integer(m, "startMs")) + "–" + sec(integer(m, "endMs"))
+			}
+			if m["durationMs"] != nil {
+				duration = length(integer(m, "durationMs"))
+			}
+			parts := []string{fmt.Sprintf("%02d", i), stamp, duration, strings.Join(nonempty(m, "size", "angle", "move"), " / "), visualText(m), dialogue(m), str(m, "sound"), str(m, "notes")}
+			if format == "csv" {
+				row := append([]string{head}, parts...)
+				for j, cell := range row {
+					row[j] = safeCell(cell)
 				}
-			}
-			if head != last {
-				fmt.Fprintf(&b, "\n**%s**", head)
-				if len(ep.Children) == 1 {
-					fmt.Fprintf(&b, "　｜　%d 镜　｜　预计 %s", len(shots), length(total))
-				}
-				b.WriteString("\n\n" + line(columns) + "| --- | --- | --- | --- | --- | --- | --- |\n")
-				last = head
+				must(writer.Write(row))
+			} else {
+				b.WriteString(line(parts))
 			}
 		}
-		ms := integer(m, "durationMs")
-		props := []string{}
-		for _, k := range []string{"size", "angle", "move"} {
-			v := str(m, k)
-			if v == "" {
-				v = "—"
-			}
-			props = append(props, v)
-		}
-		parts := []string{fmt.Sprintf("%02d", i+1), sec(start) + "–" + sec(start+ms), length(ms), strings.Join(props, " / "), visualText(m), cues(m, "audio", idx), cues(m, "subtitles", idx)}
-		if format == "csv" {
-			must(writer.Write(append([]string{head}, parts...)))
-		} else {
-			b.WriteString(line(parts))
-		}
-		start += ms
 	}
 	writer.Flush()
 	must(writer.Error())
-	return b.String(), total
+	return b.String()
 }
 
 func (s *session) export(r M, freeze bool) M {
@@ -199,10 +224,14 @@ func (s *session) export(r M, freeze bool) M {
 	if f == "" {
 		f = "md"
 	}
-	ensure(f == "md" || f == "json" || (f == "csv" || f == "shotlist") && o.Kind == "storyboard" || f == "fountain" && (o.Kind == "episode" || o.Kind == "screenplay"), "expected md/json, script fountain or storyboard csv/shotlist")
+	ensure(f == "md" || f == "json" || (f == "csv" || f == "text" || f == "shotlist") && o.Kind == "storyboard" || f == "fountain" && (o.Kind == "episode" || o.Kind == "screenplay"), "expected md/json, script fountain or storyboard csv/text/shotlist")
 	ensure(o.Kind == "novel" || o.Kind == "screenplay" || o.Kind == "episode" || o.Kind == "storyboard" || o.Kind == "asset", "only creative products can be exported")
 	var text string
-	total := 0
+	var cut *cutReview
+	if o.Kind == "storyboard" {
+		cut = s.boardReviewAt(o, at)
+	}
+
 	if o.Kind == "asset" {
 		if f == "json" {
 			text = enc(publicRecord(o))
@@ -216,10 +245,10 @@ func (s *session) export(r M, freeze bool) M {
 		text = s.fountain(o, at)
 	} else if f == "shotlist" {
 		table := newShotTable()
-		s.addShots(table, o, at, 0)
-		text, total = table.finish(), table.ms
+		s.addShots(table, o, cut, 0)
+		text = table.finish()
 	} else if o.Kind == "storyboard" {
-		text, total = s.board(o, at, f)
+		text = s.board(o, cut, f)
 	} else {
 		text = s.script(o, at)
 	}
@@ -236,7 +265,7 @@ func (s *session) export(r M, freeze bool) M {
 	if o.Kind == "storyboard" && o.Basis != nil {
 		ep := s.get(o.Basis.Target, at)
 		warnings = append(warnings, s.scriptWarnings(ep, at, current)...)
-		alerts, issues := s.boardReview(o, at, position(s.get(ep.Parent, at), ep.ID), current)
+		alerts, issues := s.boardReview(o, at, position(s.get(ep.Parent, at), ep.ID), current, cut)
 		warnings = append(warnings, alerts...)
 		if len(issues) > 0 {
 			data["coverageIssues"] = issues
@@ -249,8 +278,8 @@ func (s *session) export(r M, freeze bool) M {
 	if len(warnings) > 0 {
 		data["warnings"] = warnings
 	}
-	if total > 0 {
-		data["durationMs"] = total
+	if o.Kind == "storyboard" {
+		maps.Copy(data, cut.timing)
 	}
 	if freeze {
 		ensure(r["confirm"] == true, "release requires confirm")

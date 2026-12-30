@@ -96,7 +96,7 @@ func TestShotContextAssetsAndCast(t *testing.T) {
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": malletID, "base": 1, "refs": []M{
 		{"target": shot, "kind": "of_shot"}, {"target": gateID, "kind": "setting"},
 	}}}})
-	call(t, s, "submit", edit(shot, 1, "visual", "手机屏幕上的字「角色丁」，角色乙探头。"))
+	call(t, s, "submit", edit(shot, 1, "action", "手机屏幕上的字「角色丁」，角色乙探头。"))
 	report := oneBoard(t, s, M{"target": shot, "neighbors": 0})
 	linked := as[[]M](as[[]M](report["shots"])[0]["related"])
 	if len(linked) != 1 || linked[0]["stale"] != true || as[[]Link](linked[0]["assets"])[0].Target != gateID {
@@ -106,7 +106,7 @@ func TestShotContextAssetsAndCast(t *testing.T) {
 	if !strings.Contains(hints, "角色乙") || strings.Contains(hints, "角色丁") || strings.Contains(hints, "角色丙") {
 		t.Fatal(hints)
 	}
-	movement := productionHints(M{"visual": "他起身去取水杯", "key": "A", "number": 1, "durationMs": 3700, "move": "横摇", "spokenChars": 8})
+	movement := productionHints(M{"action": "他起身去取水杯", "key": "A", "number": 1, "durationMs": 3700, "move": "横摇", "spokenChars": 8})
 	if len(movement) != 1 || movement[0]["issue"] != "speechAndMovement" {
 		t.Fatal(movement)
 	}

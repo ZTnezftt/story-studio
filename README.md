@@ -49,7 +49,7 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 ## 给单个对象定稿
 
-资产、小说、章节、段落、剧本、单集、场次、内容块、分镜稿与单镜头都能独立编号。容器定稿固定当时的全部子项和顺序。定稿不会替其他对象加版，也不会创建项目快照。开发期只支持当前 Headless 格式 5。旧格式作品保留原样，请另建空目录开始新作品。
+资产、小说、章节、段落、剧本、单集、场次、内容块、分镜稿与单镜头都能独立编号。容器定稿固定当时的全部子项和顺序。定稿不会替其他对象加版，也不会创建项目快照。开发期只支持当前 Headless 格式 6。旧格式作品保留原样，请另建空目录开始新作品。
 
 ```sh
 bin/studio "$P" catalog '{"includeFormal":true}'
@@ -63,7 +63,7 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 `bin/studio 作品目录 export` 在当前目录的 `deliveries/` 下生成 ZIP，重名自动编号。整季先用 `export '{"preview":true,"episodeIndex":true}' --json-out 预览.json` 核对，再用 `export '{"selectionFile":"预览.json"}'` 复用同一保存号和选版。委托逐镜用料时，交付前用 `asset audit --selection-file 预览.json` 复核同一批稿件，再用 `asset compare --all --selection-file 预览.json` 查用途疑点。浏览器用户运行 `bin/studio 作品目录 serve` 后打开回执里的 `exportURL`，点击「导出 ZIP」。已有稿件合并为小说原文 TXT、剧本 Fountain、分镜 CSV，缺稿和原件缺失会提示。详见[导入原文与导出作品](design/headless/delivery.md)。
 
-交付前用 `export '{"preview":true}'` 核对文件与提醒。多稿可用 `format:"zip"`、剧本 `target` 和 `boardByEpisode` 按集选分镜，按预览的 `at` 下载，`checklist:true` 可附核对清单。只传 `target` 导出单对象 Markdown。签发后用 `released` 和签发 ID 回看当时稿件及清单。
+交付前用 `export '{"preview":true}'` 核对文件与提醒。多稿可用 `format:"zip"`、剧本 `target` 和 `boardByEpisode` 按集选分镜，按预览的 `at` 下载，`checklist:true` 可附核对清单。只传 `target` 导出单对象 Markdown。分镜传 `{"target":"分镜ID","format":"text"}` 可取逐镜文字稿。签发后用 `released` 和签发 ID 回看当时稿件及清单。
 
 ## 设计和查询全局资产
 
@@ -94,7 +94,7 @@ bin/studio "$P" asset audit --summary
 每次只调用负责当前正文的创作 Skill。仅改分镜就只改镜头。若用户希望从小说得到分镜，先完成剧本并正式提交，再检出具体集，之后才开始独立拆镜。允许同一 Agent 连续执行两次，也允许编剧释放写锁后由另一位 Agent 只凭项目接手。双方可以留下 Markdown 判断，不共用同时包含剧本与分镜设计的中间稿。
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
-- [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 规划机位、切点和镜长，逐句核对声音与字幕。
+- [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 按[文字分镜 V2](design/headless/formats.md#4-文字分镜-storyboard2)规划机位、切点和预估秒数，核对实际声音与画面文字。
 - [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
@@ -213,7 +213,7 @@ bin/studio "$P" changes '{"workspace":"both","after":0}' --compact
 | 核对分镜 | `handoff` 和 `change-summary` 定位最近的保存区间。`shot-context` 按各稿实际依据对照剧本、对白、邻镜、覆盖和制作疑点。`batch-refs` 批量核对准确引用 |
 | 分镜换版 | [同稿联合修订](design/headless/management.md#换版并修订已有分镜)用 rebind 加可选 edits，一次预览并保存新依据和相关镜头。检查 coverageChanges 后复核切点和接戏 |
 | 管理候选 | 用 proposal 加 target 查候选。adopt / reject 加 candidate、actor 和 requestId，采用另需 confirm=true。采用按原基准复核，不能越过旧版本冲突 |
-| 交付 | export 给 target 和 format，支持 md、json，分镜另支持 csv。release 加 confirm=true、actor 和 requestId。released 按签发 ID 返回文件与清单 |
+| 交付 | export 给 target 和 format，支持 md、json，分镜另支持 text 逐镜稿、csv 简表、shotlist 制作表。release 加 confirm=true、actor 和 requestId。released 按签发 ID 返回文件与清单 |
 | 备份 | backup 带 destination，选择另一个全新目录。经核验的备份包含内部资料、原件、业务版本、签发和 Git 正式版本 |
 
 ### 人工改稿

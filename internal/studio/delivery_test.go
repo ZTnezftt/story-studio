@@ -87,16 +87,20 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	r := call(t, s, "submit", M{"product": script, "basis": call(t, s, "checkout", M{"target": book["id"]})["basis"]})
 	keys := r["keys"].(M)
 	basis := call(t, s, "checkout", M{"target": keys["e1"]})["basis"]
-	shot := M{"scene": "s1", "key": "m", "start": "他开门", "action": "递披风", "end": "合门", "durationMs": 2550, "audio": []M{{"use": "b1", "span": []int{0, 2}}, {"text": "风声"}}, "subtitles": []M{{"text": "半小时前"}}, "extra": M{"continuity": M{"in": M{"披风": "肩上"}, "out": M{"披风": "手中"}}}}
-	board := M{"format": "storyboard/1", "shots": []M{shot}}
+	shot := M{"key": "m", "start": "他开门", "action": "递披风", "end": "合门", "duration": 2.55, "audio": []M{{"speaker": "林诚", "text": "你冷", "note": "画外，小声"}}, "sound": "风声", "notes": "半小时前", "extra": M{"continuity": M{"in": M{"披风": "肩上"}, "out": M{"披风": "手中"}}}}
+	board := M{"format": "storyboard/2", "scenes": []M{{"scene": "门口", "shots": []M{shot}}}}
 	shot["visual"] = "另一个版本"
 	bad(t, s, "INVALID_FORMAT", "submit", M{"basis": basis, "product": board})
 	delete(shot, "visual")
 	// Submit the later episode first. The file follows screenplay order.
-	call(t, s, "submit", M{"basis": call(t, s, "checkout", M{"target": keys["e2"]})["basis"], "product": M{"format": "storyboard/1", "shots": []M{{"scene": "s2", "visual": "留白", "durationMs": 900}}}})
+	call(t, s, "submit", M{"basis": call(t, s, "checkout", M{"target": keys["e2"]})["basis"], "product": M{"format": "storyboard/2", "scenes": []M{{"scene": "屋里", "shots": []M{{"action": "留白", "duration": 0.9}}}}}})
+	partial := call(t, s, "export", M{"preview": true, "episodeIndex": true})
+	if partial["durationMs"] != nil || integer(partial, "knownDurationMs") != 900 || as[[]M](partial["episodeIndex"])[0]["missingBoard"] != true {
+		t.Fatal(partial)
+	}
 	created := call(t, s, "submit", M{"product": board, "basis": basis})
 	id := created["keys"].(M)["m"].(string)
-	bad(t, s, "INVALID_FORMAT", "submit", edit(id, 1, "visual", "无效覆盖"))
+	bad(t, s, "UNKNOWN_FIELD", "submit", edit(id, 1, "visual", "无效覆盖"))
 	change := call(t, s, "submit", edit(id, 1, "action", "他收回手"))
 	if as[[]M](change["written"])[0]["warning"] == nil {
 		t.Fatal("no continuity review hint")
@@ -106,10 +110,10 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	preview := call(t, s, "export", M{"preview": true})
 	warnings := strings.Join(as[[]string](preview["warnings"]), "\n")
 	if preview["content"] != nil || integer(preview, "shots") != 2 || integer(preview, "episodes") != 2 ||
-		!strings.Contains(warnings, "分镜仍按原依据呈现") || !strings.Contains(warnings, "未单独标明起落幅") || strings.Count(warnings, "覆盖需要核对") != 2 {
+		!strings.Contains(warnings, "分镜仍按原依据呈现") || strings.Contains(warnings, "未单独标明起落幅") || strings.Count(warnings, "关联需要核对") != 1 {
 		t.Fatal(preview)
 	}
-	want := []M{{"episode": 1, "issue": "gap", "key": "b1", "shots": []int{1}, "span": []int{2, 4}}, {"episode": 2, "issue": "unused", "key": "b2"}}
+	want := []M{{"episode": 1, "issue": "gap", "key": "b1", "shots": []int{1}, "span": []int{2, 4}, "scene": "s1", "text": "你冷吗？"}}
 	if enc(preview["coverageIssues"]) != enc(want) {
 		t.Fatal(preview["coverageIssues"])
 	}
@@ -124,7 +128,7 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 		}
 	}
 	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(files["03-分镜.csv"], "\ufeff"))).ReadAll()
-	if err != nil || len(rows) != 3 || len(rows[0]) != 19 || rows[1][8] != "2.55" || rows[1][13] != "他收回手" || !strings.Contains(rows[1][15], "你冷\n【声音】风声") || rows[1][16] != "半小时前" || rows[1][18] != "披风＝手中" || rows[2][0] != "2" || rows[2][6] != "0" || rows[2][13] != "留白" {
+	if err != nil || len(rows) != 3 || len(rows[0]) != 18 || rows[1][6] != "2.55" || rows[1][11] != "他收回手" || rows[1][13] != "林诚（画外，小声）：你冷" || rows[1][14] != "风声" || rows[1][15] != "半小时前" || rows[1][17] != "披风＝手中" || rows[2][0] != "2" || rows[2][4] != "0" || rows[2][11] != "留白" {
 		t.Fatal(rows, err)
 	}
 	for _, format := range []string{"md", "csv"} {
@@ -146,26 +150,19 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	}
 }
 
-func TestOldPictures(t *testing.T) {
-	makeOld := func() M {
-		return M{"visual": "开 → 走 → 关", "extra": M{"start": "开", "action": "走", "end": "关", "purpose": "测试"}}
-	}
-	f := makeOld()
-	normalizeShot(f, nil, nil)
-	if f["visual"] != nil || str(f, "action") != "走" || len(f["extra"].(M)) != 1 {
-		t.Fatal(f)
-	}
-	f = makeOld()
-	f["action"] = "回头"
-	normalizeShot(f, makeOld(), M{"action": "回头"})
-	if f["visual"] != nil || visualText(f) != "开 → 回头 → 关" {
-		t.Fatal(f)
-	}
-	f = makeOld()
-	f["visual"] = "门没开"
-	normalizeShot(f, makeOld(), M{"visual": "门没开"})
-	if len(f["extra"].(M)) != 1 || visualText(f) != "门没开" {
-		t.Fatal(f)
+func TestPartialPictures(t *testing.T) {
+	for mask := 0; mask < 8; mask++ {
+		fields := M{}
+		want := []string{}
+		for i, key := range []string{"start", "action", "end"} {
+			if mask&(1<<i) != 0 {
+				fields[key] = key
+				want = append(want, key)
+			}
+		}
+		if visualText(fields) != strings.Join(want, " → ") {
+			t.Fatal(fields)
+		}
 	}
 	if safeCell("   =1+2") != "'   =1+2" {
 		t.Fatal("formula")

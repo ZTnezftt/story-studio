@@ -75,8 +75,8 @@ def pure(p, tmp):
     assert not p.call("episode-context", target=saved["keys"]["e1"])["sourceCount"]
     assert NOTE not in json.dumps(adopted, ensure_ascii=False)
     eid = saved["keys"]["e1"]
-    board = dict(format="storyboard/1", shots=[dict(key="m", scene="s1", durationMs=2000, size="近景",
-                 angle="平视", move="固定", visual="雨滴", sources=["b1_0"])])
+    board = dict(format="storyboard/2", scenes=[dict(scene="雨中", shots=[dict(key="m", duration=2, size="近景",
+                 angle="平视", move="固定", action="雨滴", links=[dict(kind="source",target="b1_0")])])])
     b = p.call("submit", mode="create", requestId="board", product=board, basis=p.call("checkout",target=eid)["basis"])
     p.call("export", output=str(tmp/"private.zip"))
     with zipfile.ZipFile(tmp/"private.zip") as archive:

@@ -29,7 +29,7 @@ func TestCatalogSnapshotsAndOrder(t *testing.T) {
 	}
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": a.board, "base": 1, "order": append([]string{a.m8}, ids[:len(ids)-1]...)},
-		{"target": a.m2, "base": 1, "set": M{"visual": "新的画面"}},
+		{"target": a.m2, "base": 1, "set": M{"action": "新的画面"}},
 	}})
 	old := call(t, s, "catalog", M{"parent": a.board, "at": at, "offset": first["nextOffset"], "limit": 1})
 	row := as[[]M](old["items"])[0]
@@ -37,7 +37,7 @@ func TestCatalogSnapshotsAndOrder(t *testing.T) {
 		t.Fatal(row)
 	}
 	now := as[[]M](call(t, s, "catalog", M{"parent": a.board})["items"])
-	if len(now) != 8 || now[0]["id"] != a.m8 || now[2]["id"] != a.m2 || as[M](now[2]["data"])["visual"] != "新的画面" {
+	if len(now) != 8 || now[0]["id"] != a.m8 || now[2]["id"] != a.m2 || as[M](now[2]["data"])["action"] != "新的画面" {
 		t.Fatal(now)
 	}
 	view := call(t, s, "catalog", M{"target": a.m2, "version": 1})

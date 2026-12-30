@@ -14,7 +14,7 @@ description: 把已有编剧或导演 Skill 一次性接入 StoryStudio，生成
 | 入口 | 读入 | 直接交回 |
 | --- | --- | --- |
 | [screenplay](../story-project/references/screenplay.md) | 小说选区、创作要求或选定剧本 | 逐集用 episode，整稿用 screenplay/1 草稿，修订只交本稿差异 |
-| [storyboard](../story-project/references/storyboard.md) | 重新检出的已采用单集，修订时附原绑定分镜 | storyboard/1 草稿或本稿差异 |
+| [storyboard](../story-project/references/storyboard.md) | 重新检出的已采用单集，修订时附原绑定分镜 | storyboard/2 单场或多场草稿、或本稿差异 |
 
 项目管理与资产提取固定使用内置 Skill。源工具兼有这些职责时，排除它的项目读写、进度管理和资产提取步骤。若只要求接入这些职责，说明支持范围，保留原件。
 

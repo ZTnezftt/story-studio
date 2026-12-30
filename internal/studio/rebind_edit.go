@@ -30,10 +30,10 @@ func rebindEdits(board *Object, r M) ([]M, map[string]bool) {
 }
 
 // A shot with an explicit edit must be validated against the new basis only
-// after applying its patch. The old span may no longer fit a shortened line.
+// after applying its patch. Explicit audio decisions can refer to new script blocks.
 func rebindLinks(o *Object, idx map[string]*Object, at int) bool {
 	prior := o.Refs
-	o.shotLinks(idx, at)
+	o.shotLinks(idx, at, "/shots/"+o.Key)
 	ensure(len(prior) == len(o.Refs), "reference set mismatch")
 	update := false
 	for i, v := range o.Refs {
@@ -106,6 +106,7 @@ func (s *session) rebind(r M, proposal bool) M {
 			board.Refs[i] = Link{"basis", b.Target, s.get(b.Target, b.At).Version, b.At}
 		}
 	}
+	board.sceneLinks(idx, b.At)
 	s.save(board, "rebind")
 	result := M{"id": board.ID, "version": board.Version, "updatedShots": changed}
 	if len(protected) > 0 {
@@ -133,6 +134,15 @@ func (s *session) rebind(r M, proposal bool) M {
 		}
 		previewChanges(result, content, refs)
 	}
-	result["coverageChanges"] = s.coverageChanges(board, oldBasis)
+	before := s.boardReviewAt(s.get(board.ID, s.at), s.at)
+	after := s.boardReviewAt(board, s.seq)
+	result["coverageChanges"] = coverageChanges(before, after)
+	if str(r, "op") == "preview" {
+		changes, _ := scriptDelta(before.script, after.script, true)
+		for _, delta := range changes {
+			after.locateChange(delta, before)
+		}
+		result["scriptChanges"] = changes
+	}
 	return result
 }

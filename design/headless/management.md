@@ -101,7 +101,7 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 
 上游改动不会自动重写分镜。先检出分镜及已采用的新单集，按旧分镜的 `data.object.basis` 回看当时的剧本。用 `impact` 查直接引用，用单集 `history` 的 `scope=tree` 对照新增块与改动。不要把新的剧本检出当成旧分镜的编辑基准。
 
-`impact {"groupBy":"episode"}` 汇总有直接引用变化的分镜、镜头及资产使用记录，按集 ID 分开同序号的不同剧本。`shotCount` 按镜头去重，`scene`、`source`、`audio`、`subtitles`、`assets` 允许重叠。`impact {"locate":true}` 列出直接变化对象及能定位的 `location`，按同一视图给出剧本、集、分镜、镜号和短名。全局卡片、未绑定使用记录等请另查直接列表。两种查询都使用 `next` 传回 `cursor`，续页保持筛选、版本和预算不变。
+`impact {"groupBy":"episode"}` 汇总有直接引用变化的分镜、镜头及资产使用记录，按集 ID 分开同序号的不同剧本。`shotCount` 按镜头去重，`scene`、`source`、`audio`、`assets` 允许重叠。`impact {"locate":true}` 列出直接变化对象及能定位的 `location`，按同一视图给出剧本、集、分镜、镜号和短名。全局卡片、未绑定使用记录等请另查直接列表。两种查询都使用 `next` 传回 `cursor`，续页保持筛选、版本和预算不变。
 
 ```json
 {
@@ -111,24 +111,26 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
   "basisFile": "episode.json",
   "requestId": "episode-1-revision-2",
   "edits": [
-    {"target":"镜头ID","base":1,"baseHash":"镜头原摘要","set":{"audio":[{"use":"b2","span":[0,7]}]}}
+    {"target":"镜头ID","base":1,"baseHash":"镜头原摘要","set":{"audio":[{"speaker":"阿遥","text":"等等，","note":"画外"}]}}
   ]
 }
 ```
 
 `baseAt` 是读取分镜时的业务保存号，`basisFile` 是新单集原始检出回执，直接调用时也可以传该集 `data.basis` 作为 `basis`。镜头的 target、base、baseHash 由分镜的原始检出调用 locate 取得。只允许改这份分镜现有镜头的字段，不接受重排、插入、其他稿件或自定义引用。仅切换依据时省略 edits。按新版剧本一次性校验修改后的镜头与未改镜头，不必先在旧版上暂时移除对白。任一项失败都不保存。
 
-先 `preview`，检查 `plan.written` 的显式编辑、`updatedShots` 的全部修订镜头 ID，以及 `coverageChanges`。后者列出以下变化，按块 key 排序。
+先 `preview`，检查 `plan.written` 的显式编辑、`updatedShots` 的实际修订镜头 ID，以及 `scriptChanges` 中的旧文、新文和影响范围。`scope` 为 `shots` 时看镜号，无法精确定位则按 `scene` 或 `episode` 复核。用 `shot-context` 查看原镜和邻镜。没有明确改动 `audio` 时，换版保留本镜台词。
+
+`coverageChanges` 只列此次新增的疑点。交付时查 ZIP 预览或单份分镜导出的 `coverageIssues`，包括此前留下的问题。按集号、镜号、短名或 `cue` 定位，集号和镜号从 1 起，声音下标从 0 起。
 
 | issue | 含义 |
 | --- | --- |
-| unused | 新剧本多出的内容块没有引用 |
-| lostReference | 原来有引用的块仍在新版中，但新分镜没有再使用 |
-| missingCue | 应在声音或字幕栏出现的内容只挂了画面来源，channel 给出正确栏位 |
-| gap / overlap | 包括新增块在内的声音或字幕出现新的缺口或重叠，span 按 Unicode 字符从 0 计，右端不含 |
-| outOfOrder | 同一块的播放起点早于上一段，`previousShot` 和 `shot` 给出前后镜号，`previousStart` 和 `span` 定位切点，同镜多段也检查 |
+| unmatchedDialogue | 原对白或旁白没有可定位的声音片段，需要对读 |
+| reviewAudio | 本稿声音待确认、未关联或与确认的原句不同 |
+| gap / overlap | 同一来源块出现缺口或重叠，span 按 Unicode 码点从 0 计，右端不含 |
+| outOfOrder | 同一块的播放起点早于上一段，`previousShot`、`previousStart`、`shot` 和 `span` 定位切点 |
+| emptyScene / missingPicture / unknownSpeaker / missingDuration | 空场、无画面、发声者未定或未估时 |
 
-覆盖变化是提醒，允许有意省略或重播。`coverageChanges` 只报与原分镜相比新增的差异。交付时查 ZIP 预览或单份分镜导出的 `coverageIssues`，包括分步编辑和历史遗留问题。按 episode、shots、key 和 span 复核，集号和镜号从 1 起。全未使用的块没有镜号。另行核对句读、叙事顺序、反应镜和接戏。
+动作和情绪可通过多镜呈现，不要求逐块登记。对读句意、字音、反应和前后镜，保留有意的留白与重播。
 
 有意省略或重播可在预览请求中填写 `reason`。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
 

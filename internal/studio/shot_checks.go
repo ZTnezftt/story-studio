@@ -11,7 +11,7 @@ import (
 // Look for literal names known to this screenplay at this board's basis.
 // A mention, voice-over or a picture on a screen need not be a performer
 // on set. These are leads, kept separate from verifiable coverage issues.
-func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, coverage map[string]*blockCoverage) []M {
+func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, rows []M, coverage map[string]*blockCoverage) []M {
 	known := map[string]bool{}
 	for _, id := range q.s.log.order {
 		v := q.s.revision(id, at, 0)
@@ -67,7 +67,7 @@ func (q *shotReview) castHints(script *shotScript, at int, shots []*Object, cove
 				}
 			}
 			for i, shot := range shots {
-				if shot.Fields["scene"] == scene.Key && strings.Contains(text[shot.ID], name) {
+				if slices.Contains(as[[]string](rows[i]["scriptScenes"]), scene.Key) && strings.Contains(text[shot.ID], name) {
 					hits[i+1] = true
 				}
 			}
@@ -91,10 +91,13 @@ var cameraMove = regexp.MustCompile("摇|移|跟|推|拉|甩|升|降|环绕")
 func productionHints(row M) []M {
 	hints := []M{}
 	add := func(issue string, h M) {
-		h["issue"], h["key"], h["shot"], h["durationMs"] = issue, row["key"], row["number"], row["durationMs"]
+		h["issue"], h["key"], h["shot"] = issue, row["key"], row["number"]
+		if row["durationMs"] != nil {
+			h["durationMs"] = row["durationMs"]
+		}
 		hints = append(hints, h)
 	}
-	if integer(row, "readMs") > integer(row, "durationMs") {
+	if row["durationMs"] != nil && integer(row, "readMs") > integer(row, "durationMs") {
 		add("speechOverrun", M{"spokenChars": row["spokenChars"], "readMs": row["readMs"]})
 	}
 	text := visualText(row)
@@ -121,11 +124,8 @@ func productionHints(row M) []M {
 	return hints
 }
 
-// Different blocks may be intentionally re-cut. Compare only spoken cues
-// within the same scene, and subtitles on their own track. Never turn
-// narrative order into a constraint on saving or exporting.
+// Compare unique spoken matches inside the same script scene.
 func (x *shotScript) lineOrder(rows []M) []M {
-	type track struct{ scene, channel string }
 	type point struct {
 		key  string
 		shot int
@@ -134,25 +134,34 @@ func (x *shotScript) lineOrder(rows []M) []M {
 	for i, b := range x.ordered {
 		order[b.Key] = i
 	}
-	last := map[track]point{}
+	last := map[string]point{}
 	hints := []M{}
 	for i, row := range rows {
-		for _, channel := range []string{"audio", "subtitles"} {
-			cues, _ := row[channel].([]M)
-			for _, cue := range cues {
-				key := str(cue, "use")
-				if key == "" || cue["kind"] == "sound" {
-					continue
+		for _, match := range row["matches"].([]M) {
+			for _, key := range as[[]string](match["targets"]) {
+				scene := x.byID[x.byKey[key].Parent].Key
+				if prev, ok := last[scene]; ok && order[key] < order[prev.key] {
+					hints = append(hints, M{"issue": "lineOrder", "channel": "audio", "scene": scene, "previousBlock": prev.key, "previousShot": prev.shot, "block": key, "shot": i + 1})
 				}
-				src := x.byKey[key]
-				k := track{src.Parent, channel}
-				if prev, ok := last[k]; ok && order[key] < order[prev.key] {
-					hints = append(hints, M{"issue": "lineOrder", "channel": channel, "scene": x.byID[src.Parent].Key,
-						"previousBlock": prev.key, "previousShot": prev.shot, "block": key, "shot": i + 1})
-				}
-				last[k] = point{key, i + 1}
+				last[scene] = point{key, i + 1}
 			}
 		}
 	}
 	return hints
+}
+
+func (x *shotScript) matchChanged(row M, changes map[string]bool) bool {
+	for _, key := range as[[]string](row["scriptScenes"]) {
+		if changes[x.byKey[key].ID] {
+			return true
+		}
+	}
+	for _, m := range row["matches"].([]M) {
+		for _, key := range as[[]string](m["targets"]) {
+			if changes[x.byKey[key].ID] {
+				return true
+			}
+		}
+	}
+	return false
 }

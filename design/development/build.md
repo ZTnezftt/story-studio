@@ -12,6 +12,7 @@ go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 python3 -B tests/command_registry.py
 python3 -B tests/shot_context.py
+python3 -B tests/storyboard_v2.py
 python3 -B tests/studio_language.py
 python3 -B tests/agent_io.py
 python3 -B tests/agent_receipts.py

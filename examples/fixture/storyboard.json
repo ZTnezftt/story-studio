@@ -1,142 +1,193 @@
 {
-  "format": "storyboard/1",
-  "shots": [
+  "format": "storyboard/2",
+  "scenes": [
     {
-      "key": "m1",
-      "scene": "s1",
-      "durationMs": 3000,
-      "size": "中景",
-      "angle": "平视",
-      "move": "固定",
-      "visual": "画面1",
-      "sources": [
-        "b1"
-      ],
-      "audio": [
+      "key": "cut1",
+      "scene": "测试场地 · 傍晚 · 内景",
+      "shots": [
         {
-          "text": "声音 1"
-        }
-      ],
-      "subtitles": [
-        {
-          "use": "b2"
-        }
-      ]
-    },
-    {
-      "key": "m2",
-      "scene": "s1",
-      "durationMs": 3000,
-      "size": "特写",
-      "angle": "平视",
-      "move": "缓推",
-      "visual": "画面2",
-      "sources": [
-        "b3"
-      ],
-      "audio": [
-        {
-          "text": "声音 2"
-        }
-      ]
-    },
-    {
-      "key": "m3",
-      "scene": "s1",
-      "durationMs": 4000,
-      "size": "近景",
-      "angle": "平视",
-      "move": "固定",
-      "visual": "画面3",
-      "audio": [
-        {
-          "use": "b4"
-        }
-      ]
-    },
-    {
-      "key": "m4",
-      "scene": "s1",
-      "durationMs": 3000,
-      "size": "特写",
-      "angle": "平视",
-      "move": "固定",
-      "visual": "画面4",
-      "sources": [
-        "b5"
-      ],
-      "audio": [
-        {
-          "text": "声音 4"
-        }
-      ]
-    },
-    {
-      "key": "m5",
-      "scene": "s1",
-      "durationMs": 4000,
-      "size": "近景",
-      "angle": "平视",
-      "move": "微推",
-      "visual": "画面5",
-      "audio": [
-        {
-          "use": "b6"
-        }
-      ]
-    },
-    {
-      "key": "m6",
-      "scene": "s1",
-      "durationMs": 2000,
-      "size": "特写",
-      "angle": "平视",
-      "move": "固定",
-      "visual": "画面6",
-      "sources": [
-        "b7"
-      ],
-      "audio": [
-        {
-          "text": "声音 6"
-        }
-      ]
-    },
-    {
-      "key": "m7",
-      "scene": "s1",
-      "durationMs": 2000,
-      "size": "特写",
-      "angle": "平视",
-      "move": "固定",
-      "visual": "画面7",
-      "sources": [
-        "b8"
-      ],
-      "audio": [
-        {
-          "text": "声音 7"
+          "key": "m1",
+          "size": "中景",
+          "angle": "平视",
+          "move": "固定",
+          "duration": 3,
+          "action": "画面1，画面文字“字幕2。”",
+          "sound": "声音 1",
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "source",
+              "target": "b1"
+            },
+            {
+              "kind": "source",
+              "target": "b2"
+            }
+          ]
         },
         {
-          "use": "b9"
-        }
-      ]
-    },
-    {
-      "key": "m8",
-      "scene": "s1",
-      "durationMs": 3000,
-      "size": "近景",
-      "angle": "平视",
-      "move": "固定",
-      "visual": "画面8",
-      "sources": [
-        "b8",
-        "b10"
-      ],
-      "audio": [
+          "key": "m2",
+          "size": "特写",
+          "angle": "平视",
+          "move": "缓推",
+          "duration": 3,
+          "action": "画面2",
+          "sound": "声音 2",
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "source",
+              "target": "b3"
+            }
+          ]
+        },
         {
-          "text": "声音 8"
+          "key": "m3",
+          "size": "近景",
+          "angle": "平视",
+          "move": "固定",
+          "duration": 4,
+          "action": "画面3",
+          "audio": [
+            {
+              "speaker": "角色乙",
+              "text": "对白4。"
+            }
+          ],
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "audio",
+              "target": "b4",
+              "cue": 0
+            }
+          ]
+        },
+        {
+          "key": "m4",
+          "size": "特写",
+          "angle": "平视",
+          "move": "固定",
+          "duration": 3,
+          "action": "画面4",
+          "sound": "声音 4",
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "source",
+              "target": "b5"
+            }
+          ]
+        },
+        {
+          "key": "m5",
+          "size": "近景",
+          "angle": "平视",
+          "move": "微推",
+          "duration": 4,
+          "action": "画面5",
+          "audio": [
+            {
+              "speaker": "角色乙",
+              "text": "对白6。"
+            }
+          ],
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "audio",
+              "target": "b6",
+              "cue": 0
+            }
+          ]
+        },
+        {
+          "key": "m6",
+          "size": "特写",
+          "angle": "平视",
+          "move": "固定",
+          "duration": 2,
+          "action": "画面6",
+          "sound": "声音 6",
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "source",
+              "target": "b7"
+            }
+          ]
+        },
+        {
+          "key": "m7",
+          "size": "特写",
+          "angle": "平视",
+          "move": "固定",
+          "duration": 2,
+          "action": "画面7",
+          "sound": "声音 7",
+          "audio": [
+            {
+              "speaker": "角色丙",
+              "text": "对白九。",
+              "note": "录音"
+            }
+          ],
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "source",
+              "target": "b8"
+            },
+            {
+              "kind": "audio",
+              "target": "b9",
+              "cue": 0
+            }
+          ]
+        },
+        {
+          "key": "m8",
+          "size": "近景",
+          "angle": "平视",
+          "move": "固定",
+          "duration": 3,
+          "action": "画面8",
+          "sound": "声音 8",
+          "links": [
+            {
+              "kind": "scene",
+              "target": "s1"
+            },
+            {
+              "kind": "source",
+              "target": "b8"
+            },
+            {
+              "kind": "source",
+              "target": "b10"
+            }
+          ]
         }
       ]
     }

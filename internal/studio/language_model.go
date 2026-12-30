@@ -73,13 +73,21 @@ func rowSchema() M {
 var logicalSchemas = sync.OnceValue(func() map[string]M {
 	schemas := map[string]M{}
 	for _, root := range []string{"screenplay", "storyboard", "novel"} {
-		doc := schemaDoc(root + "/1")
+		doc := schemaDoc(productFormat(root))
 		for kind := root; kind != ""; kind = child[kind] {
 			row := rowSchema()
 			schemas[collections[kind]] = row
 			props := row["properties"].(M)
 			src := doc["properties"].(M)
 			for name, f := range src {
+				if kind == "storyboard" && name == "scenes" {
+					f = as[M](f)
+					scene := f.(M)["items"].(M)
+					sp := scene["properties"].(M)
+					delete(sp, "shots")
+					sp["count"] = M{"type": "integer", "minimum": 0}
+					scene["required"] = []any{"key", "scene", "count"}
+				}
 				if name != shape[kind] {
 					props[name] = f
 				}
@@ -94,10 +102,14 @@ var logicalSchemas = sync.OnceValue(func() map[string]M {
 				}
 			}
 			if kind == "shot" {
-				props["durationMs"].(M)["unit"] = "ms"
+				delete(props, "duration")
+				props["durationMs"] = M{"type": "integer", "minimum": 1, "maximum": maxDurationMs, "unit": "ms"}
 			}
 			if shape[kind] != "" {
 				props["childCount"] = M{"type": "integer"}
+				if kind == "storyboard" {
+					src = src["scenes"].(M)["items"].(M)["properties"].(M)
+				}
 				doc = src[shape[kind]].(M)["items"].(M)
 			}
 		}

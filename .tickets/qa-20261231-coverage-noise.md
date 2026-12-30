@@ -1,12 +1,12 @@
 ---
 id: qa-20261231-coverage-noise
-status: open
+status: in_progress
 type: bug
 priority: 2
 tags: [code, friction, workflow]
 deps: []
 links: []
-owner: null
+owner: DEV/Codex
 contract_rev: 1
 created: 2026-12-31T01:20:00Z
 ---
@@ -22,8 +22,11 @@ created: 2026-12-31T01:20:00Z
 - [ ] 正常拆句pending≈0，真改词删对白仍定位
 - [ ] 计数无重复
 ## 当前研发交测（研发填写）
-- 未认领。
+- 认领人 / 开工基线　`DEV/Codex`，`dev@43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`。
+- 对应契约版本　`contract_rev: 1`。
+- 已合入后补登记认领，整理设计取舍与验证证据。
 ## 当前测试裁决（QA填写）
 - 待复测。
 ## 历史（只追加）
 - 2026-12-31T01:20:00Z | QA | 创建 r1 | V2验收数据。
+- 2026-12-31T02:30:10+08:00 | DEV | DEV/Codex 补登记认领 r1，open → in_progress。研发基线 `43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`，无前置依赖。原未认领记录见 `qa@8b59d481e0e61330beab604c771c96588c3c515f`。

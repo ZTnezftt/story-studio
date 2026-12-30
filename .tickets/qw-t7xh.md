@@ -1,6 +1,7 @@
 ---
 id: qw-t7xh
-status: open
+status: in_progress
+owner: DEV/Codex
 deps: []
 links: []
 created: 2026-12-30T14:01:26Z
@@ -22,3 +23,13 @@ tags: [code, hard, workflow]
 V2估时三显（targetMs/knownDurationMs/readMs）正确，但overrun 32/92镜≈35%与V1持平（逐集6/2/3/1/6/3/5/6）；ep5整集估读70250ms超60秒目标，警告"单靠跨镜无法解决"。对白均值199.4字/集。
 结论：V2分镜侧修复有效，overrun根源在剧本侧无时长预算。要求：剧本保存附带估读总时长/逐段秒数（只报告不拦截），或等效设计。验收：长流程overrun<5%镜。
 证据 attachments/accept-v2/report.md
+
+## 当前研发交测（研发填写）
+
+- 认领人 / 开工基线　`DEV/Codex`，`dev@43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`。
+- 对应契约版本　旧单 `contract_rev` 未登记，引用 `qa@8b59d481e0e61330beab604c771c96588c3c515f` 中本单的 Acceptance Criteria 和 QA Notes。编号由 QA 维护。
+- 已合入后补登记认领，整理设计取舍与验证证据。
+
+## 历史（只追加）
+
+- 2026-12-31T02:30:10+08:00 | DEV | DEV/Codex 补登记认领，open → in_progress。旧单 `contract_rev` 未登记，引用 `qa@8b59d481e0e61330beab604c771c96588c3c515f` 中本单的 Acceptance Criteria 和 QA Notes。研发基线 `43fa5f68bd575a1ffa5cef3c9170f1caf5919bde`，无前置依赖。

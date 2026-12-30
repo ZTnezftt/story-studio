@@ -2,6 +2,8 @@
 
 开发或接手改动先看[功能关联与维护清单](../maintenance.md)。新增功能时一起维护入口、说明和验证。快速核对清单可运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，无需预先构建 CLI。
 
+下列命令列出构建和完整回归范围。按[分阶段验证](workflow.md#分阶段验证)选择本次要跑的部分。开发时按影响范围选专项，合入 `dev` 前核对全量 Go 测试、静态检查和相关专项的有效结果。正式发布时完整回归。
+
 Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](../../third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
 
 ```sh

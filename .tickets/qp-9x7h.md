@@ -1,12 +1,12 @@
 ---
 id: qp-9x7h
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-30T09:11:12Z
 type: task
 priority: 2
-tags: [code, hard]
+tags: [code, hard, discuss]
 ---
 # edition v1/v2/v3三代资产格式共存
 
@@ -16,3 +16,11 @@ asset.py默认v3回退v2/v1只读，集合名散布，查询审计兼容三代�
 
 定迁移截止，旧版转导出工具
 
+
+## Notes
+
+**2026-12-30T10:33:49Z**
+
+研发评估（dev 9b8f63f，Muse 免费版未复测）
+
+Library 默认优先 v3，无卡时回退旧版，plan 拒绝旧版写入。移除查询可能切断旧稿追溯。请用独立旧目录验证显式 --edition、默认读取与拒写，给出混用故障或维护成本，再决定旧格式退出及导出方案。未迁移任何作品。

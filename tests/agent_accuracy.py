@@ -72,15 +72,37 @@ def verify(tmp, compound=False):
         return p.asset(*args, '--selection-file', path)['data']
 
     info = p.call('brief')
+    invalid = tmp/'invalid.json'
+    invalid.write_text('{', encoding='utf-8')
+    for arg, code, hint in [('{"private":"hidden-value"}','INVALID_REQUEST','@batch.json'),
+                            (tmp/'absent.json','NOT_FOUND','找不到'),
+                            (invalid,'INVALID_REQUEST','第 1 行'),
+                            (tmp,'INVALID_REQUEST','无法读取')]:
+        raw=run(p,'asset','plan',arg,fail=True,output='json')
+        err=json.loads(raw)['error']
+        assert err['code']==code and err['path']=='/file' and hint in err['message']
+        assert 'Errno' not in raw and 'hidden-value' not in raw
     trial = dict(requestId='copied', at=info['through'], project=info['project'], board=first, elements=list(cards),
                  shots={k:dict(setting=['hall'],visible=['lin','doctor']) for k in ('m1','m2','m3')})
     path = tmp/'copied.json'
     dump(path,trial)
-    assert '重复 visible' in run(p,'asset','plan','@'+str(path),fail=True)
+    err=json.loads(run(p,'asset','plan','@'+str(path),fail=True,output='json'))['error']
+    assert '重复 visible' in err['message'] and err['code']=='INVALID_REQUEST' and err['path']=='/file'
     for k,row in trial['shots'].items():
         row['detail']=k+' 经核对两人均在背景'
     dump(path,trial)
     assert p.asset('plan','@'+str(path))['edits']
+    group = dict(board=first, shots={'m2':dict(setting=['hall'], voice=['caller'])})
+    batch = dict(requestId='voice', at=info['through'], project=info['project'],
+                 assignments=[group], elements=[cards[0]])
+    dump(path,batch)
+    err=json.loads(run(p,'asset','plan',path,fail=True,output='json'))['error']
+    assert err['path']=='/assignments/0/shots/m2/voice/0' and '同批 elements' in err['message']
+    batch['elements'].append(card('caller','character','来电人',voice='音色：低'))
+    dump(path,batch)
+    edits = p.asset('plan',path)['edits']
+    roles = [r['kind'] for edit in edits for r in edit.get('refs',[])]
+    assert roles.count('voice')==1 and 'visible' not in roles
     trial['elements'][0]=dict(cards[0],evidence=['0'*24])
     dump(path,trial)
     err=json.loads(run(p,'asset','plan','@'+str(path),fail=True,output='json'))['error']
@@ -100,6 +122,9 @@ def verify(tmp, compound=False):
     assert audit['status']=='needsReview' and audit['locationCandidateCount']==1
     scan = selected(wrong, 'compare','--all')
     assert scan==audit['accuracy'] and scan['suspectShots']==2 and scan['checkedShots']==3, scan
+    assert scan['priorityCounts']==dict(first=2, review=1)
+    assert [i['priority'] for i in scan['items']]==['first','first','review']
+    assert selected(wrong,'compare','--all','--summary')['priorityCounts']==scan['priorityCounts']
     assert scan['ambiguousLabels']==[] and scan['findingCount']==3
     assert scan['counts']==dict(pictureWithoutVisible=1, mentionVisibleWithoutPicture=1,
                                 speakerVisibleWithoutPicture=1, speakerWithoutVoice=1), scan
@@ -118,6 +143,7 @@ def verify(tmp, compound=False):
     text = run(p,'asset','compare','--all','--selection-file',wrong,'--json-out',side)
     assert 'pictureWithoutVisible' in text and read(side)['data']==scan
     tags = run(p,'asset','audit','--selection-file',wrong)
+    assert 'priorityCounts' in tags and 'first' in tags
     assert 'needsReview' in tags and 'check1' in tags and 'pictureWithoutVisible' in tags
     assert '登记齐全，仍有用途疑点' in tags and '--episode' in tags
     assert '未核画面和发声' in run(p,'asset','audit','--summary')

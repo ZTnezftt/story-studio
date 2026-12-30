@@ -45,6 +45,15 @@ def prepare(*args, fails=None):
                             capture_output=True, timeout=20)
     if fails:
         assert result.returncode and fails in result.stderr.decode(), result.stderr
+        if fails=="非法片段":
+            error = json.loads(result.stderr)["error"]
+            assert error["path"] == "/shots/1/audio/0/span" and error["code"] == "INVALID_REQUEST"
+            assert "原文长度 13" in error["message"] and "0 <= start < end <= 13" in error["message"]
+        if fails=="PREPARE_IO":
+            error = json.loads(result.stderr)["error"]
+            assert error["existingMtimeNs"] == args[-1].stat().st_mtime_ns
+            assert error["path"] == str(args[-1]) and "勿提交旧稿" in error["message"]
+            assert not result.stdout
         if fails=="INVALID_REQUEST":
             assert json.loads(result.stderr)["error"]["path"]=="/shots/1/audio/0/use"
     else:
@@ -108,7 +117,14 @@ def check_drafts(book, episode):
     prepare(book, DRAFTS / "script.draft.json", tmp / "bad", "--paragraphs", "1-4", fails="笔记引用")
     draft = load(DRAFTS / "board.draft.json")
     source, dest = tmp / "test.json", tmp / "test-output.json"
+    old = tmp / "prior-board.json"
+    old.write_bytes(b"prior")
+    prepare(episode, DRAFTS / "board.draft.json", old, fails="PREPARE_IO")
+    assert old.read_bytes() == b"prior"
+    prepare(episode, DRAFTS / "board.draft.json", tmp / "retry-board.json")
     for field, value, reason in [
+        *(("audio", [{"use":"b2", "span":s}], "非法片段")
+          for s in ([7,14], [-1,2], [7,7], [True,13], [7], None)),
         ("audio", [{"use":"b2", "span":[8,13]}], "缺漏"),
         ("audio", [{"use":"b2", "span":[6,13]}], "重复"),
         ("audio", [{"use":"b4"}], "不能引用"),

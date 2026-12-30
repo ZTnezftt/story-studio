@@ -45,9 +45,13 @@ SCHEMAS = {
 }
 
 
+class AssetInputError(ValueError):
+    """Validation failure in the asset command's input."""
+
+
 def need(ok, msg):
     if not ok:
-        raise ValueError(msg)
+        raise AssetInputError(msg)
 
 
 def asset(key, kind=EL):
@@ -100,7 +104,7 @@ def ordered(edges):
     try:
         return list(TopologicalSorter(edges).static_order())
     except CycleError as err:
-        raise ValueError('循环依赖 ' + ' → '.join(map(str, err.args[1]))) from None
+        raise AssetInputError('循环依赖 ' + ' → '.join(map(str, err.args[1]))) from None
 
 
 class Graph:
@@ -606,8 +610,21 @@ class Library:
             else:
                 shared.add(label)
 
-        findings, counts, cast_gaps = [], Counter(), []
-        scanned = skipped = suspects = total = 0
+        counts, cast_gaps = Counter(), []
+        priority_counts = dict(first=0, review=0)
+        buckets = {level: [] for level in priority_counts}
+        urgent = {'speakerWithoutVoice', 'voiceWithoutSpeaker', 'mentionVisibleWithoutPicture'}
+
+        def record(target, bindings, evidence, reasons):
+            counts.update(reasons)
+            level = 'first' if urgent.intersection(reasons) else 'review'
+            priority_counts[level] += 1
+            bucket = buckets[level]
+            if not summary and (sample is None or len(bucket) < sample):
+                bucket.append(dict(pos, no=shot['number'], key=shot['key'], asset=short(target),
+                                   priority=level, bindings=bindings, evidence=evidence, reasons=reasons))
+
+        scanned = skipped = suspects = 0
         for pos, scenes, blocks, shots in self.observations(selected):
             # Count a stray cast entry once per scene, never once per shot.
             shown = {shot['scene'] for shot in shots}
@@ -641,12 +658,7 @@ class Library:
                                for text in evidence['picture']):
                             continue
                         flagged = True
-                        total += 1
-                        counts['compoundSettingReview'] += 1
-                        if not summary and (sample is None or len(findings)<sample):
-                            findings.append(dict(pos, no=shot['number'], key=shot['key'], asset=short(target),
-                                bindings=['setting='+short(target)], evidence=['location'],
-                                reasons=['compoundSettingReview']))
+                        record(target, ['setting='+short(target)], ['location'], ['compoundSettingReview'])
                 for root, names in labels.items():
                     hits = observe(names, evidence)
                     bindings = registered.get(root, [])
@@ -657,21 +669,21 @@ class Library:
                     if not reasons:
                         continue
                     flagged = True
-                    total += 1
-                    counts.update(reasons)
-                    if not summary and (sample is None or len(findings)<sample):
-                        findings.append(dict(pos, no=shot['number'], key=shot['key'], asset=short(root),
-                            bindings=sorted(r['kind']+'='+short(r['target']) for r in bindings),
-                            evidence=sorted(hits), reasons=reasons))
+                    record(root, sorted(r['kind']+'='+short(r['target']) for r in bindings),
+                           sorted(hits), reasons)
                 suspects += int(flagged)
             for scene_key, remaining in silent.items():
                 for root in sorted(remaining):
                     cast_gaps.append(dict(pos,scene=scene_key,asset=short(root)))
-        result = dict(boardCount=len(selected), checkedFamilies=len(labels), checkedShots=scanned,
+        total = sum(priority_counts.values())
+        result = dict(priorityCounts=priority_counts, boardCount=len(selected), checkedFamilies=len(labels), checkedShots=scanned,
                       skippedShots=skipped, suspectShots=suspects, findingCount=total, counts=dict(counts),
                       ambiguousLabelCount=len(ambiguous), castGapCount=len(cast_gaps),
-                      notice='按已建人物和道具卡的名称与别名核对，合并派生，跳过重名词和无绑定镜。复合地点未见主场景名称时逐镜复核。疑点请回看画面与声音。')
+                      notice='按已建人物和道具卡的名称与别名核对，合并派生，跳过重名词和无绑定镜。复合地点未见主场景名称时逐镜复核。先查 first 发声不符或疑似仅提及者出镜，再查 review 画面、动作与场景等文字差异。')
         if not summary:
+            findings = buckets['first'] + buckets['review']
+            if sample is not None:
+                findings = findings[:sample]
             result.update(items=findings, omittedFindings=total-len(findings),
                           ambiguousLabels=sorted(ambiguous)[:sample], castGaps=cast_gaps[:sample])
         return result
@@ -1002,7 +1014,7 @@ def plan(lib, spec):
                 source = ('asset overview 的 data.styleInfo.hash' if key==STYLE_ID else
                           'asset shot 的 data.hash' if key.startswith('assets/'+USE+'/') else
                           'asset read 的顶层 hash')
-                raise ValueError(f'已有数据不同，先核对后明确提供 {field} {key}，取自 {source}')
+                raise AssetInputError(f'已有数据不同，先核对后明确提供 {field} {key}，取自 {source}')
         else:
             need(supplied is None,'更新目标不存在 '+key)
         edit = dict(target=key,base=old['version'] if old else 0,set=dict(data=new['data']),refs=links)
@@ -1061,7 +1073,8 @@ def plan(lib, spec):
                and staged[k]['data']['kind'] != lib.cards[k]['data']['kind']}
     if batches or retyped:
         existing = {o['id']:o for o in lib.rows(type=USE)}
-    for batch in batches:
+    for batch_index, batch in enumerate(batches):
+        prefix = f'/assignments/{batch_index}' if 'assignments' in spec else ''
         board = batch.get('board')
         need(isinstance(board,str) and board, '填写 shots 时须提供 board，请用 asset boards 取得分镜 ID')
         by_key = {s['key']:(no,s) for no,s in enumerate(lib.shots(board, 'key', 'version'),1)}
@@ -1077,8 +1090,16 @@ def plan(lib, spec):
             for role in ROLES:
                 values = row.get(role,[])
                 need(isinstance(values,list),f'{where} 的 {role} 应为资产短名数组')
-                for value in values:
-                    need(isinstance(value,str) and SLUG.fullmatch(value),f'{where} 的 {role} 需要有效的资产短名')
+                for index, value in enumerate(values):
+                    valid = isinstance(value, str) and SLUG.fullmatch(value)
+                    if role == 'voice' and (not valid or asset(value) not in staged):
+                        target = value if valid else '（请填资产短名）'
+                        pointer = skey.replace('~', '~0').replace('/', '~1')
+                        raise ScriptInputError('INVALID_REFERENCE', f'{prefix}/shots/{pointer}/voice/{index}',
+                            f'{where} 的 voice 找不到发声卡 {target}。先用 asset find 核对角色短名。'
+                            '无卡可在同批 elements 新建 character，填 key、name、visual、voice 和 evidence，'
+                            '镜头 voice 引用其 key。只闻其声无需登记 visible。')
+                    need(valid,f'{where} 的 {role} 需要有效的资产短名')
                     r = dict(kind=role,target=asset(value))
                     bind(r)
                     links.append(r)
@@ -1091,7 +1112,7 @@ def plan(lib, spec):
             try:
                 put(key,dict(data=data,refs=links),existing.get(key),row.get('baseHash'))
             except ValueError as exc:
-                raise ValueError(f'{where} 的绑定无法更新，{exc}') from exc
+                raise AssetInputError(f'{where} 的绑定无法更新，{exc}') from exc
         review_batch(lib, board, batch["shots"], staged)
     if retyped:
         for key, item in existing.items():
@@ -1135,7 +1156,18 @@ def read_batch(path):
         return obj
     if path.startswith('@'):
         path = path[1:]
-    return json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=unique)
+    if path.lstrip().startswith(('{', '[')):
+        raise ScriptInputError('INVALID_REQUEST', '/file', 'asset plan 不接受内联 JSON，请保存为文件后用 asset plan @batch.json')
+    try:
+        raw = Path(path).read_text(encoding='utf-8-sig')
+    except FileNotFoundError:
+        raise ScriptInputError('NOT_FOUND', '/file', '找不到登记批次文件，请核对 asset plan @batch.json 的路径') from None
+    except (OSError, UnicodeError):
+        raise ScriptInputError('INVALID_REQUEST', '/file', '无法读取登记批次，请检查文件路径、权限和 UTF-8 编码') from None
+    try:
+        return json.loads(raw, object_pairs_hook=unique)
+    except json.JSONDecodeError as exc:
+        raise ScriptInputError('INVALID_REQUEST', '/file', f'批次 JSON 格式错误，第 {exc.lineno} 行第 {exc.colno} 列') from None
 
 
 def audit_result(lib, summary):
@@ -1164,7 +1196,10 @@ def run(call, action, args):
     quick_read = action=='read' and not args.get('for-plan')
     lib = Library(call, args.get('edition'), args['name'] if quick_read else None, args.get('selection'))
     if action == 'plan':
-        return plan(lib, read_batch(args['file']))
+        try:
+            return plan(lib, read_batch(args['file']))
+        except AssetInputError as exc:
+            raise ScriptInputError('INVALID_REQUEST', '/file', str(exc)) from exc
     if args.get('for-plan'):
         return plan_template(lib, action, args)
     result = dict(project=lib.head['project'], at=lib.at, edition=lib.edition,

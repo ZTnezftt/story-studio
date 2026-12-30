@@ -62,7 +62,7 @@ description: 为 StoryStudio 设计全局资产，包括总体美术风格（渲
 
 试着让两个人说同一句日常用语。遮住名字，能凭嗓音和说话习惯分清是谁吗？把反复出现的习惯写在卡里，一次性的耳语、哭腔、喘息留在当镜。保留原台词，不为展示声音加戏。
 
-角色实际发声且身份明确时，镜头选用里的 `voice` 数组填角色短名。人也在场可见时，`visible` 另选本镜造型。只闻其声就只登记发声，不推定出镜。台词仅提到某人时不据此登记发声或出镜。身份尚待揭晓时保留悬念。
+角色实际发声且身份明确时，镜头选用里的 `voice` 数组填角色短名。人也在场可见时，`visible` 另选本镜造型。找不到已确认的发声者时，先用 asset find 核对别名，可在同批 elements 建基础角色卡并在 voice 引用其 key。只闻其声就只登记发声，不推定出镜。台词仅提到某人时不据此登记发声或出镜。身份尚待揭晓时保留悬念。
 
 ## 查询
 
@@ -87,7 +87,7 @@ bin/studio "$P" asset audit --summary
 
 逐镜读起幅、动作、落幅后单独填写 visible，禁止复制场次 cast。逐句核对 voice。复合地点按每镜实际机位选 setting，例如教室切校门时分开登记，屏内地点用 screen。先用一集跑 plan 和 compare --all，修正后再扩展。三镜及以上重复同组人物且画面缺名时，plan 要求纠正或用该镜 detail 说明可见依据，禁止统一填充说明。检查 compoundSettingReview 时同时核对未使用的地点卡。登记齐全但 status 为 needsReview 时，按同一份选稿加 `--episode 集号` 逐集复核用途疑点，记录未决项。
 
-逐集登记后用 `asset compare --all --board 分镜ID` 检查整稿，不能靠抽几镜推断全稿。交付核对用 `asset audit --selection-file 预览.json`。反查同一批稿用 `asset uses 名称 --selection-file 预览.json`。分开报告缺稿、未登记、无效绑定、版本待核和未选稿数，详见[按选稿核对](../../../design/headless/manual/assets.md#只核交付所选的稿)。不得从别稿自动继承可见性。准确性看 `accuracy`，按同份选稿用 `asset compare --all --selection-file 预览.json` 取全表。名单有人却缺少动作、发言和镜头依据时回看 `castGaps`，遇到 `ambiguousLabels` 先核对重名所指。全库统计不能代替入选稿的检查。
+逐集登记后用 `asset compare --all --board 分镜ID` 检查整稿，不能靠抽几镜推断全稿。交付核对用 `asset audit --selection-file 预览.json`。反查同一批稿用 `asset uses 名称 --selection-file 预览.json`。分开报告缺稿、未登记、无效绑定、版本待核和未选稿数，详见[按选稿核对](../../../design/headless/manual/assets.md#只核交付所选的稿)。不得从别稿自动继承可见性。准确性看 `accuracy`，先查 first 的发声冲突和疑似仅被提及者，再核 review 的简称、省写和其他差异，两组都要查。按同份选稿用 `asset compare --all --selection-file 预览.json` 取全表。名单有人却缺少动作、发言和镜头依据时回看 `castGaps`，遇到 `ambiguousLabels` 先核对重名所指。全库统计不能代替入选稿的检查。
 
 1. 回看只闻其声、电话、门外、旁白和屏幕里的角色。逐镜区分发声、现场可见、屏内出现。台词提到的物件也要回看画面。
 2. 逐项核对集、稿、镜、实际用途和触发依据。身份明确时核实对应的造型。疑点可能来自指代、别名、错绑或有意留白。按授权修订，保留待核项和合理例外。修订后重做预览，不把旧版清单当作新版。

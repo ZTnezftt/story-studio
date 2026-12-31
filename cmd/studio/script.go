@@ -380,7 +380,7 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 	var stream *os.File
 	var err error
 	if display.jsonOut {
-		stream, err = reserveOutput(dir, display.fullPath)
+		stream, err = reserveOutput(dir, display.fullPath, false)
 		reportOutput(display.fullPath, stream)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

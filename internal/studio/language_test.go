@@ -95,7 +95,7 @@ func TestStudioLanguageViews(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	base := read(t, s, a.m8).Commit
-	call(t, s, "submit", edit(a.m8, 1, "durationMs", 3500))
+	call(t, s, "submit", edit(t, s, a.m8, 1, "durationMs", 3500))
 	current := read(t, s, a.m8).Commit
 	path := "creative/storyboard/" + a.board + ".json"
 	raw, err := os.ReadFile(filepath.Join(s.dir, path))
@@ -149,7 +149,7 @@ func TestStudioLanguageOrderAndPins(t *testing.T) {
 	orig := read(t, s, a.board)
 	ids := append([]string{}, orig.Children...)
 	ids[1], ids[7] = ids[7], ids[1]
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "order": ids}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "order": ids}}})
 	rows := as[[]M](rawOK(t, s, M{"op": "find", "collection": "shots", "parent": a.board, "select": []string{"position", "key"}})["items"])
 	for i, r := range rows {
 		if r["id"] != ids[i] || integer(r, "position") != i+1 {
@@ -160,7 +160,7 @@ func TestStudioLanguageOrderAndPins(t *testing.T) {
 	if len(w) != 3 || w[0]["key"] != "m1" || w[2]["key"] != "m3" {
 		t.Fatal(w)
 	}
-	call(t, s, "submit", edit(a.b10, 1, "text", "新版动作。"))
+	call(t, s, "submit", edit(t, s, a.b10, 1, "text", "新版动作。"))
 	b := rawOK(t, s, M{"op": "basis", "from": a.m8, "to": a.b10, "kind": "source"})
 	if as[M](b["data"])["text"] != "动作10。" || as[M](b["reference"])["status"] != "changed" {
 		t.Fatal(b)
@@ -316,7 +316,7 @@ func TestStudioLanguageFormalSnapshotAndRestore(t *testing.T) {
 	token := rawOK(t, s, M{"op": "review"})["token"]
 	rawOK(t, s, M{"op": "snapshot", "message": "comparison", "reviewToken": token, "confirm": true, "session": grant})
 	rawOK(t, s, M{"op": "unlock", "session": grant})
-	call(t, s, "submit", edit(a.m8, 1, "durationMs", 4500))
+	call(t, s, "submit", edit(t, s, a.m8, 1, "durationMs", 4500))
 	current := read(t, s, a.m8)
 	for _, tc := range []struct {
 		opts M
@@ -439,7 +439,7 @@ func TestStudioLanguageWorkCacheAndSavedCursor(t *testing.T) {
 		}
 		q["cursor"] = page["data"].(M)["next"]
 		old := read(t, s, a.m8)
-		call(t, s, "submit", edit(a.m8, old.Version, "durationMs", integer(old.Fields, "durationMs")+100))
+		call(t, s, "submit", edit(t, s, a.m8, old.Version, "durationMs", integer(old.Fields, "durationMs")+100))
 		rawFail(t, s, "CURSOR_INVALID", q)
 		q["at"] = page["at"]
 		end := as[[]M](rawOK(t, s, q)["items"])

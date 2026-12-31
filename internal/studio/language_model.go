@@ -48,6 +48,9 @@ func logicalObject(col string, d M, pos int) M {
 		row["data"] = d["data"]
 	default:
 		fields, _ := d["fields"].(M)
+		if col == "shots" || col == "blocks" {
+			row["spokenChars"] = json.Number(strconv.Itoa(spokenChars(col, fields)))
+		}
 		for k, v := range fields {
 			if !reservedField(k) {
 				row[k] = v
@@ -59,7 +62,7 @@ func logicalObject(col string, d M, pos int) M {
 
 func reservedField(k string) bool {
 	switch k {
-	case "id", "key", "parent", "root", "type", "position", "commit", "version", "protected", "childCount", "ifMatch", "data", "offset", "excerpt", "match", "length", "reason", "field", "edits", "phonetic":
+	case "id", "key", "parent", "root", "type", "position", "commit", "version", "protected", "childCount", "spokenChars", "ifMatch", "data", "offset", "excerpt", "match", "length", "reason", "field", "edits", "phonetic":
 		return true
 	}
 	return false
@@ -100,6 +103,9 @@ var logicalSchemas = sync.OnceValue(func() map[string]M {
 				if k != shape[kind] {
 					row["required"] = append(row["required"].([]any), k)
 				}
+			}
+			if kind == "shot" || kind == "block" {
+				props["spokenChars"] = M{"type": "integer", "minimum": 0, "readOnly": true}
 			}
 			if kind == "shot" {
 				delete(props, "duration")

@@ -111,7 +111,14 @@ func bindInputs(req, body, card M, o episodeOptions) {
 		planning["targetMs"] = o.target
 	}
 	if o.trial > 0 {
-		planning["trial"] = M{"trialMs": o.trial, "episodeHash": trialFingerprint(object(body, "episode"))}
+		trial := M{"trialMs": o.trial, "episodeHash": trialFingerprint(object(body, "episode"))}
+		if o.scope != "" {
+			trial["scope"] = o.scope
+		}
+		planning["trial"] = trial
+	}
+	if o.scenes != nil {
+		planning["budget"] = M{"sceneMs": o.scenes, "episodeHash": trialFingerprint(object(body, "episode"))}
 	}
 	if len(o.citations) > 0 {
 		planning["scopes"] = scopes(object(body, "episode"), texts(spec["notes"]), o.citations)
@@ -293,7 +300,7 @@ func (m manager) save(o episodeOptions) (string, M) {
 		header += fmt.Sprintf(" 已分配%d个短名", len(generated))
 		o.keys = true
 	}
-	if o.target > 0 || o.trial > 0 || o.short || o.review > 0 {
+	if o.target > 0 || o.trial > 0 || o.scenes != nil || o.short || o.review > 0 {
 		stats := one(report, "episodeStats")
 		proof["timing"] = stats
 		header += " " + timingSummary(stats)

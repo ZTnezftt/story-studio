@@ -10,12 +10,12 @@ func TestRebindEditsAtomic(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	const note = "workspace/director.md"
-	call(t, s, "submit", edit(note, 0, "text", "保留录音。"))
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "refs": []M{{"kind": "style", "target": note}}}}})
+	call(t, s, "submit", edit(t, s, note, 0, "text", "保留录音。"))
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "refs": []M{{"kind": "style", "target": note}}}}})
 	board := read(t, s, a.board)
 	m7 := board.Children[6]
 	shot := read(t, s, m7)
-	call(t, s, "submit", edit(a.b9, 1, "text", "对白九加长了一句。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "对白九加长了一句。"))
 	basis := call(t, s, "read", M{"target": a.ep, "as": "screenplay/1"})["basis"]
 	// Explicitly revise the board text and confirm its relation to the new block.
 	patch := M{"audio": []M{{"speaker": "角色丙", "text": "对白九加长了一句。"}}, "links": []M{{"kind": "audio", "cue": 0, "target": "b9"}}}
@@ -78,7 +78,7 @@ func TestRebindEditGuards(t *testing.T) {
 		req["edits"] = []any{first, test.second}
 		bad(t, s, test.code, "submit", req)
 	}
-	human := edit(a.m2, 1, "size", "远景")
+	human := edit(t, s, a.m2, 1, "size", "远景")
 	human["actor"] = "human/author"
 	call(t, s, "submit", human)
 	req["baseAt"] = 4
@@ -96,9 +96,9 @@ func TestRebindShorterLineAcrossShots(t *testing.T) {
 	board := read(t, s, a.board)
 	left, right := board.Children[6], board.Children[7]
 	cue := func(text string) []M { return []M{{"speaker": "角色丙", "text": text}} }
-	call(t, s, "submit", edit(left, 1, "audio", cue("对白")))
-	call(t, s, "submit", edit(right, 1, "audio", cue("九。")))
-	call(t, s, "submit", edit(a.b9, 1, "text", "走吧。"))
+	call(t, s, "submit", edit(t, s, left, 1, "audio", cue("对白")))
+	call(t, s, "submit", edit(t, s, right, 1, "audio", cue("九。")))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "走吧。"))
 	req := M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 5, "confirm": true}
 	preview := call(t, s, "preview", as[M](req))
 	noSpeechVerdict(t, preview)

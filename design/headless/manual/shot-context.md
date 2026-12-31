@@ -51,6 +51,10 @@ bin/studio "$P" shot-context '{"target":"BOARD_ID","formalVersion":1}'
 
 `shotChanges` 按区间两端比较。同一镜头多次保存只计一次。`content` 指字段变化，`refsOnly` 指字段没改但取材对象、版本或关系改变，`pinOnly` 只换了引用时点，`metadataOnly` 表示仍有新修订但字段与引用相同，`created` 表示基线时还没有该镜。`orderChanges` 和 `previousNumber` 另列镜号变化。`directShots` 是直接关联两版依据差异的镜头数，`pendingShots` 是直接关联待跟进剧本修订的镜头数。仅有自动定位的镜头分别列为 `suggestedShots`、`pendingSuggestions`，行上标 `basisSuggested`、`scriptSuggested`。同组直接关联优先，按镜头去重。各组均可能与 `revisedShots` 重叠。不能只查上游引用，反应镜、接戏和道具也可能独立修改。
 
+按同一次选稿核对多稿，可传 `{"boardIds":["BOARD_A","BOARD_B"],"at":7,"outline":true,"includeScript":true}`。用实际保存号和 1 至 100 个互异分镜根 ID，按传入顺序返回。`boardIds` 与 `target`、`after`、`formalVersion`、`shotKey` 互斥。`includeScript` 仅配整稿 `outline` 使用，按各稿实际采用的版次取剧本，即使两稿属于同一集也分别核对。
+
+位置变化按稳定 ID、场次短名和已有镜头的相对次序判断。只移动场界，即使镜号不变也计入 `movedShots`，并给出 `previousSceneKey`。插镜造成的顺延计入 `renumberedShots`，在 `orderChanges` 标 `renumberedOnly`。镜长不齐时没有完整差额，已知部分超出 `targetMs` 时另列 `knownOverTargetMs`。
+
 ## 分开看结构与制作疑点
 
 `review` 只列空场 `emptyScene`、缺画面 `missingPicture`、发声者未明 `unknownSpeaker` 和缺镜长 `missingDuration`。`counts.reviewCount` 为整稿缺项数。摘要不返回声音正文。
@@ -63,7 +67,7 @@ bin/studio "$P" shot-context '{"target":"BOARD_ID","compareSpeech":true,"terms":
 
 `compareSpeech` 在整稿明细中对照发声者和原文，含标点、空白。回执在请求时回显 `compareSpeech:true` 和所填 `terms`，未命中也能确认范围。读 `speechDiff` 的 `script` 和 `audio` 两侧。正常拆句不产生差异，原句少了一次会显示涉及的块和相邻镜，重复句有多种对齐可能。按原稿复核语气、回放和换人，详见[逐字对照](../shot-audio.md#逐字对照)。
 
-`terms` 可单独用，填互异的非空检索词。`termHits` 列出本次返回的剧本和镜头字段中含原词的位置。`outline` 省去剧本，只查选出的镜头。摘要不能用。按场次表、动作、发声者、表演说明或画面原文核实是否在场。单字、否定句、引语、屏幕文字、轻声和电话都保留原词。核对移动、屏幕操作和发声能否同时完成时，要结合运镜和真实动作，不能把动词数量算作操作步骤。报告说明范围、版本、证据、影响与待核项。
+`terms` 可单独用，填互异的非空检索词。`termHits` 列出本次返回的剧本和镜头字段中含原词的位置。`outline` 默认省去剧本，只查选出的镜头。摘要不能用。按场次表、动作、发声者、表演说明或画面原文核实是否在场。单字、否定句、引语、屏幕文字、轻声和电话都保留原词。核对移动、屏幕操作和发声能否同时完成时，要结合运镜和真实动作，不能把动词数量算作操作步骤。报告说明范围、版本、证据、影响与待核项。
 
 ## 批量查准确引用
 
@@ -83,7 +87,7 @@ bin/studio "$P" shot-context '{"target":"BOARD_ID","outline":true}'
 bin/studio "$P" shot-context '{"target":"BOARD_ID","shotKey":"m7","neighbors":0}'
 ```
 
-`outline` 适合扫一集。保留原依据、画面、声音、场次、来源短名、修改标记和整稿提示，省去相关资产全文、完整引用、前版和剧本正文。与 `summaryOnly` 二选一。按镜改动前展开所选镜和必要邻镜。整季先看[项目 ZIP 预览](export.md#项目-zip)，避免自行猜测多稿的采用版。
+`outline` 适合扫一集。保留原依据、画面、声音、场次、来源短名、修改标记和整稿提示，省去相关资产全文、完整引用、前版，默认省去剧本正文。与 `summaryOnly` 二选一。按镜改动前展开所选镜和必要邻镜。整季先看[项目 ZIP 预览](export.md#项目-zip)，避免自行猜测多稿的采用版。
 
 ## 按请求号核对改稿
 

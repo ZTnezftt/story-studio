@@ -17,6 +17,8 @@ const maxMillis = 9007199254740991
 
 type timing struct {
 	target, trial int
+	scope         string
+	scenes        M
 	short         bool
 	shots         map[string]int
 }
@@ -25,6 +27,76 @@ func positive(s, field string) int {
 	n, err := strconv.ParseUint(s, 10, 53)
 	check(err == nil && n > 0, field+" 请填写正整数，超出可精确表示范围")
 	return int(n)
+}
+
+func (o timing) budget(ep M) M {
+	missing := []string{}
+	known, count := 0, 0
+	for _, scene := range rows(ep, "scenes") {
+		key := required(scene, "key")
+		v, ok := o.scenes[key]
+		if !ok {
+			missing = append(missing, key)
+			continue
+		}
+		ms := num(v)
+		check(ms > 0 && ms <= maxMillis-known, "--scene-ms 需要正整数且总和不可超出可精确表示范围")
+		known += ms
+		count++
+	}
+	check(count == len(o.scenes), "--scene-ms 找不到对应场次短名")
+	b := M{"sceneMs": o.scenes, "knownMs": known, "missingScenes": missing}
+	if len(missing) > 0 {
+		b["reviewHint"] = incompleteHint("待补场次预算 "+strings.Join(missing, "、"), known, o.target)
+		return b
+	}
+	b["durationMs"] = known
+	if o.target > 0 {
+		b["differenceMs"] = known - o.target
+		if known > o.target {
+			b["reviewHint"] = "场次预算超出目标，采用前核对取舍或分集，受限时保留原稿并请管理方裁决"
+		} else if known < o.target {
+			b["reviewHint"] = "场次预算短于目标，复核动作、静默和情节是否完整，不用空镜凑时长"
+		}
+	}
+	return b
+}
+
+func incompleteHint(label string, known, target int) string {
+	if target > 0 && known > target {
+		label += fmt.Sprintf("，已填部分已超目标 %d 毫秒", known-target)
+	}
+	return label
+}
+
+// Targets survive edits. Measurements refer to a particular cut.
+func (o *timing) restore(ep M, target any, trial, budget M) []string {
+	if o.target == 0 && target != nil {
+		o.target = num(target)
+		check(o.target > 0 && o.target <= maxMillis, "请复核本集委托目标")
+	}
+	if trial == nil && budget == nil {
+		return nil
+	}
+	hash := trialFingerprint(ep)
+	var notes []string
+	if trial != nil {
+		if trial["episodeHash"] != hash {
+			notes = append(notes, "正文有变化，旧版试读未套用")
+		} else if o.trial == 0 {
+			o.trial, o.scope = num(trial["trialMs"]), str(trial, "scope")
+			check(o.trial > 0 && o.trial <= maxMillis && (trial["scope"] == nil || o.scope == "speech" || o.scope == "performance"), "请复核本集试读计时与范围")
+		}
+	}
+	if budget != nil {
+		if budget["episodeHash"] != hash {
+			notes = append(notes, "正文有变化，旧版场次预算未套用")
+		} else if o.scenes == nil {
+			o.scenes = obj(budget["sceneMs"])
+			check(len(o.scenes) > 0, "请复核本集场次预算")
+		}
+	}
+	return notes
 }
 
 func (o timing) scriptStats(ep M) M {
@@ -48,9 +120,15 @@ func (o timing) scriptStats(ep M) M {
 			}
 		}
 	}
+	if o.scenes != nil {
+		out["budget"] = o.budget(ep)
+	}
 	out["dialogueChars"], out["narrationChars"], out["spokenChars"] = dialogue, narration, dialogue+narration
 	if o.trial > 0 {
 		out["trialMs"] = o.trial
+		if o.scope != "" {
+			out["trialScope"] = o.scope
+		}
 	}
 	if o.target > 0 {
 		out["targetMs"], out["spokenBlocks"] = o.target, list
@@ -58,6 +136,10 @@ func (o timing) scriptStats(ep M) M {
 			out["trialDifferenceMs"] = o.trial - o.target
 			if o.trial > o.target {
 				out["reviewHint"] = "试读超出目标，先复核剧本容量和表演节奏，获准修订后重读再采用"
+			} else if o.trial == o.target && o.scope == "speech" {
+				out["reviewHint"] = "仅发声试读已占满目标，请核对需要单独占时的动作与静默"
+			} else if o.trial < o.target && o.scope == "performance" {
+				out["reviewHint"] = "完整排演短于目标，核对缺失情节和表演安排，不靠拖长停顿凑时长"
 			} else if o.trial < o.target {
 				out["reviewHint"] = "试读短于目标，核对无声动作、停顿和并行表演，不能据此判定成片偏短"
 			}
@@ -204,8 +286,8 @@ func (o timing) boardStats(episodeKey string, shots []M, paths []string) M {
 		}
 	}
 	check(len(pending) == 0, "--shot-trial-ms 找不到对应的有声镜头短名："+strings.Join(slices.Sorted(maps.Keys(pending)), "、"))
-	out := studio.TimingSummary(len(shots), len(shots)-len(missing), elapsed, voiced)
-	out["key"], out["timeline"], out["longShots"], out["spokenChars"] = episodeKey, timeline, long, spoken
+	out := studio.TimingSummary(len(shots), len(shots)-len(missing), elapsed, voiced, spoken)
+	out["key"], out["timeline"], out["longShots"] = episodeKey, timeline, long
 	if o.target > 0 {
 		out["targetMs"] = o.target
 	}
@@ -220,6 +302,12 @@ func (o timing) boardStats(episodeKey string, shots []M, paths []string) M {
 				direction = "短于"
 			}
 			out["reviewHint"] = "分镜计划" + direction + "目标，核对镜长分配。若剧本容量冲突，先按授权修订并采用，再换版受影响的分镜"
+		}
+	}
+	if o.target > 0 && !has(out, "durationMs") {
+		out["reviewHint"] = incompleteHint("镜长未齐，整稿时长未知", elapsed, o.target)
+		if elapsed > o.target {
+			out["knownOverTargetMs"] = elapsed - o.target
 		}
 	}
 	for _, row := range timeline {

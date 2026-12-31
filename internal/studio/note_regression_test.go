@@ -15,7 +15,7 @@ func TestReviewBasis(t *testing.T) {
 	id := read(t, s, a.ep).Parent
 	root := read(t, s, id)
 	update := func(kind string) M {
-		return M{"mode": "edit", "edits": []M{{"target": id, "base": root.Version, "refs": []M{{"kind": kind, "target": personaNote}}}}}
+		return M{"mode": "edit", "edits": []M{{"target": id, "base": root.Version, "baseHash": root.Hash(), "refs": []M{{"kind": kind, "target": personaNote}}}}}
 	}
 	bad(t, s, "INVALID_REFERENCE", "submit", update("basis"))
 	call(t, s, "submit", update("persona"))
@@ -27,8 +27,8 @@ func TestReviewBasis(t *testing.T) {
 func TestReviewStaleBatch(t *testing.T) {
 	s := project(t)
 	seedNoteRefs(t, s)
-	call(t, s, "submit", edit(personaNote, 1, "text", "second"))
-	out := exercise(s, request("submit", M{"mode": "edit", "edits": []M{{"target": personaNote, "base": 2, "set": M{"text": "third"}}, {"target": heroAsset, "base": 1, "set": M{"data": M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}}}}}}))
+	call(t, s, "submit", edit(t, s, personaNote, 1, "text", "second"))
+	out := exercise(s, request("submit", M{"mode": "edit", "edits": []M{{"target": personaNote, "base": 2, "baseHash": revisionHash(t, s, personaNote, 2), "set": M{"text": "third"}}, {"target": heroAsset, "base": 1, "baseHash": revisionHash(t, s, heroAsset, 1), "set": M{"data": M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}}}}}}))
 	if out["ok"] == true {
 		t.Fatalf("stale edit accepted; note now v%d, asset pins %v", read(t, s, personaNote).Version, read(t, s, heroAsset).Refs)
 	}

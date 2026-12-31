@@ -2,6 +2,7 @@ package asset
 
 import (
 	"fmt"
+	"iter"
 	"maps"
 	"slices"
 	"strings"
@@ -170,20 +171,37 @@ type cut struct {
 	byScene, blocks index
 }
 
-func (l *library) cut(id string) cut {
-	info := l.boards[id]
-	view := first(l.call("shot-context", M{"target": id, "at": l.at, "outline": true})["items"])
-	// Read the script that the board was actually based on.
-	product := obj(l.call("checkout", M{"target": info["episodeId"], "at": view["basisAt"]})["product"])
-	ep := first(product["episodes"])
-	scenes := rows(ep["scenes"])
-	blocks := index{}
-	for _, scene := range scenes {
-		for _, b := range rows(scene["blocks"]) {
-			blocks[str(b, "key")] = b
+// Batch the script and shots at each board's own basis, even after rewrites.
+func (l *library) cuts(ids []string) iter.Seq2[string, cut] {
+	return func(yield func(string, cut) bool) {
+		for batch := range slices.Chunk(ids, 20) {
+			page := l.call("shot-context", M{"boardIds": batch, "at": l.at, "limit": len(batch), "outline": true, "includeScript": true})
+			items := rows(page["items"])
+			const mismatch = "分镜清单和选稿不匹配"
+			need(len(items) == len(batch), mismatch)
+			for i, view := range items {
+				id := batch[i]
+				need(view["board"] == id, mismatch)
+				c := cut{pos: M{"episode": l.boards[id]["episode"], "board": id, "basisAt": view["basisAt"]}, shots: rows(view["shots"]), byScene: index{}, blocks: index{}}
+				for _, row := range rows(view["script"]) {
+					key := str(row, "key")
+					switch row["type"] {
+					case "scene":
+						c.scenes = append(c.scenes, row)
+						c.byScene[key] = row
+					case "block":
+						c.blocks[key] = row
+						scene := c.byScene[str(row, "scene")]
+						need(scene != nil, "剧本内容块缺少所属场次")
+						scene["blocks"] = append(rows(scene["blocks"]), row)
+					}
+				}
+				if !yield(id, c) {
+					return
+				}
+			}
 		}
 	}
-	return cut{M{"episode": info["episode"], "board": id, "basisAt": view["basisAt"]}, scenes, rows(view["shots"]), keyed(scenes, "key"), blocks}
 }
 func validBinding(o M, bid, sid string) bool {
 	pins := refs(o, "of_shot")
@@ -197,8 +215,7 @@ func (l *library) compareAll(a M, links index, sample int) M {
 	counts, textCounts := M{}, M{}
 	gaps, items, clues := []M{}, []M{}, []M{}
 	checked, skipped, suspects, total := 0, 0, 0, 0
-	for _, id := range ids {
-		c := l.cut(id)
+	for id, c := range l.cuts(ids) {
 		silent := map[string]set{}
 		for _, s := range c.shots {
 			for _, k := range stringsOf(s["scriptScenes"]) {
@@ -346,8 +363,7 @@ func (l *library) compare(a M) M {
 			examples[why] = append(rows(examples[why]), where)
 		}
 	}
-	for _, id := range ids {
-		c := l.cut(id)
+	for id, c := range l.cuts(ids) {
 		for _, scene := range c.scenes {
 			if observe(all, evidence{"cast": stringsOf(scene["cast"])}, literal)["cast"] {
 				add(counts, "castScenes", 1)

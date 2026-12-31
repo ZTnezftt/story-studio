@@ -253,7 +253,7 @@ func (l *library) loadBoards() {
 			l.episodes[i+1] = nil
 		}
 	}
-	for _, b := range l.catalog(M{"kind": "storyboard", "fields": []string{"id", "refs", "childCount"}}) {
+	for _, b := range l.catalog(M{"kind": "storyboard", "fields": []string{"id", "refs", "children", "childCount"}}) {
 		id := str(b, "id")
 		links := refs(b, "basis")
 		need(len(links) == 1 && pos[str(links[0], "target")] != nil, "缺少分镜依据 "+id)

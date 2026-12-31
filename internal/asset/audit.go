@@ -145,7 +145,7 @@ func (l *library) audit(summary bool) M {
 	issues := []string{}
 	changes, coverage, reviews, reference := []M{}, []M{}, []M{}, []M{}
 	used := set{}
-	assignments := l.usageRows()
+	assignments := l.catalog(M{"type": usageType, "fields": []string{"id", "refs", "data"}})
 	links := keyed(assignments, "id")
 	consumed := set{}
 	seen := func(o M) {

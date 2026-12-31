@@ -5,13 +5,24 @@ import (
 	"slices"
 )
 
-// Proposal validation may stage an entire product. Publish just the proposal,
-// never the proposed objects or an original supplied with a new product.
-func (s *session) recordCandidate(r, plan M) M {
-	s.staged = map[string]*Object{}
-	s.event.Changes = nil
-	s.event.Originals = nil
-	s.n = 0
+// Evaluate the entire transaction in a private write set. A proposal may
+// contain new types, their instances, inserts, records and a new product.
+// Nothing except the proposal itself can reach the publishing transaction.
+func (s *session) recordCandidate(r M) M {
+	trial := *s
+	trial.reset()
+	var plan M
+	switch {
+	case str(r, "mode") == "rebind":
+		plan = trial.rebind(r, true)
+	case r["edits"] != nil:
+		plan = trial.edit(r, false, true)
+	default:
+		plan = trial.create(r, true)
+	}
+	// Apply the same whole-board validation as an actual write. The receipt
+	// of a proposal still reports zero published object revisions.
+	trial.writeSummary(false)
 	if str(r, "op") == "preview" || str(r, "op") == "validate" {
 		delete(plan, "keys")
 		delete(plan, "id")
@@ -62,6 +73,42 @@ func (s *session) proposalTargets(p *proposal) []proposalTarget {
 	return targets
 }
 
+// The proposal event already commits to the exact input snapshot via its
+// parent hash. Resolve omitted versions there, never at review/adoption time.
+// References within the proposed batch instead follow the staged result.
+// Explicit historical versions are intentionally independent of currentness.
+func (s *session) proposalInputs(e *event, targets []proposalTarget) []M {
+	r := e.Proposal.Request
+	seen := map[string]bool{}
+	for _, t := range targets {
+		seen[t.id] = true
+	}
+	var pins []M
+	add := func(links any, owner proposalTarget) {
+		for _, link := range as[[]M](links) {
+			id := str(link, "target")
+			if link["version"] != nil || seen[id] {
+				continue
+			}
+			// Only an actual product's immutable input is implicit here.
+			// An asset can independently use the same relation name.
+			if owner.base > 0 && link["kind"] == "basis" && s.find(owner.id, e.Seq-1, owner.base).isBasis(link) {
+				continue
+			}
+			seen[id] = true
+			o := s.get(id, e.Seq-1)
+			pins = append(pins, M{"target": id, "version": o.Version, "hash": o.Hash()})
+		}
+	}
+	add(r["noteRefs"], proposalTarget{})
+	if str(r, "mode") != "rebind" {
+		for i, edit := range as[[]M](r["edits"]) {
+			add(edit["refs"], targets[i])
+		}
+	}
+	return pins
+}
+
 func (s *session) touches(p *proposal, ids map[string]bool) bool {
 	for _, t := range s.proposalTargets(p) {
 		if ids[t.id] {
@@ -87,10 +134,28 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 	event := s.log.proposals[id]
 	p := event.Proposal
 	r := as[M](p.Request)
+	out := M{"record": r, "state": state, "proposedBy": event.Actor, "proposedAt": event.Seq, "at": at}
 	if space == "creative" {
 		delete(r, "records")
+		// A proposed citation has not published its note. Omit the entire
+		// replacement list if partial redaction could look like a clear.
+		if r["noteRefs"] != nil {
+			delete(r, "noteRefs")
+			out["hiddenReferences"] = true
+		}
+		if edits := as[[]M](r["edits"]); edits != nil {
+			for _, edit := range edits {
+				for _, ref := range as[[]M](edit["refs"]) {
+					if isWorkspaceNote(str(ref, "target")) {
+						delete(edit, "refs")
+						out["hiddenReferences"] = true
+						break
+					}
+				}
+			}
+			r["edits"] = edits
+		}
 	}
-	out := M{"record": r, "state": state, "proposedBy": event.Actor, "proposedAt": event.Seq, "at": at}
 	if state != "open" {
 		res := s.log.resolutions[id]
 		out["resolvedBy"], out["resolvedAt"] = res.Actor, res.Seq
@@ -124,8 +189,17 @@ func (s *session) reviewProposal(id string, at int, space string) M {
 			conflicts = append(conflicts, M{"target": id, "expected": expected, "actual": actual, "pendingExternal": pending})
 		}
 	}
-	edits := as[[]M](r["edits"])
-	for i, t := range s.proposalTargets(p) {
+	edits := as[[]M](p.Request["edits"])
+	targets := s.proposalTargets(p)
+	pins := s.proposalInputs(event, targets)
+	if len(pins) > 0 && space == "both" {
+		out["referenceInputs"] = pins
+	}
+	for _, pin := range pins {
+		target := str(pin, "target")
+		compare(target, integer(pin, "version"), isWorkspaceNote(target))
+	}
+	for i, t := range targets {
 		compare(t.id, t.base, false)
 		if o := s.find(t.id, at, 0); o != nil && o.Protected {
 			protected = append(protected, s.protectionRow(o))

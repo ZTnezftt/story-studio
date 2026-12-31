@@ -70,6 +70,12 @@ bin/studio "$P" aggregate '{"collection":"shots","groupBy":["parent"],"metrics":
 
 内置正文直接查询 `text`、`start`、`action`、`end`、`audio`、`durationMs` 等创作字段。`blocks.kind` 是正文块的业务种类。自定义资产保留 `type` 和 `data`，自定义属性使用 `data.name` 等路径，避免与系统的 `id`、`version` 冲突。`types` 和 `schema` 提供完整的业务校验规则。字段标记为 `observed` 表示来自所选视图的实际内容。单集合 `describe` 的 JSON `data.fields` 以字段名为键。Agent 展示才把各字段拆行。批量核实对象修订的来源和使用方用本地 [batch-refs](manual/shot-context.md#批量查准确引用)。旧 `query.filter`、`fields.durationMs`、Mongo 实验命令不再作为 Studio 查询语法。
 
+`blocks` 和 `shots` 的只读整数 `spokenChars` 按 Unicode 字母和数字（含带圈数字）计数。剧本只计对白、旁白，分镜按每条 `audio.text` 相加，动作、标点、发声者和表演说明不计。两类正文分别统计，不能相加当作总量，也不能据此推算表演时长。用 `parent` 限定同一分镜后，可和 `shot-context` 的 `speechSummary` 对照。
+
+```json
+{"op":"aggregate","collection":"shots","parent":"BOARD_ID","metrics":{"spoken":{"sum":"spokenChars"}}}
+```
+
 ### 统计道具直接出现在哪些镜头
 
 对已按[资产登记约定](asset-extraction.md)建立 V4 资产的作品，已知短名时用 `asset read 短名` 直接读整卡。以下演示按名称查询道具卡并核对同名结果。将 `PROP_ID` 换为选定卡片的 `id`，`USE_ID` 换为第三条查询返回的逐镜选用记录 `id`。多次请求沿用第一页的 `at`。同一组请求可以直接发给 `POST /v1/query`。

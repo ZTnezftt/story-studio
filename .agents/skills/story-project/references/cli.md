@@ -161,6 +161,8 @@ bin/studio "$P" preview "{\"mode\":\"candidate\",\"basisFile\":\"$T/episode.json
 - 已有分镜不会自动改用新剧本。确认要切换后读取分镜取 commit，取同一集的新输入凭据，用 mode=rebind，target 为分镜根、baseAt 为读分镜时的 commit、basis 为新的 data.basis。可同时传同稿现有镜头的 edits。按完整分镜检出的 boardBasis 可代替 baseAt，合并处理 order 及 insert。先 preview 检查 updatedShots、written、scriptChanges，核对授权与内容后传 confirm=true 提交。使用 `shot-context` 核对定位到的镜头，并逐场检查没有定位的变化。见[换版与局部修订](rebind.md)。
 - 已看到但未解决的事情写入进度或相关笔记。已决定沿用时记明理由和依据。项目查询不触发处理。
 
+`proposal` 默认隐藏未发布笔记引用。管理方传 `workspace:"both"` 对照 `referenceInputs`。候选中省略版本的外部引用在采用前会重新核实，变更后需重新确认。`refs` 省略表示保留，空数组清除可编辑引用，不接受 `null`。
+
 ## 查询与局部保存
 
 默认查已保存内容。先按 `describe` 的字段名查，条件与投影直接写在顶层。单项的 `id` 是项目内身份，`key` 只在所属稿件中有意义。Agent 读标签，程序读默认 JSON。写作时仍按规定检出完整原始依据。

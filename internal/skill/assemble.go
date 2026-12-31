@@ -11,6 +11,7 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 	first, last := o.first, o.first+o.count-1
 	check(o.tail == 0 || o.tail >= first && o.tail <= last, "--tail-from 需指定成稿中的收尾起始集")
 	var book M
+	var summaries []string
 	history := map[string]M{}
 	if o.book != "" {
 		supplied := mustFile(o.book)
@@ -63,6 +64,11 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 			}
 		}
 		ep := savedDraft(item, n, source, true)
+		t := o.timing
+		changes := t.restore(ep, plan["targetMs"], obj(plan["trial"]), obj(plan["budget"]))
+		if t.target > 0 || t.trial > 0 || t.scenes != nil || len(changes) > 0 {
+			summaries = append(summaries, fmt.Sprintf("第%d集 %s", n, strings.Join(append([]string{timingSummary(t.scriptStats(ep))}, changes...), "，")))
+		}
 		eps = append(eps, ep)
 		outputs = append(outputs, required(ep, "key"))
 		uses = append(uses, pin(item))
@@ -143,5 +149,5 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 		result += "\n收尾 " + windowSummary(paceWindow(sizes, o.tail, last))
 		result += fmt.Sprintf("。占成稿 %d/%d 集（%.1f%%）", last-o.tail+1, o.count, 100*float64(last-o.tail+1)/float64(o.count))
 	}
-	return result, bundle
+	return strings.Join(append([]string{result}, summaries...), "\n"), bundle
 }

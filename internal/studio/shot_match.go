@@ -146,7 +146,7 @@ func (x *shotScript) speechRuns() []speechRun {
 	var runs []speechRun
 	adjacent := false
 	for _, b := range x.ordered {
-		if b.Kind != "block" || b.Fields["kind"] != "dialogue" && b.Fields["kind"] != "narration" {
+		if b.Kind != "block" || !spokenBlock(str(b.Fields, "kind")) {
 			adjacent = false
 			continue
 		}

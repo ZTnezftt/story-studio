@@ -118,7 +118,7 @@ func TestStoryboardV2Decisions(t *testing.T) {
 	id := str(rows[1], "id")
 	decision := func(target string) []M { return []M{{"kind": "audio", "target": target, "cue": 0}} }
 	set := func(field string, v any) {
-		call(t, s, "submit", edit(id, read(t, s, id).Version, field, v))
+		call(t, s, "submit", edit(t, s, id, read(t, s, id).Version, field, v))
 	}
 	set("links", decision("a"))
 	if m := match(review()[1], 0); m["status"] != "confirmed" || enc(m["targets"]) != enc([]string{"a"}) {
@@ -196,15 +196,15 @@ func TestStoryboardV2RejectsInvalidAndAtomic(t *testing.T) {
 	scene := as[[]M](result["scenes"])[0]
 	for _, set := range []M{{"duration": 1, "durationMs": 2}, {"durationMs": 1.5}, {"durationMs": 0}, {"duration": false}, {"audio": []M{{"speaker": "甲"}}}} {
 		bad(t, s, "INVALID_FORMAT", "submit", M{"mode": "edit", "edits": []M{
-			{"target": board, "base": 1, "set": M{"extra": M{"label": "待撤回"}}},
-			{"target": id, "base": 1, "set": set},
+			{"target": board, "base": 1, "baseHash": revisionHash(t, s, board, 1), "set": M{"extra": M{"label": "待撤回"}}},
+			{"target": id, "base": 1, "baseHash": revisionHash(t, s, id, 1), "set": set},
 		}})
 	}
 	for _, next := range []M{{"scene": "新", "count": 1}, {"key": scene["key"], "scene": "门厅", "count": 0}, {"key": scene["key"], "scene": "门厅", "count": -1}, {"key": scene["key"], "scene": "门厅", "count": "1"}} {
-		bad(t, s, "INVALID_FORMAT", "submit", edit(board, 1, "scenes", []M{next}))
+		bad(t, s, "INVALID_FORMAT", "submit", edit(t, s, board, 1, "scenes", []M{next}))
 	}
-	bad(t, s, "INVALID_FORMAT", "submit", edit(board, 1, "scenes", []M{scene, {"scene": "新", "count": 0, "key": read(t, s, id).Key}}))
-	bad(t, s, "INVALID_REFERENCE", "submit", edit(board, 1, "insert", M{"scene": scene["key"], "shots": []M{{}, {"links": []M{{"kind": "scene", "target": "bad"}}}}}))
+	bad(t, s, "INVALID_FORMAT", "submit", edit(t, s, board, 1, "scenes", []M{scene, {"scene": "新", "count": 0, "key": read(t, s, id).Key}}))
+	bad(t, s, "INVALID_REFERENCE", "submit", edit(t, s, board, 1, "insert", M{"scene": scene["key"], "shots": []M{{}, {"links": []M{{"kind": "scene", "target": "bad"}}}}}))
 	if cur := read(t, s, board); cur.Version != 1 || len(cur.Children) != 1 || read(t, s, id).Version != 1 || integer(call(t, s, "brief", nil), "through") != 2 {
 		t.Fatal(cur)
 	}
@@ -219,10 +219,10 @@ func TestStoryboardV2CopySplitAndMerge(t *testing.T) {
 	board := str(result, "id")
 	scene := as[[]M](result["scenes"])[0]
 	first := read(t, s, str(as[M](result["keys"]), "old"))
-	call(t, s, "submit", edit(board, 1, "scenes", []M{scene, {"scene": "门厅", "count": 0}}))
+	call(t, s, "submit", edit(t, s, board, 1, "scenes", []M{scene, {"scene": "门厅", "count": 0}}))
 	secondScene := as[[]M](read(t, s, board).Fields["scenes"])[1]
 	copyRequest := func(match string) M {
-		return edit(board, 2, "insert", M{"scene": secondScene["key"], "shots": []M{{"copy": M{"key": "old", "ifMatch": match}}}})
+		return edit(t, s, board, 2, "insert", M{"scene": secondScene["key"], "shots": []M{{"copy": M{"key": "old", "ifMatch": match}}}})
 	}
 	bad(t, s, "VERSION_CONFLICT", "submit", copyRequest("stale"))
 	proposal := copyRequest(matchToken(first))
@@ -258,7 +258,7 @@ func TestStoryboardV2CopySplitAndMerge(t *testing.T) {
 	if strings.Contains(enc(call(t, s, "export", M{"target": merged["id"], "format": "json"})), "拆合来源") {
 		t.Fatal("private evidence in public output")
 	}
-	call(t, s, "submit", edit(first.ID, 1, "action", "另一版。"))
+	call(t, s, "submit", edit(t, s, first.ID, 1, "action", "另一版。"))
 	bad(t, s, "INPUT_CHANGED", "submit", alternative("workspace/stale.md", []M{own(first)}, []M{{"key": "again"}}, "again"))
 	bad(t, s, "NOT_FOUND", "read", M{"target": "workspace/stale.md"})
 	if len(read(t, s, board).Children) != 2 || read(t, s, clone.ID).Version != 1 || read(t, s, first.ID).Version != 2 {
@@ -276,9 +276,9 @@ func TestStoryboardV2RebindAfterInsert(t *testing.T) {
 	original := as[[]M](result["shots"])[0]
 	anchor := str(as[[]M](result["scenes"])[0], "key")
 	ref := str(original, "id")
-	call(t, s, "submit", edit(id, 1, "insert", M{"scene": anchor, "before": original["key"], "shots": []M{{"action": "望向窗外。", "duration": 1.2}}}))
-	call(t, s, "submit", edit(str(keys, "e3"), 1, "text", "回来啊。"))
-	call(t, s, "submit", edit(str(keys, "move"), 1, "text", "灯灭了。"))
+	call(t, s, "submit", edit(t, s, id, 1, "insert", M{"scene": anchor, "before": original["key"], "shots": []M{{"action": "望向窗外。", "duration": 1.2}}}))
+	call(t, s, "submit", edit(t, s, str(keys, "e3"), 1, "text", "回来啊。"))
+	call(t, s, "submit", edit(t, s, str(keys, "move"), 1, "text", "灯灭了。"))
 	changes := func(delta any) {
 		t.Helper()
 		seen := map[string]M{}
@@ -329,11 +329,17 @@ func TestStoryboardV2MultiBoardDurationLimit(t *testing.T) {
 	a, b := create(), create()
 	batch := func(duration any) M {
 		return M{"mode": "edit", "edits": []M{
-			{"target": a, "base": 1, "set": M{"action": "不能部分保存"}},
-			{"target": b, "base": 1, "set": M{"durationMs": duration}},
+			{"target": a, "base": 1, "baseHash": revisionHash(t, s, a, 1), "set": M{"action": "不能部分保存"}},
+			{"target": b, "base": 1, "baseHash": revisionHash(t, s, b, 1), "set": M{"durationMs": duration}},
 		}}
 	}
-	bad(t, s, "INVALID_FORMAT", "submit", batch(maxDurationMs))
+	for _, op := range []string{"validate", "preview", "submit"} {
+		for _, mode := range []string{"candidate", "edit"} {
+			req := batch(maxDurationMs)
+			req["mode"] = mode
+			bad(t, s, "INVALID_FORMAT", op, req)
+		}
+	}
 	if read(t, s, a).Version != 1 || read(t, s, b).Version != 1 {
 		t.Fatal("partial multi-board save")
 	}
@@ -363,8 +369,8 @@ func TestStoryboardV2FormalSceneBoundaries(t *testing.T) {
 	first, second := read(t, s, board).Children[0], read(t, s, board).Children[1]
 	scenes[0]["count"], scenes[1]["count"] = 0, 2
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": board, "base": 1, "order": []string{second, first}, "set": M{"scenes": scenes}},
-		{"target": second, "base": 1, "set": M{"duration": 2, "end": nil, "action": "灯亮。"}},
+		{"target": board, "base": 1, "baseHash": revisionHash(t, s, board, 1), "order": []string{second, first}, "set": M{"scenes": scenes}},
+		{"target": second, "base": 1, "baseHash": revisionHash(t, s, second, 1), "set": M{"duration": 2, "end": nil, "action": "灯亮。"}},
 	}})
 	current := oneBoard(t, s, M{"target": board})
 	rows := as[[]M](current["shots"])
@@ -385,7 +391,7 @@ func TestStoryboardV2FormalSceneBoundaries(t *testing.T) {
 	if read(t, s, second).Version != 3 || read(t, s, first).Version != 1 {
 		t.Fatal("unexpected revisions on restore")
 	}
-	split := call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": first, "base": 1, "set": M{"action": nil, "start": "门开。"}}}})
+	split := call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": first, "base": 1, "baseHash": revisionHash(t, s, first, 1), "set": M{"action": nil, "start": "门开。"}}}})
 	if integer(as[M](split["summary"]), "pictureChanged") != 1 {
 		t.Fatal(split)
 	}

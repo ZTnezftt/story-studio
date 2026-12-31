@@ -146,12 +146,9 @@ func safeCell(t string) string {
 }
 
 type shotTable struct {
-	b      strings.Builder
-	w      *csv.Writer
-	shots  int
-	ms     int
-	timed  int
-	voiced int
+	b strings.Builder
+	w *csv.Writer
+	timingTotals
 }
 
 func newShotTable() *shotTable {
@@ -169,26 +166,17 @@ func (t *shotTable) finish() string {
 	return t.b.String()
 }
 
-func (s *session) addShots(t *shotTable, board *Object, cut *cutReview, number int) {
-	ep := s.get(board.Basis.Target, board.Basis.At)
-	if number == 0 {
-		number = position(s.get(ep.Parent, board.Basis.At), ep.ID)
-	}
+func (t *shotTable) addShots(cut *deliveryBoard) {
+	t.addEpisode(cut.timing)
 	for j, f := range cut.rows {
 		x, _ := f["extra"].(M)
 		c, _ := x["continuity"].(M)
-		start, action, end := shotParts(f)
-		row := []string{strconv.Itoa(number), strconv.Itoa(integer(f, "sceneNumber")), strconv.Itoa(j + 1), str(f, "scene"), timeCell(f, "startMs"), timeCell(f, "endMs"), timeCell(f, "durationMs"),
-			str(f, "size"), str(f, "angle"), str(f, "move"), start, action, end, dialogue(f), str(f, "sound"), str(f, "notes"), states(c["in"]), states(c["out"])}
+		picture := shotPicture(f)
+		row := []string{strconv.Itoa(cut.number), strconv.Itoa(integer(f, "sceneNumber")), strconv.Itoa(j + 1), str(f, "scene"), timeCell(f, "startMs"), timeCell(f, "endMs"), timeCell(f, "durationMs"),
+			str(f, "size"), str(f, "angle"), str(f, "move"), picture[0], picture[1], picture[2], dialogue(f), str(f, "sound"), str(f, "notes"), states(c["in"]), states(c["out"])}
 		for k, cell := range row {
 			row[k] = safeCell(cell)
 		}
 		must(t.w.Write(row))
-		t.shots++
 	}
-	ms := integer(cut.timing, "knownDurationMs")
-	ensure(ms <= maxDurationMs-t.ms, "total duration exceeds exact millisecond range")
-	t.ms += ms
-	t.timed += integer(cut.timing, "estimatedShots")
-	t.voiced += integer(cut.timing, "voicedShots")
 }

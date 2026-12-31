@@ -96,6 +96,10 @@ func usesChanged(o *Object, changes map[string]bool) bool {
 	return false
 }
 
+func spokenBlock(kind string) bool {
+	return kind == "dialogue" || kind == "narration"
+}
+
 func SpokenLength(text string) int {
 	count := 0
 	for _, ch := range text {
@@ -106,18 +110,37 @@ func SpokenLength(text string) int {
 	return count
 }
 
+// Count content, never punctuation, speaker names, actions or a
+// characters-per-second estimate. Worktree queries may see unvalidated data.
+func spokenChars(collection string, fields M) int {
+	if collection == "blocks" {
+		if spokenBlock(str(fields, "kind")) {
+			return SpokenLength(str(fields, "text"))
+		}
+		return 0
+	}
+	total := 0
+	switch cues := fields["audio"].(type) {
+	case []any:
+		for _, v := range cues {
+			cue, _ := v.(M)
+			total += SpokenLength(str(cue, "text"))
+		}
+	case []M:
+		for _, cue := range cues {
+			total += SpokenLength(str(cue, "text"))
+		}
+	}
+	return total
+}
+
 func shotRow(o *Object, number int) M {
 	row := maps.Clone(o.Fields)
 	row["id"], row["key"], row["number"], row["version"], row["commit"] = o.ID, o.Key, number, o.Version, o.Commit
 	row["refs"] = o.Refs
-	spoken := 0
 	if row["audio"] != nil {
-		cues := as[[]M](row["audio"])
-		for _, cue := range cues {
-			spoken += SpokenLength(str(cue, "text"))
-		}
-		row["audio"] = cues
+		row["audio"] = as[[]M](row["audio"])
 	}
-	row["spokenChars"] = spoken
+	row["spokenChars"] = spokenChars("shots", row)
 	return row
 }

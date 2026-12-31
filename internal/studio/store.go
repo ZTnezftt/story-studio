@@ -49,6 +49,7 @@ func (s *Store) Close() {
 }
 
 type session struct {
+	schemas                        typeSchemas
 	pendingFormal                  map[string]bool
 	root                           *os.Root
 	db                             *docdb.DB
@@ -366,7 +367,7 @@ func (st *Store) run(r M, public bool) (result M) {
 		}
 		return reply(s.at, s.manage(op, r))
 	case "save":
-		saveKeys(r, "", "api op actor "+localSaveParameters)
+		argumentKeys(r, "", "api op actor "+localSaveParameters)
 		if public {
 			checkPublicSave(r)
 		}

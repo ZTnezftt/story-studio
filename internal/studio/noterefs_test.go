@@ -78,11 +78,11 @@ func TestCreativeRefsWorkspaceNote(t *testing.T) {
 		{"target": "workspace/persona/data.json", "base": 0, "set": M{"text": "{}"}},
 	}})
 	bad(t, s, "INVALID_REFERENCE", "submit", M{"mode": "edit", "edits": []M{
-		{"target": heroAsset, "base": 1, "refs": []M{{"kind": "persona", "target": "workspace/persona/data.json"}}},
+		{"target": heroAsset, "base": 1, "baseHash": revisionHash(t, s, heroAsset, 1), "refs": []M{{"kind": "persona", "target": "workspace/persona/data.json"}}},
 	}})
 	// Wrong hash pin is rejected as changed input.
 	bad(t, s, "INPUT_CHANGED", "submit", M{"mode": "edit", "edits": []M{
-		{"target": heroAsset, "base": 1, "refs": []M{{"kind": "persona", "target": personaNote, "hash": strings.Repeat("0", 64)}}},
+		{"target": heroAsset, "base": 1, "baseHash": revisionHash(t, s, heroAsset, 1), "refs": []M{{"kind": "persona", "target": personaNote, "hash": strings.Repeat("0", 64)}}},
 	}})
 	call(t, s, "check", nil)
 }
@@ -112,15 +112,15 @@ func TestNoteChangeImpactsCitingObject(t *testing.T) {
 		t.Fatal(graph)
 	}
 	// Editing the citing object without repinning is INPUT_CHANGED.
-	bad(t, s, "INPUT_CHANGED", "submit", edit(heroAsset, 1, "data",
+	bad(t, s, "INPUT_CHANGED", "submit", edit(t, s, heroAsset, 1, "data",
 		M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}}))
 
 	// Sync the note, then the pin is stale until explicitly repinned.
-	call(t, s, "sync", M{"actor": "human/files", "confirm": true})
+	syncExternal(t, s, M{"actor": "human/files"})
 	if read(t, s, personaNote).Version != 2 {
 		t.Fatal("note sync")
 	}
-	bad(t, s, "INPUT_CHANGED", "submit", edit(heroAsset, 1, "data",
+	bad(t, s, "INPUT_CHANGED", "submit", edit(t, s, heroAsset, 1, "data",
 		M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}}))
 	// Export still carries the pinned v1 text and warns.
 	out := call(t, s, "export", M{"target": heroAsset})
@@ -130,7 +130,7 @@ func TestNoteChangeImpactsCitingObject(t *testing.T) {
 	}
 	// Repin to v2; impact clears and export carries the new text.
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": heroAsset, "base": 1, "set": M{"data": M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}}},
+		{"target": heroAsset, "base": 1, "baseHash": revisionHash(t, s, heroAsset, 1), "set": M{"data": M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}}},
 			"refs": []M{{"kind": "persona", "target": personaNote}}},
 	}})
 	if integer(call(t, s, "status", nil), "changedReferences") != before {
@@ -162,7 +162,7 @@ func TestNoteRefInSameBatchAndOnBasisRoot(t *testing.T) {
 	script := read(t, s, a.ep).Parent
 	root := read(t, s, script)
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": script, "base": root.Version,
+		{"target": script, "base": root.Version, "baseHash": root.Hash(),
 			"refs": []M{{"kind": "persona", "target": personaNote}}},
 	}})
 	root = read(t, s, script)
@@ -175,7 +175,7 @@ func TestNoteRefInSameBatchAndOnBasisRoot(t *testing.T) {
 	}
 	// Non-note refs on a basis root are still rejected.
 	bad(t, s, "INVALID_REFERENCE", "submit", M{"mode": "edit", "edits": []M{
-		{"target": script, "base": root.Version,
+		{"target": script, "base": root.Version, "baseHash": root.Hash(),
 			"refs": []M{{"kind": "see", "target": heroAsset}}},
 	}})
 	// Delivery ZIP includes the cited note, never the unreferenced one.

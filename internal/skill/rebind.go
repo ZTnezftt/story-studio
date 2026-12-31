@@ -188,7 +188,7 @@ func rebind(args []string) (any, error) {
 		}
 	}
 	check(id != "", "请提供 --request-id")
-	if err := outfile.CheckPath(project, dest); err != nil {
+	if err := outfile.CheckPath(project, dest, false); err != nil {
 		return nil, err
 	}
 	ep, err := readJSON(epPath)

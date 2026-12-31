@@ -150,8 +150,8 @@ var episodeForms = map[string]string{
 
 var episodeOptionsByCommand = map[string]string{
 	"context":  "chapters paragraphs previous-episode plan-lines config plan note-lines note reference drop-note after seen out revise",
-	"save":     "revise request-id format out keys with-lock cite clear-target short-drama target-ms review-from trial-ms",
-	"read":     "number target keys sources board short-drama target-ms shot-trial-ms review-from trial-ms",
+	"save":     "revise request-id format out keys with-lock cite clear-target short-drama target-ms review-from trial-ms trial-scope scene-ms",
+	"read":     "number target keys sources board short-drama target-ms shot-trial-ms review-from trial-ms trial-scope scene-ms",
 	"assemble": "first count title record out short-drama target-ms tail-from",
 }
 
@@ -214,6 +214,16 @@ func parseEpisode(args []string) episodeOptions {
 			spec["revise"] = o.revise
 		case "number":
 			o.number = number()
+		case "trial-scope":
+			o.scope = field()
+			check(o.scope == "speech" || o.scope == "performance", "--trial-scope 需要 speech 或 performance")
+		case "scene-ms":
+			key := field()
+			if o.scenes == nil {
+				o.scenes = M{}
+			}
+			check(nonempty(key) && !has(o.scenes, key), "--scene-ms 需要不重复的场次短名")
+			o.scenes[key] = number()
 		case "trial-ms":
 			o.trial = number()
 		case "request-id":
@@ -251,6 +261,7 @@ func parseEpisode(args []string) episodeOptions {
 			check(o.option(k, &args), "无效选项 "+k)
 		}
 	}
+	check(o.scope == "" || o.trial > 0, "--trial-scope 需要 --trial-ms")
 	files := o.positional
 	switch o.command {
 	case "context":
@@ -318,7 +329,7 @@ func episode(args []string) (result any, err error) {
 			}
 			o.output = filepath.Join(dir, "studio-"+rand.Text()+".json")
 		}
-		if e := outfile.CheckPath(o.project, o.output); e != nil {
+		if e := outfile.CheckPath(o.project, o.output, false); e != nil {
 			return nil, fmt.Errorf("输出不能放在作品中，文件已存在请另选新文件。%w", e)
 		}
 	}

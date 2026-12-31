@@ -35,10 +35,10 @@ func TestChangeSummaryReceipts(t *testing.T) {
 		return rows
 	}
 	before := read(t, s, a.m8).Fields["action"]
-	r := edit(a.m8, 1, "action", "修改八号镜")
+	r := edit(t, s, a.m8, 1, "action", "修改八号镜")
 	r["requestId"] = "modify"
 	call(t, s, "submit", r)
-	n := edit("workspace/a.md", 0, "text", "已全部改完")
+	n := edit(t, s, "workspace/a.md", 0, "text", "已全部改完")
 	n["requestId"] = "claim"
 	call(t, s, "submit", n)
 	check([]string{"nothing", "claim", "modify"}, "", "both", "notFound", "notesOnly", "current")
@@ -46,13 +46,13 @@ func TestChangeSummaryReceipts(t *testing.T) {
 		t.Fatal(rows)
 	}
 	check([]string{"claim", "modify"}, a.b9, "both", "noTargetWrite", "noTargetWrite")
-	h := edit(a.m8, 2, "action", before)
+	h := edit(t, s, a.m8, 2, "action", before)
 	h["actor"], h["requestId"] = "human/reviewer", "restore-by-hand"
 	call(t, s, "submit", h)
-	blocked := edit(a.m8, 3, "action", "改不动")
+	blocked := edit(t, s, a.m8, 3, "action", "改不动")
 	blocked["requestId"] = "blocked"
 	bad(t, s, "PROTECTED", "submit", blocked)
-	c := edit(a.m8, 3, "action", "建议修改")
+	c := edit(t, s, a.m8, 3, "action", "建议修改")
 	c["mode"], c["requestId"] = "candidate", "suggestion"
 	candidate := call(t, s, "submit", c)
 	rows := check([]string{"blocked", "suggestion", "modify", "restore-by-hand"}, a.board, "both", "notFound", "candidate", "superseded", "current")
@@ -68,7 +68,7 @@ func TestChangeSummaryReceipts(t *testing.T) {
 	if first["stale"] != false || len(as[[]M](first["conflicts"])) != 0 {
 		t.Fatal(first)
 	}
-	second := edit(a.m8, 3, "action", "同一人再次修改")
+	second := edit(t, s, a.m8, 3, "action", "同一人再次修改")
 	second["actor"], second["requestId"] = "human/reviewer", "second-by-hand"
 	call(t, s, "submit", second)
 	review := inspect()
@@ -114,8 +114,8 @@ func TestLocatedSearchAndFrozenDelivery(t *testing.T) {
 	if len(index) != 1 || index[0]["board"] != board || integer(index[0], "durationMs") != integer(preview, "durationMs") {
 		t.Fatal(preview)
 	}
-	call(t, s, "submit", edit(keys["m2"], 1, "durationMs", 3333))
-	call(t, s, "submit", edit(a.b9, 1, "text", "对白4。"))
+	call(t, s, "submit", edit(t, s, keys["m2"], 1, "durationMs", 3333))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "对白4。"))
 	latest := call(t, s, "export", M{"preview": true, "boardByEpisode": picks})
 	frozen := call(t, s, "export", as[M](preview["selection"]))
 	if integer(latest, "durationMs") == integer(frozen, "durationMs") || integer(preview, "durationMs") != integer(frozen, "durationMs") || as[M](frozen["boardByEpisode"])[a.ep] != board {
@@ -201,28 +201,28 @@ func TestCoverageBeforeAnyDraft(t *testing.T) {
 	s := project(t)
 	const path = "workspace/分集规划.md"
 	cfg := "workspace/创作配置.json"
-	call(t, s, "submit", edit(cfg, 0, "text", `{"用户要求":{"集数":60}}`))
+	call(t, s, "submit", edit(t, s, cfg, 0, "text", `{"用户要求":{"集数":60}}`))
 	plan := ""
 	for i := 1; i <= 53; i++ {
 		plan += fmt.Sprintf("第%02d集 标题\n", i)
 	}
-	call(t, s, "submit", edit(path, 0, "text", plan))
+	call(t, s, "submit", edit(t, s, path, 0, "text", plan))
 	status := call(t, s, "handoff", nil)
 	idx := as[M](status["planProgress"])
 	if integer(idx, "unplanned") != 7 || integer(idx, "numbered") != 53 || enc(idx["gaps"]) != "[[54,60]]" || status["draftProgress"] != nil {
 		t.Fatal(status)
 	}
-	call(t, s, "submit", edit(path, 1, "text", "第0集 无效\n# 第3集 重排\n第03集 重复\n第1集 开场\n第9集 重排\n第61集 额外"))
+	call(t, s, "submit", edit(t, s, path, 1, "text", "第0集 无效\n# 第3集 重排\n第03集 重复\n第1集 开场\n第9集 重排\n第61集 额外"))
 	idx = as[M](call(t, s, "handoff", M{"limit": 1})["planProgress"])
 	if enc(idx["invalidLines"]) != "[1]" || enc(idx["duplicates"]) != "[3]" || enc(idx["outOfRange"]) != "[61]" || integer(idx, "gapCount") != 3 || idx["gapsTruncated"] != true || enc(idx["gaps"]) != "[[2,2]]" || integer(idx, "unplanned") != 57 {
 		t.Fatal(idx)
 	}
-	call(t, s, "submit", edit(cfg, 1, "text", `{"集数":"未定"}`))
+	call(t, s, "submit", edit(t, s, cfg, 1, "text", `{"集数":"未定"}`))
 	idx = as[M](call(t, s, "handoff", nil)["planProgress"])
 	if idx["expected"] != nil || idx["unplanned"] != nil || enc(idx["gaps"]) != "[[2,2],[4,8],[10,60]]" {
 		t.Fatal(idx)
 	}
-	call(t, s, "submit", edit(path, 2, "text", "自由规划，长度未定"))
+	call(t, s, "submit", edit(t, s, path, 2, "text", "自由规划，长度未定"))
 	if call(t, s, "handoff", nil)["planProgress"] != nil {
 		t.Fatal("inferred coverage for free-form plan")
 	}
@@ -235,8 +235,8 @@ func TestZipSelectionRejectsOtherHistory(t *testing.T) {
 	call(t, s, "backup", M{"destination": path})
 	peer := Open(path)
 	defer peer.Close()
-	call(t, s, "submit", edit(a.m2, 1, "action", "核对过的画面"))
-	call(t, peer, "submit", edit(a.m2, 1, "action", "同号异稿"))
+	call(t, s, "submit", edit(t, s, a.m2, 1, "action", "核对过的画面"))
+	call(t, peer, "submit", edit(t, peer, a.m2, 1, "action", "同号异稿"))
 	pick := as[M](call(t, s, "export", M{"preview": true, "episodeIndex": true})["selection"])
 	bad(t, peer, "INPUT_CHANGED", "export", pick)
 	bad(t, s, "INVALID_REQUEST", "export", M{"target": a.board, "editHead": pick["editHead"]})

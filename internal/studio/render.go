@@ -155,9 +155,7 @@ func line(parts []string) string {
 	}
 	return "| " + strings.Join(escaped, " | ") + " |\n"
 }
-func (s *session) board(root *Object, review *cutReview, format string) string {
-	ep := s.get(root.Basis.Target, root.Basis.At)
-	script := s.get(ep.Parent, root.Basis.At)
+func renderBoard(root *Object, review *deliveryBoard, format string) string {
 	var b strings.Builder
 	writer := csv.NewWriter(&b)
 	columns := []string{"镜号", "预估起止（秒）", "预估时长", "景别 / 机位 / 运镜", "画面", "对白 / 旁白", "声音", "备注"}
@@ -167,7 +165,7 @@ func (s *session) board(root *Object, review *cutReview, format string) string {
 		if format == "md" {
 			b.WriteString("# ")
 		}
-		fmt.Fprintf(&b, "《%s》第 %d 集　%s　文字分镜\n", script.Fields["title"], position(script, ep.ID), str(ep.Fields, "title"))
+		fmt.Fprintf(&b, "《%s》第 %d 集　%s　文字分镜\n", review.scriptTitle, review.number, review.episodeTitle)
 		fmt.Fprintf(&b, "\n已填镜长 %d/%d 镜　｜　已知 %s\n", review.timing["estimatedShots"], len(root.Children), length(integer(review.timing, "knownDurationMs")))
 	}
 	i := 0
@@ -231,9 +229,10 @@ func (s *session) export(r M, freeze bool) M {
 	ensure(f == "md" || f == "json" || (f == "csv" || f == "text" || f == "shotlist") && o.Kind == "storyboard" || f == "fountain" && (o.Kind == "episode" || o.Kind == "screenplay"), "expected md/json, script fountain or storyboard csv/text/shotlist")
 	ensure(o.Kind == "novel" || o.Kind == "screenplay" || o.Kind == "episode" || o.Kind == "storyboard" || o.Kind == "asset", "only creative products can be exported")
 	var text string
-	var cut *cutReview
+	current := r["formalVersion"] == nil && at == s.at && (!freeze || r["at"] == nil || r["at"] == "current")
+	var cut *deliveryBoard
 	if o.Kind == "storyboard" {
-		cut = s.boardReviewAt(o, at)
+		cut = s.deliveryBoard(o, at, current)
 	}
 
 	if o.Kind == "asset" {
@@ -249,31 +248,34 @@ func (s *session) export(r M, freeze bool) M {
 		text = s.fountain(o, at)
 	} else if f == "shotlist" {
 		table := newShotTable()
-		s.addShots(table, o, cut, 0)
+		table.addShots(cut)
 		text = table.finish()
 	} else if o.Kind == "storyboard" {
-		text = s.board(o, cut, f)
+		text = renderBoard(o, cut, f)
 	} else {
 		text = s.script(o, at)
 	}
 	notes := s.collectNoteRefs([]*Object{o}, at)
-	current := r["formalVersion"] == nil && at == s.at && (!freeze || r["at"] == nil || r["at"] == "current")
-	if !current {
+	if r["formalVersion"] != nil {
 		pinnedNotesOnly(notes)
+	} else if !current {
+		for _, row := range notes {
+			delete(row, "pending")
+		}
 	}
 	if f == "md" {
 		text = appendNoteRefs(text, notes)
 	}
 	data := M{"content": text, "at": at, "format": f}
 	warnings := s.scriptWarnings(o, at, current)
-	if o.Kind == "storyboard" && o.Basis != nil {
-		ep := s.get(o.Basis.Target, at)
-		warnings = append(warnings, s.scriptWarnings(ep, at, current)...)
-		alerts, issues := s.boardReview(o, at, position(s.get(ep.Parent, at), ep.ID), current, cut)
-		warnings = append(warnings, alerts...)
-		if len(issues) > 0 {
-			data["review"] = issues
+	if cut != nil {
+		warnings = append(warnings, s.scriptWarnings(cut.episode, at, current)...)
+		warnings = append(warnings, cut.warnings...)
+		data["episodeNumber"], data["basisEpisodeNumber"] = cut.number, cut.basisNumber
+		if len(cut.issues) > 0 {
+			data["review"] = cut.issues
 		}
+		maps.Copy(data, cut.timing)
 	}
 	if len(notes) > 0 {
 		data["referencedNotes"] = notes
@@ -281,9 +283,6 @@ func (s *session) export(r M, freeze bool) M {
 	}
 	if len(warnings) > 0 {
 		data["warnings"] = warnings
-	}
-	if o.Kind == "storyboard" {
-		maps.Copy(data, cut.timing)
 	}
 	if freeze {
 		ensure(r["confirm"] == true, "release requires confirm")

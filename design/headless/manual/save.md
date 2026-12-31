@@ -44,6 +44,8 @@ bin/studio "$P" get '{"id":"SHOT_ID"}'
 
 回执丢失先查 `receipt '{"requestId":"NEW_ID"}'`。冲突时重读并比较，勿直接替换凭据重试。需要撤回时用[历史恢复](restore.md)。
 
+`set` 只接受当前对象可编辑的字段。可选字段填 `null` 表示清除，未知字段即使填 `null` 也报错。`refs` 放在 `set` 外，与 `submit` 的单项编辑同义。省略保留，`[]` 清除可改的引用，`null` 无效。要替换时提交完整列表，保留不希望改变的版本。只改引用时可以省略 `set` 或传 `{}`，不能只传空的 `set`。
+
 ## 本次写入摘要
 
 `save`、`submit`、`import`、`adopt`、`reject` 以及有改动的 `sync`、`restore` 在成功回执的 `data.summary` 给出本次结果。`preview`、`validate` 和相应试算在相同位置给预计结果，仍以 `data.preview=true` 区分。下例在 Agent 会话中显示标签，同时留存完整 JSON，执行前确保目标文件不存在。
@@ -73,7 +75,7 @@ bin/studio "$P" lock-status
 `get`、`read` 和 `find` 返回本镜现有字段，时长为整数毫秒 `durationMs`。`set` 也可用与交换稿一致的秒数 `duration`，同次只选一种。省略保留原值，`null` 清空可选字段。例如 `"set":{"duration":null,"notes":"镜长待试读"}`。清空画面或时长允许保存，回执提示待补。`audio` 和 `links` 各按整数组替换，先读原件再局部修改。每条台词的 `text` 必填。改声音内容或发声者后，相应下标的人工决定会解除，单改 `note` 则保留。也可在同次更新中明确给出校对后的 `links`。
 
 - 人工确认本镜首句用 `"set":{"links":[{"kind":"audio","cue":0,"target":"b7"}]}`。修正时替换 `target`，取消手工决定用 `"links":[]`，允许查询时自动定位。明确不关联这一句用 `"links":[{"kind":"unlinked","cue":0}]`。整镜新增用 `"links":[{"kind":"added"}]`，不能与局部决定混用。参见[手工关联](../formats.md#手工关联)。
-- 整稿回读用 `shot-context`。`summary` 中单稿 `timing` 汇总含台词镜数和已填镜长，`reviewCount` 是空场、缺画面、缺镜长和发声者未明的总数，`review` 最多给十项。多稿批量保存时样本附 `board`，按稿分别查看 `shot-context` 的时长。候选采用前不要使用预览生成的身份。
+- 整稿回读用 `shot-context`。`summary` 中单稿 `timing` 汇总含台词镜数和已填镜长，`reviewCount` 是空场、缺画面、缺镜长和发声者未明的总数，`review` 最多给十项。多稿批量保存时样本附 `board`，按稿分别查看 `shot-context` 的时长。新建场次和镜头省略短名时，预览与提交会分别生成短名。预览时按场次和镜号核对提示，后续操作以提交或采用回执中的正式身份为准。
 
 ## 插镜、复制和场次边界
 

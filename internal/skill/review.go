@@ -13,7 +13,14 @@ func timingSummary(stats M) string {
 	} else {
 		parts = append(parts, fmt.Sprintf("对白 %v 字", stats["dialogueChars"]), fmt.Sprintf("旁白 %v 字", stats["narrationChars"]))
 	}
-	for _, field := range [][2]string{{"targetMs", "目标"}, {"trialMs", "整集试读"}, {"durationMs", "分镜"}} {
+	label := "整集试读"
+	switch stats["trialScope"] {
+	case "speech":
+		label = "纯发声试读"
+	case "performance":
+		label = "完整排演"
+	}
+	for _, field := range [][2]string{{"targetMs", "目标"}, {"trialMs", label}, {"durationMs", "分镜"}} {
 		if v := stats[field[0]]; v != nil {
 			parts = append(parts, fmt.Sprintf("%s %v 毫秒", field[1], v))
 		}
@@ -21,6 +28,22 @@ func timingSummary(stats M) string {
 	for _, k := range []string{"trialDifferenceMs", "differenceMs"} {
 		if has(stats, k) {
 			parts = append(parts, fmt.Sprintf("与目标相差 %+d 毫秒", num(stats[k])))
+		}
+	}
+	if has(stats, "trialMs") && !has(stats, "trialScope") {
+		parts = append(parts, "计时范围未标明")
+	}
+	if b := obj(stats["budget"]); b != nil {
+		label := "场次预算"
+		if !has(b, "durationMs") {
+			label = "已填预算"
+		}
+		parts = append(parts, fmt.Sprintf("%s %v 毫秒", label, b["knownMs"]))
+		if has(b, "differenceMs") {
+			parts = append(parts, fmt.Sprintf("预算与目标相差 %+d 毫秒", num(b["differenceMs"])))
+		}
+		if has(b, "reviewHint") {
+			parts = append(parts, str(b, "reviewHint"))
 		}
 	}
 	if has(stats, "spokenBlocks") && !has(stats, "trialMs") {
@@ -146,22 +169,14 @@ func (m manager) review(o episodeOptions) string {
 		lines = append(lines, "原选区 "+encode(body["selection"]))
 	}
 	basis := obj(cur["creativeBasis"])
-	explicit := o.target > 0
-	if !explicit {
-		o.target = num(basis["targetMs"])
-	}
-	if recording := obj(basis["draftTrial"]); recording != nil {
-		id := fmt.Sprintf("第%v集草稿 v%v", basis["number"], basis["draftVersion"])
-		if trialFingerprint(ep) != recording["episodeHash"] {
-			lines = append(lines, "正文与"+id+" 不同，旧版试读未套用")
-		} else if o.trial == 0 {
-			o.trial = num(recording["trialMs"])
-			label := "试读来自" + id
-			if explicit {
-				label += "，按本次目标对照"
-			}
-			lines = append(lines, label)
+	explicit, recorded := o.target > 0, o.trial == 0
+	lines = append(lines, o.restore(ep, basis["targetMs"], obj(basis["draftTrial"]), obj(basis["draftBudget"]))...)
+	if recorded && o.trial > 0 {
+		label := fmt.Sprintf("试读来自第%v集草稿 v%v", basis["number"], basis["draftVersion"])
+		if explicit {
+			label += "，按本次目标对照"
 		}
+		lines = append(lines, label)
 	}
 	if basis != nil && (o.sources || o.keys || basis["needsReview"] == true) {
 		lines = append(lines, "创作依据 "+encode(basis))

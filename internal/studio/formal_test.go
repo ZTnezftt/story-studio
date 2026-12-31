@@ -38,8 +38,8 @@ func formalList(t *testing.T, s *Store, target string) M {
 	t.Helper()
 	return rawOK(t, s, M{"op": "formal-versions", "target": target})
 }
-func characterEdit(base int, name string) M {
-	return edit(characterID, base, "data", M{"name": name, "age": "十八", "traits": []string{"果断"}})
+func characterEdit(t *testing.T, s *Store, base int, name string) M {
+	return edit(t, s, characterID, base, "data", M{"name": name, "age": "十八", "traits": []string{"果断"}})
 }
 
 func TestFormalGroupingAndRestore(t *testing.T) {
@@ -49,7 +49,7 @@ func TestFormalGroupingAndRestore(t *testing.T) {
 		t.Fatal("expected shared save")
 	}
 	for i := 2; i <= 8; i++ {
-		call(t, s, "submit", characterEdit(i-1, strings.Repeat("张", i)))
+		call(t, s, "submit", characterEdit(t, s, i-1, strings.Repeat("张", i)))
 		if i%2 != 0 {
 			obj := read(t, s, characterID)
 			got := approve(t, s, characterID)
@@ -116,9 +116,9 @@ func TestFormalGlobalTrees(t *testing.T) {
 	old := rawOK(t, s, M{"op": "checkout", "target": a.ep, "formalVersion": 1})
 	p := approvalRequest(t, s, a.ep, false)
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": paragraph, "base": 1, "set": M{"text": "新段落"}},
-		{"target": a.b9, "base": 1, "set": M{"text": "新台词"}},
-		{"target": a.m2, "base": 1, "set": M{"action": "新镜头"}},
+		{"target": paragraph, "base": 1, "baseHash": revisionHash(t, s, paragraph, 1), "set": M{"text": "新段落"}},
+		{"target": a.b9, "base": 1, "baseHash": revisionHash(t, s, a.b9, 1), "set": M{"text": "新台词"}},
+		{"target": a.m2, "base": 1, "baseHash": revisionHash(t, s, a.m2, 1), "set": M{"action": "新镜头"}},
 	}})
 	p["session"] = claim(t, s, "human/test")
 	rawFail(t, s, "PREVIEW_CHANGED", p)
@@ -191,7 +191,7 @@ func TestFormalNoopRetryAndLease(t *testing.T) {
 	rawFail(t, s, "VERSION_CONFLICT", r)
 	rawOK(t, s, M{"op": "unlock", "session": key})
 	original := read(t, s, characterID)
-	call(t, s, "submit", edit(characterID, 1, "data", original.Fields["data"]))
+	call(t, s, "submit", edit(t, s, characterID, 1, "data", original.Fields["data"]))
 	seq := integer(rawOK(t, s, M{"op": "brief"}), "through")
 	if x := approve(t, s, characterID); x["created"] != false || integer(x, "formalVersion") != 1 || integer(rawOK(t, s, M{"op": "brief"}), "through") != seq {
 		t.Fatal(x)
@@ -208,7 +208,7 @@ func TestFormalExternalEditsAndIndependentPreview(t *testing.T) {
 	s := project(t)
 	seedAssets(t, s)
 	r := approvalRequest(t, s, characterID, false)
-	call(t, s, "submit", edit("workspace/unrelated.md", 0, "text", "unrelated save"))
+	call(t, s, "submit", edit(t, s, "workspace/unrelated.md", 0, "text", "unrelated save"))
 	putFile(t, s, gateID, "pending malformed unrelated content")
 	r["session"] = claim(t, s, "human/test")
 	rawOK(t, s, r)
@@ -226,12 +226,12 @@ func TestFormalPinnedReferences(t *testing.T) {
 	s := project(t)
 	seedNoteRefs(t, s)
 	approve(t, s, heroAsset)
-	call(t, s, "submit", edit(personaNote, 1, "text", "新笔记内容"))
+	call(t, s, "submit", edit(t, s, personaNote, 1, "text", "新笔记内容"))
 	pinned := enc(rawOK(t, s, M{"op": "read", "target": heroAsset, "formalVersion": 1}))
 	if !strings.Contains(pinned, "记账极清") || strings.Contains(pinned, "新笔记内容") || strings.Contains(pinned, secretNote) {
 		t.Fatal(pinned)
 	}
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": malletID, "base": 1, "refs": []M{{"kind": "component", "target": characterID}}}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": malletID, "base": 1, "baseHash": revisionHash(t, s, malletID, 1), "refs": []M{{"kind": "component", "target": characterID}}}}})
 	r := approvalRequest(t, s, malletID, false)
 	r["session"] = claim(t, s, "human/test")
 	rawFail(t, s, "DRAFT_DEPENDENCY", r)
@@ -252,7 +252,7 @@ func TestFormalTreeContextAndMembership(t *testing.T) {
 	a := seed(t, s, false)
 	approve(t, s, a.ep)
 	script := read(t, s, a.ep).Parent
-	call(t, s, "submit", edit(script, 1, "title", "另一标题"))
+	call(t, s, "submit", edit(t, s, script, 1, "title", "另一标题"))
 	if formalList(t, s, a.ep)["hasDraft"] != true {
 		t.Fatal("title missing from approval")
 	}
@@ -267,7 +267,7 @@ func TestFormalTreeContextAndMembership(t *testing.T) {
 	ep := rawOK(t, s, M{"op": "read", "target": a.ep, "formalVersion": 2})["tree"].(M)
 	blocks := as[[]M](as[[]M](ep["scenes"])[0]["blocks"])
 	added := M{"key": "extra", "kind": "action", "text": "她推开窗。"}
-	call(t, s, "submit", edit(sc, 1, "blocks", append([]M{added}, blocks...)))
+	call(t, s, "submit", edit(t, s, sc, 1, "blocks", append([]M{added}, blocks...)))
 	approve(t, s, a.ep)
 	if diff := rawOK(t, s, M{"op": "formal-diff", "target": a.ep, "from": 2, "limit": 1}); integer(diff, "nextOffset") != 1 {
 		t.Fatal(diff)
@@ -375,7 +375,7 @@ func TestFormalReviewHints(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, true)
 	r := approvalRequest(t, s, a.ep, false)
-	candidate := edit(a.b9, 1, "text", "仍待确认的台词")
+	candidate := edit(t, s, a.b9, 1, "text", "仍待确认的台词")
 	candidate["mode"] = "candidate"
 	proposal := call(t, s, "submit", candidate)
 	p := rawOK(t, s, M{"op": "finalize", "target": a.ep})
@@ -407,7 +407,7 @@ func TestFormalFrozenNoteMetadata(t *testing.T) {
 	for _, op := range []string{"read", "export"} {
 		r := M{"op": op, "target": heroAsset, "formalVersion": 1}
 		before := rawOK(t, s, r)
-		call(t, s, "submit", edit(personaNote, read(t, s, personaNote).Version, "text", "更新后仅供内部审阅"))
+		call(t, s, "submit", edit(t, s, personaNote, read(t, s, personaNote).Version, "text", "更新后仅供内部审阅"))
 		after := rawOK(t, s, r)
 		if enc(before) != enc(after) || strings.Contains(enc(after), "currentHash") {
 			t.Fatal(before, after)

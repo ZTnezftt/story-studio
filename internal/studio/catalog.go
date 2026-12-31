@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"maps"
 	"strings"
 )
 
@@ -27,7 +28,7 @@ func (s *session) catalog(r M, at, limit int) M {
 		for _, name := range as[[]string](raw) {
 			switch name {
 			case "id", "root", "parent", "kind", "type", "key", "version", "commit", "hash",
-				"protected", "childCount", "position", "data", "refs", "title":
+				"protected", "childCount", "children", "position", "data", "refs", "refPins", "title":
 				fields[name] = true
 			default:
 				fail("INVALID_REQUEST", "unknown catalog field "+name)
@@ -94,6 +95,9 @@ func (s *session) catalog(r M, at, limit int) M {
 			}
 		}
 	}
+	// A revision identifies one immutable target at one version. A page of
+	// usage records often points to the same cards thousands of times.
+	hashes := map[*revision]string{}
 	items := make([]M, 0, len(objects))
 	for i, o := range objects {
 		t := o.Kind
@@ -104,16 +108,38 @@ func (s *session) catalog(r M, at, limit int) M {
 		}
 		row := M{"id": o.ID, "root": o.Root, "parent": o.Parent, "kind": o.Kind, "type": t, "key": o.Key,
 			"version": o.Version, "commit": o.Commit, "protected": o.Protected, "childCount": len(o.Children), "data": data}
-		if fields == nil || fields["refs"] {
+		if fields["children"] {
+			row["children"] = append([]string{}, o.Children...)
+		}
+		if full := fields == nil || fields["refs"]; full || fields["refPins"] {
 			refs := make([]M, 0, len(o.Refs))
+			pins := make([]M, 0, len(o.Refs))
 			for _, l := range o.Refs {
-				ref := M{"target": l.Target, "kind": l.Kind, "version": l.Version, "at": l.At, "observedVersion": s.revision(l.Target, at, 0).After}
-				if pinned := s.find(l.Target, at, l.Version); pinned != nil {
-					ref["hash"] = pinned.Hash()
+				version := s.revision(l.Target, at, l.Version)
+				observed := s.revision(l.Target, at, 0)
+				checkArchive(version != nil && observed != nil, "invalid reference in "+o.ID)
+				ref := M{"target": l.Target, "kind": l.Kind, "version": l.Version, "at": l.At, "observedVersion": observed.After}
+				if full {
+					if _, ok := hashes[version]; !ok {
+						hashes[version] = s.find(l.Target, at, l.Version).Hash()
+					}
+					ref["hash"] = hashes[version]
+					refs = append(refs, ref)
 				}
-				refs = append(refs, ref)
+				if fields["refPins"] {
+					if full {
+						ref = maps.Clone(ref)
+						delete(ref, "hash")
+					}
+					pins = append(pins, ref)
+				}
 			}
-			row["refs"] = refs
+			if full {
+				row["refs"] = refs
+			}
+			if fields["refPins"] {
+				row["refPins"] = pins
+			}
 		}
 		if fields == nil || fields["hash"] {
 			row["hash"] = o.Hash()

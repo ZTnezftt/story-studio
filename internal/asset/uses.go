@@ -35,7 +35,12 @@ func (l *library) batchKey(name string, i int) string {
 	return l.resolve(name)
 }
 func (l *library) usageRows() []M {
-	return l.catalog(M{"type": usageType, "fields": []string{"id", "refs", "data"}})
+	items := l.catalog(M{"type": usageType, "fields": []string{"id", "refPins", "data"}})
+	for _, item := range items {
+		item["refs"] = item["refPins"]
+		delete(item, "refPins")
+	}
+	return items
 }
 func (l *library) uses(a M) any {
 	batch, related, detail := has(a, "batch"), a["related"] == true, a["detail"] == true
@@ -121,7 +126,9 @@ func (l *library) uses(a M) any {
 				if detail {
 					cache[b] = l.shots(b, "key", "refs", "version", "data")
 				} else {
-					cache[b] = l.shots(b)
+					for _, id := range stringsOf(l.boardRows[b]["children"]) {
+						cache[b] = append(cache[b], M{"id": id})
+					}
 				}
 			}
 			shots := []any{}

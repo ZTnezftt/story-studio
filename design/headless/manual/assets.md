@@ -67,6 +67,10 @@ bin/studio "$P" asset compare 钥匙 --selection-file "$T/review.json" --episode
 
 每一行给出 `episode`、`board`、`basisAt`、`no`、`key`、`asset`、`bindings`、`evidence` 和 `reasons`。复核后再决定修改登记、修订画面或保留例外。此操作只读，不修改稿件和登记。
 
+`asset uses --batch` 每一项只写一个 `name` 和可选的 `role`。重复键会报错，需要查两张卡就分别列两项。
+
+单卡 `asset compare 短名 --text --summary` 中的 `mention` 统计完整范围内画面或台词含名称、别名的镜头，一镜多处命中只计一次。两镜都写“钥匙”，其中一镜未登记，仍为两次提及。`visible`、`voice` 则按各自登记计算，补一条场景登记不会改变提及数。
+
 ## 用料和正文各说了什么
 
 ```sh

@@ -120,8 +120,8 @@ func TestRestoreTreeAndOrder(t *testing.T) {
 	original := read(t, s, a.board)
 	order := original.Children
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": a.board, "base": 1, "order": append([]string{a.m8}, order[:len(order)-1]...)},
-		{"target": a.m2, "base": 1, "set": M{"action": "second version"}},
+		{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "order": append([]string{a.m8}, order[:len(order)-1]...)},
+		{"target": a.m2, "base": 1, "baseHash": revisionHash(t, s, a.m2, 1), "set": M{"action": "second version"}},
 	}})
 	key := claim(t, s, "agent/test")
 	r := M{"session": key, "op": "restore", "target": a.board, "scope": "tree", "at": 3}
@@ -149,10 +149,10 @@ func TestRestoreFieldAndStaleProof(t *testing.T) {
 	s := project(t)
 	seedAssets(t, s)
 	target := "assets/prop/mallet.json"
-	call(t, s, "submit", edit(target, 1, "data", M{"name": "独立", "quantity": 8, "continuity": "测试"}))
+	call(t, s, "submit", edit(t, s, target, 1, "data", M{"name": "独立", "quantity": 8, "continuity": "测试"}))
 	r := M{"op": "restore", "version": 1, "target": target, "field": "quantity"}
 	plan := rawOK(t, s, r)
-	call(t, s, "submit", edit("workspace/extra.md", 0, "text", "changed"))
+	call(t, s, "submit", edit(t, s, "workspace/extra.md", 0, "text", "changed"))
 	token := claim(t, s, "agent/test")
 	r["session"] = token
 	r["previewId"] = plan["previewId"]
@@ -177,21 +177,25 @@ func TestBranchHashAndHandProtection(t *testing.T) {
 	peer := Open(path)
 	defer peer.Close()
 	manual := func(db *Store, base int, word string) {
-		q := edit(a.b9, base, "text", word)
+		q := edit(t, db, a.b9, base, "text", word)
 		q["actor"] = "human/ui"
 		call(t, db, "submit", q)
 	}
 	manual(s, 1, "A")
 	manual(peer, 1, "B")
-	q := edit(a.b9, 2, "text", "C")
+	q := edit(t, s, a.b9, 2, "text", "C")
 	q["actor"] = "human/ui"
-	q["edits"].([]M)[0]["baseHash"] = read(t, s, a.b9).Hash()
+	// The version numbers agree but the two saved texts differ. A request
+	// checked out from s must fail on peer, without changing either copy.
 	bad(t, peer, "VERSION_CONFLICT", "submit", q)
+	if read(t, s, a.b9).Fields["text"] != "A" || read(t, peer, a.b9).Fields["text"] != "B" {
+		t.Fatal("conflicting write changed a branch")
+	}
 	manual(peer, 2, "C")
-	bad(t, peer, "PROTECTED", "submit", edit(a.b9, 3, "text", "D"))
+	bad(t, peer, "PROTECTED", "submit", edit(t, peer, a.b9, 3, "text", "D"))
 	bad(t, peer, "PROTECTED", "restore", M{"target": a.b9, "version": 1})
-	if read(t, peer, a.b9).Version != 3 {
-		t.Fatal("corruption")
+	if got := read(t, peer, a.b9); got.Version != 3 || got.Fields["text"] != "C" || read(t, s, a.b9).Fields["text"] != "A" {
+		t.Fatal("validated peer write or protection changed the wrong branch")
 	}
 }
 func TestDocDBPrimaryAndVerifiedBackup(t *testing.T) {
@@ -204,7 +208,7 @@ func TestDocDBPrimaryAndVerifiedBackup(t *testing.T) {
 		t.Fatal("missing DocDB project")
 	}
 	putFile(t, s, "source/original.txt", "validated")
-	call(t, s, "sync", M{"confirm": true})
+	syncExternal(t, s, M{})
 	dest := filepath.Join(t.TempDir(), "copy")
 	src := filepath.Join(s.dir, "source/original.txt")
 	if err := os.Remove(src); err != nil {
@@ -253,7 +257,7 @@ func TestBackupRegisteredMedia(t *testing.T) {
 	const clip = "media/large.bin"
 	data := strings.Repeat("binary\x00\xff", 300000)
 	putFile(t, s, clip, data)
-	call(t, s, "sync", M{"confirm": true})
+	syncExternal(t, s, M{})
 	dest := filepath.Join(t.TempDir(), "new", "nested", "copy")
 	if result := call(t, s, "backup", M{"destination": dest}); result["verified"] != true {
 		t.Fatal(result)

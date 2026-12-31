@@ -35,7 +35,7 @@ func TestFormatOnlySyncDoesNotInvalidateEvidence(t *testing.T) {
 	if integer(preview, "changes") != 2 || len(as[[]string](as[M](preview["plan"])["formatOnly"])) != 2 {
 		t.Fatal(preview)
 	}
-	call(t, s, "sync", M{"confirm": true})
+	call(t, s, "sync", M{"previewId": preview["previewId"], "confirm": true})
 	for _, id := range ids {
 		path, b := rawPath(t, s, id)
 		if read(t, s, id).Version != 1 || want[path] != string(b) {
@@ -65,13 +65,13 @@ func TestAgentSyncProtectsExternalWork(t *testing.T) {
 	if integer(call(t, s, "impact", M{"collection": "shots"}), "total") != 1 {
 		t.Fatal("missing shot")
 	}
-	call(t, s, "sync", M{"confirm": true})
+	syncExternal(t, s, M{})
 	o := read(t, s, a.b9)
 	if !o.Protected || o.Version != 2 || str(o.Fields, "text") != "人手改了这句话" {
 		t.Fatal(o)
 	}
-	bad(t, s, "PROTECTED", "submit", edit(a.b9, 2, "text", "不能直接覆盖"))
-	call(t, s, "submit", withActor(edit(a.b9, 2, "text", "人再次确认")))
+	bad(t, s, "PROTECTED", "submit", edit(t, s, a.b9, 2, "text", "不能直接覆盖"))
+	call(t, s, "submit", withActor(edit(t, s, a.b9, 2, "text", "人再次确认")))
 	if !read(t, s, a.b9).Protected {
 		t.Fatal("editor protection lost")
 	}
@@ -80,7 +80,7 @@ func TestAgentSyncProtectsExternalWork(t *testing.T) {
 func TestSyncProtectedFileOffersSeparatePreview(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	call(t, s, "submit", withActor(edit(a.b9, 1, "text", "保留原话")))
+	call(t, s, "submit", withActor(edit(t, s, a.b9, 1, "text", "保留原话")))
 	path, raw := rawPath(t, s, a.ep)
 	var rows []M
 	decode(string(raw), &rows)
@@ -100,7 +100,7 @@ func TestSyncProtectedFileOffersSeparatePreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	rawFail(t, s, "PROTECTED", M{"op": "sync", "paths": []string{path}})
-	saved := call(t, s, "sync", M{"confirm": true, "paths": []string{note}})
+	saved := syncExternal(t, s, M{"paths": []string{note}})
 	if as[M](saved["summary"])["status"] != "notesOnly" || read(t, s, note).Version != 1 ||
 		read(t, s, a.b9).Fields["text"] != "保留原话" || read(t, s, a.b8).Version != 1 {
 		t.Fatal(saved)
@@ -185,7 +185,7 @@ func TestLegacyDirectoryIsNeverChanged(t *testing.T) {
 func TestImpactPagesAndIncomingIDs(t *testing.T) {
 	s := project(t)
 	const source = "comments/source.md"
-	call(t, s, "submit", edit(source, 0, "text", "铁柜"))
+	call(t, s, "submit", edit(t, s, source, 0, "text", "铁柜"))
 	public := []string{"comments/a.md", "comments/b.md", "comments/c.md", "comments/d.md"}
 	var edits []M
 	for _, path := range append(public, "workspace/private.md") {
@@ -233,7 +233,7 @@ func TestImpactPagesAndIncomingIDs(t *testing.T) {
 		t.Fatal("missing or duplicated references", ids)
 	}
 	bad(t, s, "CURSOR_INVALID", "impact", M{"workspace": "both", "limit": 10, "maxBytes": budget, "cursor": firstNext})
-	call(t, s, "sync", M{"confirm": true})
+	syncExternal(t, s, M{})
 	all = call(t, s, "impact", M{"workspace": "both"})
 	if integer(all, "total") != len(public)+1 || strings.Contains(enc(all), "pendingTargets") {
 		t.Fatal("accepted changes lost their old evidence or remained pending", all)
@@ -287,13 +287,13 @@ func TestCurrentFormatOnly(t *testing.T) {
 func TestLedgerPrefixReuseAndCorruption(t *testing.T) {
 	s := project(t)
 	const a = "workspace/a.md"
-	call(t, s, "submit", edit(a, 0, "text", "first"))
+	call(t, s, "submit", edit(t, s, a, 0, "text", "first"))
 	first, head := s.cacheLog.events[1], s.cacheHead
 	// A different client saves twice between requests to the warm store.
 	other := Open(s.dir)
 	defer other.Close()
-	call(t, other, "submit", edit(a, 1, "text", "second"))
-	call(t, other, "submit", edit("workspace/b.md", 0, "text", "another"))
+	call(t, other, "submit", edit(t, other, a, 1, "text", "second"))
+	call(t, other, "submit", edit(t, other, "workspace/b.md", 0, "text", "another"))
 	call(t, s, "check", nil)
 	if s.cacheSeq != 3 || s.cacheLog.events[1] != first || s.cacheLog.versions[a][1].seq != 2 {
 		t.Fatal("failed to extend verified prefix")

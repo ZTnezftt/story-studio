@@ -49,7 +49,7 @@ func TestDeliveryPreservesRawNovel(t *testing.T) {
 	bad(t, s, "INVALID_REQUEST", "import", M{"product": novel, "originalText": "另一份原文"})
 	r := call(t, s, "import", M{"product": novel, "originalText": raw})
 	key := r["keys"].(M)["q"].(string)
-	call(t, s, "submit", edit(key, 1, "text", "雪停了。"))
+	call(t, s, "submit", edit(t, s, key, 1, "text", "雪停了。"))
 	if call(t, s, "original", M{"target": r["id"]})["content"] != raw {
 		t.Fatal("original changed after edit")
 	}
@@ -68,7 +68,7 @@ func TestDeliveryPreservesRawNovel(t *testing.T) {
 		t.Fatal("missing structural fallback")
 	}
 	putFile(t, jsonStore, "source/原著.txt", raw)
-	call(t, jsonStore, "sync", M{"paths": []string{"source/原著.txt"}, "confirm": true})
+	syncExternal(t, jsonStore, M{"paths": []string{"source/原著.txt"}})
 	if delivered(t, jsonStore, M{})["01-小说原文.txt"] != raw {
 		t.Fatal("verified original missing")
 	}
@@ -100,13 +100,13 @@ func TestDeliveryUsesSinglePictureAndPinnedDialogue(t *testing.T) {
 	}
 	created := call(t, s, "submit", M{"product": board, "basis": basis})
 	id := created["keys"].(M)["m"].(string)
-	bad(t, s, "UNKNOWN_FIELD", "submit", edit(id, 1, "visual", "无效覆盖"))
-	change := call(t, s, "submit", edit(id, 1, "action", "他收回手"))
+	bad(t, s, "UNKNOWN_FIELD", "submit", edit(t, s, id, 1, "visual", "无效覆盖"))
+	change := call(t, s, "submit", edit(t, s, id, 1, "action", "他收回手"))
 	if as[[]M](change["written"])[0]["warning"] == nil {
 		t.Fatal("no continuity review hint")
 	}
-	call(t, s, "submit", edit(keys["b1"].(string), 1, "text", "新对白。"))
-	call(t, s, "submit", edit("workspace/private.md", 0, "text", "笔记内容"))
+	call(t, s, "submit", edit(t, s, keys["b1"].(string), 1, "text", "新对白。"))
+	call(t, s, "submit", edit(t, s, "workspace/private.md", 0, "text", "笔记内容"))
 	preview := call(t, s, "export", M{"preview": true})
 	warnings := strings.Join(as[[]string](preview["warnings"]), "\n")
 	if preview["content"] != nil || integer(preview, "shots") != 2 || integer(preview, "episodes") != 2 ||

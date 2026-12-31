@@ -243,7 +243,7 @@ func build(kind string, p M, root, parent string, index map[string]*Object, all 
 	return o
 }
 
-func (s *session) create(r M) M {
+func (s *session) create(r M, trial bool) M {
 	p := as[M](r["product"])
 	if v, ok := r["shortKeys"]; ok {
 		ensure((v == true || v == false) && str(r, "novelText") != "", "shortKeys requires plain novel text")
@@ -275,8 +275,7 @@ func (s *session) create(r M) M {
 		flattenBoard(p)
 	}
 	basis := s.inputBasis(r["basis"], false)
-	policy := str(r, "inputPolicy")
-	ensure(policy == "" || policy == "pinned" || policy == "current", "inputPolicy")
+	current := currentInputs(r) && !trial
 	ensure(len(as[[]M](r["links"])) == 0 || kind == "screenplay", "links are for novel to screenplay mapping")
 	if r["sourceBasis"] != nil {
 		original := s.inputBasis(r["sourceBasis"], false)
@@ -288,9 +287,9 @@ func (s *session) create(r M) M {
 	if r["sourceKeys"] != nil {
 		ensure(kind == "screenplay" && r["sourceBasis"] != nil, "sourceKeys require a screenplay and its sourceBasis")
 		s.inputBasis(r["sourceBasis"], true)
-		prior, _ = s.sourceIndex(s.inputBasis(r["basis"], true), as[[]string](r["sourceKeys"]), policy != "pinned")
+		prior, _ = s.sourceIndex(s.inputBasis(r["basis"], true), as[[]string](r["sourceKeys"]), current)
 	} else {
-		prior = s.basisIndex(basis, policy != "pinned")
+		prior = s.basisIndex(basis, current)
 	}
 	if kind == "storyboard" && (basis == nil || s.get(basis.Target, basis.At).Kind != "episode") {
 		fail("INVALID_REFERENCE", "storyboard requires a single episode basis")
@@ -317,7 +316,11 @@ func (s *session) create(r M) M {
 	// noteRefs cite workspace Markdown notes (persona/world/style docs)
 	// from the new product, pinned by version and optional hash. Owner is
 	// a product key, or empty for the root.
-	for _, l := range as[[]M](r["noteRefs"]) {
+	var notes []M
+	if v, ok := r["noteRefs"]; ok {
+		notes = referenceList(v, "/noteRefs", true)
+	}
+	for i, l := range notes {
 		owner := root
 		if k := str(l, "owner"); k != "" {
 			owner = lookup(idx, k, "")
@@ -325,20 +328,7 @@ func (s *session) create(r M) M {
 		ensure(owner.Kind != "shot", "shot links are bound to their input")
 		target := need(l, "target")
 		ensure(isWorkspaceNote(target), "noteRefs target workspace/*.md")
-		if str(l, "kind") == "basis" {
-			fail("INVALID_REFERENCE", "basis is reserved for product inputs")
-		}
-		t := s.find(target, s.at, integer(l, "version"))
-		if t == nil || t.Kind != "note" {
-			fail("INVALID_REFERENCE", "missing note "+target)
-		}
-		if l["version"] == nil && s.dirty(target) {
-			fail("INPUT_CHANGED", "pending file edit: "+target)
-		}
-		if h := str(l, "hash"); h != "" && h != t.Hash() {
-			fail("INPUT_CHANGED", "referenced material has changed", target)
-		}
-		owner.link(need(l, "kind"), t, t.Commit)
+		s.bindReference(owner, l, fmt.Sprintf("/noteRefs/%d", i), nil)
 	}
 	keys := M{}
 	var shotPaths []string

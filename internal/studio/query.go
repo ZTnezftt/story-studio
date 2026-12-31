@@ -3,6 +3,8 @@ package studio
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -26,6 +28,11 @@ func (s *session) query(op string, r M) M {
 	limit := integer(r, "limit")
 	if limit == 0 {
 		limit = 40
+		// Detailed search includes locations and possibly linked shot
+		// samples. Keep the first page small without discarding matches.
+		if op == "search" && r["summaryOnly"] != true && r["duplicates"] != true && r["groupBy"] == nil {
+			limit = 8
+		}
 		if op == "handoff" {
 			limit = 3
 		}
@@ -104,7 +111,10 @@ func (s *session) query(op string, r M) M {
 		var locations *searchLocations
 		if op == "search" {
 			out["at"] = at
-			locations = &searchLocations{s, at, map[string]*Object{}, map[string]int{}}
+			locations = &searchLocations{s: s, at: at, parents: map[string]*Object{}, paragraphs: map[string]int{}, layouts: map[string]layout{}}
+			if r["groupBy"] == "board" {
+				summary = true
+			}
 			if r["duplicates"] == true {
 				ensure(!summary && !countOnly, "duplicates cannot be combined with summaryOnly or countOnly")
 				return locations.duplicates(r, out, space, offset, limit)
@@ -113,15 +123,20 @@ func (s *session) query(op string, r M) M {
 			q = need(r, "q")
 		}
 		rows := []M{}
+		var matches []*Object
 		skipped := 0
 		for _, id := range s.log.order {
 			c := s.log.versions[id][0]
 			if c.seq > at || space != "both" && space != c.Space || op != "search" && c.Parent != "" || str(r, "kind") != "" && str(r, "kind") != c.Kind || str(r, "root") != "" && str(r, "root") != c.Root {
 				continue
 			}
+			if countOnly && strings.Contains(id, q) {
+				skipped++
+				continue
+			}
 			o := s.get(id, at)
-			plain := o.plain()
-			if q != "" && !strings.Contains(plain, q) && !strings.Contains(id, q) {
+			parts := o.searchValues()
+			if q != "" && !strings.Contains(id, q) && !slices.ContainsFunc(parts, func(s string) bool { return strings.Contains(s, q) }) {
 				continue
 			}
 			if countOnly || skipped < offset {
@@ -130,9 +145,10 @@ func (s *session) query(op string, r M) M {
 			}
 			row := M{"id": id, "kind": o.Kind, "root": o.Root, "version": o.Version}
 			if !summary {
-				row["commit"], row["excerpt"] = o.Commit, o.excerpt(plain, q)
+				row["commit"], row["excerpt"] = o.Commit, o.excerpt(strings.Join(parts, "\n"), q)
 			}
 			rows = append(rows, row)
+			matches = append(matches, o)
 			if len(rows) > limit {
 				break
 			}
@@ -145,11 +161,15 @@ func (s *session) query(op string, r M) M {
 			out["nextOffset"] = offset + limit
 			rows = rows[:limit]
 		}
+		if r["groupBy"] == "board" && locations != nil {
+			out["groupBy"], out["items"] = "board", locations.boards(matches[:len(rows)])
+			return out
+		}
 		if locations != nil {
-			for _, row := range rows {
-				if loc := locations.locate(s.get(str(row, "id"), at)); len(loc) > 0 {
+			for i, row := range rows {
+				if loc := locations.locate(matches[i]); len(loc) > 0 {
 					if summary {
-						for _, key := range []string{"board", "episode", "scene", "screenplay"} {
+						for _, key := range []string{"board", "episode", "scene", "sceneKey", "screenplay"} {
 							delete(loc, key)
 						}
 					}
@@ -325,28 +345,42 @@ func (o *Object) excerpt(plain, q string) string {
 	return excerptAround(plain, q)
 }
 
-func (o *Object) plain() string {
+// Search actual values, not the spelling of JSON keys, delimiters or
+// escapes. Keep fields separate so matches cannot span unrelated values.
+// Stable traversal makes excerpts reproducible for nested asset data.
+func appendSearchValues(values []string, v any) []string {
+	switch x := v.(type) {
+	case string:
+		if x != "" {
+			values = append(values, x)
+		}
+	case json.Number, bool:
+		values = append(values, fmt.Sprint(x))
+	case []any:
+		for _, child := range x {
+			values = appendSearchValues(values, child)
+		}
+	case M:
+		for _, key := range slices.Sorted(maps.Keys(x)) {
+			values = appendSearchValues(values, x[key])
+		}
+	}
+	return values
+}
+
+func (o *Object) searchValues() []string {
 	var text []string
-	if o.Kind == "asset" || o.Kind == "type" {
-		text = append(text, enc(o.Fields["data"]))
-	}
-	if o.Kind == "shot" {
-		text = append(text, visualText(o.Fields), str(o.Fields, "size"), str(o.Fields, "angle"), str(o.Fields, "move"), str(o.Fields, "notes"), str(o.Fields, "sound"))
-	}
-	if o.Kind == "storyboard" {
+	switch o.Kind {
+	case "asset", "type":
+		return appendSearchValues(text, o.Fields["data"])
+	case "shot":
+		text = append(text, nonempty(o.Fields, "start", "action", "end", "size", "angle", "move", "notes", "sound")...)
+	case "storyboard":
 		for _, sc := range as[[]M](o.Fields["scenes"]) {
 			text = append(text, str(sc, "scene"))
 		}
 	}
-	for _, k := range []string{"title", "summary", "speaker", "text", "location", "synopsis"} {
-		if v := str(o.Fields, k); v != "" {
-			text = append(text, v)
-		}
-	}
-	for _, k := range []string{"audio", "cast"} {
-		if v, ok := o.Fields[k]; ok {
-			text = append(text, enc(v))
-		}
-	}
-	return strings.Join(text, "\n")
+	text = append(text, nonempty(o.Fields, "title", "summary", "speaker", "text", "location", "synopsis")...)
+	text = appendSearchValues(text, o.Fields["audio"])
+	return appendSearchValues(text, o.Fields["cast"])
 }

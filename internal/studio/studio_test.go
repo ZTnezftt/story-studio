@@ -39,23 +39,6 @@ func exercise(s *Store, r M) M {
 	key := grant["data"].(M)["session"]
 	defer s.Run(M{"op": "unlock", "session": key})
 	r["session"] = key
-	if edits, ok := r["edits"].([]M); ok {
-		for _, e := range edits {
-			if integer(e, "base") > 0 && e["baseHash"] == nil {
-				obj := s.Run(M{"op": "read", "target": e["target"], "version": e["base"]})
-				if obj["ok"] == true {
-					e["baseHash"] = obj["data"].(M)["hash"]
-				}
-			}
-		}
-	}
-	if op == "sync" && r["confirm"] == true && r["previewId"] == nil {
-		preview := s.Run(M{"op": "sync", "paths": r["paths"], "session": key})
-		if preview["ok"] != true {
-			return preview
-		}
-		r["previewId"] = preview["data"].(M)["previewId"]
-	}
 	return s.Run(r)
 }
 func call(t *testing.T, s *Store, op string, r M) M {
@@ -93,9 +76,30 @@ func project(t *testing.T) *Store {
 	call(t, s, "init", M{"title": "格式测试"})
 	return s
 }
-func edit(target string, base int, field string, value any) M {
-	return M{"mode": "edit", "edits": []M{{"target": target, "base": base, "set": M{field: value}}}}
+
+// Build valid fixtures at the point where the test reads its input.
+// The request runner must never repair missing hashes or preview IDs.
+func revisionHash(t *testing.T, s *Store, target any, version int) string {
+	t.Helper()
+	return str(rawOK(t, s, M{"op": "read", "target": target, "version": version}), "hash")
 }
+
+func edit(t *testing.T, s *Store, target string, base int, field string, value any) M {
+	t.Helper()
+	e := M{"target": target, "base": base, "set": M{field: value}}
+	if base > 0 {
+		e["baseHash"] = revisionHash(t, s, target, base)
+	}
+	return M{"mode": "edit", "edits": []M{e}}
+}
+
+func syncExternal(t *testing.T, s *Store, params M) M {
+	t.Helper()
+	preview := call(t, s, "sync", params)
+	params["previewId"], params["confirm"] = preview["previewId"], true
+	return call(t, s, "sync", params)
+}
+
 func read(t *testing.T, s *Store, target string) *Object {
 	return as[*Object](call(t, s, "read", M{"target": target})["object"])
 }
@@ -152,7 +156,7 @@ func TestHistoryAndRetry(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	release := call(t, s, "release", M{"target": a.board, "confirm": true})
-	r := edit(a.m2, 1, "durationMs", 5000)
+	r := edit(t, s, a.m2, 1, "durationMs", 5000)
 	for _, op := range []string{"validate", "preview"} {
 		preview := call(t, s, op, r)
 		if preview["preview"] != true || integer(preview, "changes") != 1 || read(t, s, a.m2).Version != 1 {
@@ -188,12 +192,12 @@ func TestHistoryAndRetry(t *testing.T) {
 func TestCandidateAndConflict(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	r := edit(a.m8, 1, "action", "角色乙拔钥匙。")
+	r := edit(t, s, a.m8, 1, "action", "角色乙拔钥匙。")
 	r["actor"] = "human/director"
 	call(t, s, "submit", r)
-	bad(t, s, "VERSION_CONFLICT", "submit", edit(a.m8, 1, "action", "被覆盖"))
-	bad(t, s, "PROTECTED", "submit", edit(a.m8, 2, "action", "被覆盖"))
-	p := edit(a.m8, 2, "action", "角色乙抢先拔走了钥匙。")
+	bad(t, s, "VERSION_CONFLICT", "submit", edit(t, s, a.m8, 1, "action", "被覆盖"))
+	bad(t, s, "PROTECTED", "submit", edit(t, s, a.m8, 2, "action", "被覆盖"))
+	p := edit(t, s, a.m8, 2, "action", "角色乙抢先拔走了钥匙。")
 	p["mode"] = "candidate"
 	candidate := call(t, s, "submit", p)
 	if read(t, s, a.m8).Version != 2 {
@@ -207,7 +211,7 @@ func TestCandidateAndConflict(t *testing.T) {
 		t.Fatal("unwanted upstream mutation")
 	}
 	bad(t, s, "INVALID_REQUEST", "adopt", M{"confirm": true, "candidate": candidate["candidate"]})
-	call(t, s, "submit", edit(a.b9, 1, "text", "改稿九。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "改稿九。"))
 	br := M{"product": fixture(t, "storyboard"), "basis": a.input["basis"]}
 	bad(t, s, "INPUT_CHANGED", "submit", br)
 	br["inputPolicy"] = "pinned"
@@ -222,7 +226,7 @@ func TestAtomicFailure(t *testing.T) {
 	a := seed(t, s, true)
 	bad(t, s, "INVALID_FORMAT", "submit", M{"mode": "edit", "edits": []M{
 		{"target": "workspace/progress.md", "base": 0, "set": M{"text": "未完成"}},
-		{"target": a.m2, "base": 1, "set": M{"durationMs": 0}},
+		{"target": a.m2, "base": 1, "baseHash": revisionHash(t, s, a.m2, 1), "set": M{"durationMs": 0}},
 	}})
 	bad(t, s, "NOT_FOUND", "read", M{"target": "workspace/progress.md"})
 	b := fixture(t, "storyboard")
@@ -245,7 +249,7 @@ func TestResume(t *testing.T) {
 	}
 	next := call(t, s, "changes", M{"workspace": "both", "after": 0, "limit": 5})
 	through := integer(next, "through")
-	call(t, s, "submit", edit(a.b9, 1, "text", "改稿九。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "改稿九。"))
 	s.Close()
 	count := 0
 	for {
@@ -298,14 +302,14 @@ func TestHundredEpisodes(t *testing.T) {
 func TestExplicitRebind(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	call(t, s, "submit", edit(a.b9, 1, "text", "改稿九。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "改稿九。"))
 	input := call(t, s, "read", M{"target": a.ep, "as": "screenplay/1"})
 	req := M{"mode": "rebind", "basis": input["basis"], "target": a.board, "baseAt": 2, "confirm": true}
 	preview := call(t, s, "preview", req)
 	if len(as[[]string](as[M](preview["plan"])["updatedShots"])) != 1 {
 		t.Fatal(preview)
 	}
-	call(t, s, "submit", edit(a.m8, 1, "size", "中景"))
+	call(t, s, "submit", edit(t, s, a.m8, 1, "size", "中景"))
 	bad(t, s, "VERSION_CONFLICT", "submit", req)
 	req["baseAt"] = 4
 	summary := as[M](call(t, s, "submit", req)["summary"])
@@ -332,15 +336,13 @@ func TestInterleavedEditors(t *testing.T) {
 	defer other.Close()
 	grant := s.Run(M{"op": "lock", "actor": "agent/test"})["data"].(M)["session"]
 	defer s.Run(M{"op": "unlock", "session": grant})
-	digest := read(t, s, a.b10).Hash()
+	// Both writers have read the same base before either publishes.
+	writes := []M{edit(t, s, a.b10, 1, "text", id()), edit(t, s, a.b10, 1, "text", id())}
 	ch := make(chan M, 2)
-	for _, store := range []*Store{s, other} {
-		go func() {
-			q := request("submit", edit(a.b10, 1, "text", id()))
-			q["session"] = grant
-			q["edits"].([]M)[0]["baseHash"] = digest
-			ch <- store.Run(q)
-		}()
+	for i, store := range []*Store{s, other} {
+		q := request("submit", writes[i])
+		q["session"] = grant
+		go func() { ch <- store.Run(q) }()
 	}
 	hits := 0
 	for range 2 {
@@ -371,26 +373,49 @@ func TestHandoffBasisAndBatchRefs(t *testing.T) {
 	a := seed(t, s, false)
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": "comments/director.md", "base": 0, "set": M{"text": "保留这一镜"}, "refs": []M{{"target": a.m8, "kind": "about"}}},
-		{"target": a.m8, "base": 1, "set": M{"action": "角色乙拔钥匙。"}},
+		{"target": a.m8, "base": 1, "baseHash": revisionHash(t, s, a.m8, 1), "set": M{"action": "角色乙拔钥匙。"}},
 	}})
 	ref := read(t, s, "comments/director.md").Refs[0]
 	if ref.Version != 2 || ref.At != 3 {
 		t.Fatal("comment attached to stale shot", ref)
 	}
-	proposal := edit(a.b10, 1, "text", "角色乙拔钥匙。")
+	proposal := edit(t, s, a.b10, 1, "text", "角色乙拔钥匙。")
 	proposal["basis"] = call(t, s, "checkout", M{"target": a.board})["basis"]
 	proposal["mode"] = "candidate"
 	result := call(t, s, "submit", proposal)
-	call(t, s, "submit", edit(a.m8, 2, "action", "角色甲没抬手。"))
+	call(t, s, "submit", edit(t, s, a.m8, 2, "action", "角色甲没抬手。"))
 	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": result["candidate"], "confirm": true})
 	if read(t, s, a.b10).Version != 1 {
 		t.Fatal("stale candidate adopted")
 	}
-	stale := edit(a.m8, 1, "action", "早期备选。")
+	stale := edit(t, s, a.m8, 1, "action", "早期备选。")
 	stale["mode"] = "candidate"
 	saved := call(t, s, "submit", stale)
 	bad(t, s, "VERSION_CONFLICT", "adopt", M{"candidate": saved["candidate"], "confirm": true})
 	if read(t, s, a.m8).Version != 3 {
 		t.Fatal("old candidate changed the shot")
+	}
+}
+
+// Guard against a test runner silently supplying data a client did not send.
+// Keep the same base and payload at all three stages, including real writes.
+func TestEditPreconditionsAtEveryStage(t *testing.T) {
+	s := project(t)
+	a := seed(t, s, false)
+	initial := read(t, s, a.b9)
+	saves := integer(call(t, s, "check", nil), "saves")
+	for _, op := range []string{"validate", "preview", "submit"} {
+		for _, mode := range []string{"edit", "candidate"} {
+			change := M{"target": a.b9, "base": initial.Version, "set": M{"text": "未保存"}}
+			bad(t, s, "BASE_REQUIRED", op, M{"mode": mode, "edits": []M{change}})
+			if _, rewritten := change["baseHash"]; rewritten {
+				t.Fatal("caller input was rewritten")
+			}
+			change["baseHash"] = strings.Repeat("0", 64)
+			bad(t, s, "VERSION_CONFLICT", op, M{"mode": mode, "edits": []M{change}})
+		}
+	}
+	if read(t, s, a.b9).Hash() != initial.Hash() || integer(call(t, s, "check", nil), "saves") != saves {
+		t.Fatal("failed edit changed the saved work")
 	}
 }

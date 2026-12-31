@@ -42,11 +42,11 @@ func TestAssetTypesAndVisibility(t *testing.T) {
 		t.Fatal("private reference missing")
 	}
 	p := M{"name": "棒槌", "quantity": 0, "continuity": "木头"}
-	bad(t, s, "INVALID_FORMAT", "submit", edit(id, 1, "data", p))
+	bad(t, s, "INVALID_FORMAT", "submit", edit(t, s, id, 1, "data", p))
 	p["quantity"] = 1
 	p["private"] = "do not expose"
-	bad(t, s, "INVALID_FORMAT", "submit", edit(id, 1, "data", p))
-	bad(t, s, "INVALID_REQUEST", "submit", edit("types/mystery.json", 0, "data", M{"type": "object", "additionalProperties": false, "properties": M{"part": M{"$ref": "https://example.invalid/retrieve"}}}))
+	bad(t, s, "INVALID_FORMAT", "submit", edit(t, s, id, 1, "data", p))
+	bad(t, s, "INVALID_REQUEST", "submit", edit(t, s, "types/mystery.json", 0, "data", M{"type": "object", "additionalProperties": false, "properties": M{"part": M{"$ref": "https://example.invalid/retrieve"}}}))
 }
 func TestAssetFilterUsesLiteralSchemaKey(t *testing.T) {
 	s := project(t)
@@ -56,8 +56,8 @@ func TestAssetFilterUsesLiteralSchemaKey(t *testing.T) {
 		properties[field] = M{"type": "string"}
 	}
 	spec := M{"type": "object", "additionalProperties": false, "properties": properties}
-	call(t, s, "submit", edit("types/hue.json", 0, "data", spec))
-	call(t, s, "submit", edit(target, 0, "data", M{"色彩.主色": "青", "face-color": "青", "名称": "青", "label": "青"}))
+	call(t, s, "submit", edit(t, s, "types/hue.json", 0, "data", spec))
+	call(t, s, "submit", edit(t, s, target, 0, "data", M{"色彩.主色": "青", "face-color": "青", "名称": "青", "label": "青"}))
 	for key, want := range map[string]int{"色彩.主色": 1, "face-color": 1, "名称": 1, "label": 1, "色彩": 0, "主色": 0, "data.label": 0} {
 		got := call(t, s, "assets", M{"field": key, "value": "青"})
 		if len(as[[]M](got["items"])) != want {
@@ -67,7 +67,7 @@ func TestAssetFilterUsesLiteralSchemaKey(t *testing.T) {
 	for _, req := range []M{{"field": "", "value": "青"}, {"field": "名称"}, {"value": "青"}} {
 		bad(t, s, "INVALID_REQUEST", "assets", req)
 	}
-	call(t, s, "submit", edit(target, 1, "data", M{"色彩.主色": "银", "face-color": "红", "名称": "大衣", "label": "外套"}))
+	call(t, s, "submit", edit(t, s, target, 1, "data", M{"色彩.主色": "银", "face-color": "红", "名称": "大衣", "label": "外套"}))
 	for i, field := range []string{"色彩.主色", "face-color", "名称"} {
 		plan := call(t, s, "restore", M{"target": target, "version": 1, "field": field})
 		call(t, s, "restore", M{"target": target, "version": 1, "field": field, "confirm": true, "previewId": plan["previewId"]})
@@ -101,7 +101,7 @@ func TestFreeNotesAndDynamicFileSync(t *testing.T) {
 		t.Fatal("wrong preview")
 	}
 	bad(t, s, "NOT_FOUND", "read", M{"target": asset})
-	call(t, s, "sync", M{"actor": "human/files", "confirm": true})
+	syncExternal(t, s, M{"actor": "human/files"})
 	if read(t, s, asset).Version != 1 || len(as[[]M](call(t, s, "status", nil)["files"])) != 0 {
 		t.Fatal("sync failed")
 	}
@@ -109,17 +109,21 @@ func TestFreeNotesAndDynamicFileSync(t *testing.T) {
 		t.Fatal("asset not indexed")
 	}
 	putFile(t, s, asset, `{"version":1,"data":{"level":4}}`)
-	bad(t, s, "FILE_CONFLICT", "submit", withActor(edit(asset, 1, "data", M{"level": 7})))
-	call(t, s, "sync", M{"actor": "human/files", "confirm": true})
+	bad(t, s, "FILE_CONFLICT", "submit", withActor(edit(t, s, asset, 1, "data", M{"level": 7})))
+	syncExternal(t, s, M{"actor": "human/files"})
 	if read(t, s, asset).Version != 2 {
 		t.Fatal("missing update")
 	}
-	bad(t, s, "PROTECTED", "submit", edit(asset, 2, "data", M{"level": 1}))
+	bad(t, s, "PROTECTED", "submit", edit(t, s, asset, 2, "data", M{"level": 1}))
 	putFile(t, s, asset, `{"version":1,"data":{"level":8}}`)
-	bad(t, s, "VERSION_CONFLICT", "sync", M{"actor": "human/files", "confirm": true})
+	bad(t, s, "VERSION_CONFLICT", "sync", M{"actor": "human/files"})
+	bad(t, s, "PREVIEW_REQUIRED", "sync", M{"actor": "human/files", "confirm": true})
+	if read(t, s, asset).Version != 2 {
+		t.Fatal("failed sync published a revision")
+	}
 	putFile(t, s, "source/原始.txt", "已改")
 	putFile(t, s, "exports/原稿.md", "新导出")
-	call(t, s, "sync", M{"paths": []string{"source/原始.txt", "exports/原稿.md"}, "confirm": true})
+	syncExternal(t, s, M{"paths": []string{"source/原始.txt", "exports/原稿.md"}})
 	if len(as[[]M](call(t, s, "changes", M{"workspace": "both", "after": 2})["items"])) != 2 {
 		t.Fatal("missing file events")
 	}
@@ -132,7 +136,7 @@ func TestRecoverAndSnapshot(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, true)
 	seedAssets(t, s)
-	c := edit(a.b9, 1, "text", "替换")
+	c := edit(t, s, a.b9, 1, "text", "替换")
 	c["mode"] = "candidate"
 	cid := call(t, s, "submit", c)["candidate"]
 	call(t, s, "reject", M{"candidate": cid})
@@ -172,7 +176,7 @@ func TestRecoverAndSnapshot(t *testing.T) {
 	if call(t, next, "rebuild", nil)["verified"] != true {
 		t.Fatal("repeated index rebuild should be safe")
 	}
-	call(t, next, "submit", edit("workspace/after.md", 0, "text", "恢复后写入"))
+	call(t, next, "submit", edit(t, next, "workspace/after.md", 0, "text", "恢复后写入"))
 }
 func TestArchiveCorruption(t *testing.T) {
 	s := project(t)
@@ -189,7 +193,8 @@ func TestSceneInsertionAndNativeSync(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	sc := read(t, s, read(t, s, a.ep).Children[0])
-	invalid := exercise(s, request("preview", edit(sc.ID, 1, "blocks", []string{"b1", "b2"})))
+	change := edit(t, s, sc.ID, 1, "blocks", []string{"b1", "b2"})
+	invalid := exercise(s, request("preview", change))
 	if err, ok := invalid["error"].(Failure); !ok || err.Code != "INVALID_REQUEST" || !strings.Contains(err.Message, "set.blocks") || !strings.Contains(err.Message, "key") {
 		t.Fatal("expected block list guidance", invalid["error"])
 	}
@@ -199,7 +204,7 @@ func TestSceneInsertionAndNativeSync(t *testing.T) {
 	list := as[[]M](scenes[0]["blocks"])
 	added := M{"key": "extra", "kind": "action", "text": "她推开窗。"}
 	q := append([]M{added}, list...)
-	call(t, s, "submit", edit(sc.ID, 1, "blocks", q))
+	call(t, s, "submit", edit(t, s, sc.ID, 1, "blocks", q))
 	if len(read(t, s, sc.ID).Children) != len(list)+1 || call(t, s, "export", M{"target": a.board})["content"] != old {
 		t.Fatal("insertion harmed existing references")
 	}
@@ -209,7 +214,7 @@ func TestSceneInsertionAndNativeSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	putFile(t, s, f, strings.Replace(string(raw), "她推开窗。", "她关上窗。", 1))
-	call(t, s, "sync", M{"confirm": true, "actor": "human/files"})
+	syncExternal(t, s, M{"actor": "human/files"})
 	if !strings.Contains(str(call(t, s, "export", M{"target": a.ep}), "content"), "她关上窗。") {
 		t.Fatal("native file sync failed")
 	}

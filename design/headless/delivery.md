@@ -85,6 +85,8 @@ bin/studio 作品目录 import '{"productFile":"分章小说.json","novelFile":"
 
 每集从零开始累加导演填写的计划镜长。表头“预估”表示拍摄安排，程序不根据台词填秒数。首个缺项及后续镜头留空起止，后面各镜已填的镜长照常保留。`estimatedShots`、`missingDurations`、`knownDurationMs` 分别是已填镜数、缺项数和已知合计。`voicedShots` 是含对白或旁白的镜数。镜长齐全才有 `durationMs`，整季缺某集分镜时不报全季总时长。按集查看可用 ZIP 预览的 `episodeIndex`。空场按标题在文字稿和 Markdown 中保留，表格不补造镜头。
 
+分镜的稿名和内容来自其实际依据，单份和整季的集号按同一次选稿。引用笔记的过期状态以该保存号为准。分镜不全时按 `knownDurationMs` 看已知值。核对样例见[导出与核对](manual/export.md)。
+
 ## 本地 HTTP
 
 使用现有服务的 Bearer 凭据。GET /v1/export?preview=1 返回 data.at、files、warnings、episodes、shots、durationMs。GET /v1/export?at=提交号 返回 application/zip。可选 target 为剧本 ID。导出链接的独立凭据只允许读取 /v1/export。请求不接收磁盘路径。

@@ -35,7 +35,7 @@ go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
 ```
 
-Go 功能测试由全量命令覆盖。按影响范围选取下方列出的 Python 用例，用 `python3 -B tests/文件名.py` 单独运行，先重建所用的程序。涉及共享入口时还要覆盖对应业务。`tests/agent_scale.py` 分别带 `--batch` 和不带参数运行。基准测试另用 `go test ./internal/studio -run '^$' -bench .`，可选消耗测量见[测量记录](headless/cli-agent-findings.md)。只在新临时目录试验，业务写入只走 `bin/studio`。
+[统一回归入口](development/build.md)按测试文件发现独立套件。用 `python3 -B tests/regress.py --full --list` 查看完整范围，`python3 -B tests/regress.py consistency agent_io` 会重建程序并运行所选套件。Go 功能测试由全量命令覆盖。按影响范围选取下方列出的 Python 用例，用 `python3 -B tests/文件名.py` 单独运行，先重建所用的程序。涉及共享入口时还要覆盖对应业务。`tests/agent_scale.py` 分别带 `--batch` 和不带参数运行。基准测试另用 `go test ./internal/studio -run '^$' -bench .`，可选消耗测量见[测量记录](headless/cli-agent-findings.md)。只在新临时目录试验，业务写入只走 `bin/studio`。
 
 例如新增资产子操作时，按顺序核对[命令接入](headless/commands.md)、[制作资产查询与逐镜选用](#制作资产查询与逐镜选用)和对应业务条目。重建后用 `bin/studio help asset` 查入口，运行 `python3 -B tests/command_registry.py` 和 `python3 -B tests/asset_extraction.py`。后者将帮助目录和 `helper` 实际成功调用过的子操作逐项比较。补充返回内容、非法输入和不应发生的写入断言。
 
@@ -66,13 +66,15 @@ Go 功能测试由全量命令覆盖。按影响范围选取下方列出的 Pyth
 
 ### 输出与批量调用
 
+初始化也可在作品外预留回执。检查全新目录、已有空目录、同名文件、父目录别名与输出失败不建项。
+
 JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐行 `view` 的支持范围须和帮助、速查页一致。输出选择不能改变业务摘要。验证目标已存在、作品内路径、预览与原文冲突，以及流中一行失败后下一行仍可读。 核对精简 read 的 hash、资产分集分行显示、视图互斥、侧存防覆盖与只含统计的试验记录。原始日志与会话值由 TestMaintenanceTrialPrivacy 检查，不能靠忽略规则掩盖已跟踪文件。 Agent 会话由 STUDIO_FORMAT 指定直接输出偏好，显式选项和 view 优先。验证帮助、脚本、错误与侧存，NDJSON、HTTP、demo 和 serve 保持原协议。脱敏检查覆盖改名后无标签的单行会话值。用 STUDIO_FORMAT=agent 跑验收，显式验证独立脚本仍读取 JSON。
 
 --json-out 和 --full-out 传已有目录 DIR/ 时在作品外生成独占新文件，标准错误给出路径。逐集 --out 沿用相同约定。检查已有文件、路径别名、写入前预检、失败回执、流与脚本。
 
 - 实现 `cmd/studio/view.go` `cmd/studio/shot_view.go` `cmd/studio/script.go` `cmd/studio/main.go` `internal/studio/view.go` `cmd/studio/maintenance_test.go` `.gitignore` `cmd/studio/help.go` `internal/skill/episode.go`
 - 说明 `design/headless/commands.md` `.agents/skills/story-project/references/cli.md` `design/headless/cli-agent-findings.md` `design/headless/continuous-creation.md` `design/headless/manual/practice.md` `design/headless/manual/save.md`
-- 验证 `internal/studio/view_test.go` `tests/shot_context.py` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py` `tests/review_trial.py` `cmd/studio/maintenance_test.go` `tests/agent_receipts.py` `tests/agent_session.py`
+- 验证 `internal/studio/view_test.go` `tests/shot_context.py` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py` `tests/review_trial.py` `cmd/studio/maintenance_test.go` `tests/agent_receipts.py` `tests/agent_session.py` `tests/consistency.py`
 
 ### 建项与示例
 
@@ -99,36 +101,48 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 通用查询与依据
 
+发声量使用对白、旁白和镜头声音的同一计数规则。对照 get、find、aggregate 和整稿统计，复查符号、非 BMP 字符、历史稿与只读限制。
+
 已保存、磁盘和 Git 视图分开授权。核对 DocDB 参数、Studio 选择器、`describe`、逻辑字段和公开查询。`refs` 的 id 与 target 形式分别验证。后者和 `batch-refs` 共用已保存反向边扫描，范围、选版、并行关系和分页都要比对。改过滤、索引或引用时检查早期修订、固定证据、脏文件、反向遍历和分页。
 
 - read `describe` `get` `find` `context` `refs` `basis` `aggregate`
-- 实现 `internal/studio/language.go` `internal/studio/language_model.go` `internal/studio/options.go` `internal/studio/query.go` `internal/studio/batch_refs.go`
+- 实现 `internal/studio/language.go` `internal/studio/language_model.go` `internal/studio/options.go` `internal/studio/query.go` `internal/studio/batch_refs.go` `internal/studio/shot_script.go`
 - 说明 `design/headless/language.md` `design/headless/manual/query.md` `design/headless/manual/sources.md`
-- 验证 `internal/studio/language_test.go` `internal/studio/batch_refs_test.go` `internal/studio/boundary_test.go` `cmd/studio/language_test.go` `tests/studio_language.py`
+- 验证 `internal/studio/language_test.go` `internal/studio/batch_refs_test.go` `internal/studio/boundary_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `tests/consistency.py` `tests/query_cost.py`
 
 ### 目录、检出和定位
+
+核对 children 的业务顺序和 refPins 的版本，完整 refs 仍需给出正确摘要。检索对照原文、计数、逐稿镜号与翻页，查重分别核对画面三字段与合并文字。
+
+普通检索逐字段比较原文，区分 JSON 键名、转义串和实际内容。核对 8 项详情首页及续页、摘要和总数。镜头查重默认按起幅、动作、落幅分别分组，`pictureMatch=text` 按显示文字比较，复核原文含箭头。
 
 目录、子项顺序、正文搜索和完整检出共享身份与时点。核对选列、短名作用域、`basisFile`、`nextOffset` 和历史版本，检出凭据能用于原范围交回。检索命中不能代替登记引用。`locate` 的 `keys` 查整稿，`sourceKeys` 限定小说段落。核对保存历史、选区外提示、段落父章和根顺序、越界、待同步及改回原文的新版本。 普通 search 验证 countOnly 全范围去重、summaryOnly 的定位与分页、私有隔离和冲突参数。搜索按保存号返回集、场、块、镜和原文段序。查重与反查均标明样本截断，跨剧本和多稿需分开验证。
 
 catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行，CLI 和 HTTP 共用。核实显式 limit、其他对象原有 40 行以及按保存点翻到第 101 条。
 
 - read `overview` `list` `catalog` `search` `read` `checkout` `locate`
-- 实现 `internal/studio/catalog.go` `internal/studio/keys.go` `internal/studio/query.go` `internal/studio/schema/catalog.json` `internal/studio/search.go`
+- 实现 `internal/studio/catalog.go` `internal/studio/keys.go` `internal/studio/query.go` `internal/studio/schema/catalog.json` `internal/studio/search.go` `internal/studio/picture.go`
 - 说明 `design/headless/content-api.md` `.agents/skills/story-project/references/cli.md` `design/headless/management.md` `design/headless/manual/query.md`
-- 验证 `internal/studio/catalog_test.go` `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `cmd/studio/catalog_test.go` `tests/agent_io.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_session.py` `tests/original_episodes.py`
+- 验证 `internal/studio/catalog_test.go` `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `cmd/studio/catalog_test.go` `tests/agent_io.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_session.py` `tests/original_episodes.py` `tests/consistency.py` `tests/query_cost.py`
 
 ### 接手、进度和单集上下文
+
+定长稿核对目标、分场预算、试读范围、漏填、改稿失效、采用后换版及公开交付边界。
 
 三集联查 read、handoff 和汇总。上集仅更新自动关联的前集版本时不继续传播待核。改场景或其他输入仍要提示，历史草稿不改写。
 
 改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。本机 episode-context 用 memory 和 offset 分页反查草稿、采用集和绑定分镜。creativeBasis 从同次汇总的 outputs、uses 还原各集创作依据。核对版本、范围、隐私与规划局部变化。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。 单独的 Markdown 分幕标题紧接下一集时不计入前集。验证保留正文、约束和已写稿依据。
 
 - read `brief` `handoff` `changes` `episode-context`
-- 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `internal/skill/episode.go` `internal/studio/planning.go`
+- 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `internal/skill/episode.go` `internal/studio/planning.go` `internal/skill/timing.go`
 - 说明 `.agents/skills/story-project/references/cli.md` `.agents/skills/story-project/references/episodes.md` `design/headless/manual/query.md` `design/headless/project-skill.md` `design/headless/management.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py`
+- 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/consistency.py`
 
 ### 分镜对照和批量引用
+
+boardIds 按所给顺序选稿，核对分页和每稿实际依据。outline 加 includeScript 时，与逐稿完整读取对照剧本和声音。
+
+镜头定位同时保留稳定身份、相对次序、显示镜号和场次。只移动场界时，按镜头短名对照增量与全稿，前插产生的改号单独核对。
 
 speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声镜头、多稿和分页。只有入选稿参与交付统计。
 
@@ -137,22 +151,28 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 从接手摘要、保存记录、分镜依据和引用回到可审读的镜头。核对逐稿版本、镜头顺序、引用换版、未绑定的新块、画面文字和对白切分、邻镜、公开批注与登记选用。结构缺项按整稿计算。用 terms 逐字检索，compareSpeech 逐字对照，核实拆句、回放、重复原句删减、换人、连词、金额、型号、场名部分命中、显式解除及语气标点。直接和自动定位分列，引用场次和名称线索分别核对。验证空项、回退、多稿、历史分页、待同步文件、私有资料和 Agent 输出。三项均是供 CLI、NDJSON 和内置脚本使用的本地只读入口，保持 HTTP 白名单不变。真实盲测须另建副本，核对前后摘要、帮助与业务请求计数、跨进程计时和越权拒绝，不提交作品、结论或调用明细。 核对按请求追踪的写入状态、候选与回退。outline 省去整份引用材料，保留选镜的画面、声音与整稿结构缺项。
 
 - read `change-summary` `shot-context` `batch-refs`
-- 实现 `internal/studio/change_summary.go` `internal/studio/shot_context.go` `internal/studio/shot_script.go` `internal/studio/shot_checks.go` `internal/studio/speech_diff.go` `internal/studio/batch_refs.go` `internal/studio/brief.go` `internal/studio/shot_review.go` `internal/studio/interchange.go` `internal/studio/query.go` `cmd/studio/shot_view.go` `cmd/studio/view.go` `cmd/studio/commands.go` `internal/studio/shot_match.go`
+- 实现 `internal/studio/change_summary.go` `internal/studio/shot_context.go` `internal/studio/shot_script.go` `internal/studio/shot_checks.go` `internal/studio/speech_diff.go` `internal/studio/batch_refs.go` `internal/studio/brief.go` `internal/studio/shot_review.go` `internal/studio/interchange.go` `internal/studio/query.go` `cmd/studio/shot_view.go` `cmd/studio/view.go` `cmd/studio/commands.go` `internal/studio/shot_match.go` `internal/studio/layout.go`
 - 说明 `design/headless/manual/shot-context.md` `design/headless/management.md` `design/headless/cli-agent-findings.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/cli.md` `design/development/storyboard-v2.md`
-- 验证 `internal/studio/shot_context_test.go` `internal/studio/batch_refs_test.go` `internal/studio/speech_diff_test.go` `internal/studio/shot_review_test.go` `tests/shot_context.py` `tests/review_trial.py` `internal/studio/agent_workflow_test.go` `tests/storyboard_v2.py`
+- 验证 `internal/studio/shot_context_test.go` `internal/studio/batch_refs_test.go` `internal/studio/speech_diff_test.go` `internal/studio/shot_review_test.go` `tests/shot_context.py` `tests/review_trial.py` `internal/studio/agent_workflow_test.go` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/query_cost.py` `tests/multiround.py`
 
 ### 局部保存
+
+保存、整批编辑与候选统一核对字段和引用形状。省略保留，空数组清除可替换的引用，null 拒绝。预览与提交都检查摘要。
 
 分镜根按 `scenes` 记录边界，`insert` 用场次短名和锚点插入，复制还核对来源 `ifMatch`。查新身份、原批注与顺序。换序与插入按原成员排列、锚点插入两步在一个事务完成，新增导致的编号变化不计为主动移位。镜长秒数和毫秒数不可混传，省略和显式清空分别测试。
 
 从最新 `get` 取得 `ifMatch`。核对创建、修改、顺序和引用，CLI 的 `requires` 与公开写入分开。和整稿编辑共用事务校验，预览及重试不能多增版本。 本地 swap 从同分镜两镜短名生成完整顺序。确认根对象版本、审查、重试、手改保护和 HTTP 边界。 按暂存的最终版本计算 data.summary，区分改镜、移位与元数据，误在单镜填顺序时给出根对象操作。
 
 - write `save`
-- 实现 `internal/studio/save.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/language_model.go` `internal/studio/write_summary.go` `internal/studio/picture.go`
+- 实现 `internal/studio/save.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/language_model.go` `internal/studio/write_summary.go` `internal/studio/picture.go` `internal/studio/layout.go` `internal/studio/references.go`
 - 说明 `design/headless/language.md` `design/headless/manual/save.md` `design/headless/formats.md`
-- 验证 `internal/studio/language_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `internal/studio/agent_workflow_test.go` `tests/agent_receipts.py` `tests/storyboard_v2.py`
+- 验证 `internal/studio/language_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `internal/studio/agent_workflow_test.go` `tests/agent_receipts.py` `tests/storyboard_v2.py` `tests/consistency.py` `tests/multiround.py`
 
 ### 导入、交稿与回执
+
+按 ID 修改旧对象必须在 validate、preview、submit 核验 baseHash。核对 productFile 与内联附注一致，拒绝重复、空值和未知字段。
+
+`productFile` 的封装字段以产品参数表为准。核对内联、包装文件、重复来源和未知字段。验证摘要、隐式版本、同批依赖与显式旧版。
 
 分镜新稿自动分配场、镜短名，回执给出显示镜号、对象和版本。`summary.reviewCount` 统计空场、缺画面、缺镜长和发声者未明，`summary.review` 最多十条。单稿 `timing` 计入含台词镜数和已填镜长。禁止生成推测的证据，拆合镜另案记录旧版来源。
 
@@ -160,19 +180,23 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 - read `original` `preview` `validate` `receipt`
 - write `import` `submit`
-- 实现 `cmd/studio/main.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/insert.go` `internal/studio/ledger.go` `internal/studio/write_summary.go` `internal/studio/keys.go`
+- 实现 `cmd/studio/main.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/insert.go` `internal/studio/ledger.go` `internal/studio/write_summary.go` `internal/studio/keys.go` `internal/studio/references.go` `cmd/studio/commands.go`
 - 说明 `design/headless/management.md` `design/headless/manual/submit.md` `design/headless/delivery.md` `.agents/skills/story-project/references/cli.md` `design/headless/manual/save.md`
-- 验证 `internal/studio/studio_test.go` `internal/studio/records_test.go` `internal/studio/assets_test.go` `tests/agent_io.py` `tests/creative.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/storyboard_v2.py`
+- 验证 `internal/studio/studio_test.go` `internal/studio/records_test.go` `internal/studio/assets_test.go` `tests/agent_io.py` `tests/creative.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/storyboard_v2.py` `tests/consistency.py`
 
 ### 候选与手改保护
+
+候选复核提案时的引用、同批结果和采用时点。关注临时类型隔离、未采用的笔记隐私、旧回执重放和明确历史版本。
+
+候选试算使用独立暂存区并按整稿校验。隐式外部引用按候选事件的父保存点还原，审阅核对 `referenceInputs`，采用核验版本和摘要。区分同批新增类型与实例、提交后更改或手改的目标、显式旧版，核对拒绝和失败均不改变正文。
 
 检查候选目标、所用输入与笔记是否仍匹配。公开提示需隐藏内部路径。采用前明确确认，过期整批拒绝，未采用稿保留。改保护规则时同时核对换版、恢复和手改同步。
 
 - read `proposal`
 - write `adopt` `reject`
-- 实现 `internal/studio/proposal.go` `internal/studio/write.go` `internal/studio/records.go`
+- 实现 `internal/studio/proposal.go` `internal/studio/write.go` `internal/studio/records.go` `internal/studio/ledger.go` `internal/studio/references.go` `internal/studio/write_summary.go` `internal/studio/keys.go`
 - 说明 `design/headless/manual/submit.md` `.agents/skills/story-project/references/cli.md` `design/headless/management.md`
-- 验证 `internal/studio/studio_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/records_test.go` `tests/agent_io.py`
+- 验证 `internal/studio/studio_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/records_test.go` `tests/agent_io.py` `tests/consistency.py`
 
 ## 创作、资产与交付
 
@@ -189,11 +213,13 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 笔记、批注与跨区引用
 
+分别验证选稿前已过期和选稿后才过期的笔记。对照实际附件、历史核对清单和换版前后的提示。
+
 核对随稿记录的输入来源、输出对象与依赖版本。局部授权只按已确认的引用和固定依据生效。检查正文、内部笔记、公开批注、反查、计数、历史、候选和交付包，未确认修改不能扩大访问范围。
 
-- 实现 `internal/studio/records.go` `internal/studio/noterefs.go` `internal/studio/files.go` `internal/studio/delivery.go`
+- 实现 `internal/studio/records.go` `internal/studio/noterefs.go` `internal/studio/files.go` `internal/studio/delivery.go` `internal/studio/references.go`
 - 说明 `design/headless/storage.md` `design/headless/project-skill.md` `design/headless/delivery.md`
-- 验证 `internal/studio/records_test.go` `internal/studio/noterefs_test.go` `internal/studio/note_regression_test.go` `internal/studio/boundary_test.go` `internal/studio/delivery_scope_test.go`
+- 验证 `internal/studio/records_test.go` `internal/studio/noterefs_test.go` `internal/studio/note_regression_test.go` `internal/studio/boundary_test.go` `internal/studio/delivery_scope_test.go` `tests/consistency.py`
 
 ### 项目管理与连续创作
 
@@ -203,9 +229,11 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 - 实现 `.agents/skills/story-project/SKILL.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
 - 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
+- 验证 `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
 
 ### 编剧、导演与交稿转换
+
+剧本和分镜共用严格 JSON 解码。复验 BOM、嵌套重复键、非有限数、精确和不可表示的毫秒，失败不生成待提交文件。
 
 内置与外接导演共用单场或多场输入。用不填场镜短名的最小示例、13 镜样例和演示转换器交回，核对实际台词、缺项和原句复核。
 
@@ -219,7 +247,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 - 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `internal/skill/prepare.go` `internal/skill/script.go` `internal/skill/board.go` `internal/skill/timing.go` `internal/skill/demo.go` `internal/skill/input.go` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `examples/creative/script.draft.json` `examples/creative/board.draft.json`
 - 说明 `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
-- 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py`
+- 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py` `tests/consistency.py`
 
 ### 外部 Skill 接入与选择
 
@@ -227,17 +255,19 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 - 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/adapt.go` `internal/skill/roles.go` `internal/skill/choose.go` `cmd/studio/main.go` `cmd/studio/help.go` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md`
 - 说明 `design/headless/project-skill.md` `.agents/skills/story-project/references/creative.md` `README.md`
-- 验证 `internal/skill/cli_test.go` `tests/skill_adapter.py` `tests/creative.py`
+- 验证 `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `tests/skill_adapter.py` `tests/creative.py`
 
 ### 分镜换版、画面和声音
+
+换版保留显式笔记版本并提示过期项。换场与重排共用保存和回读的位置比较。
 
 对照旧文、新文和原有镜头，手工确认以 `links` 登记。改发声者或实词应复核原关联，单改表演说明保留确认。覆盖七种画面、占位、同镜多人、跨镜拼句和依据变化。
 
 改剧本块、镜头画面或声音时核对两条读取路径。`shot_review.go` 供写入、回读和交付汇总结构缺项与已填镜长。`shot_match.go` 只在 `shot-context` 和换版预览按稿定位原句，手工关系和唯一位置按 `cue` 读取。重复、改写或未命中时保留双方原文，不造引用、候选、缺词或超时提醒。验证漏整句、重播、倒序、正常拆句和跨块声桥不改变原文及缺项数。换版由 boardBasis 核对整板原检出。先按全部原 ID 重排，再按场次锚点插镜。核对跨场变化、真实新镜身份、空场、保护、遗漏与重复拒绝。分批 locate 验证 999、1000、1001 镜，定位期间上游变化时拒绝旧请求。换版仍需显式指定新依据，核对 `scriptChanges`、原稿回读、整批修订、保护与候选。资产登记与用途审计另行核对。
 
-- 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/shot_review.go` `internal/skill/rebind.go` `internal/outfile/path.go` `internal/studio/render.go` `internal/studio/shot_match.go`
+- 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/shot_review.go` `internal/skill/rebind.go` `internal/outfile/path.go` `internal/studio/render.go` `internal/studio/shot_match.go` `internal/studio/layout.go`
 - 说明 `.agents/skills/story-project/references/rebind.md` `design/headless/shot-audio.md` `design/headless/management.md` `design/headless/formats.md`
-- 验证 `internal/studio/storyboard_v2_test.go` `internal/studio/rebind_edit_test.go` `tests/rebind_layout.py` `internal/studio/shot_review_test.go` `internal/studio/shot_context_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py` `tests/storyboard_v2.py`
+- 验证 `internal/studio/storyboard_v2_test.go` `internal/studio/rebind_edit_test.go` `tests/rebind_layout.py` `internal/studio/shot_review_test.go` `internal/studio/shot_context_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/agent_pacing.py` `tests/multiround.py`
 
 ### 通用类型与资产
 
@@ -249,6 +279,10 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 验证 `internal/studio/assets_test.go` `internal/studio/language_test.go` `cmd/studio/serve_test.go`
 
 ### 制作资产查询与逐镜选用
+
+整季按计划中的分镜 ID 批量取各稿实际依据。词面提及独立于登记，复查未登记镜头与已登记镜头。
+
+提及以每镜的画面或台词正文为准，补登无关用途不应改变提及数。
 
 对照 `outline` 中实际画面段、发声者与场次。验证省略起幅、同名场、画外音、仅在备注提名、仅时长变化及换声后版本待核。
 
@@ -263,9 +297,11 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - read `asset` `asset overview` `asset boards` `asset find` `asset read` `asset show` `asset why` `asset resolve` `asset shot` `asset uses` `asset compare` `asset audit`
 - 实现 `cmd/studio/scripts/asset.json` `internal/asset/library.go` `internal/asset/fold.go` `internal/asset/graph.go` `internal/asset/review.go` `internal/asset/uses.go` `internal/asset/compare.go` `internal/asset/audit.go` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`
 - 说明 `design/headless/manual/assets.md` `design/headless/manual/query.md` `design/headless/manual/asset-cards.md` `design/headless/asset-extraction.md` `design/headless/manual/export.md`
-- 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/asset_boundaries.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py`
+- 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/asset_boundaries.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py` `tests/consistency.py` `tests/query_cost.py`
 
 ### 资产登记和整卡修订
+
+底稿只负责它能表达的引用，附加引用按目标、类型、版本和摘要保留。核对原样零变更、单改外观、旧版与交付包。
 
 合批与拆批核对相同结果。验证匿名来电、无声人物、无空间或并列空间、未知空间、不同来源和私有笔记变化。无效 evidence 和无卡 voice 标出数组位置。验证同批建卡、只闻其声和跨稿路径。
 
@@ -276,9 +312,11 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - read `asset plan`
 - 实现 `cmd/studio/scripts/asset.json` `internal/asset/plan.go` `internal/asset/schemas.json` `internal/asset/library.go` `internal/asset/graph.go` `.agents/skills/asset-extraction/SKILL.md`
 - 说明 `design/headless/manual/asset-plan.md` `design/headless/manual/asset-cards.md` `design/headless/manual/practice.md` `design/headless/asset-extraction.md`
-- 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py`
+- 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/consistency.py`
 
 ### 单项导出、打包与签发
+
+单件与整季以选稿时的集序编号，依据集号有变须提示。缺稿、零镜或缺时长时只汇总已知镜长。对比同一选稿的警告、清单和附件正文。
 
 `text` 输出逐镜文字稿。检查未估镜长及之后的起止留空，JSON 保留场序和听到的原话。所有格式复用相同选稿、警告与签发原件。
 
@@ -292,19 +330,21 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - write `release`
 - 实现 `internal/studio/render.go` `internal/studio/interchange.go` `internal/studio/delivery.go` `internal/studio/delivery_selection.go` `internal/studio/noterefs.go` `internal/studio/keys.go` `internal/studio/release.go` `cmd/studio/download.go` `cmd/studio/export.html` `cmd/studio/main.go` `cmd/studio/view.go` `internal/studio/options.go`
 - 说明 `design/headless/delivery.md` `design/headless/parameters.md` `.agents/skills/story-project/references/operations.md` `design/headless/manual/export.md` `.agents/skills/story-project/references/cli.md` `design/headless/management.md` `design/headless/manual/assets.md`
-- 验证 `internal/studio/delivery_test.go` `internal/studio/delivery_scope_test.go` `internal/studio/release_test.go` `cmd/studio/download_test.go` `tests/delivery.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py`
+- 验证 `internal/studio/delivery_test.go` `internal/studio/delivery_scope_test.go` `internal/studio/release_test.go` `cmd/studio/download_test.go` `tests/delivery.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/agent_pacing.py` `tests/multiround.py`
 
 ## 历史、存储与服务
 
 ### 业务修订与恢复
 
+恢复预览和确认都暂存实际新修订，核对写入数量、镜长、保护和溢出。
+
 区分对象版本、业务保存号、对象定稿和项目快照。对比单项和子树，恢复字段、顺序或整树时先预览，确认后新增修订。检查旧预览失效、受保护内容、引用和非目标对象不变。通用资产字段筛选与单字段恢复使用相同顶层键，覆盖中文、点号、连字符和同名片段，检查历史字节与当前其他字段。
 
 - read `history` `diff`
 - write `restore`
-- 实现 `internal/studio/restore.go` `internal/studio/assets.go` `internal/studio/catalog.go` `internal/studio/schema/history.json` `internal/studio/query.go`
+- 实现 `internal/studio/restore.go` `internal/studio/assets.go` `internal/studio/catalog.go` `internal/studio/schema/history.json` `internal/studio/query.go` `internal/studio/write_summary.go`
 - 说明 `design/headless/content-api.md` `design/headless/manual/restore.md` `design/headless/management.md`
-- 验证 `internal/studio/management_test.go` `internal/studio/assets_test.go` `internal/studio/catalog_test.go` `internal/studio/studio_test.go` `tests/command_registry.py` `tests/management.py`
+- 验证 `internal/studio/management_test.go` `internal/studio/assets_test.go` `internal/studio/catalog_test.go` `internal/studio/studio_test.go` `tests/command_registry.py` `tests/management.py` `tests/consistency.py`
 
 ### 对象定稿
 
@@ -383,8 +423,10 @@ Headless 格式 6 保存场次边界、镜头正文和整数毫秒。旧开发�
 
 ### 性能、回归工具和本清单
 
-共享验收助手变更要复查所有调用脚本。可选测量只读测试样本。改本页结构时同步检查解析、入口链接和本页说明，在临时副本中分别试漏登记、失效文档及无关改动。增加源码目录或新种类的入口时扩展发现范围。
+检查范围含 tests。新增独立脚本须进维护清单并由回归入口自动发现。辅助脚本需明确排除。验证漏入口、额外运行模式、禁用断言和下游失败。
 
-- 实现 `tests/docdb_common.py` `tests/agent_tokens.cjs` `tests/studio_tokens.cjs` `tests/docdb_tokens.cjs` `cmd/studio/maintenance_test.go`
+共享验收助手变更要复查所有调用脚本。核对本次新建镜头和空场的临时短名，同时验证旧名、手填短名、镜号、问题和时长不一致时测试仍能失败。可选测量只读测试样本。改本页结构时同步检查解析、入口链接和本页说明，在临时副本中分别试漏登记、失效文档及无关改动。增加源码目录或新种类的入口时扩展发现范围。
+
+- 实现 `tests/docdb_common.py` `tests/agent_tokens.cjs` `tests/studio_tokens.cjs` `tests/docdb_tokens.cjs` `cmd/studio/maintenance_test.go` `tests/regress.py`
 - 说明 `design/development/workflow.md` `design/development/architecture.md` `design/development/storage.md` `design/development/build.md` `AGENTS.md` `README.md` `design/headless/cli-agent-findings.md`
-- 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py`
+- 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py` `tests/regression_plan.py` `tests/consistency.py` `tests/agent_batch.py` `tests/query_cost.py` `tests/multiround.py`

@@ -8,9 +8,9 @@ import (
 func attachPlan(t *testing.T, s *Store, target, label string) {
 	t.Helper()
 	note := "workspace/plan-" + label + ".md"
-	call(t, s, "submit", edit(note, 0, "text", "分镜说明"+label))
+	call(t, s, "submit", edit(t, s, note, 0, "text", "分镜说明"+label))
 	o := read(t, s, target)
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": target, "base": o.Version,
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": target, "base": o.Version, "baseHash": o.Hash(),
 		"refs": []M{{"kind": "about", "target": note}}}}})
 }
 
@@ -83,7 +83,7 @@ func TestDeliveryReportsOnlySelectedPendingWork(t *testing.T) {
 		}
 		putFile(t, s, path, string(orig))
 	}
-	call(t, s, "submit", edit(a.b9, 1, "text", "改过的对白。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "改过的对白。"))
 	pre := call(t, s, "export", M{"format": "zip", "preview": true, "target": sa, "checklist": true})
 	files := delivered(t, s, M{"target": sa, "checklist": true})
 	var report string
@@ -204,19 +204,19 @@ func TestDeliveryAssetNotesAndFinalChecklist(t *testing.T) {
 	check(preview(true), 0, 1, 1, true)
 	check(preview(false), 0, 1, 0, false)
 	putFile(t, s, path, string(body))
-	call(t, s, "submit", edit(personaNote, 1, "text", "新内容"))
+	call(t, s, "submit", edit(t, s, personaNote, 1, "text", "新内容"))
 	check(preview(true), 0, 1, 1, true)
 	check(preview(false), 0, 1, 0, false)
 	check(first, 0, 1, 1, false)
 	// The selected manuscript now cites v2, while the global card still
 	// cites v1. A distinct revision must not disappear during deduplication.
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": root, "base": read(t, s, root).Version, "refs": []M{{"kind": "persona", "target": personaNote}}}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": root, "base": read(t, s, root).Version, "baseHash": read(t, s, root).Hash(), "refs": []M{{"kind": "persona", "target": personaNote}}}}})
 	pre := preview(true)
 	files := delivered(t, s, as[M](pre["selection"]))
 	if !strings.Contains(enc(files), "新内容") || !strings.Contains(enc(files), "记账极清") || len(files) != 5 {
 		t.Fatal(files)
 	}
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": heroAsset, "base": 1, "refs": []M{{"kind": "persona", "target": personaNote}}}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": heroAsset, "base": 1, "baseHash": revisionHash(t, s, heroAsset, 1), "refs": []M{{"kind": "persona", "target": personaNote}}}}})
 	pre = preview(true)
 	if integer(as[M](pre["noteCounts"]), "assetAvailable") != 0 || len(delivered(t, s, as[M](pre["selection"]))) != 4 {
 		t.Fatal(pre)

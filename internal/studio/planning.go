@@ -265,67 +265,101 @@ type draftPlanning struct {
 
 type planningPaths struct {
 	Config string `json:"config"`
-	Plan   string `json:"plan"`
+	Plan   string `json:"plan,omitempty"`
 }
 
-// A project may hold unrelated working drafts. Reuse a pair for the draft
-// being read or a unique saved pair. Do not guess between different plans.
-func (s *session) planningPaths(r M, number int) (planningPaths, []planningPaths) {
-	paths := planningPaths{Config: "workspace/创作配置.json", Plan: "workspace/分集规划.md"}
-	explicitConfig, explicitPlan := str(r, "config"), str(r, "plan")
+// A saved config is evidence in its own right, even before a plan exists.
+// Never infer either path from an unversioned reference or a draft filename.
+func (s *session) savedPlanningPaths(draft *Object) planningPaths {
+	body := readContextDraft(draft)
+	if body == nil || body.Planning == nil {
+		return planningPaths{}
+	}
+	p := body.Planning
+	valid := func(path string, version int) bool {
+		return strings.HasPrefix(path, "workspace/") && notePath(path) && draftNumber(path) == 0 &&
+			version > 0 && s.revision(path, draft.Commit, version) != nil
+	}
+	if !valid(p.Config, p.Inputs[p.Config]) {
+		return planningPaths{}
+	}
+	paths := planningPaths{Config: p.Config}
+	if !p.NoPlan && p.Plan != p.Config && valid(p.Plan, p.Version) {
+		paths.Plan = p.Plan
+	}
+	return paths
+}
+
+// Project-wide consumers pass nil. An episode may prefer its own saved
+// inputs, but a plan can never determine the config of an unrelated draft.
+func (s *session) planningPaths(r M, draft *Object) (planningPaths, []planningPaths) {
+	saved := s.savedPlanningPaths(draft)
+	config, plan := saved.Config, saved.Plan
 	if r["config"] != nil {
-		paths.Config = need(r, "config")
+		config = need(r, "config")
+		ensure(notePath(config) && strings.HasPrefix(config, "workspace/"), "expected internal note path")
+		ensure(draftNumber(config) == 0, "config must not be an episode draft")
+		if config != saved.Config {
+			plan = ""
+		}
 	}
 	if r["plan"] != nil {
-		paths.Plan = need(r, "plan")
+		plan = need(r, "plan")
+		ensure(notePath(plan) && strings.HasPrefix(plan, "workspace/"), "expected internal note path")
 	}
-	for _, path := range []string{paths.Plan, paths.Config} {
-		ensure(notePath(path) && strings.HasPrefix(path, "workspace/"), "expected internal note path")
+	noPlan := r["noPlan"] == true
+	if noPlan {
+		plan = ""
 	}
-	if r["noPlan"] == true {
-		ensure(draftNumber(paths.Config) == 0, "config must not be an episode draft")
-		paths.Plan = ""
+	if config != "" && (noPlan || plan != "") {
+		return planningPaths{config, plan}, nil
 	}
-	if explicitConfig != "" && (explicitPlan != "" || r["noPlan"] == true) {
-		return paths, nil
-	}
-	var choices []planningPaths
+
+	// Group by config first. A draft without a plan contributes a config,
+	// not an additional plan choice alongside real plans for that config.
+	plans := map[string][]string{}
 	for _, id := range s.log.order {
-		n := draftNumber(id)
-		if n == 0 {
+		if draftNumber(id) == 0 {
 			continue
 		}
-		draft := s.get(id, s.at)
-		body := readContextDraft(draft)
-		if body == nil || body.Planning == nil {
+		p := s.savedPlanningPaths(s.get(id, s.at))
+		if p.Config == "" || config != "" && p.Config != config {
 			continue
 		}
-		p := body.Planning
-		if !strings.HasPrefix(p.Config, "workspace/") || !notePath(p.Config) || draftNumber(p.Config) != 0 ||
-			p.Inputs[p.Config] < 1 || s.revision(p.Config, draft.Commit, p.Inputs[p.Config]) == nil {
-			continue
+		list := plans[p.Config]
+		if !noPlan && p.Plan != "" && !slices.Contains(list, p.Plan) {
+			list = append(list, p.Plan)
 		}
-		pair := planningPaths{p.Config, p.Plan}
-		if r["noPlan"] == true {
-			pair.Plan = ""
-		} else if !strings.HasPrefix(p.Plan, "workspace/") || !notePath(p.Plan) || p.Config == p.Plan ||
-			draftNumber(p.Plan) != 0 || p.Version < 1 || s.revision(p.Plan, draft.Commit, p.Version) == nil {
-			continue
-		}
-		if explicitConfig != "" && pair.Config != explicitConfig || explicitPlan != "" && pair.Plan != explicitPlan {
-			continue
-		}
-		if number == n {
-			return pair, nil
-		}
-		if !slices.Contains(choices, pair) {
-			choices = append(choices, pair)
+		plans[p.Config] = list
+	}
+	configs := slices.Sorted(maps.Keys(plans))
+	if config == "" {
+		switch len(configs) {
+		case 0:
+			config = "workspace/创作配置.json"
+		case 1:
+			config = configs[0]
 		}
 	}
-	if len(choices) == 1 {
-		return choices[0], nil
+	if len(configs) > 1 || plan == "" && len(plans[config]) > 1 {
+		var choices []planningPaths
+		for _, path := range configs {
+			if len(plans[path]) == 0 {
+				choices = append(choices, planningPaths{Config: path})
+			}
+			for _, name := range plans[path] {
+				choices = append(choices, planningPaths{path, name})
+			}
+		}
+		return planningPaths{Config: config}, choices
 	}
-	return paths, choices
+	if !noPlan && plan == "" {
+		plan = "workspace/分集规划.md"
+		if len(plans[config]) == 1 {
+			plan = plans[config][0]
+		}
+	}
+	return planningPaths{config, plan}, nil
 }
 
 // Only named top-level operational fields are outside the writing brief.
@@ -395,6 +429,10 @@ func sameNoteLines(before, after *Object, lines []int) bool {
 	a, ok := selectedLines(str(before.Fields, "text"), lines)
 	b, valid := selectedLines(str(after.Fields, "text"), lines)
 	return ok && valid && a == b
+}
+
+func draftPath(number int) string {
+	return fmt.Sprintf("workspace/drafts/剧本/%02d.json", number)
 }
 
 func draftNumber(id string) int {
@@ -573,7 +611,7 @@ func (s *session) draftReview(o *Object, n int) M {
 			if n > 1 && draftNumber(path) == n-1 && !slices.Contains(p.Notes, path) {
 				previous := ""
 				if n > 2 {
-					previous = fmt.Sprintf("workspace/drafts/剧本/%02d.json", n-2)
+					previous = draftPath(n - 2)
 				}
 				if onlyContinuityMetadataChanged(before, after, previous) {
 					continue

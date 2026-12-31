@@ -202,7 +202,11 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 
 ## 草稿依据与改稿核验
 
-`handoff` 对编号规划给出 `planProgress`。与 `episode-context` 一样，可用 `config` 和 `plan` 指定路径，或沿用草稿已记录的唯一路径组合。多套时按 `planningChoices` 明确选择。`numbered` 计不同正整数标题，`duplicates`、`gaps`、`outOfRange` 及 `invalidLines` 均为有限样本。`gaps` 用包含首尾的区间。读取 `用户要求.集数` 或顶层 `集数` 的正整数、数字串或如“6集”的明确数量。不一致或无法读取时给出 `expectedUnknown`，只在已见编号内报告缺口。不会将自由文本解释成集数。`pending` 表示规划或配置还有待同步改动。`draftProgress` 只表示草稿路径和依据状态，不能证明已采用或已完成。
+`handoff` 按全项目草稿查找配置，包括未采用规划的草稿。配置唯一时返回 `config.id` 和已保存的 `version`，尚未保存标 `missing`，有未同步手改标 `pending`。多套配置时省略 `config`，请从 `planningChoices` 选定配置再查。候选不含 `plan` 表示该配置没有已记录的有效规划。同一配置有多份规划时仍返回 `config`，只查配置或选人无需选规划。候选受 `limit` 限制，核对 `planningChoiceCount` 和截断标记。
+
+`handoff` 和 `episode-context` 均可用 `config`、`plan` 明确指定路径。单集优先沿用本集草稿记录的配置和规划，已采用单集按汇总时对应的草稿版本核对。其余情况先确定唯一配置，再在该配置下查找唯一规划。没有记录时分别查默认路径。多套时按 `planningChoices` 指定有歧义的路径。草稿传 `noPlan` 只跳过规划。
+
+`handoff` 对编号规划给出 `planProgress`。`numbered` 计不同正整数标题，`duplicates`、`gaps`、`outOfRange` 及 `invalidLines` 均为有限样本。`gaps` 用包含首尾的区间。读取 `用户要求.集数` 或顶层 `集数` 的正整数、数字串或如“6集”的明确数量。不一致或无法读取时给出 `expectedUnknown`，只在已见编号内报告缺口。不会将自由文本解释成集数。`pending` 表示规划或配置还有待同步改动。`draftProgress` 只表示草稿路径和依据状态，不能证明已采用或已完成。
 
 `episode-context` 的 `number` 选取草稿和“第01集”一类编号段。草稿按 planning 保存创作依据，无须小说。只有直接取材才增加 basis 和 selection。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。截断时按 `constraintLines` 从原版本读全。总纲范围见 `preambleLines`。约束诊断、草稿的 `preambleChanged` 与是否需要复核分别报告。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
 

@@ -79,7 +79,23 @@ func sampleGit(out M, state docdb.GitState, limit int) {
 func (s *session) handoff(r M, limit int) M {
 	out := s.brief(limit)
 	sampleBrief(out, limit)
-	paths, choices := s.planningPaths(r, 0)
+	paths, choices := s.planningPaths(r, nil)
+	// Report the selected config independently of plan coverage and sampling.
+	if path := paths.Config; path != "" {
+		row := M{"id": path}
+		if v := s.revision(path, s.at, 0); v != nil {
+			row["version"] = v.After
+			if s.dirty(path) {
+				row["pending"] = true
+			}
+		} else {
+			row["missing"] = true
+			if s.actual[path] != "" {
+				row["pending"] = true
+			}
+		}
+		out["config"] = row
+	}
 	planningIDs := map[string]bool{paths.Config: true, paths.Plan: true}
 	if len(choices) > 1 {
 		clear(planningIDs)

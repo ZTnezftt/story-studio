@@ -83,17 +83,27 @@ func (s *session) episodeBrief(r M, limit int) M {
 	if r["planLines"] != nil {
 		ensure(len(planLines) == 2 && planLines[0] > 0 && planLines[0] <= planLines[1], "planLines requires [first,last], starting at 1")
 	}
-	paths, choices := s.planningPaths(r, number)
+	var current, previous, draft *Object
+	if target != "" {
+		current = s.get(target, s.at)
+		ensure(current.Kind == "episode", "target must be a saved episode ID")
+		s.eachAssembly(target, func(_, source *Object) { draft = source })
+	} else {
+		target = draftPath(number)
+		current = s.find(target, s.at, 0)
+		draft = current
+	}
+	paths, choices := s.planningPaths(r, draft)
 	if len(choices) > 1 {
 		sampleRows(out, "planningChoices", "planningChoiceCount", choices, limit)
 	}
 	for _, name := range []string{"config", "plan"} {
 		path := paths.Config
 		if name == "plan" {
-			if r["noPlan"] == true {
-				continue
-			}
 			path = paths.Plan
+		}
+		if path == "" {
+			continue
 		}
 		note := s.find(path, s.at, 0)
 		if note == nil {
@@ -156,10 +166,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 
 	// Adopted episodes use the parent's current order. Number selects the
 	// documented internal draft path only, never another script by ordinal.
-	var current, previous *Object
-	if target != "" {
-		current = s.get(target, s.at)
-		ensure(current.Kind == "episode", "target must be a saved episode ID")
+	if number == 0 {
 		parent := s.get(current.Parent, s.at)
 		pos := slices.Index(parent.Children, target)
 		checkArchive(pos >= 0, "episode missing from its screenplay")
@@ -168,10 +175,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 			previous = s.get(parent.Children[pos-1], s.at)
 		}
 	} else {
-		draft := func(n int) string { return fmt.Sprintf("workspace/drafts/剧本/%02d.json", n) }
-		target = draft(number)
 		out["draftNumber"] = number
-		current = s.find(target, s.at, 0)
 		if number > 1 && r["noPrevious"] != true {
 			if r["previousEpisode"] != nil {
 				previous = s.get(need(r, "previousEpisode"), s.at)
@@ -182,10 +186,10 @@ func (s *session) episodeBrief(r M, limit int) M {
 					previous = prev
 				}
 			} else {
-				previous = s.find(draft(number-1), s.at, 0)
+				previous = s.find(draftPath(number-1), s.at, 0)
 			}
 			if previous == nil {
-				out["previous"] = missing(draft(number - 1))
+				out["previous"] = missing(draftPath(number - 1))
 			}
 		}
 	}
@@ -275,6 +279,11 @@ func (s *session) episodeBrief(r M, limit int) M {
 	} else {
 		row := describe(current)
 		out["current"] = row
+		if draft != nil {
+			if basis := s.creativeBasis(draft); basis != nil {
+				row["creativeBasis"] = basis
+			}
+		}
 		if current.Kind == "episode" {
 			if v := str(current.Fields, "title"); v != "" {
 				row["title"] = v
@@ -295,11 +304,6 @@ func (s *session) episodeBrief(r M, limit int) M {
 				}
 			}
 			visit(current)
-			s.eachAssembly(target, func(ep, draft *Object) {
-				if basis := s.creativeBasis(draft); basis != nil {
-					row["creativeBasis"] = basis
-				}
-			})
 			// A board is an independent root. Include its hand edits and
 			// proposals without folding other drafts' notes into this episode.
 			boards := []M{}
@@ -321,9 +325,6 @@ func (s *session) episodeBrief(r M, limit int) M {
 			sampleRows(out, "boards", "boardCount", boards, limit)
 		} else {
 			row["draftReview"] = s.draftReview(current, number)
-			if basis := s.creativeBasis(current); basis != nil {
-				row["creativeBasis"] = basis
-			}
 			s.draftSources(current, row, add)
 		}
 	}

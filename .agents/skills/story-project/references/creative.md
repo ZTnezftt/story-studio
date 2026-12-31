@@ -34,7 +34,7 @@ bin/studio --skill choose screenplay --project "$P"
 bin/studio --skill choose screenplay --project "$P" --use ferry-writer --save pick-writer-1
 ```
 
-`--save` 通过 bin/studio 预览、提交和回读作品配置，默认用 `workspace/创作配置.json` 或草稿记录的唯一路径，多套时用 `--config` 指定，仅更新对应角色，选择未定或未变时不提交。配置示例为 `{"用户要求":{"风格":"红果"},"创作工具":{"编剧":"universal-writer"}}`。把风格及创作要求原样交给编剧。各种内部技巧由该编剧按需调用，均不另列为候选或单独登记。
+`--save` 通过 bin/studio 预览、提交和回读作品配置，按 `handoff.config` 沿用全项目草稿记录的唯一配置，无规划或同一配置有多份规划都可选人。多套配置时用 `--config` 指定。没有配置记录时才用 `workspace/创作配置.json`。保存时仅更新对应角色，选择未定或未变时不提交。配置示例为 `{"用户要求":{"风格":"红果"},"创作工具":{"编剧":"universal-writer"}}`。把风格及创作要求原样交给编剧。各种内部技巧由该编剧按需调用，均不另列为候选或单独登记。
 
 ## 新作启动
 

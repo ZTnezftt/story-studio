@@ -139,7 +139,10 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	current := object(ctx, "current")
 	check(ctx["project"] == spec["project"] && current["id"] == target && (book.basis == nil || book.basis["project"] == ctx["project"]), "项目或草稿目标不符")
 	check(num(ctx["diagnosticCount"]) == 0 && current["pending"] != true, "请先查 status 核对诊断或未同步草稿")
-	check(ctx["planningChoices"] == nil, "有多份规划依据，请按 handoff 的 planningChoices 指定 --config、--plan")
+	if ctx["planningChoices"] != nil {
+		check(ctx["config"] != nil, "有多套创作配置，请按 handoff 的 planningChoices 指定 --config")
+		check(false, "本配置有多份分集规划，请按 handoff 的 planningChoices 指定 --plan")
+	}
 	config, plan := object(ctx, "config"), obj(ctx["plan"])
 	spec["config"], spec["plan"] = config["id"], plan["id"]
 	notes, lines := texts(spec["notes"]), obj(spec["noteLines"])

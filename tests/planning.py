@@ -78,6 +78,82 @@ def check(p, tmp):
     assert p.call("check")["verified"]
 
 
+def config_discovery(root):
+    """Resume an ending-first project, then introduce plans and a second brief."""
+    from original_episodes import original
+    from agent_workflow_edges import CFG
+    cfg, other = "workspace/本季.json", "workspace/番外.json"
+    p = Project(root/"ending-first")
+    p.call("init", title="先写结局")
+
+    def write(n, *options):
+        context, draft = root/f"card-{n}", root/f"draft-{n}"
+        run(p, "context", n, "--no-previous", *options, "--out", context)
+        dump(draft, original(n))
+        run(p, "save", context, draft, "--request-id", f"draft-{n}")
+
+    def choose(*options, error=None):
+        env = dict(ENV, STUDIO_SESSION=p.key) if p.key else ENV
+        cmd = [STUDIO, "--skill", "choose", "screenplay", "--project", p.path, *options]
+        r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+        if error:
+            assert r.returncode and error in r.stderr and not r.stdout, (r.stdout, r.stderr)
+        else:
+            assert not r.returncode, r.stderr
+            return json.loads(r.stdout)
+
+    with p.lock("agent/first"):
+        note(p, cfg, '{"集数":3,"创作工具":{"编剧":"absent-writer"}}', "cfg")
+        write(3, "--no-plan", "--config", cfg)
+
+    p = Project(p.path)
+    choose(error="absent-writer")
+    handoff = p.call("handoff", after=0)
+    assert handoff["config"]["id"] == cfg and "planProgress" not in handoff
+    assert [c["id"] for c in handoff["planningChanges"]] == [cfg]
+    assert p.call("episode-context", number=3)["config"]["id"] == cfg
+    with p.lock("agent/resume"):
+        choose("--use", "novel-to-screenplay", "--save", "pick")
+        saved = p.call("read", target=cfg)["object"]
+        assert saved["version"] == 2 and json.loads(saved["fields"]["text"]) == {
+            "集数": 3, "创作工具": {"编剧": "novel-to-screenplay"}}
+        p.request("read", target=CFG, error="NOT_FOUND")
+        note(p, PLAN, "第1集 起因\n第2集 追问\n第3集 归来", "later")
+        assert p.call("handoff")["planProgress"]["expected"] == 3
+        write(1)
+        ctx = p.call("episode-context", number=3)
+        assert ctx["plan"]["id"] == PLAN and ctx["current"]["creativeBasis"]["noPlan"]
+        assert not ctx["current"]["draftReview"]["needsReview"]
+        bundle = root/"first-episode"
+        run(p, "assemble", "--episodes", 1, "--title", "归来", "--record", "workspace/交稿.md", "--out", bundle)
+        adopted = p.save(dict(mode="create", requestId="take", productFile=str(bundle)))["keys"]["e1"]
+        second = "workspace/另稿.md"
+        note(p, second, "第2集 另一个问题", "alternate")
+        write(2, "--plan", second)
+        handoff = p.call("handoff", limit=1)
+        assert handoff["planningChoiceCount"] == 2 and handoff["config"]["id"] == cfg
+        assert choose()["reason"] == "project"
+        assert p.call("episode-context", number=2)["plan"]["id"] == second
+        run(p, "context", 4, "--out", root/"missing-plan", error="--plan")
+        assert p.call("episode-context", number=4, noPlan=True)["config"]["id"] == cfg
+        note(p, other, '{"集数":1}', "other")
+        write(4, "--no-plan", "--config", other)
+        handoff = p.call("handoff", limit=1)
+        assert "config" not in handoff and handoff["planningChoiceCount"] == 3
+        before = handoff["through"]
+        choose("--use", "novel-to-screenplay", "--save", "ambiguous", error="--config")
+        run(p, "context", 5, "--no-plan", "--out", root/"ambiguous", error="--config")
+        assert not (root/"ambiguous").exists() and p.call("brief")["through"] == before
+        assert choose("--config", cfg)["reason"] == "project"
+        ctx = p.call("episode-context", target=adopted)
+        assert ctx["config"]["id"] == cfg and ctx["plan"]["id"] == PLAN
+        assert ctx["current"]["creativeBasis"]["config"] == cfg
+        assert "config" not in p.call("episode-context", number=5, noPlan=True, limit=1)
+        assert p.call("episode-context", number=4)["config"]["id"] == other
+        assert p.call("episode-context", number=4, config=cfg, noPlan=True)["config"]["id"] == cfg
+        assert p.call("check")["verified"]
+
+
 def six_episodes(tmp):
     p = Project(tmp/"six")
     p.call("init",title="断点")
@@ -211,6 +287,7 @@ if __name__ == "__main__":
         project.call("init", title="规划测试")
         with project.lock("agent/test"):
             check(project, tmp)
+        config_discovery(tmp)
         scopes(tmp)
         six_episodes(tmp)
     print("按集定位、约束、选区诊断、规划影响、修订、核验及汇总过期保护通过")

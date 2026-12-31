@@ -194,30 +194,25 @@ func call(st *studio.Store, op string, fields M) (M, error) {
 
 func loadConfig(st *studio.Store, path string) (configuration, error) {
 	c := configuration{content: M{}, saved: M{}}
-	req := M{"number": 1, "limit": 1, "textLimit": 1}
+	req := M{"limit": 1}
 	if path != "" {
 		req["config"] = path
-	} else {
-		status, err := call(st, "handoff", M{"limit": 1})
-		if err != nil {
-			return c, err
-		}
-		if status["data"].(M)["planningChoices"] != nil {
-			return c, errors.New("有多套配置和规划，请明确 --config")
-		}
 	}
-	reply, err := call(st, "episode-context", req)
+	reply, err := call(st, "handoff", req)
 	if err != nil {
 		return c, err
 	}
 	ctx := reply["data"].(M)
-	row := ctx["config"].(M)
+	row, ok := ctx["config"].(M)
+	if !ok {
+		return c, errors.New("有多套创作配置，请明确 --config")
+	}
 	if row["pending"] == true || ctx["diagnosticCount"] != 0 {
 		return c, errors.New("请先核对创作配置的手改或项目诊断")
 	}
 	c.path = str(row, "id")
 	if row["missing"] != true {
-		reply, err = call(st, "read", M{"target": c.path, "at": ctx["at"]})
+		reply, err = call(st, "read", M{"target": c.path, "at": ctx["through"]})
 		if err != nil {
 			return c, err
 		}

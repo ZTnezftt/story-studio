@@ -35,6 +35,8 @@ bin/studio "$P" export '{"format":"zip","target":"SCREENPLAY_ID","novelId":"NOVE
 
 ### 让检查和交付使用同一批稿
 
+`episodeIndex` 仅用于剧本 ZIP 预览（`preview:true`）。正式导出时省略这个字段，传 `false` 也会报错。已有带索引的预览时，直接传 `selectionFile`，可另加 `output` 指定新文件。
+
 ```sh
 bin/studio "$P" export '{"format":"zip","preview":true,"episodeIndex":true}' --json-out "$T/review.json"
 # 只在委托逐镜用料时核对

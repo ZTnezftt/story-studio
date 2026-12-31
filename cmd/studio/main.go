@@ -113,6 +113,9 @@ func prepare(op, arg string) (studio.M, error) {
 		if !ok || path == "" || op != "export" {
 			return nil, fmt.Errorf("selectionFile requires a local studio DIR export and a saved ZIP preview")
 		}
+		if _, present := r["episodeIndex"]; present {
+			return nil, fmt.Errorf("episodeIndex 仅用于 ZIP 预览，请去掉 episodeIndex，保留 selectionFile 复用已核对的选稿")
+		}
 		for key := range r {
 			switch key {
 			case "op", "selectionFile", "output", "view", "api", "actor", "requestId":

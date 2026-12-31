@@ -38,6 +38,12 @@ def output_options(folder, project):
     assert "novelId" not in preview and "novelId" not in preview["selection"]
     assert preview["includeAssetNotes"] is False and preview["sourceNovelId"] == preview["novelChoices"][0]["id"]
     assert rows and rows[0]["shots"] and rows[0]["durationMs"]
+    for opts in ({"episodeIndex": True}, {"episodeIndex": False},
+                 {"episodeIndex": True, "selectionFile": "review.json"}):
+        p = run("export", json.dumps({**opts, "output": "invalid.zip"}))
+        error = json.loads(p.stdout)["error"]
+        assert p.returncode and error["code"] == "INVALID_REQUEST", opts
+        assert "去掉 episodeIndex" in error["message"] and not (folder / "invalid.zip").exists(), opts
     replay = run("export", '{"selectionFile":"review.json"}')
     assert replay.returncode == 0, replay
     saved = json.loads(replay.stdout)["data"]
@@ -69,7 +75,7 @@ def output_options(folder, project):
     for opts in ({"selectionFile":"review.json","includeAssetNotes":True},
                  {"selectionFile":"review.json","novelId":novel},
                  {"selectionFile":"review.json","at":1},{"selectionFile":"review.json","target":"other"},
-                 {"episodeIndex":True}, {"output":str(project.path / "in-project.zip")}):
+                 {"output":str(project.path / "in-project.zip")}):
         p = run("export", json.dumps(opts))
         assert p.returncode and not (project.path / "in-project.zip").exists(), (opts, p.stdout)
     p = subprocess.run([STUDIO, project.path, "export"], cwd=project.path, capture_output=True, env=ENV, timeout=30)

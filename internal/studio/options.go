@@ -132,7 +132,7 @@ func checkOptions(op string, r M) {
 			ensure(head != nil && validDigest(need(r, "editHead")) && r["at"] != nil && r["at"] != "current" && r["format"] == "zip", "editHead requires the ZIP preview's exact at and editHead")
 		}
 		if r["episodeIndex"] != nil {
-			ensure(r["preview"] == true, "episodeIndex requires preview=true on a ZIP export")
+			ensure(r["preview"] == true, "episodeIndex 仅用于 ZIP 预览（preview=true），正式导出请去掉 episodeIndex")
 		}
 		if r["preview"] == true || r["checklist"] != nil || r["boardByEpisode"] != nil || r["includeAssetNotes"] != nil || r["novelId"] != nil {
 			ensure(r["format"] == "zip" || r["format"] == nil && r["target"] == nil,

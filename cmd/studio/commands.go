@@ -209,7 +209,7 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"admin", "recover", "manage", "诊断或重放中断的事务", "preview confirm", `{"preview":true}`, "preview 与 confirm 二选一。重放前保留原件与现场。"},
 	{"admin", "serve", "manage", "启动本机 HTTP 服务", "port watch allowFinalize", `{"port":7357,"watch":true}`, "默认监听 127.0.0.1。退出后写锁保持到主动解锁或过期。"},
 	{"delivery", "export", "read", "单项导出或打包", "output selectionFile", `{"target":"BOARD_ID","format":"md"}`, `单项 target 支持 md（默认）、json。分镜另有 text（逐镜文字稿）、csv（简表）、shotlist（制作表），剧本或单集另有 fountain。--raw 取正文。
-整季用 {"format":"zip","preview":true,"episodeIndex":true} --json-out 预览.json。多稿用 boardByEpisode（集对象 ID 到分镜对象 ID），可选 checklist。剧本包默认不附小说，按授权用 novelId 附指定原文，includeAssetNotes=true 附全局资产引用笔记。仅归档小说用 format=zip 和小说 target。按需用 asset audit --selection-file 预览.json 核对逐镜登记。核对后用 {"selectionFile":"预览.json"} 按相同保存号与稿件打包。默认保存到 deliveries/，可传 output 指定作品目录外的新路径。`},
+整季用 {"format":"zip","preview":true,"episodeIndex":true} --json-out 预览.json。episodeIndex 仅用于剧本 ZIP 预览，正式打包时省略。多稿用 boardByEpisode（集对象 ID 到分镜对象 ID），可选 checklist。剧本包默认不附小说，按授权用 novelId 附指定原文，includeAssetNotes=true 附全局资产引用笔记。仅归档小说用 format=zip 和小说 target。按需用 asset audit --selection-file 预览.json 核对逐镜登记。核对后用 {"selectionFile":"预览.json"} 按相同保存号与稿件打包。默认保存到 deliveries/，可传 output 指定作品目录外的新路径。`},
 	{"delivery", "release", "write", "签发审核过的内容", "requestId", `{"target":"ID","format":"md","confirm":true,"requestId":"release-1"}`, "需要明确确认。单稿格式与 export 相同，分镜可用 text 签发逐镜文字稿。released 按 ID 取签发原件。"},
 	{"delivery", "released", "read", "读取冻结的签发内容", "target", `{"target":"RELEASE_ID"}`, ""},
 }

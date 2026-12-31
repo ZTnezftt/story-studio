@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -131,24 +132,33 @@ func prepare(op, arg string) (studio.M, error) {
 		delete(r, "selectionFile")
 	}
 	for _, k := range []string{"product", "basis"} {
-		if file, ok := r[k+"File"].(string); ok {
-			if r[k] != nil {
+		if value, provided := r[k+"File"]; provided {
+			file, ok := value.(string)
+			if !ok || strings.TrimSpace(file) == "" {
+				return nil, fmt.Errorf("expected a file path for %sFile", k)
+			}
+			if _, exists := r[k]; exists {
 				return nil, fmt.Errorf("ambiguous %s", k)
 			}
 			val, e := load(file)
 			if e != nil {
 				return nil, e
 			}
-			if k == "product" && val["product"] != nil {
-				for _, name := range []string{"links", "records", "sourceBasis", "sourceKeys"} {
-					if v, ok := val[name]; ok {
-						if _, exists := r[name]; exists {
-							return nil, fmt.Errorf("ambiguous %s", name)
-						}
-						r[name] = v
+			if product, wrapped := val["product"]; k == "product" && wrapped {
+				fields := strings.Fields(productFields)
+				for _, name := range slices.Sorted(maps.Keys(val)) {
+					if name == "product" {
+						continue
 					}
+					if !slices.Contains(fields, name) {
+						return nil, fmt.Errorf("unknown productFile field /%s", name)
+					}
+					if _, exists := r[name]; exists {
+						return nil, fmt.Errorf("ambiguous %s in productFile and request", name)
+					}
+					r[name] = val[name]
 				}
-				val, _ = val["product"].(studio.M)
+				val, _ = product.(studio.M)
 				if val == nil {
 					return nil, fmt.Errorf("missing product")
 				}
@@ -207,12 +217,12 @@ func prepare(op, arg string) (studio.M, error) {
 // redirect it into the project or elsewhere through an existing symlink.
 func saveDelivery(project, path string, content []byte) (string, error) {
 	if path != "" {
-		if err := checkOutputPath(project, path); err != nil {
+		if err := checkOutputPath(project, path, false); err != nil {
 			return "", err
 		}
 	} else {
 		const dir = "deliveries"
-		if err := checkOutputDirectory(project, "."); err != nil {
+		if err := checkOutputDirectory(project, ".", "", false); err != nil {
 			return "", err
 		}
 		if err := os.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
@@ -225,7 +235,7 @@ func saveDelivery(project, path string, content []byte) (string, error) {
 		if !info.IsDir() {
 			return "", fmt.Errorf("deliveries must be a directory, or specify output outside the project")
 		}
-		if err := checkOutputDirectory(project, dir); err != nil {
+		if err := checkOutputDirectory(project, dir, "", false); err != nil {
 			return "", err
 		}
 	}
@@ -264,7 +274,7 @@ func savePackage(path string, content []byte) (string, error) {
 
 // A trailing separator opts into a unique sidecar. Resolve before joining
 // the name so an alias followed by ".." cannot redirect it into the project.
-func reserveOutput(project, path string) (*os.File, error) {
+func reserveOutput(project, path string, initializing bool) (*os.File, error) {
 	if path != "" && os.IsPathSeparator(path[len(path)-1]) {
 		dir, err := filepath.EvalSymlinks(path)
 		if err != nil {
@@ -274,12 +284,12 @@ func reserveOutput(project, path string) (*os.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := checkOutputDirectory(project, dir); err != nil {
+		if err := checkOutputDirectory(project, dir, "", initializing); err != nil {
 			return nil, err
 		}
 		return os.CreateTemp(dir, "studio-*.json")
 	}
-	if err := checkOutputPath(project, path); err != nil {
+	if err := checkOutputPath(project, path, initializing); err != nil {
 		return nil, err
 	}
 	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -348,7 +358,7 @@ func main() {
 		// Reserve the output before a write. Record error responses too,
 		// just like the NDJSON transport.
 		var err error
-		stream, err = reserveOutput(args[0], fullPath)
+		stream, err = reserveOutput(args[0], fullPath, entry.Name == "init")
 		if err != nil && len(args) == 1 {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -414,7 +424,7 @@ func main() {
 		}
 		var full *os.File
 		if e == nil && fullPath != "" {
-			full, e = reserveOutput(args[0], fullPath)
+			full, e = reserveOutput(args[0], fullPath, entry.Name == "init")
 		}
 		if e == nil && raw && dest != "" {
 			e = fmt.Errorf("choose output or --raw")

@@ -2,41 +2,40 @@
 
 开发或接手改动先看[功能关联与维护清单](../maintenance.md)。新增功能时一起维护入口、说明和验证。快速核对清单可运行 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`，无需预先构建 CLI。
 
-下列命令列出构建和完整回归范围。按[分阶段验证](workflow.md#分阶段验证)选择本次要跑的部分。开发时按影响范围选专项，合入 `dev` 前核对全量 Go 测试、静态检查和相关专项的有效结果。正式发布时完整回归。
+开发使用 Go 1.26+、Git 和 Python 3.9+。依赖随 vendor 提供，两个程序都通过[公开接口](../../third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](storage.md)说明会话、保存和升级边界。下列命令在仓库根目录执行。
 
-Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](../../third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
+## 分阶段运行
+
+按[研发流程](workflow.md#分阶段验证)选择范围。改动共享入口时覆盖相应调用方。仅构建可运行以下两条命令。
 
 ```sh
-(cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
-go test -count=1 ./...
-go vet ./...
 go build -trimpath -o bin/studio ./cmd/studio
 go build -trimpath -ldflags="-s -w" -o bin/docdb ./cmd/docdb
-python3 -B tests/command_registry.py
-python3 -B tests/shot_context.py
-python3 -B tests/storyboard_v2.py
-python3 -B tests/rebind_layout.py
-python3 -B tests/studio_language.py
-python3 -B tests/agent_io.py
-python3 -B tests/agent_receipts.py
-python3 -B tests/agent_accuracy.py
-python3 -B tests/agent_pacing.py
-python3 -B tests/agent_session.py
-python3 -B tests/delivery.py
-python3 -B tests/agent_scale.py --batch
-python3 -B tests/agent_scale.py
-python3 -B tests/agent_workflow_edges.py
-python3 -B tests/original_episodes.py
-python3 -B tests/planning.py
-python3 -B tests/asset_boundaries.py
-python3 -B tests/agent_workflow.py
-python3 -B tests/skill_adapter.py
-python3 tests/creative.py
-python3 tests/asset_extraction.py
-python3 tests/management.py
-python3 tests/docdb_integrity.py
-python3 -B tests/formal_recovery.py
 ```
+
+[回归入口](../../tests/regress.py)先构建两个程序再执行 Python 专项，文件名不带扩展名。默认执行全部 Python 回归。`--list` 只打印命令，不构建或运行。
+
+```sh
+python3 -B tests/regress.py consistency agent_receipts
+python3 -B tests/regress.py --list
+python3 -B tests/regress.py
+```
+
+合入 `dev` 前核对 `go test -count=1 ./...`、`go vet ./...` 及相关专项，按同一文件树复用有效结果。发布候选或整体验证时，`--full` 依次核对内嵌库摘要、运行上述 Go 检查、构建两端并执行全部 Python 回归。执行前可先看清单。
+
+```sh
+python3 -B tests/regress.py --full --list
+python3 -B tests/regress.py --full
+```
+
+## 怎样增加或核对测试
+
+- 在 `tests/` 下增加有独立执行入口的 Python 脚本，并在[维护清单](../maintenance.md)的受影响条目登记。测试只用新临时项目。入口按文件发现套件，即使其他测试已经导入它也会独立运行。`tests/agent_batch.py` 单独核对 60 集、61 稿、915 镜登记和选出的 900 镜。`tests/agent_scale.py` 同时执行逐集和 `--batch` 两种模式。
+- `tests/consistency.py` 用同一份输入比较入口和结果，覆盖候选、引用、时点、分镜、恢复、检索和交付。共用的 `Project.save` 对照预览与提交摘要并回读原回执。新功能同时补成功、失败无副作用及对照场景。
+- 共用助手 `docdb_common.py`、回归入口自身和需要另备样本的 `review_trial.py` 不作独立回归。可选 Node 消耗测量另见[测量说明](../headless/cli-agent-findings.md)。辅助文件和额外运行模式只在回归入口声明，`tests/regression_plan.py` 核对漏跑、重复、断言与失败传播。
+- 回归停止时保留失败命令和退出码。修正后先跑相关专项，再按受影响范围补齐验证。只提交脱敏统计。临时数据、原始调用、会话值和输出留在仓库外。
+
+`tests/query_cost.py` 在同一临时项目用八个问题核对检索、登记、对白量、定稿和换版。常规回归只断言正确性。另做对照时，先构建基线到仓库外，再执行 `python3 -B tests/query_cost.py --baseline /旧版路径/studio --rounds 7`。可在有 Node 和 `tiktoken` 的环境加 `--tokens` 统计标准输出。跨机器耗时和输出 token 都不作为正确性门槛。
 
 作品放在独立目录。提交源码时请排除作品库、导出稿和本机二进制文件。
 

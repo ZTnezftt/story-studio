@@ -8,7 +8,7 @@ bin/studio "$P" describe '{"collection":"shots"}'
 
 核对 `data.title`、`project`、`through`、`pendingCount` 和 `changedReferences`。有待同步手改先核实。Git 差异也可能来自已保存的业务修改。按 `episode` 和 `title` 从 `asset boards` 的 `data[]` 选 `board`，同集可能有多稿。`describe` 的 `data.fields` 是按字段名索引的对象。按[分镜对照](shot-context.md)用 `change-summary` 核实范围，再用 `shot-context` 取材。
 
-列剧本各集时用 `catalog` 的 `parent` 指向剧本 ID，按需选 `fields` 中的 id、key、title。该查询及 `kind=episode`、`kind=storyboard` 默认每页 100 条。仍有 `nextOffset` 时沿用 `at` 和原筛选续页。
+需要子项顺序时用 `fields:["id","children"]`。仅核对引用目标和所用版本可选 `refPins`，需要对象摘要时仍用 `refs`。列剧本各集时用 `catalog` 的 `parent` 指向剧本 ID，按需选 `fields` 中的 id、key、title。该查询及 `kind=episode`、`kind=storyboard` 默认每页 100 条。仍有 `nextOffset` 时沿用 `at` 和原筛选续页。
 
 多稿并存时，`kind=episode` 会列出各稿的集对象。保留 `root` 才能分辨所属剧本。第一页有 100 行不能据此判断全季集数。只看一稿用 `catalog '{"parent":"SCRIPT_ID","fields":["id","root","position","title"]}'`。其余普通目录查询默认每页 40 条。
 
@@ -63,16 +63,18 @@ bin/studio "$P" aggregate '{"collection":"shots","parent":"BOARD_ID","metrics":{
 ```sh
 bin/studio "$P" search '{"q":"钥匙","kind":"shot","countOnly":true}'
 bin/studio "$P" search '{"q":"钥匙","kind":"shot","summaryOnly":true,"limit":20}'
+bin/studio "$P" search '{"q":"钥匙","kind":"shot","groupBy":"board","limit":100}'
 bin/studio "$P" search '{"q":"钥匙","kind":"block","root":"SCRIPT_ID"}'
 bin/studio "$P" search '{"q":"门厅","kind":"paragraph","root":"NOVEL_ID","at":2}'
 bin/studio "$P" search '{"duplicates":true,"kind":"block","root":"SCRIPT_ID"}'
 bin/studio "$P" search '{"duplicates":true,"kind":"shot"}'
+bin/studio "$P" search '{"duplicates":true,"kind":"shot","pictureMatch":"text"}'
 bin/studio "$P" asset compare 钥匙 --summary
 ```
 
-普通 `search` 用 `countOnly` 返回全范围命中对象数 `count`，不传 offset 或 limit。同一镜命中多次也只算一次。用 `summaryOnly` 保留 ID、版本、根和简要定位，省去摘录、重复的父级 ID 及关联镜头样例。按返回的 at、nextOffset 续页。这两种方式互斥，均不用于 duplicates。检索包括可搜索字段和对象 ID，不能推断出镜或发声。查直接登记用 [asset uses --batch](assets.md#用料和正文各说了什么)，查分镜发声字数用 [shot-context](shot-context.md)。
+普通 `search` 在字段原文和对象 ID 中逐项检索，默认每页 8 条详情。检索 `A&B` 请直接写原文，JSON 转义符和字段名不参与匹配。用 `countOnly` 返回全范围命中对象数 `count`，不传 offset 或 limit。同一镜命中多次也只算一次。用 `summaryOnly` 保留 ID、版本、根和简要定位，省去摘录、重复的父级 ID 及关联镜头样例。按返回的 at、nextOffset 续页。这两种方式互斥，均不用于 duplicates。摘要和重复组默认每页 40 项。`kind=shot` 加 `groupBy=board` 按稿列出本页镜号。它仍按命中镜头分页，同一稿可跨页，用 `board` 合并、按镜号排序。词面命中不能推断出镜或发声。查直接登记用 [asset uses --batch](assets.md#用料和正文各说了什么)，查分镜发声字数用 [shot-context](shot-context.md)。
 
-看 `location`、`shotCount` 和 `shots`。重复组按完整对白或画面文字相等统计，示例最多八项。分页固定 `data.at`，把 `nextOffset` 作为下一次 offset。`impact` 的 `groupBy=episode` 返回 `unit=episode`、`total` 集和跨页去重的 `totalShots` 镜。先取计数再决定需要哪些明细，未读完的页明确标为未核。
+看 `location`、`shotCount` 和 `shots`。对白按完整台词分组。镜头默认 `pictureMatch=fields`，起幅、动作、落幅三个字段逐项相同才算一组，与 `prepare.py --short-drama` 一致。若只看合并后的画面文字，指定 `pictureMatch=text`。例如把“电话响。”从动作移到起幅，只有后一种口径仍将两镜归为同组。原文中的箭头也可能与显示分隔符相同。用 `q` 限定重复组时，只有 `text` 模式会把显示分隔符也当作文字。每组最多展示八个样例。分页固定 `data.at`，把 `nextOffset` 作为下一次 offset。`impact` 的 `groupBy=episode` 返回 `unit=episode`、`total` 集和跨页去重的 `totalShots` 镜。先取计数再决定需要哪些明细，未读完的页明确标为未核。
 
 ## 排查请求失败
 

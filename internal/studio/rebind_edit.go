@@ -1,7 +1,5 @@
 package studio
 
-import "slices"
-
 // A complete board checkout includes the read position, history and
 // identity of the original order. Plain baseAt is enough for shot patches.
 func rebindAt(r M) int {
@@ -13,22 +11,11 @@ func rebindAt(r M) int {
 	return integer(r, "baseAt")
 }
 
-func sceneKeysByPosition(board *Object) []string {
-	keys := make([]string, 0, len(board.Children))
-	for _, sc := range as[[]M](board.Fields["scenes"]) {
-		for range integer(sc, "count") {
-			keys = append(keys, str(sc, "key"))
-		}
-	}
-	return keys
-}
-
 // Report the final position of every deliberately moved member, including
 // changes of scene. Insertion alone shifts display numbers, not old order.
 func (s *session) rebindLayout(board *Object, r M) M {
 	out := M{}
-	old := slices.Clone(board.Children)
-	before := sceneKeysByPosition(board)
+	before := positions(board)
 	if v, ok := r["order"]; ok {
 		applyOrder(board, v)
 	}
@@ -37,23 +24,14 @@ func (s *session) rebindLayout(board *Object, r M) M {
 		additions = s.insertShots(board, v, "/insert")
 		out["inserted"] = s.numberedShots(board, additions)
 	}
-	after := sceneKeysByPosition(board)
+	changes := before.compare(board)
 	moves := []M{}
-	positions := map[string]int{}
-	for i, id := range old {
-		positions[id] = i
-	}
-	existing := 0
-	for j, id := range board.Children {
-		i, ok := positions[id]
-		if !ok {
-			continue
+	for _, id := range board.Children {
+		if change, ok := changes[id]; ok && change.moved() {
+			row := change.describe()
+			row["id"], row["key"] = id, s.get(id, s.at).Key
+			moves = append(moves, row)
 		}
-		if i != existing {
-			moves = append(moves, M{"id": id, "key": s.get(id, s.at).Key, "from": i + 1, "reorderedTo": existing + 1, "to": j + 1,
-				"fromScene": before[i], "toScene": after[j]})
-		}
-		existing++
 	}
 	if len(moves) > 0 {
 		out["orderChanges"] = moves
@@ -111,6 +89,7 @@ func rebindLinks(o *Object, idx map[string]*Object, at int) bool {
 // Stage the board and update each affected shot once. A proposal uses the
 // same plan twice: first without publication, then under confirmed adoption.
 func (s *session) rebind(r M, proposal bool) M {
+	ensure(currentInputs(r), "rebind requires current inputs")
 	board := s.get(need(r, "target"), s.at)
 	ensure(board.Kind == "storyboard" && board.Basis != nil, "expected storyboard")
 	baseAt := rebindAt(r)
@@ -181,18 +160,14 @@ func (s *session) rebind(r M, proposal bool) M {
 		board.sceneLinks(idx, b.At)
 	}
 	s.save(board, "rebind")
+	if warnings := noteRefWarnings(s.noteRefRows(board, s.at)); len(warnings) > 0 {
+		result["warnings"] = warnings
+	}
 	result["id"], result["version"], result["updatedShots"] = board.ID, board.Version, changed
 	if len(protected) > 0 {
 		result["protectedTargets"] = protected
 	}
 	if len(edits) > 0 {
-		if proposal && str(r, "op") == "submit" {
-			for _, edit := range edits {
-				if edit["baseHash"] == nil {
-					fail("BASE_REQUIRED", "supply baseHash from read or catalog", edit["target"])
-				}
-			}
-		}
 		result["written"] = s.edit(M{"op": r["op"], "edits": edits}, proposal, false)["written"]
 	}
 	for _, shot := range implicit {

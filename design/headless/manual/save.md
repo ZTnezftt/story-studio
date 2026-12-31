@@ -44,6 +44,8 @@ bin/studio "$P" get '{"id":"SHOT_ID"}'
 
 回执丢失先查 `receipt '{"requestId":"NEW_ID"}'`。冲突时重读并比较，勿直接替换凭据重试。需要撤回时用[历史恢复](restore.md)。
 
+`set` 只接受当前对象可编辑的字段。可选字段填 `null` 表示清除，未知字段即使填 `null` 也报错。`refs` 放在 `set` 外，与 `submit` 的单项编辑同义。省略保留，`[]` 清除可改的引用，`null` 无效。要替换时提交完整列表，保留不希望改变的版本。只改引用时可以省略 `set` 或传 `{}`，不能只传空的 `set`。
+
 ## 本次写入摘要
 
 `save`、`submit`、`import`、`adopt`、`reject` 以及有改动的 `sync`、`restore` 在成功回执的 `data.summary` 给出本次结果。`preview`、`validate` 和相应试算在相同位置给预计结果，仍以 `data.preview=true` 区分。下例在 Agent 会话中显示标签，同时留存完整 JSON，执行前确保目标文件不存在。

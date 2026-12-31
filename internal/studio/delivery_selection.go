@@ -78,18 +78,38 @@ func (s *session) scriptWarnings(o *Object, at int, current bool) []string {
 	return nil
 }
 
-func (s *session) boardReview(board *Object, at, number int, current bool, cut *cutReview) ([]string, []M) {
+// All renderers use the episode position at the selected save. The script
+// name, episode title and creative content stay on the board's own basis.
+type deliveryBoard struct {
+	*cutReview
+	number, basisNumber       int
+	episode                   *Object
+	scriptTitle, episodeTitle string
+	warnings                  []string
+}
+
+func (s *session) deliveryBoard(board *Object, at int, current bool) *deliveryBoard {
+	b := board.Basis
+	source := s.get(b.Target, b.At)
+	parent := s.get(source.Parent, b.At)
+	ep := s.get(b.Target, at)
+	cut := &deliveryBoard{
+		cutReview: s.boardReviewAt(board, at), episode: ep,
+		number: position(s.get(ep.Parent, at), ep.ID), basisNumber: position(parent, source.ID),
+		scriptTitle: str(parent.Fields, "title"), episodeTitle: str(source.Fields, "title"),
+	}
+	number := cut.number
 	var warnings []string
+	if cut.basisNumber != number {
+		warnings = append(warnings, fmt.Sprintf("分镜依据的集号为第 %d 集，本次选稿为第 %d 集。", cut.basisNumber, number))
+	}
 	if current && at == s.at && s.formalPending(board) {
 		warnings = append(warnings, fmt.Sprintf("第 %d 集分镜有未同步的外部修改，仍导出已保存稿。", number))
 	}
-	b := board.Basis
 	if b.At < at {
-		ep := s.get(b.Target, at)
 		old := b.Snapshot
 		if old == "" {
-			prev := s.get(b.Target, b.At)
-			old = s.fingerprint(prev, s.assemble(prev, b.At, nil), b.At)
+			old = s.fingerprint(source, s.assemble(source, b.At, nil), b.At)
 		}
 		if old != s.fingerprint(ep, s.assemble(ep, at, nil), at) {
 			warnings = append(warnings, fmt.Sprintf("第 %d 集剧本已改动，分镜仍按原依据呈现。分镜依据保存号 %d，本次导出保存号 %d。", number, b.At, at))
@@ -102,5 +122,6 @@ func (s *session) boardReview(board *Object, at, number int, current bool, cut *
 	if len(issues) > 0 {
 		warnings = append(warnings, fmt.Sprintf("第 %d 集有 %d 处空场或画面、镜长、发声者缺项。", number, len(issues)))
 	}
-	return warnings, issues
+	cut.warnings = warnings
+	return cut
 }

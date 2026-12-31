@@ -35,6 +35,8 @@ bin/studio "$P" asset shot 1 8 --for-plan --format agent --json-out "$T/"
 
 不能与历史卡片 `--version` 或展开视图 `--expand` 同用。存在待同步文件、卡片依赖链上任一引用变化、镜头依据或绑定变化时，先用普通 `asset read`、`asset show` 或 `asset shot` 核对，再按下节准备批次。明确引用的内容块还会核对实际所属场次 `sourceScenes`。只有标题或文字定位的变化列入 `sourceSuggestions`，请核实相关性。生成底稿不会预览、写项目或授权更新。
 
+底稿只管理相应的证据或选用关系。原卡、风格和逐镜登记另有笔记等引用时，计划保留其目标、版本和摘要。例如道具卡另附一份着色说明，只改 `visual` 后仍附原版说明。原样交回时会得到空的 `edits`，无需提交。要变更附注的版本，明确核对整份引用后再编辑。
+
 ## 填写批次
 
 从同一份 `asset shot` 回执复制顶层 `project`、数字 `at` 和 `data.board`。`SHOT_ID` 取 `data.shotId`，`SHOT_KEY` 取 `data.key`。有待同步修改先停下核对。示例复用场景短名 `room`。替换实际值和新请求号后存为 `$T/batch.json`。

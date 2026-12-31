@@ -1,7 +1,6 @@
 """StoryStudio manager's single-episode workflow. All project I/O goes through bin/studio."""
 import argparse
 from contextlib import contextmanager
-from decimal import Decimal
 import difflib
 import hashlib
 import json
@@ -13,31 +12,13 @@ import sys
 
 import episode_timing
 import prepare
-from prepare import require
+from prepare import decode, read as load, require
 
 STUDIO = Path(__file__).resolve().parents[4] / "bin/studio"
 
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-
-
-def decode(raw):
-    def unique(pairs):
-        obj = dict(pairs)
-        require(len(obj) == len(pairs), "JSON 有重复字段")
-        return obj
-
-    def number(token):
-        x = float(token)
-        require(Decimal(token).is_finite() and Decimal(str(x)) == Decimal(token), "JSON 数字无法无损转换")
-        return x
-
-    return json.loads(raw, object_pairs_hook=unique, parse_float=number, parse_constant=number)
-
-
-def load(path):
-    return decode(path.read_bytes())
 
 
 def digest(value):
@@ -550,6 +531,32 @@ def trial_fingerprint(ep):
     return digest(dict(ep, scenes=scenes))
 
 
+def timing_for_episode(ep, options, target, trial, budget):
+    """A target belongs to the commission. All readings and estimates belong to a cut."""
+    timing, notes = dict(options or {}), []
+    if timing.get("target_ms") is None and target is not None:
+        require(type(target) is int and 0 < target <= episode_timing.MAX_MS, "请复核本集委托目标")
+        timing["target_ms"] = target
+    if not trial and not budget:
+        return timing, notes
+    key = trial_fingerprint(ep)
+    if trial:
+        if trial.get("episodeHash") != key:
+            notes.append("正文有变化，旧版试读未套用")
+        elif timing.get("trial_ms") is None:
+            ms, scope = trial.get("trialMs"), trial.get("scope")
+            require(type(ms) is int and 0 < ms <= episode_timing.MAX_MS and scope in (None, "speech", "performance"),
+                    "请复核本集试读计时与范围")
+            timing.update(trial_ms=ms, trial_scope=scope)
+    if budget:
+        if budget.get("episodeHash") != key:
+            notes.append("正文有变化，旧版场次预算未套用")
+        elif not timing.get("scene_ms"):
+            require(budget.get("sceneMs"), "请复核本集场次预算")
+            timing["scene_ms"] = budget["sceneMs"]
+    return timing, notes
+
+
 def bind_inputs(req, card, citations=(), timing=None):
     """Keep private versions available to a successor without publishing note links."""
     spec = card["spec"]
@@ -573,6 +580,10 @@ def bind_inputs(req, card, citations=(), timing=None):
         planning["targetMs"] = timing["target_ms"]
     if timing and timing.get("trial_ms") is not None:
         planning["trial"] = dict(trialMs=timing["trial_ms"], episodeHash=trial_fingerprint(body["episode"]))
+        if timing.get("trial_scope"):
+            planning["trial"]["scope"] = timing["trial_scope"]
+    if timing and timing.get("scene_ms"):
+        planning["budget"] = dict(sceneMs=timing["scene_ms"], episodeHash=trial_fingerprint(body["episode"]))
     if citations:
         planning["scopes"] = scopes_for(body["episode"], spec["notes"], citations)
     edit["set"]["text"] = encode(dict(body, planning=planning))
@@ -778,18 +789,15 @@ def review(call, number, target, keys, board=None, timing=None, sources=False, r
         if keys and "selection" in payload:
             rows.append("原选区 " + encode(payload["selection"]))
     basis = cur.get("creativeBasis")
-    explicit_target = timing.get("target_ms") is not None
-    if not explicit_target and basis and "targetMs" in basis:
-        timing["target_ms"] = basis["targetMs"]
-    recording = (basis or {}).get("draftTrial")
-    if recording:
-        if trial_fingerprint(ep) == recording["episodeHash"]:
-            if timing.get("trial_ms") is None:
-                timing["trial_ms"] = recording["trialMs"]
-                label = f"试读来自第{basis['number']}集草稿 v{basis['draftVersion']}"
-                rows.append(label + ("，按本次目标对照" if explicit_target else ""))
-        else:
-            rows.append(f"正文与第{basis['number']}集草稿 v{basis['draftVersion']} 不同，旧版试读未套用")
+    if basis:
+        recorded = timing.get("trial_ms") is None
+        explicit_target = timing.get("target_ms") is not None
+        timing, changes = timing_for_episode(ep, timing, basis.get("targetMs"), basis.get("draftTrial"),
+                                             basis.get("draftBudget"))
+        rows.extend(changes)
+        if recorded and timing.get("trial_ms") is not None:
+            label = f"试读来自第{basis['number']}集草稿 v{basis['draftVersion']}"
+            rows.append(label + ("，按本次目标对照" if explicit_target else ""))
     if basis and (sources or keys or basis["needsReview"]):
         rows.append("创作依据 " + encode(basis))
     flags = {k: v for k, v in cur.items() if v is True}
@@ -820,7 +828,8 @@ def review(call, number, target, keys, board=None, timing=None, sources=False, r
             rows.append(f"分镜沿用旧依据 @{board_basis['at']}，按分镜实际对白复核")
             source, = call("checkout", target=target, at=board_basis["at"])["data"]["product"]["episodes"]
         stats = episode_timing.stats(source, episode_timing.board_shots(selected["product"]),
-                                     shot_trials=shot_trials, **timing)
+                                     shot_trials=shot_trials, target_ms=timing.get("target_ms"),
+                                     short_drama=timing.get("short_drama", False))
         rows.append(board + " " + episode_timing.summary(stats))
     rows.append(render(ep, keys or sources))
     if sources and basis:
@@ -858,6 +867,7 @@ def assemble(call, supplied, count, title, record, timing=None, tail_from=None, 
     require(not status["data"]["diagnostics"], "请核对项目诊断")
     pending = {f["path"] for f in status["data"]["files"]}
     episodes, uses, issues, dependencies = [], [], [], {}
+    timing_review = []
     cited, selected = [], {}
     history = {digest(book["data"]["basis"]):book} if book is not None else {}
     for n in range(first, last+1):
@@ -886,6 +896,13 @@ def assemble(call, supplied, count, title, record, timing=None, tail_from=None, 
                 require(selected.setdefault(key,ids[key]) == ids[key], f"第{n}集取材身份有变化 {key}")
             cited.append(n)
         episodes.append(draft(data, source, n, assembling=True))
+        # Keep operational measurements out of the public screenplay.
+        plan = body.get("planning", {})
+        inputs, changes = timing_for_episode(episodes[-1], timing, plan.get("targetMs"), plan.get("trial"),
+                                              plan.get("budget"))
+        if any(inputs.get(k) for k in ("target_ms", "trial_ms", "scene_ms")) or changes:
+            stats = episode_timing.stats(episodes[-1], **inputs)
+            timing_review.append(f"第{n}集 " + "，".join([episode_timing.summary(stats), *changes]))
         uses.append(pin(data))
         review = data.get("draftReview", {})
         if review.get("needsReview") or review.get("untracked") or not review:
@@ -926,6 +943,8 @@ def assemble(call, supplied, count, title, record, timing=None, tail_from=None, 
         summary += f"\n已核对 {len(history)} 次同一原著检出，各集原依据保留在草稿中"
     if timing and timing.get("target_ms") is not None:
         summary += f"\n单集目标 {timing['target_ms']} 毫秒"
+    for line in timing_review:
+        summary += "\n" + line
     for window in report.get("paceWindows", []):
         summary += "\n" + episode_timing.window_summary(dict(window, first=first, last=last))
     if tail_from is not None:
@@ -983,6 +1002,10 @@ def main():
     for cmd in (s, r):
         cmd.add_argument("--review-from", type=int, help="从指定集到本集汇总草稿发声字数")
         cmd.add_argument("--trial-ms", type=int, help="整集实测试读毫秒数。save 记入本版内部草稿，read 只作本次对照")
+        cmd.add_argument("--trial-scope", choices=("speech", "performance"),
+                         help="本次计时范围。speech 只计发声，performance 包括动作、停顿和静默")
+        cmd.add_argument("--scene-ms", nargs=2, metavar=("场次短名", "毫秒"), action="append",
+                         help="逐场预计时长，可重复指定不同场次。只适用于本版剧本，不作为试读实测")
     a = commands.add_parser("assemble", help="按集号组装并预览，不提交")
     a.add_argument("book", nargs="?", type=Path, help="仅有 from 段落直引时传原检出文件")
     a.add_argument("--first", type=int, default=1, help="独立汇总的起始草稿集号，--count 仍为本次集数")

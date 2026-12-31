@@ -131,6 +131,7 @@ func (s *session) locate(r M) M {
 // Resolve against the checked-out revision, never today's version by name.
 // Keep the original request unchanged for idempotency and candidate adoption.
 func (s *session) resolveEditKeys(r M, edits []M, trial bool) {
+	current := currentInputs(r)
 	keyed := false
 	for _, edit := range edits {
 		if _, ok := edit["key"]; ok {
@@ -150,13 +151,11 @@ func (s *session) resolveEditKeys(r M, edits []M, trial bool) {
 		return
 	}
 	b := s.inputBasis(r["basis"], keyed)
-	policy := str(r, "inputPolicy")
-	ensure(policy == "" || policy == "current" || policy == "pinned", "inputPolicy")
 	if !keyed {
-		s.basisIndex(b, !trial && policy != "pinned")
+		s.basisIndex(b, !trial && current)
 		return
 	}
-	ensure(policy != "pinned", "key edits require current inputs")
+	ensure(current, "key edits require current inputs")
 	idx := s.checkoutKeys(b)
 	for _, edit := range edits {
 		if o := idx[str(edit, "key")]; o != nil && o.Kind == "shot" && edit["order"] != nil {

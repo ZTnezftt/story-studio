@@ -412,7 +412,7 @@ func (s *session) syncFiles(r M) M {
 		result["files"] = relevant
 	}
 	if len(edits) > 0 {
-		s.checkSyncProtection(edits, changed)
+		s.prepareSyncEdits(edits, changed)
 		result["plan"] = s.edit(M{"op": r["op"], "edits": edits}, false, false)
 	}
 	return result
@@ -420,12 +420,18 @@ func (s *session) syncFiles(r M) M {
 
 // A selected file is the smallest unit of sync. Never offer to apply the
 // unprotected edits in a file containing a protected edit.
-func (s *session) checkSyncProtection(edits []M, paths []string) {
+func (s *session) prepareSyncEdits(edits []M, paths []string) {
 	blocked := map[string]bool{}
 	var first M
 	for _, edit := range edits {
 		o := s.find(str(edit, "target"), s.at, 0)
-		if o == nil || s.canEdit(o) {
+		if o == nil {
+			continue
+		}
+		// The synchronized file and its saved base are bound by previewId.
+		// Supply the same object precondition as a normal edit.
+		edit["baseHash"] = o.Hash()
+		if s.canEdit(o) {
 			continue
 		}
 		path := s.revision(o.ID, s.at, 0).Path

@@ -18,7 +18,7 @@
       "arguments": [
         {"name": "name", "description": "短名、精确名称或别名"},
         {"name": "--version", "type": "positive", "exclusive": "view", "description": "读取指定修订，默认读取当前版"},
-        {"name": "--for-plan", "type": "flag", "exclusive": "view", "description": "从现行卡准备含 evidence 和 baseHash 的修订底稿，填新 requestId 并核对后交 asset plan"}
+        {"name": "--for-plan", "type": "flag", "exclusive": "view", "description": "从现行卡准备含 evidence 和 baseHash 的修订底稿，保留底稿以外的既有引用。填新 requestId 并核对后交 asset plan"}
       ]},
     {"name": "show", "description": "查看资产卡、来源和直接关联", "example": "长剑",
       "arguments": [{"name": "name", "description": "短名、精确名称或别名"}]},
@@ -52,7 +52,7 @@
         {"name": "--detail", "type": "flag", "exclusive": "view", "description": "含用途、待核原因，配合 --related 查看路径"}
       ]},
     {"name": "compare", "description": "对照名字在画面、声音、场次名单、动作与逐镜登记的差异", "example": "长剑 --episode 2",
-      "note": "单卡 --text 按镜去重列画面或对白提及 mention、直接可见 visible 和发声登记 voice。--all 合并派生，按已知名称和别名对照实际发声。--text 另列画面及动作词面差异，只供逐镜定位。--selection-file 固定 ZIP 预览和入选稿。",
+      "note": "单卡 --text 按镜去重统计画面或台词提及 mention，含尚未登记的镜头。直接可见 visible 和发声 voice 按实际登记另计。--all 合并派生，按已知名称和别名对照实际发声。--text 另列画面及动作词面差异，只供逐镜定位。--selection-file 固定 ZIP 预览和入选稿。",
       "arguments": [
         {"name": "name", "optional": true, "exclusive": "target", "description": "卡片短名、名称、别名或待查文字。省略时须选 --all"},
         {"name": "--all", "type": "flag", "exclusive": "target", "description": "一次核对全部角色与道具，含派生。完整疑点用 --json-out 保存"},
@@ -70,7 +70,7 @@
         {"name": "--selection-file", "description": "读取 export 的 ZIP 选稿预览，需 episodeIndex=true 和 --json-out"}
       ]},
     {"name": "plan", "description": "生成待预览的编辑请求", "example": "@batch.json",
-      "note": "用 asset read 短名 --for-plan 或 asset shot 集号 镜号 --for-plan 取得现行底稿，先核对来源、用途并填写新 requestId。只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜明确填写 setting 地点数组。确认无空间写 []，并列空间可填多张，未定时先不登记该镜。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。角色按已知内容选填 profile、visual、voice 中至少一项。物、景提供 visual。evidence 填公开对象 ID 数组，原创或委托指定可改用 origin 为 original 或 commission。镜头的 voice 指向发声角色短名。无卡时可在同批 elements 新建 character 并引用其 key。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
+      "note": "用 asset read 短名 --for-plan 或 asset shot 集号 镜号 --for-plan 取得现行底稿，先核对来源、用途并填写新 requestId。底稿以外的笔记等引用沿用原版。只改卡用 project、at、requestId、elements，省略 board 和 shots。已有卡从 asset read 的顶层 hash 取 baseHash，传完整卡及 evidence。新增或换派生来源同时填 base 和 reason。只改风格填 style。逐镜明确填写 setting 地点数组。确认无空间写 []，并列空间可填多张，未定时先不登记该镜。跨稿用 assignments 数组替代顶层 board 和 shots，每项含 board 和 shots。默认 JSON 可交 preview。--format agent 是阅读视图，用 --json-out 新文件另存请求。\n从 asset shot 集号 镜号取 project、at、data.board、data.shotId（SHOT_ID）、data.key（SHOT_KEY）。换新 requestId。\n沿用场景时删去 room 卡，setting 改填已有短名数组。角色按已知内容选填 profile、visual、voice 中至少一项。物、景提供 visual。evidence 填公开对象 ID 数组，原创或委托指定可改用 origin 为 original 或 commission。镜头的 voice 指向发声角色短名。无卡时可在同批 elements 新建 character 并引用其 key。单独保存总体美术风格时从 asset overview 取 project 和 at，提交 requestId 和 style 多行文本。修订风格时把 data.styleInfo.hash 填入 styleBaseHash。输出交 preview，不落盘。",
       "fileExample": {
         "project":"PROJECT_ID","at":7,"requestId":"NEW_ID","board":"BOARD_ID",
         "elements":[

@@ -7,7 +7,26 @@ import (
 	"strings"
 )
 
+// Only the explicit pinned policy can opt out of checking the input
+// checkout at publication. A trial relaxes freshness, never this syntax.
+func currentInputs(r M) bool {
+	v, present := r["inputPolicy"]
+	ensure(!present || v == "current" || v == "pinned", "inputPolicy must be current or pinned")
+	return v != "pinned"
+}
+
 func (s *session) write(op string, r M) M {
+	// A key with a null value is never an omitted input. Null is only a
+	// deletion inside the validated business patch (set).
+	for _, k := range []string{"edits", "noteRefs", "links", "records", "basis", "sourceBasis", "sourceKeys", "requires", "product"} {
+		if v, present := r[k]; present && v == nil {
+			failAt("INVALID_ARGUMENT", "/"+k, "null argument")
+		}
+	}
+	if r["noteRefs"] != nil || r["links"] != nil || r["records"] != nil || r["sourceBasis"] != nil {
+		ensure((op == "submit" || op == "import") && r["edits"] == nil &&
+			(r["product"] != nil || str(r, "novelText") != ""), "links, records, noteRefs and sourceBasis require a product")
+	}
 	// An internal edit can depend on several other reads, e.g. the plan
 	// and preceding episode. Recheck them during submit as well as preview.
 	// Unlike refs, these preconditions must never publish private links.
@@ -34,24 +53,28 @@ func (s *session) write(op string, r M) M {
 	case "adopt", "reject":
 		cid := need(r, "candidate")
 		state := s.proposalState(cid, s.at)
-		request := as[M](s.log.proposals[cid].Proposal.Request)
+		source := s.log.proposals[cid]
+		request := as[M](source.Proposal.Request)
 		ensure(state == "open", "proposal already resolved")
 		result := M{"candidate": cid}
 		if op == "adopt" {
 			ensure(r["confirm"] == true, "adoption requires explicit confirm")
+			for _, pin := range s.proposalInputs(source, s.proposalTargets(source.Proposal)) {
+				s.checkedMaterial(pin)
+			}
 			if str(request, "mode") == "rebind" {
 				result = s.rebind(request, true)
 			} else if _, ok := request["edits"]; ok {
 				result = s.edit(request, true, false)
 			} else {
-				result = s.create(request)
+				result = s.create(request, false)
 			}
 			result["candidate"] = cid
 		}
 		s.change(cid, "creative", op, 0, 0)
 		return result
 	case "import":
-		return s.create(r)
+		return s.create(r, false)
 	}
 	mode := str(r, "mode")
 	if v, ok := r["asCandidate"]; ok {
@@ -69,27 +92,17 @@ func (s *session) write(op string, r M) M {
 		ensure(r["product"] == nil && r["novelText"] == nil, "cannot combine rebind and product")
 		if r["asCandidate"] == true {
 			ensure(r["confirm"] == nil || r["confirm"] == false, "submit a rebind candidate without confirm, then explicitly adopt it")
-			return s.recordCandidate(r, s.rebind(r, true))
+			return s.recordCandidate(r)
 		}
 		return s.rebind(r, false)
 	case "candidate":
-		// Validate a candidate against its recorded inputs without changing the adopted view.
-
-		var plan M
-		if edits {
-			plan = s.edit(r, false, true)
-		} else {
-			copy := as[M](r)
-			copy["inputPolicy"] = "pinned"
-			plan = s.create(copy)
-		}
-		return s.recordCandidate(r, plan)
+		return s.recordCandidate(r)
 	case "edit":
 		ensure(edits, "missing edits")
 		return s.edit(r, false, false)
 	case "create", "":
 		ensure(!edits, "set mode edit")
-		return s.create(r)
+		return s.create(r, false)
 	default:
 		fail("INVALID_REQUEST", "unsupported mode")
 	}
@@ -159,27 +172,27 @@ func (s *session) edit(r M, adopt, trial bool) M {
 	edits := as[[]M](r["edits"])
 	ensure(len(edits) > 0, "empty edits")
 	s.resolveEditKeys(r, edits, trial)
-	// An implicit reference inside a batch follows the result of that edit,
-	// regardless of the order of the entries. Explicit versions stay pinned.
-	planned := map[string]int{}
-	for _, edit := range edits {
-		planned[need(edit, "target")] = integer(edit, "base") + 1
+	batch := referenceBatch{planned: map[string]int{}}
+	prefix := "/edits"
+	if r["saveBatch"] == true {
+		prefix = "/ops"
 	}
-	seen := map[string]bool{}
-	type hashPin struct {
-		target  string
-		version int
-		hash    string
+	for i, edit := range edits {
+		if _, swap := edit["swap"]; swap {
+			fail("INVALID_REQUEST", shotOrderHint)
+		}
+		argumentKeys(edit, fmt.Sprintf("%s/%d", prefix, i), "key target base baseHash set order refs")
+		target := need(edit, "target")
+		_, exists := batch.planned[target]
+		ensure(!exists, "duplicate target")
+		batch.planned[target] = integer(edit, "base") + 1
 	}
-	var hashPins []hashPin
 	var written []M
 	// A batch may edit thousands of shots. All shots on a board use its
 	// single saved (or newly staged) basis for this transaction only.
 	inputs := map[string]shotInput{}
 	for editIndex, edit := range edits {
 		target := need(edit, "target")
-		ensure(!seen[target], "duplicate target")
-		seen[target] = true
 		_, hasBase := edit["base"]
 		ensure(hasBase && edit["base"] != nil, "missing base")
 		base := integer(edit, "base")
@@ -215,13 +228,17 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			fail("PROTECTED", "原作者可以续改手改内容。其他人请提交候选，审阅后明确采用。", s.protectionRow(obj))
 		}
 		digest := obj.Hash()
-		if base > 0 && (edit["baseHash"] != nil || str(r, "op") == "submit" && !adopt) && str(edit, "baseHash") != digest {
+		if base > 0 && str(edit, "baseHash") != digest {
 			if edit["baseHash"] == nil {
 				fail("BASE_REQUIRED", "supply baseHash from read or catalog", target)
 			}
 			fail("VERSION_CONFLICT", "object content differs at this version", target)
 		}
-		if edit["refs"] == nil {
+		pos := fmt.Sprintf("%s/%d", prefix, editIndex)
+		var links []M
+		if v, ok := edit["refs"]; ok {
+			links = referenceList(v, pos+"/refs", false)
+		} else {
 			// A pinned note is an input like a basis: editing the citing
 			// object after the note moved on requires an explicit repin
 			// (supply refs) instead of silently riding the old version.
@@ -242,18 +259,13 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		before := as[M](obj.Fields)
 		oldOrder, oldRefs := slices.Clone(obj.Children), obj.Refs
 		set := as[M](edit["set"])
-		path := fmt.Sprintf("/edits/%d/set", editIndex)
-		if r["op"] == "save" || r["saveBatch"] == true {
-			path = fmt.Sprintf("/ops/%d/set", editIndex)
+		path := pos + "/set"
+		if obj.Kind == "shot" && edit["order"] != nil {
+			fail("INVALID_REQUEST", shotOrderHint)
 		}
+		checkPatch(obj.Kind, set, path)
 		if obj.Kind == "shot" {
 			storeDuration(set, path)
-			_, order := set["order"]
-			_, swap := set["swap"]
-			ensure(!order && !swap && edit["order"] == nil, shotOrderHint)
-		}
-		if _, swap := edit["swap"]; swap {
-			fail("INVALID_REQUEST", shotOrderHint)
 		}
 		ensure(len(set) > 0 || edit["refs"] != nil || edit["order"] != nil, "empty edit")
 		if v, ok := edit["order"]; ok {
@@ -283,7 +295,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			}
 		}
 
-		if v, ok := edit["refs"]; ok {
+		if links != nil {
 			ensure(obj.Kind != "shot", "shot links are bound to their input")
 			var basisLink *Link
 			if obj.Basis != nil {
@@ -301,47 +313,28 @@ func (s *session) edit(r M, adopt, trial bool) M {
 			if basisLink != nil {
 				obj.Refs = append(obj.Refs, *basisLink)
 			}
-			for refIndex, l := range as[[]M](v) {
-				linkTarget := need(l, "target")
-				if basisLink != nil && linkTarget == basisLink.Target && str(l, "kind") == "basis" {
-					continue
-				}
-				if isWorkspaceNote(linkTarget) && str(l, "kind") == "basis" {
-					fail("INVALID_REFERENCE", "basis is reserved for product inputs")
-				}
-				if basisLink != nil && !isWorkspaceNote(linkTarget) {
-					fail("INVALID_REFERENCE", "product links are bound to their input; only note references may be added")
-				}
-				if next, ok := planned[linkTarget]; ok && l["version"] == nil {
-					if obj.space() == "creative" && strings.HasPrefix(linkTarget, "workspace/") && !isWorkspaceNote(linkTarget) {
-						fail("INVALID_REFERENCE", "private reference")
+			for j, link := range links {
+				if basisLink != nil {
+					if obj.isBasis(link) {
+						if link["version"] != nil && integer(link, "version") != basisLink.Version ||
+							link["hash"] != nil && link["hash"] != s.get(basisLink.Target, basisLink.At).Hash() {
+							fail("INPUT_CHANGED", "product basis does not match the requested pin", basisLink.Target)
+						}
+						continue
 					}
-					obj.link(need(l, "kind"), &Object{ID: linkTarget, Version: next}, s.seq)
-					if h := str(l, "hash"); h != "" {
-						hashPins = append(hashPins, hashPin{linkTarget, next, h})
+					if !isWorkspaceNote(str(link, "target")) {
+						fail("INVALID_REFERENCE", "product links are bound to their input; only note references may be added")
 					}
-					continue
 				}
-				t := s.find(linkTarget, s.at, integer(l, "version"))
-				if l["version"] == nil && s.dirty(linkTarget) {
-					fail("INPUT_CHANGED", "pending file edit: "+linkTarget)
-				}
-				if t == nil || obj.space() == "creative" && t.space() == "internal" && !(isWorkspaceNote(t.ID) && t.Kind == "note") {
-					failAt("INVALID_REFERENCE", fmt.Sprintf("/edits/%d/refs/%d/target", editIndex, refIndex), "missing or private reference")
-				}
-				obj.link(need(l, "kind"), t, t.Commit)
-				if h := str(l, "hash"); h != "" {
-					hashPins = append(hashPins, hashPin{linkTarget, t.Version, h})
-				}
+				s.bindReference(obj, link, fmt.Sprintf("%s/refs/%d", pos, j), &batch)
 			}
 		}
 		if obj.Kind == "shot" {
-			checkPatch(obj.Kind, set, path)
 			reconcileAudioLinks(obj.Fields, before, set)
 		}
 		s.validateEditAt(obj, path, inputs)
 		if trial {
-			obj.Version++
+			s.stage(obj)
 		} else {
 			s.save(obj, "edit")
 		}
@@ -374,15 +367,7 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		}
 		written = append(written, item)
 	}
-	for _, pin := range hashPins {
-		t := s.staged[pin.target]
-		if t == nil || t.Version != pin.version {
-			t = s.find(pin.target, s.at, pin.version)
-		}
-		if t == nil || t.Hash() != pin.hash {
-			fail("INPUT_CHANGED", "referenced material has changed", pin.target)
-		}
-	}
+	batch.verify(s.staged)
 	return M{"written": written}
 }
 

@@ -56,17 +56,25 @@ func compileType(doc M) *js.Schema {
 	}
 	return x
 }
+
+// Type definitions are immutable. Compile once per transaction, including
+// a candidate's isolated transaction, never once per usage record.
+type typeSchemas map[string]*js.Schema
+
 func (s *session) validateTyped(o *Object) {
 	kind, typ := typedID(o.ID)
 	ensure(kind == o.Kind && len(o.Fields) == 1 && o.Fields["data"] != nil, "expected set.data")
 	data := as[M](o.Fields["data"])
 	if kind == "type" {
 		ensure(o.Version == 0, "type definitions are immutable; create a versioned type")
-		compileType(data)
+		s.schemas[typ] = compileType(data)
 		return
 	}
-	spec := s.get("types/"+typ+".json", s.seq)
-	if err := compileType(as[M](spec.Fields["data"])).Validate(data); err != nil {
+	if s.schemas[typ] == nil {
+		spec := s.get("types/"+typ+".json", s.seq)
+		s.schemas[typ] = compileType(as[M](spec.Fields["data"]))
+	}
+	if err := s.schemas[typ].Validate(data); err != nil {
 		fail("INVALID_FORMAT", err.Error())
 	}
 }

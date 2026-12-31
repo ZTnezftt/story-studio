@@ -12,6 +12,7 @@ type searchLocations struct {
 	at         int
 	parents    map[string]*Object
 	paragraphs map[string]int
+	layouts    map[string]layout
 }
 
 func (l *searchLocations) parent(id string) *Object {
@@ -19,6 +20,33 @@ func (l *searchLocations) parent(id string) *Object {
 		l.parents[id] = l.s.get(id, l.at)
 	}
 	return l.parents[id]
+}
+
+func (l *searchLocations) shot(o *Object) childPosition {
+	if l.layouts[o.Root] == nil {
+		l.layouts[o.Root] = positions(l.parent(o.Root))
+	}
+	return l.layouts[o.Root][o.ID]
+}
+
+// Group the same bounded page of matches, without merging alternative
+// cuts. Offsets are always in matching shots, including a split board.
+func (l *searchLocations) boards(matches []*Object) []M {
+	rows, groups := []M{}, map[string]M{}
+	for _, o := range matches {
+		group := groups[o.Root]
+		if group == nil {
+			loc := l.locate(o)
+			group = M{"board": o.Root, "episodeNumber": loc["episodeNumber"], "basisAt": loc["basisAt"], "shots": []int{}}
+			groups[o.Root] = group
+			rows = append(rows, group)
+		}
+		group["shots"] = append(group["shots"].([]int), l.shot(o).number)
+	}
+	for _, row := range rows {
+		slices.Sort(row["shots"].([]int))
+	}
+	return rows
 }
 
 func (l *searchLocations) locate(o *Object) M {
@@ -35,7 +63,8 @@ func (l *searchLocations) locate(o *Object) M {
 			ep = l.parent(b.Basis.Target)
 			loc["board"], loc["basisAt"] = b.ID, b.Basis.At
 			if o.Kind == "shot" {
-				loc["shotNumber"] = position(b, o.ID)
+				pos := l.shot(o)
+				loc["shotNumber"], loc["sceneKey"] = pos.number, pos.scene
 				for _, ref := range o.Refs {
 					if ref.Kind == "scene" {
 						loc["scene"], loc["sceneNumber"] = ref.Target, position(l.s.get(ep.ID, b.Basis.At), ref.Target)
@@ -138,32 +167,43 @@ func (l *searchLocations) linkShots(rows []M) {
 func (l *searchLocations) duplicates(r, out M, space string, offset, limit int) M {
 	kind := str(r, "kind")
 	ensure(kind == "block" || kind == "shot", "duplicates=true requires kind=block (dialogue) or kind=shot (picture)")
-	order := []string{}
-	groups := map[string][]*Object{}
+	if kind == "shot" {
+		out["pictureMatch"] = "fields"
+		if r["pictureMatch"] == "text" {
+			out["pictureMatch"] = "text"
+		}
+	}
+	order := []picture{}
+	query := str(r, "q")
+	groups := map[picture][]*Object{}
 	for _, id := range l.s.log.order {
 		v := l.s.log.versions[id][0]
 		if v.seq > l.at || v.Kind != kind || space != "both" && space != v.Space || str(r, "root") != "" && v.Root != r["root"] {
 			continue
 		}
 		o := l.s.get(id, l.at)
-		text := str(o.Fields, "text")
+		key := picture{str(o.Fields, "text")}
 		if kind == "shot" {
-			text = visualText(o.Fields)
+			key = shotPicture(o.Fields)
+			if r["pictureMatch"] == "text" {
+				key = picture{key.text()}
+			}
 		} else if o.Fields["kind"] != "dialogue" {
 			continue
 		}
-		if strings.TrimSpace(text) == "" || !strings.Contains(text, str(r, "q")) {
+		// Only text mode treats the display separator as searchable text.
+		if strings.TrimSpace(key.text()) == "" || !slices.ContainsFunc(key[:], func(v string) bool { return strings.Contains(v, query) }) {
 			continue
 		}
-		if groups[text] == nil {
-			order = append(order, text)
+		if groups[key] == nil {
+			order = append(order, key)
 		}
-		groups[text] = append(groups[text], o)
+		groups[key] = append(groups[key], o)
 	}
 	rows := []M{}
 	total := 0
-	for _, text := range order {
-		group := groups[text]
+	for _, key := range order {
+		group := groups[key]
 		if len(group) < 2 {
 			continue
 		}
@@ -180,7 +220,7 @@ func (l *searchLocations) duplicates(r, out M, space string, offset, limit int) 
 			}
 			examples = append(examples, loc)
 		}
-		rows = append(rows, M{"count": len(group), "excerpt": excerptAround(text, str(r, "q")), "examples": examples, "examplesTruncated": len(group) > len(examples)})
+		rows = append(rows, M{"count": len(group), "excerpt": excerptAround(key.text(), query), "examples": examples, "examplesTruncated": len(group) > len(examples)})
 	}
 	if total > offset+len(rows) {
 		out["nextOffset"] = offset + len(rows)

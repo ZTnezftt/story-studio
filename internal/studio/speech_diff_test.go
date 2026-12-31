@@ -75,7 +75,7 @@ func TestShotSceneSelectionAndSuggestedLocations(t *testing.T) {
 		opts["target"] = id
 		bad(t, s, "INVALID_REQUEST", "shot-context", opts)
 	}
-	call(t, s, "submit", edit(str(keys, "price"), 1, "text", "价格4.5元。"))
+	call(t, s, "submit", edit(t, s, str(keys, "price"), 1, "text", "价格4.5元。"))
 	view := oneBoard(t, s, M{"target": id, "selection": "affected", "neighbors": 0, "outline": true})
 	counts := as[M](view["counts"])
 	delta := as[[]M](view["pendingScriptChanges"])[0]

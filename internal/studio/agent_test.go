@@ -15,10 +15,10 @@ func TestKeyedEditRejectsDivergentBackup(t *testing.T) {
 	fork := Open(path)
 	defer fork.Close()
 	p := str(book["keys"].(M), "p1")
-	change := edit(p, 1, "text", "同一句话。")
+	change := edit(t, s, p, 1, "text", "同一句话。")
 	change["actor"] = "human/editor"
 	call(t, s, "submit", change)
-	call(t, fork, "submit", edit(p, 1, "text", "同一句话。"))
+	call(t, fork, "submit", edit(t, fork, p, 1, "text", "同一句话。"))
 	b := call(t, s, "checkout", M{"target": book["id"]})["basis"].(M)
 	other := call(t, fork, "checkout", M{"target": book["id"]})["basis"].(M)
 	if b["at"] != other["at"] || b["snapshot"] != other["snapshot"] || b["editHead"] == other["editHead"] {
@@ -28,10 +28,10 @@ func TestKeyedEditRejectsDivergentBackup(t *testing.T) {
 	bad(t, fork, "INPUT_CHANGED", "submit", req)
 	bad(t, fork, "INPUT_CHANGED", "locate", M{"basis": b, "keys": []string{"p1"}})
 	bad(t, fork, "INPUT_CHANGED", "preview", M{"product": fixture(t, "screenplay"), "basis": other, "sourceBasis": b})
-	draft := edit("workspace/draft.md", 0, "text", "取材笔记")
+	draft := edit(t, s, "workspace/draft.md", 0, "text", "取材笔记")
 	draft["basis"] = b
 	bad(t, fork, "INPUT_CHANGED", "submit", draft)
-	call(t, fork, "submit", edit("workspace/another.md", 0, "text", "其他笔记"))
+	call(t, fork, "submit", edit(t, fork, "workspace/another.md", 0, "text", "其他笔记"))
 	if got := call(t, fork, "checkout", M{"target": book["id"], "at": other["at"]}); enc(got["basis"]) != enc(other) {
 		t.Fatal("historical receipt lost its original save identifier")
 	}
@@ -110,7 +110,7 @@ func TestCheckoutKeyScopeAndCatalogFields(t *testing.T) {
 	candidate := change()
 	candidate["mode"] = "candidate"
 	cid := call(t, s, "submit", candidate)["candidate"]
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": first["id"], "base": 1, "order": []any{keys["e2"], keys["e1"]}}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": first["id"], "base": 1, "baseHash": revisionHash(t, s, first["id"], 1), "order": []any{keys["e2"], keys["e1"]}}}})
 	bad(t, s, "INPUT_CHANGED", "preview", change())
 	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": cid, "confirm": true})
 	if call(t, s, "proposal", M{"target": cid})["state"] != "open" {
@@ -158,7 +158,7 @@ func TestKeyedEditsRespectProtection(t *testing.T) {
 	s := project(t)
 	book := call(t, s, "import", M{"product": fixture(t, "novel")})
 	key := book["keys"].(M)["p1"].(string)
-	human := edit(key, 1, "text", "手工修改")
+	human := edit(t, s, key, 1, "text", "手工修改")
 	human["actor"] = "human/user"
 	call(t, s, "submit", human)
 	basis := call(t, s, "checkout", M{"target": book["id"]})["basis"]
@@ -177,8 +177,8 @@ func TestKeyedEditsRespectProtection(t *testing.T) {
 
 func TestEpisodeBriefEvidenceAndCandidates(t *testing.T) {
 	s := project(t)
-	call(t, s, "submit", edit("workspace/分集规划.md", 0, "text", "总纲\n本集计划\n后续"))
-	call(t, s, "submit", edit("workspace/创作配置.json", 0, "text", `{"n":2}`))
+	call(t, s, "submit", edit(t, s, "workspace/分集规划.md", 0, "text", "总纲\n本集计划\n后续"))
+	call(t, s, "submit", edit(t, s, "workspace/创作配置.json", 0, "text", `{"n":2}`))
 	book := call(t, s, "import", M{"product": fixture(t, "novel")})
 	basis := call(t, s, "checkout", M{"target": book["id"]})["basis"]
 	create := M{"basis": basis, "product": fixture(t, "screenplay"),
@@ -187,17 +187,17 @@ func TestEpisodeBriefEvidenceAndCandidates(t *testing.T) {
 	script := call(t, s, "submit", create)
 	keys := script["keys"].(M)
 	pinned := read(t, s, str(book["keys"].(M), "p2")).Fields["text"]
-	change := edit(book["keys"].(M)["p2"].(string), 1, "text", "改过的新依据。")
+	change := edit(t, s, book["keys"].(M)["p2"].(string), 1, "text", "改过的新依据。")
 	change["actor"] = "human/test"
 	call(t, s, "submit", change)
-	c := edit(str(keys, "b4"), 1, "text", "未采用")
+	c := edit(t, s, str(keys, "b4"), 1, "text", "未采用")
 	c["mode"] = "candidate"
 	proposed := call(t, s, "submit", c)["candidate"]
 	unrelated := twoEpisodes(t, s)
-	c = edit(str(unrelated["keys"].(M), "b4"), 1, "text", "无关候选")
+	c = edit(t, s, str(unrelated["keys"].(M), "b4"), 1, "text", "无关候选")
 	c["mode"] = "candidate"
 	call(t, s, "submit", c)
-	call(t, s, "submit", edit("workspace/private.md", 0, "text", "无关资料"))
+	call(t, s, "submit", edit(t, s, "workspace/private.md", 0, "text", "无关资料"))
 	ctx := call(t, s, "episode-context", M{"target": keys["e1"], "planLines": []int{2, 2}})
 	source := as[[]M](ctx["sources"])[0]
 	if source["stale"] != true || source["text"] != pinned || source["key"] != "p2" ||
@@ -215,7 +215,7 @@ func TestEpisodeBriefEvidenceAndCandidates(t *testing.T) {
 	if len(tail) != 2 || tail[0]["delivery"] != "录音" || tail[0]["truncated"] != true || tail[1]["key"] != "b10" {
 		t.Fatal(ctx)
 	}
-	call(t, s, "submit", edit(str(keys, "b4"), 1, "text", "又改过。"))
+	call(t, s, "submit", edit(t, s, str(keys, "b4"), 1, "text", "又改过。"))
 	ctx = call(t, s, "episode-context", M{"target": keys["e1"]})
 	if note := as[[]M](ctx["notes"])[0]; note["viaStale"] != true || integer(note, "viaVersion") != 1 {
 		t.Fatal("stale link to edited line not identified", note)
@@ -227,7 +227,7 @@ func TestEpisodeContextDraftsAndScopedProposals(t *testing.T) {
 	book := call(t, s, "import", M{"product": fixture(t, "novel")})
 	basis := call(t, s, "checkout", M{"target": book["id"]})["basis"].(M)
 	draft := func(n int, text string) {
-		call(t, s, "submit", edit(fmt.Sprintf("workspace/drafts/剧本/%02d.json", n), 0, "text", text))
+		call(t, s, "submit", edit(t, s, fmt.Sprintf("workspace/drafts/剧本/%02d.json", n), 0, "text", text))
 	}
 	draft(1, `{"episode":{"scenes":"unfinished"}}`)
 	draft(2, enc(M{"basis": basis, "episode": M{"scenes": []M{{"blocks": []M{{"key": "b1", "from": []string{"p1", "p2", "missing"}}}}}}}))
@@ -258,7 +258,7 @@ func TestProjectDiffScope(t *testing.T) {
 	s := project(t)
 	book := call(t, s, "import", M{"product": fixture(t, "novel")})
 	note := "workspace/private.md"
-	call(t, s, "submit", edit(note, 0, "text", "内部笔记"))
+	call(t, s, "submit", edit(t, s, note, 0, "text", "内部笔记"))
 	all := call(t, s, "project-diff", nil)
 	if enc(all) != enc(call(t, s, "project-diff", M{"workspace": "both"})) || !strings.Contains(enc(all), note) {
 		t.Fatal(all)

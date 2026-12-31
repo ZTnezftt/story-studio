@@ -105,6 +105,8 @@ bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/b
 
 准备报告按集列出 `episodeStats`。`blocks` 统计内容块，`linkedBlocks` 统计有取材的块，`sourceLinks` 统计去重后的块与原文段落组合。一个块连两段原文算一个关联块、两条引用。`unlinkedBlocks` 只统计未直引原文的块，创作依据另按逐集规划和采用的记忆核对。
 
+交稿包可带 `product`、`links`、`records`、`noteRefs`、`sourceBasis` 和 `sourceKeys`。不要在请求和包内重复字段。准备脚本拒绝重复键和精度会丢失的数字，先回到原稿确认正确值。定长委托先按[短剧复盘](episodes.md#短剧复盘)区分逐场预算、纯发声试读与完整排演。
+
 ## 开始独立的分镜任务
 
 仅在用户需要分镜时执行。P 指向项目，T 指向新的空目录。依据 catalog 找到目标集。选定已采用的单集，读取相关批注和笔记。若分镜已存在且只需修订，核对该分镜的 basis，按其 target 和 at 读取原绑定版本，保留未改镜头的 ID 和版本。

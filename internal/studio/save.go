@@ -70,12 +70,12 @@ func keyPath(path, key string) string {
 	return path + "/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(key)
 }
 
-func saveKeys(d M, path, keys string) {
+func argumentKeys(d M, path, keys string) {
 	names := strings.Fields(keys)
 	for _, k := range slices.Sorted(maps.Keys(d)) {
 		p := keyPath(path, k)
 		if !slices.Contains(names, k) {
-			panic(&docdb.RequestError{Code: "UNKNOWN_ARGUMENT", Path: p, Message: "unknown save argument", Suggestions: names})
+			panic(&docdb.RequestError{Code: "UNKNOWN_ARGUMENT", Path: p, Message: "unknown argument", Suggestions: names})
 		}
 		if d[k] == nil {
 			panic(&docdb.RequestError{Code: "INVALID_ARGUMENT", Path: p, Message: "null argument"})
@@ -124,7 +124,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 		}
 		switch need(item, "op") {
 		case "create":
-			saveKeys(item, path, "op id set refs")
+			argumentKeys(item, path, "op id set refs")
 			ensure(kind != "", "use submit to create a complete work")
 			if s.actual[target] != "" && s.revision(target, s.at, 0) == nil {
 				fail("FILE_CONFLICT", "pending file at new target", target)
@@ -133,9 +133,9 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			edit["base"] = 0
 		case "update":
 			if public {
-				saveKeys(item, path, "op id ifMatch set refs order")
+				argumentKeys(item, path, "op id ifMatch set refs order")
 			} else {
-				saveKeys(item, path, "op id ifMatch set refs order swap")
+				argumentKeys(item, path, "op id ifMatch set refs order swap")
 			}
 			edit["base"], edit["baseHash"] = parseMatch(item, path)
 			rev := s.revision(target, s.at, 0)
@@ -151,10 +151,9 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 			fail("INVALID_REQUEST", "save accepts create or update", M{"path": path + "/op"})
 		}
 		if set, ok := item["set"]; ok {
-			data := as[M](set)
-			ensure(len(data) > 0, "empty set")
-			checkPatch(kind, data, path+"/set")
-			edit["set"] = data
+			// The shared planner checks all fields and rejects the edit only
+			// if set, order and refs together describe no operation.
+			edit["set"] = set
 		}
 		if swap, ok := item["swap"]; ok {
 			ensure(kind != "shot", shotOrderHint)
@@ -187,19 +186,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 					ensure(PublicID(l.Target), "use the local CLI to edit references with private inputs")
 				}
 			}
-			links := as[[]M](refs)
-			for j, link := range links {
-				saveKeys(link, path+"/refs/"+strconv.Itoa(j), "kind target version hash")
-				need(link, "kind")
-				need(link, "target")
-				if link["version"] != nil {
-					ensure(integer(link, "version") > 0, "expected positive reference version")
-				}
-				if link["hash"] != nil {
-					ensure(validDigest(str(link, "hash")), "invalid reference hash")
-				}
-			}
-			edit["refs"] = links
+			edit["refs"] = refs
 		}
 		edits[i] = edit
 	}
@@ -208,7 +195,7 @@ func (s *session) saveBatch(r M, dry, public bool) M {
 		inputs := as[[]M](v)
 		for j, input := range inputs {
 			path := "/requires/" + strconv.Itoa(j)
-			saveKeys(input, path, "id ifMatch")
+			argumentKeys(input, path, "id ifMatch")
 			version, hash := parseMatch(input, path)
 			inputs[j] = M{"target": need(input, "id"), "version": version, "hash": hash}
 		}

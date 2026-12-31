@@ -11,7 +11,7 @@ func TestBoundaryTwoAssets(t *testing.T) {
 	s := project(t)
 	seedAssets(t, s)
 	const b = "assets/character/second.json"
-	call(t, s, "submit", edit(personaNote, 0, "text", "draft-one"))
+	call(t, s, "submit", edit(t, s, personaNote, 0, "text", "draft-one"))
 	names, err := os.ReadDir(filepath.Join(s.dir, ".docdb/snapshots"))
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +31,7 @@ func TestBoundaryTwoAssets(t *testing.T) {
 	if old == "" {
 		t.Fatal("no first revision")
 	}
-	call(t, s, "submit", edit(personaNote, 1, "text", "approved-two"))
+	call(t, s, "submit", edit(t, s, personaNote, 1, "text", "approved-two"))
 	asset := func(id, name string) M {
 		return M{"target": id, "base": 0, "set": M{"data": M{"name": name, "age": "十九", "traits": []string{"勇敢"}}}}
 	}
@@ -67,7 +67,7 @@ func TestHistoricalApprovalIsLocalToVersion(t *testing.T) {
 	token := rawOK(t, s, M{"op": "review"})["token"]
 	rawOK(t, s, M{"op": "snapshot", "session": key, "message": "第一版", "reviewToken": token, "confirm": true})
 	rawOK(t, s, M{"op": "unlock", "session": key})
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": heroAsset, "base": 1, "refs": []M{}}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": heroAsset, "base": 1, "baseHash": revisionHash(t, s, heroAsset, 1), "refs": []M{}}}})
 	bad(t, s, "NOT_FOUND", "live", M{"target": personaNote})
 	ev := call(t, s, "evidence", M{"target": heroAsset, "source": personaNote, "version": "v1"})
 	if !strings.Contains(enc(ev), "记账极清") {

@@ -4,6 +4,7 @@ Offline. No CLI execution, session access, inference, or project writes.
 """
 import argparse
 import copy
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -23,8 +24,25 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def decode(raw):
+    def unique(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "JSON 有重复字段")
+        return obj
+
+    def number(token):
+        try:
+            exact, x = Decimal(token), float(token)
+        except (InvalidOperation, OverflowError):
+            raise ValueError("JSON 数字无法无损转换") from None
+        require(exact.is_finite() and Decimal(str(x)) == exact, "JSON 数字无法无损转换")
+        return x
+
+    return json.loads(raw, object_pairs_hook=unique, parse_float=number, parse_constant=number)
+
+
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    return decode(path.read_text(encoding="utf-8-sig"))
 
 
 def text(obj, key):

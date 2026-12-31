@@ -88,6 +88,8 @@ class Project:
         preview=self.call('preview',**req)
         resp=self.request('submit',**req)
         assert preview['changes']>0
+        assert resp['data']['summary']==dict(preview['summary'], requestId=req['requestId']), (
+            'preview/submit summaries disagree', preview['summary'], resp['data']['summary'])
         if expected is not None:
             assert resp['commit']==expected
         assert self.call('receipt',requestId=req['requestId'])['record']==resp

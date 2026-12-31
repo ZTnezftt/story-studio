@@ -26,7 +26,7 @@ func TestEpisodeImpactAndShotLocations(t *testing.T) {
 	if integer(call(t, s, "impact", as[M](group)), "total") != 0 {
 		t.Fatal("expected empty summary")
 	}
-	call(t, s, "submit", edit(keys["s1"], 1, "location", "新地点"))
+	call(t, s, "submit", edit(t, s, keys["s1"], 1, "location", "新地点"))
 	page := call(t, s, "impact", as[M](group))
 	rows := as[[]M](page["items"])
 	if len(rows) != 1 || rows[0]["episode"] != keys["e1"] || integer(rows[0], "episodeNumber") != 1 || integer(rows[0], "shotCount") != 4 || integer(rows[0], "scene") != 4 {
@@ -53,14 +53,14 @@ func TestEpisodeImpactAndShotLocations(t *testing.T) {
 	if !slices.Equal(numbers, []int{1, 2, 3, 4}) {
 		t.Fatal(numbers)
 	}
-	call(t, s, "submit", edit(keys["b1"], 1, "text", "第一镜的来源变化。"))
-	call(t, s, "submit", edit(keys["b9"], 1, "text", "另一场对白变化。"))
+	call(t, s, "submit", edit(t, s, keys["b1"], 1, "text", "第一镜的来源变化。"))
+	call(t, s, "submit", edit(t, s, keys["b9"], 1, "text", "另一场对白变化。"))
 	row := as[[]M](call(t, s, "impact", as[M](group))["items"])[0]
 	if integer(row, "scene") != 4 || integer(row, "source") != 1 || integer(row, "audio") != 1 || integer(row, "shotCount") != 5 {
 		t.Fatal("double-counted or missed reasons", row)
 	}
 	a := seed(t, s, false)
-	call(t, s, "submit", edit(a.b9, 1, "text", "第二份剧本。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "第二份剧本。"))
 	p := call(t, s, "impact", M{"groupBy": "episode", "limit": 1, "maxBytes": 1024})
 	if integer(p, "total") != 2 || p["unit"] != "episode" || integer(p, "totalShots") != 6 || p["hasMore"] != true || len(enc(p))+1 > 1024 {
 		t.Fatal(p)
@@ -72,7 +72,7 @@ func TestEpisodeImpactAndShotLocations(t *testing.T) {
 	if cnt := call(t, s, "impact", M{"groupBy": "episode", "countOnly": true}); integer(cnt, "total") != 2 || enc(cnt["items"]) != "[]" {
 		t.Fatal(cnt)
 	}
-	call(t, s, "submit", edit("workspace/private.md", 0, "text", "仅供内部参考"))
+	call(t, s, "submit", edit(t, s, "workspace/private.md", 0, "text", "仅供内部参考"))
 	p = call(t, s, "impact", M{"groupBy": "episode", "workspace": "internal"})
 	if integer(p, "total") != 0 || strings.Contains(enc(p), keys["e1"]) {
 		t.Fatal(p)
@@ -84,14 +84,14 @@ func TestEpisodeImpactAndShotLocations(t *testing.T) {
 func TestImpactLocationRespectsProjectVersion(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	call(t, s, "submit", edit(a.b9, 1, "text", "声音变化。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "声音变化。"))
 	owner := claim(t, s, "agent/manager")
 	token := rawOK(t, s, M{"op": "review"})["token"]
 	rawOK(t, s, M{"op": "snapshot", "session": owner, "message": "位置核对", "reviewToken": token, "confirm": true})
 	rawOK(t, s, M{"op": "unlock", "session": owner})
 	order := read(t, s, a.board).Children
 	order[6], order[7] = order[7], order[6]
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "order": order}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "order": order}}})
 	for version, want := range map[string]int{"work": 8, "v1": 7} {
 		out := call(t, s, "impact", M{"locate": true, "version": version, "collection": "shots"})
 		rows := as[[]M](out["items"])
@@ -105,9 +105,9 @@ func TestImpactPageBudgetIncludesSummaries(t *testing.T) {
 	s := project(t)
 	for i := 0; i < 6; i++ {
 		a := seed(t, s, false)
-		call(t, s, "submit", edit(a.b9, 1, "text", "手改台词。"))
+		call(t, s, "submit", edit(t, s, a.b9, 1, "text", "手改台词。"))
 	}
-	call(t, s, "submit", edit("workspace/drafts/剧本/01.json", 0, "text", "{}"))
+	call(t, s, "submit", edit(t, s, "workspace/drafts/剧本/01.json", 0, "text", "{}"))
 	for _, grouped := range []bool{false, true} {
 		q := M{"workspace": "both"}
 		if grouped {

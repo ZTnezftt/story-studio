@@ -173,6 +173,68 @@ def verify(root):
         assert partial["missing"]==[10] and "meanChars" not in partial
 
 
+def scene_budgets(root):
+    """A budget is an estimate on this script, distinct from two kinds of trial and a cut."""
+    p = Project(root / "budgets")
+    p.call("init", title="按场复核")
+    ep = episode(1, 12)
+    ep["scenes"] += episode(2, 0)["scenes"]  # silent action, no speech
+    with p.lock("agent/manager"):
+        note(p, CFG, '{"集数":1}', "cfg")
+        note(p, PLAN, "第1集 门口", "plan")
+        ctx, src = root/"budget-ctx", root/"budget-source"
+        run(p, "context", 1, "--out", ctx)
+        dump(src, ep)
+        start = p.call("brief")["through"]
+        save = ["save", ctx, src, "--request-id", "budget", "--target-ms", 60000]
+        for extra in (["--scene-ms", "none", 10], ["--scene-ms", "s1", 0],
+                      ["--scene-ms", "s1", 1, "--scene-ms", "s1", 2],
+                      ["--scene-ms", "s1", timing.MAX_MS, "--scene-ms", "s2", 1],
+                      ["--trial-scope", "speech"]):
+            run(p, *save, *extra, error=extra[0])
+        assert p.call("brief")["through"] == start
+        trial = ["--trial-ms", 42000, "--trial-scope", "speech"]
+        scene_times = ["--scene-ms", "s1", 45000, "--scene-ms", "s2", 20000]
+        proof = json.loads(run(p, *save, *trial, *scene_times, "--format", "json"))
+        row = proof["timing"]
+        assert row["budget"]["durationMs"] == 65000 and row["budget"]["differenceMs"] == 5000
+        assert row["trialScope"] == "speech" and row["trialDifferenceMs"] == -18000
+        assert "不能据此" in row["reviewHint"] and "预算超出" in row["budget"]["reviewHint"]
+        assert "已核回执" in run(p, *save, *trial, *scene_times)
+        view = run(p, "read", "--number", 1, "--trial-ms", 47000, "--trial-scope", "performance",
+                   "--scene-ms", "s1", 21000)
+        assert "完整排演短于" in view and "待补场次预算 s2" in view and "预算与目标相差" not in view
+        view = run(p, "read", "--number", 1, "--scene-ms", "s1", 70000)
+        assert "已填部分已超目标 10000" in view
+        bundle = root / "season-budget"
+        review = run(p, "assemble", "--count", 1, "--title", "交稿", "--record", "workspace/交稿.md",
+                     "--out", bundle)
+        assert "第1集" in review and "纯发声试读 42000" in review and "场次预算 65000" in review
+        saved = p.save(dict(mode="create", requestId="adopt", productFile=str(bundle)))
+        target = saved["keys"]["e1"]
+        historical = p.call("checkout", target=target)
+        assert "场次预算 65000" in run(p, "read", "--target", target)
+        archive = root / "budget.zip"
+        p.call("export", format="zip", output=str(archive), checklist=True)
+        with zipfile.ZipFile(archive) as z:
+            for raw in [bundle.read_bytes(), json.dumps(historical).encode(), *(z.read(n) for n in z.namelist())]:
+                for private in (b"sceneMs", b"budget", b"trialMs", b"42000", b"65000", b"episodeHash"):
+                    assert private not in raw
+        p.save(dict(requestId="edit", mode="edit", edits=[p.edit(saved["keys"]["a2"], dict(text="转身。"))]))
+        report = run(p, "read", "--target", target)
+        assert "目标 60000" in report and "旧版场次预算未套用" in report and "旧版试读未套用" in report
+        assert "65000" not in report and "42000" not in report
+        assert "场次预算 65000" in run(p, "read", "--number", 1)
+        assert p.call("check")["verified"]
+    incomplete = timing.stats(ep, [dict(duration=72), {}], target_ms=60000)
+    assert incomplete["knownOverTargetMs"] == 12000 and "differenceMs" not in incomplete
+    assert "时长未知" in timing.summary(incomplete)
+    for ms in (54000, 60000, 78000):
+        stats = timing.stats(ep, target_ms=60000, scene_ms={"s1": 40000, "s2": ms-40000})
+        assert stats["budget"]["differenceMs"] == ms - 60000 and "trialMs" not in stats
+        assert "尚无试读" in timing.summary(stats)
+
+
 def trial_handoff(root):
     """Exercise the two high-density sizes with supplied test times, never recordings."""
     p=Project(root/"trial")
@@ -208,8 +270,8 @@ def trial_handoff(root):
             assert "trialMs" not in json.dumps(p.call("checkout",target=ep))
             shots=[dict(key="voice",action="门口",duration=total/1000,
                         audio=[dict(speaker="甲",text="看"*count+"！")])]
-            p.call("submit",requestId=f"board{i}",mode="create",basis=p.call("checkout",target=ep)["basis"],
-                   product=dict(format="storyboard/2",scenes=[dict(scene="门口",shots=shots)]))
+            cut = p.call("submit", requestId=f"board{i}", mode="create", basis=p.call("checkout",target=ep)["basis"],
+                         product=dict(format="storyboard/2",scenes=[dict(scene="门口",shots=shots)]))
             report=run(p,"read","--target",ep)
             assert f"整集试读 {trial}" in report and f"相差 {trial-60000:+d}" in report,report
             assert f"分镜 {total}" in report and f"相差 {total-60000:+d}" in report,report
@@ -226,6 +288,18 @@ def trial_handoff(root):
         assert "整集试读 55000" in run(p,"read","--target",saved["keys"]["e1"])
         assert "整集试读 70250" in run(p,"read","--number",2)
         assert "试读短于" in run(p,"read","--number",1)
+        # Only the new cut changes. Old exports and the unrelated episode keep their original values.
+        basis = p.call("checkout", target=ep)["basis"]
+        patch = p.edit(cut["keys"]["voice"], dict(duration=60, audio=[dict(speaker="甲", text="改过的台词")]))
+        p.save(dict(mode="rebind", target=cut["id"], basis=basis, baseAt=basis["at"], edits=[patch],
+                    requestId="adjust", confirm=True))
+        for when, total in (({"at": basis["at"]}, 107900), ({}, 60000)):
+            data = p.call("shot-context", target=cut["id"], targetMs=60000, **when)["items"][0]["timing"]
+            assert (data["durationMs"], data["differenceMs"]) == (total, total - 60000)
+            assert p.call("export", target=cut["id"], format="shotlist", **when)["durationMs"] == total
+        revised = run(p,"read","--target",ep)
+        assert "分镜 60000" in revised and "整集试读 70250" not in revised and "107900" not in revised
+        assert "分镜 74800" in run(p,"read","--target",saved["keys"]["e1"])
         # A target can outlive a trial or exist without one. Read overrides are transient.
         for rev, flags, goal in [(1,[],60000),(2,["--target-ms",65000],65000),(3,["--clear-target"],None)]:
             ctx=root/f"change{rev}"
@@ -251,4 +325,5 @@ if __name__=="__main__":
     with TemporaryDirectory() as folder:
         verify(Path(folder))
         trial_handoff(Path(folder))
+        scene_budgets(Path(folder))
     print("Neutral speech counts, ten drafts, actual ending, silent action and history OK")

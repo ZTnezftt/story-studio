@@ -55,6 +55,12 @@ def need(ok, msg):
         raise AssetInputError(msg)
 
 
+def unique_fields(pairs):
+    obj = dict(pairs)
+    need(len(obj) == len(pairs), 'JSON 重复键')
+    return obj
+
+
 def asset(key, kind=EL):
     need(isinstance(key, str) and SLUG.fullmatch(key), '无效的元素短名 ' + str(key))
     return f'assets/{kind}/{key}.json'
@@ -229,6 +235,25 @@ def signature(links):
     return sorted((r['kind'], r['target'], r.get('version', 0)) for r in links)
 
 
+def plan_links(old, proposed, managed):
+    """Only replace relations represented by this kind of editable template."""
+    if not old:
+        return proposed
+    # A generic Studio edit may have added notes or other links. Keep their
+    # exact pins and the original order of surviving links on a data-only edit.
+    remaining = {(r['kind'], r['target']): r for r in proposed}
+    need(len(remaining) == len(proposed), '重复引用 ' + old['id'])
+    result = []
+    for link in old['refs']:
+        kind, target = link['kind'], link['target']
+        if kind not in managed:
+            need(link.get('hash') and link.get('version'), '请核对无法保留的引用 ' + target)
+            result.append({k: link[k] for k in ('kind', 'target', 'version', 'hash')})
+        elif (kind, target) in remaining:
+            result.append(remaining.pop((kind, target)))
+    return result + list(remaining.values())
+
+
 def named(who, labels):
     return who.strip() in labels
 
@@ -349,7 +374,7 @@ class Library:
                     pos[ep['id']] = (root['id'],no,ep)
             self._episodes = {no for _,no,_ in pos.values()}
             self._boards = {}
-            self._board_rows = {o['id']:o for o in self.rows(kind='storyboard', fields=['id', 'refs', 'childCount'])}
+            self._board_rows = {o['id']:o for o in self.rows(kind='storyboard', fields=['id', 'refs', 'children', 'childCount'])}
             for b in self._board_rows.values():
                 base = refs(b,'basis')
                 need(len(base)==1 and base[0]['target'] in pos,'缺少分镜依据 '+b['id'])
@@ -618,7 +643,9 @@ class Library:
         batch = 'batch' in args
         if batch:
             try:
-                queries = json.loads(args['batch'])
+                queries = json.loads(args['batch'], object_pairs_hook=unique_fields)
+            except AssetInputError as exc:
+                raise ScriptInputError('INVALID_REQUEST','/batch',str(exc)) from None
             except (ValueError, RecursionError):
                 raise ScriptInputError('INVALID_REQUEST','/batch','--batch 需要 JSON 数组') from None
             if not isinstance(queries,list) or not 1 <= len(queries) <= 100:
@@ -655,7 +682,7 @@ class Library:
         detail = view == 'detail'
         # Scan all pages once and preserve reference order for detail/related.
         found = [defaultdict(dict) for _ in requests]
-        for item in self.rows(type=self.use, fields=['id', 'data', 'refs']):
+        for item in self.usage_rows():
             bid = item['data']['boardId']
             if selected is not None and bid not in selected:
                 continue
@@ -675,24 +702,33 @@ class Library:
         ordered = {}
         results = []
         for (key,role,paths),hits in zip(requests,found):
-            row = self.usage_groups(key,role,paths,hits,view,related,ordered if batch else None)
+            row = self.usage_groups(key,role,paths,hits,view,related,ordered)
             if batch:
                 row['role'] = role
             results.append(row)
         return results if batch else results[0]
 
+    def usage_rows(self):
+        # Uses and comparisons need pinned versions, never write digests.
+        for row in self.rows(type=self.use, fields=['id', 'data', 'refPins']):
+            row['refs'] = row.pop('refPins')
+            yield row
+
     def usage_groups(self, key, role, paths, found, view, related, ordered):
         detail = view == 'detail'
         groups = []
         # Keep the board's saved order and reject dangling bindings even for counts.
-        fields = ('key', 'refs', 'version', 'data') if detail else ()
         for b,by_id in found.items():
             shot_list = []
-            if ordered is not None and b not in ordered:
-                ordered[b] = list(self.shots(b, *fields))
-            shots = ordered[b] if ordered is not None else self.shots(b, *fields)
+            if detail:
+                if b not in ordered:
+                    ordered[b] = list(self.shots(b, 'key', 'refs', 'version', 'data'))
+                shots = ordered[b]
+            else:
+                shots = self._board_rows[b]['children']
             for i,s in enumerate(shots,1):
-                if s['id'] in by_id:
+                sid = s['id'] if detail else s
+                if sid in by_id:
                     if not detail:
                         shot_list.append(i)
                         continue
@@ -740,13 +776,23 @@ class Library:
     def observations(self, selected):
         # The audio and the script must describe the SAME cut. A later rewrite
         # may have changed a speaker, action or cast list without rebinding it.
-        for bid, info in selected.items():
-            view, = self.call('shot-context',target=bid,at=self.at,outline=True)['items']
-            basis = view['basisAt']
-            ep, = self.call('checkout',target=info['episodeId'],at=basis)['product']['episodes']
-            scenes = {s['key']:s for s in ep['scenes']}
-            blocks = {b['key']:b for s in ep['scenes'] for b in s['blocks']}
-            yield dict(episode=info['episode'],board=bid,basisAt=basis), scenes, blocks, view['shots']
+        ids = list(selected)
+        for start in range(0, len(ids), 20):
+            batch = ids[start:start+20]
+            page = self.call('shot-context', boardIds=batch, at=self.at, limit=len(batch),
+                             outline=True, includeScript=True)
+            need([v['board'] for v in page['items']]==batch, '分镜清单和选稿不匹配')
+            for view in page['items']:
+                bid = view['board']
+                scenes, blocks = {}, {}
+                for row in view['script']:
+                    if row['type']=='scene':
+                        scenes[row['key']] = dict(row, blocks=[])
+                    elif row['type']=='block':
+                        blocks[row['key']] = row
+                        scenes[row['scene']]['blocks'].append(row)
+                pos = dict(episode=selected[bid]['episode'],board=bid,basisAt=view['basisAt'])
+                yield pos, scenes, blocks, view['shots']
 
     def label_index(self):
         # Collapse variants, never components. A costume change does not
@@ -776,7 +822,7 @@ class Library:
     def compare_all(self, board=None, episode=None, *, links=None, summary=False, sample=None, text=False):
         selected = self.comparison_boards(board, episode)
         if links is None:
-            links = {o['id']:o for o in self.rows(type=self.use,fields=['id','refs','data'])}
+            links = {o['id']:o for o in self.usage_rows()}
 
         roots, labels, shared = self.label_index()
         ambiguous = set()
@@ -865,7 +911,7 @@ class Library:
         labels = {x.strip() for x in labels if x.strip()}
         ambiguous = set() if literal else labels.intersection(self.label_index()[2])
         selected = self.comparison_boards(board, episode)
-        links = {o['id']:o for o in self.rows(type=self.use,fields=['id','refs','data'])}
+        links = {o['id']:o for o in self.usage_rows()}
         counts = Counter()
         examples = defaultdict(list)
         def flag(name, where):
@@ -900,16 +946,16 @@ class Library:
                 if shot.get('scriptChanged') or link and changed(link):
                     flag('versionChanged',where)
                 counts.update(roles)
+                # Text is an observation about the shot, independent of its
+                # registration. A name in both picture and speech counts once.
+                if text and hits.intersection(('picture','audioText')):
+                    flag('mention',where)
                 if not link:
                     continue
                 kind = self.cards[key]['data']['kind']
                 for reason in discrepancies(hits,roles,kind,maybe):
                     flag(reason,where)
                 if text:
-                    # One mention per shot across picture and spoken words. Exclude
-                    # cast lists, speaker labels and ambiguous aliases.
-                    if hits.intersection(('picture','audioText')):
-                        flag('mention',where)
                     for clue in text_contrasts(hits,roles,kind,maybe):
                         flag(clue,where)
         result = dict(key=short(key) if key else None,labels=sorted(labels),boardCount=len(selected),
@@ -1202,8 +1248,8 @@ def plan(lib, spec):
         staged[key] = dict(data=data,refs=declared(data))
     graph = Graph(staged)
     changed_ids = set()
-    def put(key, new, old, supplied):
-        links = new['refs']
+    def put(key, new, old, supplied, managed):
+        links = plan_links(old, new['refs'], managed)
         need(len(signature(links))==len(set(signature(links))),'重复引用 '+key)
         if old:
             if new['data']==old['data'] and signature(links)==signature(old['refs']):
@@ -1228,9 +1274,7 @@ def plan(lib, spec):
     if 'style' in spec:
         check_text(spec['style'], '总体美术风格')
         old = lib.style()
-        links = [dict(kind=kind, target=target, version=version)
-                 for kind, target, version in signature(old['refs'])] if old else []
-        put(STYLE_ID, dict(data=dict(description=spec['style']), refs=links), old, spec.get('styleBaseHash'))
+        put(STYLE_ID, dict(data=dict(description=spec['style']), refs=[]), old, spec.get('styleBaseHash'), set())
     # Plan dependencies first so unchanged rows stay no-ops and edited targets
     # are bound to the batch revision, irrespective of input order.
     evidence = {}
@@ -1262,7 +1306,7 @@ def plan(lib, spec):
             need(source['kind'] in ('shot','scene','block','paragraph','episode','chapter','storyboard','screenplay','novel'),
                  '不支持该类公开来源 '+target)
             new['refs'].append(dict(kind='evidence',target=target,version=source['version']))
-        put(key,new,old,row.get('baseHash'))
+        put(key,new,old,row.get('baseHash'), {'component','variant_of','evidence'})
         if key in changed_ids and reason.strip():
             revision = old['version']+1 if old else 1
             text = '# ' + new['data']['name'] + ' · 派生依据\n\n' + reason.strip() + '\n'
@@ -1310,7 +1354,7 @@ def plan(lib, spec):
                 need(isinstance(row['detail'],str) and row['detail'].strip(),f'{where} 的 detail 需有文字，没有说明时请省略该字段')
                 data['detail']=row['detail']
             try:
-                put(key,dict(data=data,refs=links),existing.get(key),row.get('baseHash'))
+                put(key,dict(data=data,refs=links),existing.get(key),row.get('baseHash'), {'of_shot', *ROLES})
             except ValueError as exc:
                 raise AssetInputError(f'{where} 的绑定无法更新，{exc}') from exc
     if retyped:
@@ -1350,10 +1394,6 @@ def plan_template(lib, action, args):
 
 
 def read_batch(path):
-    def unique(pairs):
-        obj = dict(pairs)
-        need(len(obj) == len(pairs), 'JSON 重复键')
-        return obj
     if path.startswith('@'):
         path = path[1:]
     if path.lstrip().startswith(('{', '[')):
@@ -1365,7 +1405,7 @@ def read_batch(path):
     except (OSError, UnicodeError):
         raise ScriptInputError('INVALID_REQUEST', '/file', '无法读取登记批次，请检查文件路径、权限和 UTF-8 编码') from None
     try:
-        return json.loads(raw, object_pairs_hook=unique)
+        return json.loads(raw, object_pairs_hook=unique_fields)
     except json.JSONDecodeError as exc:
         raise ScriptInputError('INVALID_REQUEST', '/file', f'批次 JSON 格式错误，第 {exc.lineno} 行第 {exc.colno} 列') from None
 

@@ -9,7 +9,7 @@ func TestBatchRefsExactHistoricalAndPending(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	m7 := read(t, s, a.board).Children[6]
-	call(t, s, "submit", edit(a.b9, 1, "text", "新版。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "新版。"))
 	call(t, s, "submit", M{"mode": "rebind", "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "baseAt": 3, "confirm": true})
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
 		{"target": "comments/director.md", "base": 0, "set": M{"text": "核对切点"}, "refs": []M{{"target": a.b8, "kind": "about"}, {"target": m7, "kind": "about", "version": 1}}},
@@ -61,8 +61,8 @@ func TestBatchRefsBoundaries(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	note := "workspace/private.md"
-	call(t, s, "submit", edit(note, 0, "text", "只限内部"))
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "refs": []M{{"kind": "style", "target": note}}}}})
+	call(t, s, "submit", edit(t, s, note, 0, "text", "只限内部"))
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "refs": []M{{"kind": "style", "target": note}}}}})
 	for _, space := range []string{"creative", "both"} {
 		r := call(t, s, "batch-refs", M{"targets": []string{a.board, note}, "direction": "out", "workspace": space})
 		rows := as[[]M](r["items"])
@@ -93,10 +93,10 @@ func TestShotContextAssetsAndCast(t *testing.T) {
 	board := call(t, s, "submit", M{"product": fixture(t, "storyboard"), "basis": call(t, s, "checkout", M{"target": ep})["basis"]})
 	shot := str(as[M](board["keys"]), "m1")
 	seedAssets(t, s)
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": malletID, "base": 1, "refs": []M{
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": malletID, "base": 1, "baseHash": revisionHash(t, s, malletID, 1), "refs": []M{
 		{"target": shot, "kind": "of_shot"}, {"target": gateID, "kind": "setting"},
 	}}}})
-	call(t, s, "submit", edit(shot, 1, "action", "手机屏幕上的字「角色丁」，角色乙探头。"))
+	call(t, s, "submit", edit(t, s, shot, 1, "action", "手机屏幕上的字「角色丁」，角色乙探头。"))
 	report := oneBoard(t, s, M{"target": shot, "neighbors": 0})
 	linked := as[[]M](as[[]M](report["shots"])[0]["related"])
 	if len(linked) != 1 || linked[0]["stale"] != true || as[[]Link](linked[0]["assets"])[0].Target != gateID {

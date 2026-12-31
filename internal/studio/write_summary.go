@@ -38,28 +38,11 @@ func (s *session) writeSummary(candidate bool) M {
 		if links {
 			refs++
 		}
-		// Compare the relative order of old members. Adding a shot can
-		// shift every display number without reordering a single old shot.
-		if children && len(old.Children) > 0 {
-			prior := map[string]bool{}
-			for _, id := range old.Children {
-				prior[id] = true
-			}
-			same := 0
-			changes := 0
-			for _, id := range cur.Children {
-				if prior[id] {
-					if old.Children[same] != id {
-						changes++
-					}
-					same++
-				}
-			}
-			if same == len(old.Children) && changes > 0 {
-				order = true
-				if cur.Kind == "storyboard" {
-					moved += changes
-				}
+		if len(old.Children) > 0 && (children || cur.Kind == "storyboard") {
+			reordered, count := layoutChanges(old, cur)
+			order = order || reordered
+			if cur.Kind == "storyboard" {
+				moved += count
 			}
 		}
 		if shot {

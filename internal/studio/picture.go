@@ -9,25 +9,27 @@ import (
 	"strings"
 )
 
-func visualText(f M) string {
+// Keep field identity separate from the display separator. A literal
+// arrow in one of the three fields has no structural meaning.
+type picture [3]string
+
+func shotPicture(f M) picture {
+	return picture{str(f, "start"), str(f, "action"), str(f, "end")}
+}
+
+func (p picture) text() string {
 	var parts []string
-	for _, k := range []string{"start", "action", "end"} {
-		if v := str(f, k); v != "" {
+	for _, v := range p {
+		if v != "" {
 			parts = append(parts, v)
 		}
 	}
 	return strings.Join(parts, " → ")
 }
 
-// The merged display text cannot distinguish moving the same words from
-// a first frame to the action, or a literal arrow in the original text.
-func pictureChanged(a, b M) bool {
-	return a["start"] != b["start"] || a["action"] != b["action"] || a["end"] != b["end"]
-}
+func visualText(f M) string { return shotPicture(f).text() }
 
-func shotParts(f M) (string, string, string) {
-	return str(f, "start"), str(f, "action"), str(f, "end")
-}
+func pictureChanged(a, b M) bool { return shotPicture(a) != shotPicture(b) }
 
 // Decimal seconds are the interchange unit. Store and sum integer ms only.
 // Never silently round a partial millisecond or turn an absent estimate into zero.
@@ -186,7 +188,7 @@ func (o *Object) shotLinks(idx map[string]*Object, at int, path string) {
 		}
 		b := idx[key]
 		if b == nil || k == "scene" && b.Kind != "scene" || k != "scene" && b.Kind != "block" ||
-			k == "audio" && b.Fields["kind"] != "dialogue" && b.Fields["kind"] != "narration" {
+			k == "audio" && !spokenBlock(str(b.Fields, "kind")) {
 			failAt("INVALID_REFERENCE", p+"/target", "invalid "+k+" reference in this episode")
 		}
 		o.link(k, b, at)
@@ -242,7 +244,7 @@ func (s *session) checkedScenes(board *Object, input any, path string) []M {
 		if sc == nil {
 			failAt("INVALID_FORMAT", p, "expected a scene boundary")
 		}
-		saveKeys(sc, p, "key scene count scriptScenes")
+		argumentKeys(sc, p, "key scene count scriptScenes")
 		if _, ok := sc["key"]; !ok {
 			sc["key"] = "sc_" + id()
 		}
@@ -280,7 +282,7 @@ func (s *session) numberedShots(board *Object, shots []*Object) []M {
 // shot without comments or asset assignments. Pin the source version.
 func (s *session) insertShots(board *Object, input any, path string) []*Object {
 	p := as[M](input)
-	saveKeys(p, path, "scene before shots")
+	argumentKeys(p, path, "scene before shots")
 	key := need(p, "scene")
 	scenes := as[[]M](board.Fields["scenes"])
 	first := 0
@@ -322,9 +324,9 @@ func (s *session) insertShots(board *Object, input any, path string) []*Object {
 			failAt("INVALID_FORMAT", where+"/key", "duplicate shot or scene key")
 		}
 		if raw, ok := shot["copy"]; ok {
-			saveKeys(shot, where, "copy key")
+			argumentKeys(shot, where, "copy key")
 			pin := as[M](raw)
-			saveKeys(pin, where+"/copy", "key ifMatch")
+			argumentKeys(pin, where+"/copy", "key ifMatch")
 			source := index[need(pin, "key")]
 			if source == nil || source.Kind != "shot" || source.Version == 0 || source.Commit > s.at {
 				failAt("INVALID_REFERENCE", where+"/copy/key", "unknown shot in board")

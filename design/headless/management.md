@@ -88,6 +88,8 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 
 `episode-context` 用 `target` 指定已保存单集，或用 `number` 指定草稿集号。`config`、`plan` 可指定内部配置和规划路径。`planLines` 是从 1 开始的首末行，包含两端。`textLimit` 限制摘录长度，默认 600，允许 1 到 10000。`changes` 设 `scan:false` 会略去待同步清单，需要完整交接时另查 `status`。
 
+候选采用前先用 `proposal` 核对 `stale`，管理方用 `workspace:"both"` 查 `referenceInputs` 与私有冲突。省略版本的外部引用按提出时点核验，明确选定的历史版按原版采用。默认视图的 `hiddenReferences` 表示隐藏了未采用的笔记引用。见[交稿与候选](manual/submit.md)。
+
 ## 外部文件
 
 1. status 列出变化。changes 的双区首个回执另列 pendingFiles。正式历史只含已确认变更。
@@ -127,6 +129,8 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 有意省略或重播可在预览请求中填写 `reason`。确认审查通过后在同一请求上增加 `confirm:true` 再 `submit`。分镜根和改动镜头共享一次业务保存，每镜至多生成一个修订。回读分镜并查树历史。详见[管理方操作步骤](../../.agents/skills/story-project/references/rebind.md)。
 
 涉及受保护的分镜根或镜头时，`PROTECTED` 的 `details.blockers` 会列出所有需要更新且当前身份无权直改的对象。确认授权后可用 `mode=rebind`、`asCandidate:true` 提交换版候选，不加 `confirm`。只保存候选，正文、引用和保护不变。明确采用时重新核查整板和新剧本，任一基准过期均不能部分换版。
+
+换版以当前剧本检出为准，不接受 `inputPolicy:"pinned"`，沿用分镜根原先引用的笔记。核对预览 `plan.warnings` 和采用回执。比如笔记已从第 1 版改到第 2 版，换版后仍采用第 1 版。若要升级，另行核对并提交完整引用。普通编辑保留过期笔记时会提示 `INPUT_CHANGED`，明确确认引用版本后再提交。
 
 ## 恢复版本
 

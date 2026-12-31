@@ -126,8 +126,12 @@ func (s *session) summarizeSave(e *event, changes []change) M {
 				loc["action"] = c.Action
 				if old := s.find(c.ID, e.Seq-1, 0); old != nil {
 					loc["previousBasisAt"] = old.Basis.At
-					if !slices.Equal(old.Children, s.get(c.ID, e.Seq).Children) {
+					reordered, moved := layoutChanges(old, s.get(c.ID, e.Seq))
+					if reordered {
 						loc["orderChanged"] = true
+					}
+					if moved > 0 {
+						loc["shotsMoved"] = moved
 					}
 				}
 			} else {

@@ -233,7 +233,13 @@ func selectPlan(text string, n int, requested []int) planSection {
 
 // Store provenance only inside the private draft. Adding links to creative
 // objects would also make cited workspace Markdown visible in exports.
+type draftBudget struct {
+	SceneMS     map[string]int `json:"sceneMs"`
+	EpisodeHash string         `json:"episodeHash"`
+}
+
 type draftTrial struct {
+	Scope       string `json:"scope,omitempty"`
 	TrialMS     int    `json:"trialMs"`
 	EpisodeHash string `json:"episodeHash"`
 }
@@ -241,6 +247,7 @@ type draftTrial struct {
 type draftPlanning struct {
 	TargetMS    int `json:"targetMs,omitempty"`
 	Trial       *draftTrial
+	Budget      *draftBudget
 	Previous    *checkoutBasis
 	SourceIDs   map[string]string
 	WholeInputs []string
@@ -413,7 +420,8 @@ func onlyContinuityMetadataChanged(before, after *Object, previous string) bool 
 		plan, _ := body["planning"].(M)
 		inputs, _ := plan["inputs"].(M)
 		pins[i] = enc([]any{inputs[previous], plan["previous"]})
-		trials[i] = enc([]any{plan["trial"], plan["targetMs"]})
+		trials[i] = enc([]any{plan["trial"], plan["budget"], plan["targetMs"]})
+		delete(plan, "budget")
 		delete(plan, "targetMs")
 		delete(plan, "trial")
 		pin, ok := inputs[previous].(json.Number)
@@ -720,8 +728,21 @@ func (s *session) creativeBasis(draft *Object) M {
 	if p.TargetMS > 0 && p.TargetMS <= maxDurationMs {
 		basis["targetMs"] = p.TargetMS
 	}
-	if t := p.Trial; t != nil && t.TrialMS > 0 && t.TrialMS <= maxDurationMs && validDigest(t.EpisodeHash) {
+	if t := p.Trial; t != nil && t.TrialMS > 0 && t.TrialMS <= maxDurationMs && validDigest(t.EpisodeHash) &&
+		(t.Scope == "" || t.Scope == "speech" || t.Scope == "performance") {
 		basis["draftTrial"] = t
+	}
+	if b := p.Budget; b != nil && validDigest(b.EpisodeHash) && len(b.SceneMS) > 0 {
+		remaining, total := len(b.SceneMS), 0
+		for _, scene := range d.Episode.Scenes {
+			if ms, ok := b.SceneMS[scene.Key]; ok && ms > 0 && ms <= maxDurationMs-total {
+				remaining--
+				total += ms
+			}
+		}
+		if remaining == 0 {
+			basis["draftBudget"] = b
+		}
 	}
 	return basis
 }

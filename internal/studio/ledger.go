@@ -252,18 +252,27 @@ func (s *session) reset() {
 	s.event = event{Parent: s.head, Seq: s.at + 1}
 	s.n = 0
 	s.staged = map[string]*Object{}
+	s.schemas = typeSchemas{}
 	s.inputs = map[string]string{}
 }
 func (s *session) change(obj, space, action string, prev, next int) {
 	s.n++
 	s.event.Changes = append(s.event.Changes, change{ID: obj, Space: space, Action: action, Before: prev, After: next})
 }
-func (s *session) save(o *Object, action string) {
-	prev := o.Version
-	ensure(s.staged[o.ID] == nil && len(s.log.versions[o.ID]) == prev, "duplicate target or revision")
+
+// A trial may deliberately start from an older base. All consumers of the
+// proposed revision (including later edits) still see the same staged view.
+func (s *session) stage(o *Object) {
+	ensure(s.staged[o.ID] == nil, "duplicate target")
 	o.Version++
 	o.Commit = s.seq
 	s.staged[o.ID] = o
+}
+
+func (s *session) save(o *Object, action string) {
+	prev := o.Version
+	ensure(len(s.log.versions[o.ID]) == prev, "duplicate target or revision")
+	s.stage(o)
 	s.change(o.ID, o.space(), action, prev, o.Version)
 	c := &s.event.Changes[len(s.event.Changes)-1]
 	c.Kind, c.Root, c.Parent = o.Kind, o.Root, o.Parent

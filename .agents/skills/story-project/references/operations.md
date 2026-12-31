@@ -15,7 +15,7 @@
 ## 保存和核对
 - Agent 会话默认看标签。需要精简 JSON 时用 `--compact` 查看 import、preview、submit、adopt、read 和 checkout。需要原始检出或完整回执时加 `--full-out` 指向私有临时目录内的新文件。仅阅读选区时把 `checkout --format json` 的结果重定向到文件，再用 prepare.py --excerpt。原始凭据、完整映射由管理方保管。重新使用原请求号时请求内容须相同，异常时先读原始错误和提示。
 - 导入 TXT 时传 `novelFile`。已有分章的 `novel/1` 时在同一次 import 中传 `productFile` 和 `novelFile`，保留原文件的换行、空白和题记。只有结构化稿时如实标注，不能把重排稿当成原件。
-- 仅在需要交付文件时转换结构化正文。整季用 `export '{"preview":true,"episodeIndex":true}' --json-out 新文件` 核对稿件、时长、缺稿和提醒。按实际集 ID 填 boardByEpisode。默认只附选稿公开引用的笔记。仅在授权范围内按 `novelId` 附指定小说或用 `includeAssetNotes:true` 附全局资产公开引用。`episodeIndex` 仅用于预览。正式导出 ZIP 时去掉它，用 `selectionFile` 复用成功预览。单独导出剧本用 fountain，文字分镜用 shotlist。详见[交付说明](../../../../design/headless/delivery.md)。
+- 仅在需要交付文件时转换结构化正文。整季用 `export '{"preview":true,"episodeIndex":true}' --json-out 新文件` 核对稿件、时长、缺稿和提醒。空稿不计整季总长。调集看选稿集号和依据集号，笔记警告按选稿时点核实。按实际集 ID 填 boardByEpisode。默认只附选稿公开引用的笔记。仅在授权范围内按 `novelId` 附指定小说或用 `includeAssetNotes:true` 附全局资产公开引用。`episodeIndex` 仅用于预览。正式导出 ZIP 时去掉它，用 `selectionFile` 复用成功预览。单独导出剧本用 fountain，文字分镜用 shotlist。详见[交付说明](../../../../design/headless/delivery.md)。
 - 按[交接创作产物](creative.md)提取选区，把创作草稿整理成标准包。新建稿可带 records 一次写入新的内部笔记。采用前用 proposal 加 workspace=both 一起核对拟提交的笔记和依据。检查过的原笔记可用 uses 保留确切版本。需要修改已有笔记时用 edit。
 - 从小说开始时选用小说工作本。已有剧本就直接选集。普通 read 提供 data.object 和 data.hash。对小说根或某一集用 checkout，或 read 传 as=novel/1 或 screenplay/1，取回 data.product 和 data.basis。后者留在调用方。按需把 product 和与当前任务有关的约束交给对应的外部 Skill。没有该 Skill 可以由人或获授权的 Agent 提供同格式结果，不假称已运行。
 - 取回标准产物后，附上原 basis 和已知的准确来源。先 preview 再 submit，依据变动时读差异。保留旧依据需要明确选择。不要为了通过校验而借用新凭据。若创作方已经提交，核对回执即可。

@@ -11,7 +11,7 @@ bin/studio "$P" export '{"target":"BOARD_ID","at":7,"format":"md"}' --raw > "$T/
 
 先查 `data.content`、`durationMs`、`warnings`、`review`。把 7 换成 `data.at`，输出到新文件。`--raw` 将正文写到标准输出，警告或错误写到标准错误，核对退出码后使用文件。
 
-- 剧本更新后，分镜仍按[采用版](sources.md)导出。
+- 剧本更新后，分镜仍按[采用版](sources.md)的标题和内容导出。单项和整季的集号均取选稿时的位置。调集后 `basisEpisodeNumber` 为原集号，`episodeNumber` 为本次集号，`warnings` 提醒差异。正式版与已签发文件保留当时的集序。
 - `review` 有缺项才返回。`missingPicture`、`emptyScene`、`unknownSpeaker`、`missingDuration` 分别提示缺画面、空场、发声者未明、缺镜长。镜长不齐时查看 `estimatedShots`、`missingDurations`、`knownDurationMs`，后续起止留空。按同一选稿读完整 [shot-context](shot-context.md)，逐场核对原话并逐镜试读。
 
 ## 项目 ZIP
@@ -32,6 +32,10 @@ bin/studio "$P" export '{"format":"zip","at":7,"output":"/作品外已有目录/
 ```sh
 bin/studio "$P" export '{"format":"zip","target":"SCREENPLAY_ID","novelId":"NOVEL_ID","includeAssetNotes":true,"checklist":true,"preview":true,"episodeIndex":true}' --json-out "$T/with-attachments.json"
 ```
+
+整季 `durationMs` 只在每集都有非空分镜、每镜都填了镜长时给出。缺稿、空稿或未定镜长只计已知部分 `knownDurationMs`，例如首集 2 秒、第二集空稿，已知 2000 毫秒，整季总长仍未知。
+
+引用笔记按所选保存号判断是否过期，附件始终使用引用时的版本。选稿时已有新版就保留警告，选稿后才改的笔记不会改写旧清单。未同步的磁盘修改只能在当前视图提示。正式版不带后续笔记状态。
 
 ### 让检查和交付使用同一批稿
 

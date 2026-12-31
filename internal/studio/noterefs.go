@@ -27,9 +27,11 @@ func (s *session) noteRefRow(id string, l Link, at int) M {
 	if pinned == nil {
 		return nil
 	}
-	cur := s.find(l.Target, s.at, 0)
+	// Currentness is relative to the selected save. Files on disk only
+	// describe the live view and cannot rewrite a historical checklist.
+	cur := s.find(l.Target, at, 0)
 	row := M{"path": l.Target, "kind": l.Kind, "from": id, "version": l.Version,
-		"hash": pinned.Hash(), "text": str(pinned.Fields, "text"), "pending": s.dirty(l.Target)}
+		"hash": pinned.Hash(), "text": str(pinned.Fields, "text"), "pending": at == s.at && s.dirty(l.Target)}
 	if cur != nil {
 		row["currentVersion"] = cur.Version
 		row["currentHash"] = cur.Hash()
@@ -113,10 +115,15 @@ func pinnedNotesOnly(rows []M) {
 func noteRefWarnings(rows []M) []string {
 	warnings := []string{}
 	for _, row := range rows {
+		var changes []string
+		if row["stale"] == true {
+			changes = append(changes, fmt.Sprintf("已更新到第 %d 版", row["currentVersion"]))
+		}
 		if row["pending"] == true {
-			warnings = append(warnings, fmt.Sprintf("引用笔记 %s 有未同步的外部修改，导出仍按 pin 的第 %d 版。", row["path"], row["version"]))
-		} else if row["stale"] == true {
-			warnings = append(warnings, fmt.Sprintf("引用笔记 %s 已更新到第 %d 版，导出仍按 pin 的第 %d 版。", row["path"], row["currentVersion"], row["version"]))
+			changes = append(changes, "有未同步的外部修改")
+		}
+		if len(changes) > 0 {
+			warnings = append(warnings, fmt.Sprintf("引用笔记 %s %s，本稿仍采用第 %d 版。", row["path"], strings.Join(changes, "，"), row["version"]))
 		}
 	}
 	return warnings

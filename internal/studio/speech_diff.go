@@ -131,7 +131,7 @@ func compareSpeech(script, audio *speechStream) []M {
 func (x *shotScript) speechDiff(rows []M) []M {
 	var original, cut speechStream
 	for _, n := range x.ordered {
-		if n.Kind == "block" && (n.Fields["kind"] == "dialogue" || n.Fields["kind"] == "narration") {
+		if n.Kind == "block" && spokenBlock(str(n.Fields, "kind")) {
 			original.add(n.Fields, M{"scene": x.byID[n.Parent].Key, "key": n.Key})
 		}
 	}

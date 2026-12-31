@@ -58,7 +58,7 @@ func TestCandidateDependentNote(t *testing.T) {
 	s := project(t)
 	const earlier = "workspace/prior.md"
 	const path = "workspace/board.md"
-	call(t, s, "submit", edit(earlier, 0, "text", "old"))
+	call(t, s, "submit", edit(t, s, earlier, 0, "text", "old"))
 	n := read(t, s, earlier)
 	prior := M{"target": earlier, "version": n.Version, "hash": n.Hash()}
 	note := M{"path": path, "text": "private choice", "uses": []M{prior}}
@@ -69,7 +69,7 @@ func TestCandidateDependentNote(t *testing.T) {
 		!strings.Contains(enc(call(t, s, "proposal", M{"target": c, "workspace": "both"})), "private choice") {
 		t.Fatal("proposal disclosure")
 	}
-	call(t, s, "submit", edit(earlier, 1, "text", "new"))
+	call(t, s, "submit", edit(t, s, earlier, 1, "text", "new"))
 	public := call(t, s, "proposal", M{"target": c})
 	if public["stale"] != true || strings.Contains(enc(public), "workspace/") || enc(public["conflicts"]) != enc([]M{{"internal": true}}) {
 		t.Fatal("unexpected public conflict", public["conflicts"])
@@ -116,7 +116,7 @@ func TestRecordPendingDiskEdit(t *testing.T) {
 func TestRecordCannotUseExternallyEditedDraft(t *testing.T) {
 	s := project(t)
 	const id = "workspace/drafts/剧本/01.json"
-	call(t, s, "submit", edit(id, 0, "text", `{"title":"original"}`))
+	call(t, s, "submit", edit(t, s, id, 0, "text", `{"title":"original"}`))
 	draft := read(t, s, id)
 	pkg := M{"product": fixture(t, "screenplay"), "records": []M{{
 		"path": "workspace/assembled.md", "text": "read draft",
@@ -142,15 +142,15 @@ func TestRecordCannotUseExternallyEditedDraft(t *testing.T) {
 func TestEditChecksReadDependenciesAgainAtSubmit(t *testing.T) {
 	s := project(t)
 	const plan, out = "workspace/plan.md", "workspace/out.md"
-	call(t, s, "submit", edit(plan, 0, "text", "first"))
+	call(t, s, "submit", edit(t, s, plan, 0, "text", "first"))
 	req := func(pin M) M {
-		r := edit(out, 0, "text", "draft")
+		r := edit(t, s, out, 0, "text", "draft")
 		r["requires"] = []M{pin}
 		return r
 	}
 	pin := M{"target": plan, "version": 1, "hash": read(t, s, plan).Hash()}
 	call(t, s, "preview", req(pin))
-	call(t, s, "submit", edit(plan, 1, "text", "new"))
+	call(t, s, "submit", edit(t, s, plan, 1, "text", "new"))
 	bad(t, s, "INPUT_CHANGED", "submit", req(pin))
 	pin["version"] = 2
 	bad(t, s, "INPUT_CHANGED", "preview", req(pin))

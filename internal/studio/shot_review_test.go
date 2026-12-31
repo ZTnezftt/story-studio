@@ -23,7 +23,7 @@ func noSpeechVerdict(t *testing.T, value any) {
 func TestRebindShowsChangedScriptWithoutScoringSpeech(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	call(t, s, "submit", edit(a.b9, 1, "text", "对白九。🌙好"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "对白九。🌙好"))
 	input := call(t, s, "checkout", M{"target": a.ep})
 	req := M{"mode": "rebind", "target": a.board, "basis": input["basis"], "baseAt": 3, "confirm": true}
 	preview := call(t, s, "preview", req)
@@ -155,7 +155,7 @@ func TestRebindAndDeliveryKeepIndependentDialogue(t *testing.T) {
 	scene := read(t, s, read(t, s, a.ep).Children[0])
 	ep := as[[]M](as[M](a.input["product"])["episodes"])[0]
 	blocks := as[[]M](as[[]M](ep["scenes"])[0]["blocks"])
-	call(t, s, "submit", edit(scene.ID, 1, "blocks", append(blocks,
+	call(t, s, "submit", edit(t, s, scene.ID, 1, "blocks", append(blocks,
 		M{"key": "line", "kind": "dialogue", "text": "补充的一句。", "speaker": "角色乙"},
 		M{"key": "sub", "kind": "subtitle", "text": "月🌙亮"},
 		M{"key": "move", "kind": "action", "text": "落座。"})))
@@ -196,7 +196,7 @@ func TestRebindAndDeliveryKeepIndependentDialogue(t *testing.T) {
 	if !strings.Contains(z["01-剧本.fountain"], "补充的一句。") || strings.Contains(z["02-分镜.csv"], "补充的一句。") {
 		t.Fatal("unexpected delivery")
 	}
-	call(t, s, "submit", edit(first.ID, 2, "audio", []M{original, full}))
+	call(t, s, "submit", edit(t, s, first.ID, 2, "audio", []M{original, full}))
 	noSpeechVerdict(t, call(t, s, "export", M{"preview": true}))
 	if !strings.Contains(delivered(t, s, M{})["02-分镜.csv"], "补充的一句。") {
 		t.Fatal("missing restored cue")

@@ -20,19 +20,19 @@ func oneBoard(t *testing.T, s *Store, params M) M {
 func TestShotContextUsesEachBoardsBasis(t *testing.T) {
 	s := project(t)
 	a, b := seed(t, s, false), seed(t, s, false)
-	call(t, s, "submit", edit(a.b9, 1, "text", "新🌙字！"))
-	call(t, s, "submit", edit(b.b9, 1, "text", "另一个版本。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "新🌙字！"))
+	call(t, s, "submit", edit(t, s, b.b9, 1, "text", "另一个版本。"))
 	for i, x := range []sample{a, b} {
 		basis := call(t, s, "checkout", M{"target": x.ep})["basis"]
 		call(t, s, "submit", M{"mode": "rebind", "target": x.board, "basis": basis, "baseAt": 6 + i, "confirm": true})
 	}
-	call(t, s, "submit", edit(a.b9, 2, "text", "这个改动尚未换版"))
+	call(t, s, "submit", edit(t, s, a.b9, 2, "text", "这个改动尚未换版"))
 	page := call(t, s, "shot-context", M{"after": 6, "at": 8, "limit": 1, "selection": "changed"})
 	next := as[M](page["next"])
 	if integer(page, "boardCount") != 2 || integer(next, "at") != 8 || integer(next, "after") != 6 {
 		t.Fatal(page)
 	}
-	call(t, s, "submit", edit(b.m8, 1, "action", "晚于分页，不应该出现"))
+	call(t, s, "submit", edit(t, s, b.m8, 1, "action", "晚于分页，不应该出现"))
 	other := call(t, s, "shot-context", next)
 	boards := append(as[[]M](page["items"]), as[[]M](other["items"])...)
 	if len(boards) != 2 || boards[0]["board"] == boards[1]["board"] || other["next"] != nil {
@@ -94,7 +94,7 @@ func TestShotContextInsertedBlockAndAlternateCuts(t *testing.T) {
 	ep := as[[]M](as[M](a.input["product"])["episodes"])[0]
 	blocks := as[[]M](as[[]M](ep["scenes"])[0]["blocks"])
 	added := M{"key": "new", "kind": "action", "text": "门开了。"}
-	call(t, s, "submit", edit(scene.ID, 1, "blocks", append(blocks, added)))
+	call(t, s, "submit", edit(t, s, scene.ID, 1, "blocks", append(blocks, added)))
 	report := call(t, s, "shot-context", M{"after": 3})
 	boards := as[[]M](report["items"])
 	if len(boards) != 2 || boards[1]["board"] != alt["id"] {
@@ -125,7 +125,7 @@ func TestShotContextOrderRestoreFormalAndSearch(t *testing.T) {
 	approve(t, s, a.board)
 	ids := slices.Clone(board.Children)
 	ids[0], ids[1] = ids[1], ids[0]
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "order": ids}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "order": ids}}})
 	changed := oneBoard(t, s, M{"after": 2, "selection": "changed", "neighbors": 0})
 	moved := as[[]M](changed["shots"])
 	if len(moved) != 2 || moved[0]["key"] != "m2" || integer(moved[0], "previousNumber") != 2 || integer(as[M](changed["counts"]), "revisedShots") != 0 {
@@ -139,9 +139,9 @@ func TestShotContextOrderRestoreFormalAndSearch(t *testing.T) {
 	restore["previewId"] = call(t, s, "restore", restore)["previewId"]
 	restore["confirm"] = true
 	call(t, s, "restore", restore)
-	call(t, s, "submit", edit(a.m2, 1, "action", "手机转向窗户，输入「雨🌙雪，A1」后发送。"))
-	call(t, s, "submit", edit(a.m8, 1, "size", read(t, s, a.m8).Fields["size"]))
-	call(t, s, "submit", edit("workspace/test.md", 0, "text", "不属于本轮正文"))
+	call(t, s, "submit", edit(t, s, a.m2, 1, "action", "手机转向窗户，输入「雨🌙雪，A1」后发送。"))
+	call(t, s, "submit", edit(t, s, a.m8, 1, "size", read(t, s, a.m8).Fields["size"]))
+	call(t, s, "submit", edit(t, s, "workspace/test.md", 0, "text", "不属于本轮正文"))
 	hint := as[M](call(t, s, "handoff", nil)["recentBoardHint"])
 	if integer(hint, "after") != 5 || integer(hint, "through") != 7 || integer(hint, "shotCount") != 2 || as[M](hint["preceding"])["op"] != "restore" {
 		t.Fatal(hint)
@@ -150,7 +150,7 @@ func TestShotContextOrderRestoreFormalAndSearch(t *testing.T) {
 	if integer(as[[]M](first["items"])[0], "commit") != 7 || integer(as[M](first["next"]), "through") != 8 {
 		t.Fatal(first)
 	}
-	call(t, s, "submit", edit(a.m2, 2, "size", "全景"))
+	call(t, s, "submit", edit(t, s, a.m2, 2, "size", "全景"))
 	page := call(t, s, "change-summary", as[M](first["next"]))
 	if integer(as[[]M](page["items"])[0], "commit") != 6 || !strings.Contains(enc(page["items"]), "m2") {
 		t.Fatal(page)
@@ -166,7 +166,7 @@ func TestShotContextPreservesSpokenOrderAndCounts(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	board := read(t, s, a.board)
-	call(t, s, "submit", edit(a.b9, 1, "text", "月🌙乙1"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "月🌙乙1"))
 	patch := func(n int, audio []M) M {
 		shot := read(t, s, board.Children[n-1])
 		return M{"target": shot.ID, "base": 1, "baseHash": shot.Hash(), "set": M{"audio": audio}}
@@ -185,12 +185,12 @@ func TestShotContextPreservesSpokenOrderAndCounts(t *testing.T) {
 		integer(shots[6], "spokenChars") != 2 || integer(shots[7], "spokenChars") != 1 || len(as[[]M](out["review"])) != 0 {
 		t.Fatal(out)
 	}
-	call(t, s, "submit", edit(board.Children[6], 2, "audio", []M{{"speaker": "角色丙", "text": "月🌙"}}))
-	call(t, s, "submit", edit(a.m8, 2, "audio", []M{{"speaker": "角色丙", "text": "乙1"}}))
+	call(t, s, "submit", edit(t, s, board.Children[6], 2, "audio", []M{{"speaker": "角色丙", "text": "月🌙"}}))
+	call(t, s, "submit", edit(t, s, a.m8, 2, "audio", []M{{"speaker": "角色丙", "text": "乙1"}}))
 	noSpeechVerdict(t, oneBoard(t, s, M{"target": a.board}))
 	// Preserve the chosen order, even inside a single shot. The director
 	// sees the original and the cut, including a deliberate reversal.
-	call(t, s, "submit", edit(a.m8, 3, "audio", []M{{"speaker": "角色丙", "text": "1"}, {"speaker": "角色丙", "text": "乙"}}))
+	call(t, s, "submit", edit(t, s, a.m8, 3, "audio", []M{{"speaker": "角色丙", "text": "1"}, {"speaker": "角色丙", "text": "乙"}}))
 	reversed := oneBoard(t, s, M{"target": a.board})
 	noSpeechVerdict(t, reversed)
 	cues := as[[]M](as[[]M](reversed["shots"])[7]["audio"])
@@ -239,7 +239,7 @@ func TestShotKeyAndCrossBlockOrder(t *testing.T) {
 	board := read(t, s, a.board)
 	ids := board.Children
 	ids[2], ids[4] = ids[4], ids[2]
-	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "order": ids}}})
+	call(t, s, "submit", M{"mode": "edit", "edits": []M{{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "order": ids}}})
 	out := oneBoard(t, s, M{"target": a.board, "summaryOnly": true, "after": 4})
 	noSpeechVerdict(t, out)
 	if len(as[[]M](out["orderChanges"])) != 2 || len(as[[]M](out["review"])) != 0 {
@@ -250,7 +250,7 @@ func TestShotKeyAndCrossBlockOrder(t *testing.T) {
 func TestShotContextTracksNewEdgesAndPinOnly(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	call(t, s, "submit", edit(a.b10, 1, "text", "换道具。"))
+	call(t, s, "submit", edit(t, s, a.b10, 1, "text", "换道具。"))
 	old := oneBoard(t, s, M{"after": 2})
 	if integer(as[M](old["counts"]), "pendingShots") != 1 {
 		t.Fatal(old)

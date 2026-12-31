@@ -24,7 +24,8 @@ func reviewCut(board *Object, shots []*Object) *cutReview {
 	cut := &cutReview{rows: make([]M, 0, len(shots)), issues: []M{}}
 	elapsed, timed, spoken, voiced := 0, 0, 0, 0
 	clock := true
-	for sceneIndex, sc := range as[[]M](board.Fields["scenes"]) {
+	ensure(len(shots) == len(board.Children), "incomplete shot list")
+	for sceneIndex, sc := range boardScenes(board) {
 		if integer(sc, "count") == 0 {
 			cut.issues = append(cut.issues, M{"issue": "emptyScene", "scene": sc["scene"], "sceneKey": sc["key"]})
 		}
@@ -66,16 +67,33 @@ func reviewCut(board *Object, shots []*Object) *cutReview {
 			cut.rows = append(cut.rows, row)
 		}
 	}
-	cut.timing = timingSummary(len(shots), timed, elapsed, voiced)
-	cut.timing["spokenChars"] = spoken
+	cut.timing = timingTotals{shots: len(shots), timed: timed, ms: elapsed, voiced: voiced, spoken: spoken}.summary()
 	return cut
 }
 
-// estimatedShots counts durations actually supplied by the director.
-func timingSummary(count, timed, ms, voiced int) M {
-	result := M{"shots": count, "estimatedShots": timed, "missingDurations": count - timed, "knownDurationMs": ms, "voicedShots": voiced}
-	if timed == count && count > 0 {
-		result["durationMs"] = ms
+// A missing or empty episode has unknown duration, even when every shot
+// in the other episodes was timed. Keep the known subtotal independently.
+type timingTotals struct {
+	shots, timed, ms, voiced, spoken int
+	incomplete                       bool
+}
+
+func (t *timingTotals) addEpisode(timing M) {
+	ms := integer(timing, "knownDurationMs")
+	ensure(ms <= maxDurationMs-t.ms, "total duration exceeds exact millisecond range")
+	t.ms += ms
+	t.shots += integer(timing, "shots")
+	t.timed += integer(timing, "estimatedShots")
+	t.voiced += integer(timing, "voicedShots")
+	t.spoken += integer(timing, "spokenChars")
+	t.incomplete = t.incomplete || timing["durationMs"] == nil
+}
+
+func (t timingTotals) summary() M {
+	result := M{"shots": t.shots, "estimatedShots": t.timed, "missingDurations": t.shots - t.timed,
+		"knownDurationMs": t.ms, "voicedShots": t.voiced, "spokenChars": t.spoken}
+	if !t.incomplete && t.timed == t.shots && t.shots > 0 {
+		result["durationMs"] = t.ms
 	}
 	return result
 }

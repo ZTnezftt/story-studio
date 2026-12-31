@@ -183,20 +183,21 @@ func (s *session) delivery(r M, at int) M {
 				index = append(index, row)
 			}
 			if board == nil {
+				table.addEpisode(nil)
 				warnings = append(warnings, fmt.Sprintf("第 %d 集尚无分镜。", i+1))
 				continue
 			}
 			picks[epID] = board.ID
 			roots = append(roots, board)
-			cut := s.boardReviewAt(board, at)
-			alerts, review := s.boardReview(board, at, i+1, true, cut)
-			warnings = append(warnings, alerts...)
-			issues = append(issues, review...)
-			s.addShots(table, board, cut, i+1)
+			cut := s.deliveryBoard(board, at, true)
+			warnings = append(warnings, cut.warnings...)
+			issues = append(issues, cut.issues...)
+			table.addShots(cut)
 			if row != nil {
 				row["board"], row["boardVersion"], row["basisAt"] = board.ID, board.Version, board.Basis.At
 				maps.Copy(row, cut.timing)
-				row["boardWarnings"], row["reviewCount"] = len(alerts), len(review)
+				row["basisEpisodeNumber"] = cut.basisNumber
+				row["boardWarnings"], row["reviewCount"] = len(cut.warnings), len(cut.issues)
 			}
 		}
 		if table.shots > 0 {
@@ -207,9 +208,6 @@ func (s *session) delivery(r M, at int) M {
 	selectedNotes := len(notes)
 	includeAssets := r["includeAssetNotes"] == true
 	notes, available := s.withAssetNotes(notes, at, includeAssets)
-	if at != s.at {
-		pinnedNotesOnly(notes)
-	}
 	noteWarnings := noteRefWarnings(notes)
 	// Keep note paths, object IDs and private review data out of this file.
 	if r["checklist"] == true {
@@ -242,11 +240,7 @@ func (s *session) delivery(r M, at int) M {
 		out["novelId"] = novel.ID
 		out["novelTitle"] = novel.Fields["title"]
 	}
-	maps.Copy(out, timingSummary(table.shots, table.timed, table.ms, table.voiced))
-	if len(picks) != count {
-		// The available boards are timed, but a missing episode has no runtime.
-		delete(out, "durationMs")
-	}
+	maps.Copy(out, table.summary())
 	if len(issues) > 0 {
 		out["review"] = issues
 	}

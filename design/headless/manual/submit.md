@@ -6,7 +6,7 @@
 
 ## 按 ID 批改
 
-`bin/studio "$P" read '{"target":"SHOT_ID"}'` 返回 `data.object.version` 和 `data.hash`，分别填入 `base` 和 `baseHash`。每项使用自己的凭据。保存到 `$T/request.json`。
+`bin/studio "$P" read '{"target":"SHOT_ID"}'` 返回 `data.object.version` 和 `data.hash`，分别填入 `base` 和 `baseHash`。每项使用自己的凭据。已有对象通过 ID 编辑时，`validate`、`preview` 和 `submit` 都核验这两个值，候选也一样。用 `base:0` 新建不填摘要。保存到 `$T/request.json`。
 
 ```json
 {
@@ -37,11 +37,15 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 }
 ```
 
-提交候选后，用 `proposal '{"target":"CANDIDATE_ID","workspace":"both"}'` 核对 `data.candidate` 对应的保护项与冲突。候选不会自动取代正文。采用或拒绝需明确授权。
+提交候选后，用 `proposal '{"target":"CANDIDATE_ID","workspace":"both"}'` 核对 `data.candidate` 对应的保护项与冲突。同批新类型和卡片可一起试算，只有采用才发布。`hiddenReferences` 表示默认视图隐藏了笔记引用，不能据此清空原稿。候选不会自动取代正文。采用或拒绝需明确授权。
+
+候选中的 `refs`、`noteRefs` 未写版本时，以提候选时的已保存版本为准。管理方用 `workspace:"both"` 核对 `referenceInputs`。例如参考笔记从第 1 版改成第 2 版，采用会返回 `INPUT_CHANGED`。核实后重新提案。若原本明确选了第 1 版，采用仍引用第 1 版。同批互引跟随同批结果。`inputPolicy` 只控制检出依据，不能替代对笔记的核对。
 
 ## 直引小说选段
 
 `episode.py` 和 `prepare.py` 生成的剧本包可带 `sourceKeys`。保留整个包和配套 `basisFile`，提交方不要手拼或删减选区。提交与候选采用会重新核验[选区及上级](sources.md#按原文选区核对)。新剧本的 `sourceBasis` 与实际输入必须一致，取材关系和原文记录只能指向这些段落。直接写内部草稿时也能随 `mode=edit` 使用该范围。它不能缩小按短名编辑已有正文的检查范围，也不能与 `inputPolicy=pinned` 同用。需要引用整章或原著全本时沿用完整检出。
+
+`productFile` 可放标准产物，也可放以 `product` 为主体的交稿包。包外层只另收 `links`、`records`、`noteRefs`、`sourceBasis` 和 `sourceKeys`。例如 `noteRefs` 放在包里与直接传入等效，不能两处重复。`basisFile`、模式和请求号写在提交请求。重复的 JSON 键或不能原样表示的数字应先修正，准备脚本不会替你选值或舍入。
 
 ## 新交一份分镜
 

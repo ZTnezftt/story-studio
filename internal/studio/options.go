@@ -19,8 +19,8 @@ var commandOptions = map[string][]string{
 	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
 	"change-summary": {"requestIds", "workspace", "target", "after", "through", "offset", "limit"},
-	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline", "terms", "compareSpeech", "speechSummary"},
-	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates", "countOnly", "summaryOnly"},
+	"shot-context":   {"target", "boardIds", "includeScript", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline", "terms", "compareSpeech", "speechSummary"},
+	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates", "pictureMatch", "groupBy", "countOnly", "summaryOnly"},
 	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
 }
@@ -76,7 +76,7 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly", "checklist", "includeAssetNotes", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline", "compareSpeech", "speechSummary":
+		case "preview", "confirm", "scan", "countOnly", "checklist", "includeAssetNotes", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline", "includeScript", "compareSpeech", "speechSummary":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
 		case "targets":
@@ -87,7 +87,7 @@ func checkOptions(op string, r M) {
 			for ep, id := range ids {
 				ensure(ep != "" && id != "", "boardByEpisode requires nonempty IDs")
 			}
-		case "kinds", "requestIds", "terms":
+		case "kinds", "requestIds", "terms", "boardIds":
 			var kinds []*string
 			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), k+" must be an array of strings")
 		case "version":
@@ -107,6 +107,14 @@ func checkOptions(op string, r M) {
 			_, ok := v.(string)
 			ensure(ok, k+" must be a string")
 		}
+	}
+	if op == "search" && r["groupBy"] != nil {
+		ensure(r["groupBy"] == "board" && r["kind"] == "shot" && r["duplicates"] != true && r["countOnly"] != true,
+			"groupBy=board requires ordinary shot search")
+	}
+	if op == "search" && r["pictureMatch"] != nil {
+		ensure(r["kind"] == "shot" && r["duplicates"] == true && (r["pictureMatch"] == "fields" || r["pictureMatch"] == "text"),
+			"pictureMatch requires kind=shot, duplicates=true and fields or text")
 	}
 	if op == "impact" {
 		if col := str(r, "collection"); col != "" {

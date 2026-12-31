@@ -11,6 +11,8 @@ type shotReview struct {
 	s                                        *session
 	at, after, neighbors, targetMs           int
 	compare, summary, outline, compareSpeech bool
+	includeScript                            bool
+	scripts                                  map[Basis]*shotScript
 	focus, selection                         string
 	related                                  map[string][]M
 	terms                                    []string
@@ -24,7 +26,7 @@ type reviewBoard struct {
 func (s *session) shotContext(r M, at, limit int) M {
 	q := &shotReview{s: s, at: at, after: integer(r, "after"), compare: r["after"] != nil,
 		summary: r["summaryOnly"] == true, outline: r["outline"] == true, selection: str(r, "selection"), neighbors: 1,
-		related: map[string][]M{}}
+		related: map[string][]M{}, scripts: map[Basis]*shotScript{}, includeScript: r["includeScript"] == true}
 	speech := r["speechSummary"] == true
 	if speech {
 		ensure(!q.compare && !q.outline && r["neighbors"] == nil && (r["selection"] == nil || q.selection == "all"),
@@ -67,6 +69,10 @@ func (s *session) shotContext(r M, at, limit int) M {
 		out["formalVersion"] = r["formalVersion"]
 	}
 	boards := q.boards(r, out)
+	if q.includeScript {
+		ensure(q.outline && q.selection == "all" && q.focus == "", "includeScript requires outline of whole boards")
+		out["includeScript"] = true
+	}
 	if speech {
 		ensure(q.focus == "", "speechSummary requires a whole board, episode or screenplay")
 		out["speechSummary"] = true
@@ -116,6 +122,24 @@ func (s *session) shotContext(r M, at, limit int) M {
 // An episode with alternative boards has no implicit winner.
 func (q *shotReview) boards(r, out M) []reviewBoard {
 	s := q.s
+	// An explicit set is also an explicit order. Do not inspect any other
+	// cut, even one based on the same episode at the same save.
+	if r["boardIds"] != nil {
+		ensure(r["target"] == nil && r["formalVersion"] == nil && r["shotKey"] == nil && !q.compare,
+			"boardIds cannot be combined with target, formalVersion, shotKey or after")
+		ids := as[[]string](r["boardIds"])
+		ensure(len(ids) > 0 && len(ids) <= 100, "supply 1..100 boardIds")
+		seen := map[string]bool{}
+		boards := make([]reviewBoard, 0, len(ids))
+		for _, id := range ids {
+			ensure(objectID(id) && !seen[id], "boardIds must contain distinct board IDs")
+			seen[id] = true
+			board := s.get(id, q.at)
+			ensure(board.Kind == "storyboard", "boardIds must contain storyboard IDs")
+			boards = append(boards, reviewBoard{board, s.episodeLocation(board.Basis.Target, q.at)})
+		}
+		return boards
+	}
 	var target *Object
 	if r["target"] != nil {
 		target = s.get(need(r, "target"), q.at)
@@ -266,6 +290,8 @@ func (q *shotReview) withTarget(timing M) M {
 		timing["targetMs"] = q.targetMs
 		if ms, ok := timing["durationMs"].(int); ok {
 			timing["differenceMs"] = ms - q.targetMs
+		} else if known := integer(timing, "knownDurationMs"); known > q.targetMs {
+			timing["knownOverTargetMs"] = known - q.targetMs
 		}
 	}
 	return timing
@@ -305,36 +331,43 @@ func (q *shotReview) speechSummary(b reviewBoard) M {
 	return out
 }
 
+// Reuse only exactly equal bases, including the snapshot fingerprint.
+// Parallel cuts of an episode may have been made at different saves.
+func (q *shotReview) script(b *Basis) *shotScript {
+	if q.scripts[*b] == nil {
+		q.scripts[*b] = q.s.shotScript(b)
+	}
+	return q.scripts[*b]
+}
+
 // The two comparisons answer distinct questions. The first explains the
 // rebind. The second shows upstream work the selected board has not taken.
 func (q *shotReview) inspect(b reviewBoard) M {
 	board, out := b.board, b.location
 	s := q.s
 	out["board"], out["version"], out["basisAt"] = board.ID, board.Version, board.Basis.At
-	out["basisEpisodeNumber"] = position(s.get(str(out, "screenplay"), board.Basis.At), board.Basis.Target)
-	current := s.shotScript(board.Basis)
+	current := q.script(board.Basis)
+	out["basisEpisodeNumber"] = current.context["position"]
 	out["title"] = current.ordered[0].Fields["title"]
 	var previous *shotScript
 	var oldBoard *Object
-	oldNumber := map[string]int{}
+	var placements map[string]placement
 	if q.compare {
 		oldBoard = s.find(board.ID, q.after, 0)
 		if oldBoard != nil {
 			out["previousBasisAt"], out["previousVersion"] = oldBoard.Basis.At, oldBoard.Version
 			previous = current
 			if *oldBoard.Basis != *board.Basis {
-				previous = s.shotScript(oldBoard.Basis)
+				previous = q.script(oldBoard.Basis)
 			}
-			for i, id := range oldBoard.Children {
-				oldNumber[id] = i + 1
-			}
+			placements = positions(oldBoard).compare(board)
 		} else {
 			out["created"] = true
 		}
 	}
 	head := current
 	if board.Basis.At != q.at {
-		head = s.shotScript(&Basis{Project: s.uid, Target: board.Basis.Target, At: q.at})
+		head = q.script(&Basis{Project: s.uid, Target: board.Basis.Target, At: q.at})
 	}
 	applied, bound := scriptDelta(previous, current, !q.summary && !q.outline)
 	outstanding, pending := scriptDelta(current, head, !q.summary && !q.outline)
@@ -378,11 +411,14 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	for i, shot := range shots {
 		row := cut.rows[i]
 		var old *Object
-		if oldNumber[shot.ID] != 0 {
+		place, existed := placements[shot.ID]
+		if existed {
 			old = s.get(shot.ID, q.after)
 		}
 		revised := q.compare && (old == nil || old.Version != shot.Version)
-		moved := old != nil && oldNumber[shot.ID] != i+1
+		// Retain display-number changes for readers locating a shot after
+		// insertion. Count actual moves exactly as in the write receipt.
+		moved := existed && (place.moved() || place.before.number != place.after.number)
 		if revised {
 			kind := shotChange(old, shot)
 			changes[kind] = append(changes[kind], shot.Key)
@@ -394,14 +430,21 @@ func (q *shotReview) inspect(b reviewBoard) M {
 			}
 		}
 		if moved {
-			counts["movedShots"]++
-			movedKeys = append(movedKeys, M{"key": shot.Key, "from": oldNumber[shot.ID], "to": i + 1})
-			row["previousNumber"] = oldNumber[shot.ID]
+			move := place.describe()
+			if place.moved() {
+				counts["movedShots"]++
+			} else {
+				counts["renumberedShots"]++
+				move["renumberedOnly"] = true
+			}
+			move["key"] = shot.Key
+			movedKeys = append(movedKeys, move)
+			row["previousNumber"], row["previousSceneKey"] = place.before.number, place.before.scene
 		}
 		direct, suggested := current.changedSource(row, bound)
 		direct = direct || usesChanged(shot, bound) || usesChanged(old, bound)
 		if old != nil {
-			linked, possible := previous.changedSource(oldCut.rows[oldNumber[shot.ID]-1], bound)
+			linked, possible := previous.changedSource(oldCut.rows[place.before.number-1], bound)
 			direct, suggested = direct || linked, suggested || possible
 		}
 		stale, possible := current.changedSource(row, pending)
@@ -421,7 +464,7 @@ func (q *shotReview) inspect(b reviewBoard) M {
 			counts["pendingSuggestions"]++
 		}
 		if !q.summary && !q.outline && old != nil && (revised || moved || direct || suggested) {
-			row["before"] = oldCut.rows[oldNumber[shot.ID]-1]
+			row["before"] = oldCut.rows[place.before.number-1]
 		}
 		if v := q.related[shot.ID]; len(v) > 0 {
 			row["related"] = v
@@ -472,7 +515,7 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 		}
 		if q.outline {
 			light := M{}
-			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sceneSource", "sceneCandidates", "sourceScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "neighbor", "basisChanged", "scriptChanged", "basisSuggested", "scriptSuggested", "spokenChars"} {
+			for _, key := range []string{"id", "key", "number", "version", "commit", "durationMs", "startMs", "endMs", "scene", "sceneNumber", "sceneKey", "scriptScenes", "sceneSource", "sceneCandidates", "sourceScenes", "sources", "matches", "linkStatus", "size", "angle", "move", "sound", "notes", "audio", "start", "action", "end", "change", "changedFields", "previousNumber", "previousSceneKey", "neighbor", "basisChanged", "scriptChanged", "basisSuggested", "scriptSuggested", "spokenChars"} {
 				if v, ok := row[key]; ok {
 					light[key] = v
 				}
@@ -501,7 +544,7 @@ func (q *shotReview) selectRows(out M, script *shotScript, rows []M, focus map[i
 			}
 		}
 	}
-	if q.outline {
+	if q.outline && !q.includeScript {
 		out["shots"] = selected
 		return
 	}

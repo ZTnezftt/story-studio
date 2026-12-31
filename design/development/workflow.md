@@ -20,7 +20,7 @@
 | QA 复测 | QA Agent 独立验证真实使用效果并裁决工单。 |
 | 发布 `main` | 单独确认发布授权、候选版本与 QA 结论，按[构建与完整回归](build.md)验证发布候选。合入 `dev` 不自动发布。 |
 
-关联检查用 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`。同一内容已经跑过全量时无需单独再跑。完整回归清单中的 Python 用例在开发阶段按影响范围选择。
+关联检查用 `go test -count=1 ./cmd/studio -run '^TestMaintenance'`。同一内容已经跑过全量时无需单独再跑。开发阶段用 `python3 -B tests/regress.py --list` 核对独立套件，按影响范围选择专项。`--full` 已含全量 Go 测试、静态检查、构建和全部 Python 回归，通过的同一份代码无需重复执行。
 
 ### 复用验证结果
 

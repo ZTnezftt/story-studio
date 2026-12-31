@@ -151,12 +151,13 @@ func (s *session) restoreVersion(r M, dry bool) M {
 			item["source"] = old
 			previewChanges(item, enc(current.Fields) != enc(old.Fields) || !slices.Equal(current.Children, old.Children),
 				enc(current.Basis) != enc(old.Basis) || !slices.Equal(current.Refs, old.Refs))
-			s.n++
-		} else {
-			old.Version = current.Version
-			old.Protected = current.Protected || old.Protected || strings.HasPrefix(s.actor, "human/") && !isDoc(old.Kind)
-			s.save(old, "restore")
 		}
+		// Keep the source revision in the plan intact. Stage the same new
+		// revision for validation and receipt calculation in both paths.
+		next := *old
+		next.Version = current.Version
+		next.Protected = current.Protected || old.Protected || strings.HasPrefix(s.actor, "human/") && !isDoc(old.Kind)
+		s.save(&next, "restore")
 		items = append(items, item)
 	}
 	result := M{"target": target, "at": at, "scope": scope, "written": items}

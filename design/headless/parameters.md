@@ -34,17 +34,17 @@
 
 | 参数 | 命令与子操作 |
 |---|---|
-| `q`、`duplicates` | `search` |
+| `q`、`duplicates`、`pictureMatch` | `search` |
 | `summaryOnly` | `search`、`shot-context` |
 | `requestIds` | `change-summary` |
 | `select` | `get`、`find`、`context` |
 | `where`、`search`、`link`、`sort` | `find`、`aggregate` |
 | `metrics` | `aggregate` |
-| `groupBy` | `aggregate`、`impact` |
+| `groupBy` | `aggregate`、`impact`、`search` |
 | `countOnly` | `search`、`impact` |
 | `locate` | `impact` |
 | `before` | `context` |
-| `shotKey`、`neighbors`、`selection`、`speechSummary`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
+| `boardIds`、`includeScript`、`shotKey`、`neighbors`、`selection`、`speechSummary`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
 | `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |

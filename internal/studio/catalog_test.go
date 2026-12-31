@@ -28,8 +28,8 @@ func TestCatalogSnapshotsAndOrder(t *testing.T) {
 		t.Fatal(first)
 	}
 	call(t, s, "submit", M{"mode": "edit", "edits": []M{
-		{"target": a.board, "base": 1, "order": append([]string{a.m8}, ids[:len(ids)-1]...)},
-		{"target": a.m2, "base": 1, "set": M{"action": "新的画面"}},
+		{"target": a.board, "base": 1, "baseHash": revisionHash(t, s, a.board, 1), "order": append([]string{a.m8}, ids[:len(ids)-1]...)},
+		{"target": a.m2, "base": 1, "baseHash": revisionHash(t, s, a.m2, 1), "set": M{"action": "新的画面"}},
 	}})
 	old := call(t, s, "catalog", M{"parent": a.board, "at": at, "offset": first["nextOffset"], "limit": 1})
 	row := as[[]M](old["items"])[0]
@@ -76,7 +76,7 @@ func TestHistoryDistinguishesDescendantRevisions(t *testing.T) {
 	ep := read(t, s, a.ep)
 	historical := call(t, s, "catalog", M{"parent": a.board})
 	at := integer(historical, "at")
-	call(t, s, "submit", edit(a.b9, 1, "text", "确认改动"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "确认改动"))
 	now := call(t, s, "catalog", M{"parent": a.board})
 	// The board's basis is an episode, whose own version did not advance.
 	if read(t, s, a.ep).Version != ep.Version {
@@ -104,7 +104,7 @@ func TestHistoryDistinguishesDescendantRevisions(t *testing.T) {
 		}
 	}
 	page := call(t, s, "history", M{"target": a.b9, "limit": 1})
-	call(t, s, "submit", edit(a.b9, 2, "text", "第三版"))
+	call(t, s, "submit", edit(t, s, a.b9, 2, "text", "第三版"))
 	second := call(t, s, "history", M{"target": a.b9, "at": page["at"], "offset": page["nextOffset"], "limit": 1})
 	if integer(as[[]M](second["items"])[0], "version") != 1 || second["nextOffset"] != nil {
 		t.Fatal(second)

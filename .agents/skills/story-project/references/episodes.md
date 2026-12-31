@@ -32,11 +32,13 @@
 
 需要观察多集对白和旁白字数变化时，可在 `save`、`read`、`assemble` 使用 `--short-drama`。它不预设单集时长、字数目标或语速。结合成稿检查事件是否提前用尽。定长委托按人物语气连读本集，给动作和沉默留时间。若明显说不完，在剧本阶段处理重复解释或调整事件安排。
 
-- 给 `save` 或 `read` 传 `--target-ms 60000` 对照本次委托的单集目标。已有整集排练或试读计时，可同时传 `--trial-ms 70250`，例中比目标长 10250 毫秒。只填实际计时，无数据时保留未知。保存回执的 `timing.spokenBlocks` 按内容块列出发声字数，先回看长对话、抢话、独立动作与停顿。字数不能换算为能否说完。`--format json` 和 `--out` 可留同一份核验结果。
-- `save --target-ms` 将本集委托目标单独存入内部草稿 `planning.targetMs`。修订沿用原目标，变更须有授权，明确取消时配合 `--revise` 传 `--clear-target`。仅在有实测时用 `save --trial-ms` 记录本版 `planning.trial`。两者都不进入公开交付。`episode-context` 的 `current.creativeBasis` 按所用草稿版本返回 `targetMs` 和可选的 `draftTrial`。修订草稿须重新试读。已采用正文与该版 `episodeHash` 不同也不套用旧计时。手工传给 `read` 的读数和目标只用于本次对照。
+- 给 `save` 或 `read` 传 `--target-ms 60000` 对照本次委托的单集目标。已有包含动作和静默的完整排演计时，可同时传 `--trial-ms 70250 --trial-scope performance`，例中比目标长 10250 毫秒。只填实际计时，无数据时保留未知。保存回执的 `timing.spokenBlocks` 按内容块列出发声字数，先回看长对话、抢话、独立动作与停顿。字数不能换算为能否说完。`--format json` 和 `--out` 可留同一份核验结果。
+- `save --target-ms` 将本集委托目标单独存入内部草稿 `planning.targetMs`。修订沿用原目标，变更须有授权，明确取消时配合 `--revise` 传 `--clear-target`。仅在有实测时用 `save --trial-ms` 记录本版 `planning.trial`。场次预算、目标和实测都不进入公开交付。`episode-context` 的 `current.creativeBasis` 按所用草稿版本返回 `targetMs` 和可选的 `draftTrial`、`draftBudget`。修订草稿须重新试读。已采用正文与该版 `episodeHash` 不同也不套用旧计时。手工传给 `read` 的预算、读数和目标只用于本次对照。
+- 在 `save` 或 `read` 逐场填写估计，如 `--target-ms 60000 --scene-ms s1 45000 --scene-ms s2 20000`。第一场 45 秒，第二场无声行动 20 秒，预算合计 65 秒，超出 5 秒。使用实际场次短名，并行动作只计一次。漏一场时看 `budget.knownMs` 和 `missingScenes`，不报整集预算。`save` 只把本次估计写入 `planning.budget`。改稿后重新核算。
+- 同一集若另有 42 秒的纯发声实测，传 `--trial-ms 42000 --trial-scope speech`。先核对哪段可与动作并行。不能把 42 秒与场次预算相加，或据此认定还剩 18 秒可加戏。未标范围的试读单独提示，未实测就省略两个参数。
 - 采用前回读整集，标明实测涵盖对白还是完整排演。按 `reviewHint` 和差额核实过密或不足的段落，区分无声表演、并行动作与必须单独占时的停顿。若容量不合，按授权改剧本，重审后采用。原稿锁定或目标冲突时保留两者并提交可选方案。分镜阶段若只是镜长不合理，局部调切点。若需回到剧本，重新采用后只换版受影响稿件，再核对同一选稿的声音、镜长与交付。
 - `save --review-from 8` 在保存号上统计第 8 集到本集，见 `paceWindow`。`read --number 13 --review-from 8` 看现行草稿第 8 至 13 集，单传 `--short-drama` 时从首集算起。缺稿或无法核实的草稿列出集号并省略均值。已采用单集用 `read --target`，按实际选稿查分镜。
-- `assemble --short-drama` 汇总整部已选草稿。可单独用 `--tail-from` 指定成稿收尾起始集，列出区间、字数均值和占比。复盘结果不写入作品。
+- `assemble` 在采用前逐集列出已存目标、预算、试读与需要复核的差额。`assemble --short-drama` 汇总整部已选草稿。可单独用 `--tail-from` 指定成稿收尾起始集，列出区间、字数均值和占比。复盘结果不写入作品。
 
 下例从仓库根目录执行，P 为作品目录，T 为作品外的已有私有目录，TITLE 为实际剧名。
 

@@ -11,14 +11,14 @@ func TestRebindProtectedShotsAsOneCandidate(t *testing.T) {
 	board := read(t, s, a.board)
 	one, two, untouched := board.Children[0], board.Children[6], board.Children[1]
 	for i, shot := range []string{one, two, untouched} {
-		r := edit(shot, 1, "durationMs", 3500)
+		r := edit(t, s, shot, 1, "durationMs", 3500)
 		r["actor"] = []string{"human/a", "human/b", "human/c"}[i]
 		call(t, s, "submit", r)
 	}
 	ep := read(t, s, a.ep)
 	block := read(t, s, ep.Children[0]).Children[0]
-	call(t, s, "submit", edit(block, 1, "text", "新动作。"))
-	call(t, s, "submit", edit(a.b9, 1, "text", "新对白。"))
+	call(t, s, "submit", edit(t, s, block, 1, "text", "新动作。"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "新对白。"))
 	req := M{"mode": "rebind", "baseAt": 7, "target": a.board, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "confirm": true}
 	// Include both a requested edit and an update of just the pinned reference.
 	req["edits"] = []M{{"target": two, "base": 2, "baseHash": read(t, s, two).Hash(), "set": M{"durationMs": 4200}}}
@@ -69,7 +69,7 @@ func TestRebindProtectedShotsAsOneCandidate(t *testing.T) {
 	if integer(old["fields"].(M), "durationMs") != 3500 {
 		t.Fatal("lost old shot")
 	}
-	bad(t, s, "PROTECTED", "submit", edit(one, 3, "durationMs", 900))
+	bad(t, s, "PROTECTED", "submit", edit(t, s, one, 3, "durationMs", 900))
 	p = call(t, s, "proposal", M{"target": id, "workspace": "both"})
 	if p["proposedBy"] != "agent/test" || p["resolvedBy"] != "agent/manager" || p["reason"] != "双方确认两处变动" || p["state"] != "adopt" || integer(p, "resolvedAt") != root.Commit {
 		t.Fatal(p)
@@ -82,13 +82,13 @@ func TestRebindProtectedShotsAsOneCandidate(t *testing.T) {
 func TestRebindCandidateCannotOutliveItsBaseline(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
-	h := edit(a.m8, 1, "durationMs", 3200)
+	h := edit(t, s, a.m8, 1, "durationMs", 3200)
 	h["actor"] = "human/a"
 	call(t, s, "submit", h)
-	call(t, s, "submit", edit(a.b10, 1, "text", "换过的动作。"))
+	call(t, s, "submit", edit(t, s, a.b10, 1, "text", "换过的动作。"))
 	req := M{"mode": "rebind", "asCandidate": true, "baseAt": 4, "basis": call(t, s, "checkout", M{"target": a.ep})["basis"], "target": a.board}
 	c := call(t, s, "submit", req)["candidate"]
-	call(t, s, "submit", edit(a.m2, 1, "durationMs", 4100))
+	call(t, s, "submit", edit(t, s, a.m2, 1, "durationMs", 4100))
 	q := call(t, s, "proposal", M{"target": c})
 	if !strings.Contains(enc(q["conflicts"]), a.m2) {
 		t.Fatal(q)
@@ -112,10 +112,10 @@ func TestReviewStaleCandidateAndGuardActor(t *testing.T) {
 		bad(t, s, "INVALID_REQUEST", op, M{})
 	}
 	a := seed(t, s, false)
-	change := edit(a.m8, 1, "durationMs", 5000)
+	change := edit(t, s, a.m8, 1, "durationMs", 5000)
 	change["actor"] = "human/user"
 	call(t, s, "submit", change)
-	stale := edit(a.m8, 1, "durationMs", 2000)
+	stale := edit(t, s, a.m8, 1, "durationMs", 2000)
 	stale["mode"] = "candidate"
 	id := call(t, s, "submit", stale)["candidate"]
 	p := call(t, s, "proposal", M{"target": id})
@@ -126,7 +126,7 @@ func TestReviewStaleCandidateAndGuardActor(t *testing.T) {
 	bad(t, s, "VERSION_CONFLICT", "adopt", M{"candidate": id, "confirm": true})
 	keyed := M{"mode": "candidate", "basis": call(t, s, "checkout", M{"target": a.board})["basis"], "edits": []M{{"key": "m8", "set": M{"durationMs": 4000}}}}
 	other := call(t, s, "submit", keyed)["candidate"]
-	call(t, s, "submit", edit(a.m2, 1, "durationMs", 4200))
+	call(t, s, "submit", edit(t, s, a.m2, 1, "durationMs", 4200))
 	p = call(t, s, "proposal", M{"target": other})
 	if !strings.Contains(enc(p["protectedTargets"]), a.m8) || !strings.Contains(enc(p["conflicts"]), a.m2) {
 		t.Fatal(p)
@@ -142,10 +142,10 @@ func TestProposalChecksTargetAndInputSeparately(t *testing.T) {
 	s := project(t)
 	a := seed(t, s, false)
 	basis := call(t, s, "checkout", M{"target": a.ep})["basis"]
-	call(t, s, "submit", edit(a.b9, 1, "text", "已修订的对白"))
+	call(t, s, "submit", edit(t, s, a.b9, 1, "text", "已修订的对白"))
 	// The explicit edit is up to date. Its independently declared input
 	// still describes the previous version of the very same block.
-	req := edit(a.b9, 2, "text", "提议的对白")
+	req := edit(t, s, a.b9, 2, "text", "提议的对白")
 	req["mode"], req["basis"] = "candidate", basis
 	id := call(t, s, "submit", req)["candidate"]
 	review := call(t, s, "proposal", M{"target": id})
@@ -155,7 +155,7 @@ func TestProposalChecksTargetAndInputSeparately(t *testing.T) {
 		t.Fatal("omitted basis conflict", review["conflicts"])
 	}
 	bad(t, s, "INPUT_CHANGED", "adopt", M{"candidate": id, "confirm": true})
-	req = edit(a.b9, 2, "text", "明确采用旧依据")
+	req = edit(t, s, a.b9, 2, "text", "明确采用旧依据")
 	req["mode"], req["basis"], req["inputPolicy"] = "candidate", basis, "pinned"
 	pinned := call(t, s, "submit", req)["candidate"]
 	if call(t, s, "proposal", M{"target": pinned})["stale"] != false {
@@ -167,10 +167,10 @@ func TestProposalChecksTargetAndInputSeparately(t *testing.T) {
 func TestProposalReviewsInheritedNoteWithoutExposingIt(t *testing.T) {
 	s := project(t)
 	seedNoteRefs(t, s)
-	change := edit(heroAsset, 1, "data", M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}})
+	change := edit(t, s, heroAsset, 1, "data", M{"name": "杜十娘", "age": "十九", "traits": []string{"刚烈"}})
 	change["mode"] = "candidate"
 	id := call(t, s, "submit", change)["candidate"]
-	call(t, s, "submit", edit(personaNote, 1, "text", "新的人物说明"))
+	call(t, s, "submit", edit(t, s, personaNote, 1, "text", "新的人物说明"))
 	review := call(t, s, "proposal", M{"target": id, "workspace": "both"})
 	if review["stale"] != true || !strings.Contains(enc(review["conflicts"]), personaNote) {
 		t.Fatal("omitted inherited note", review["conflicts"])

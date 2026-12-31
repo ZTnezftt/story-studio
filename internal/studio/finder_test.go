@@ -25,7 +25,7 @@ func TestFinderMetadataExcludedFromProject(t *testing.T) {
 	if files := call(t, s, "status", nil)["files"]; enc(files) != "[]" {
 		t.Fatal(files)
 	}
-	call(t, s, "submit", edit("workspace/after.md", 0, "text", "可写"))
+	call(t, s, "submit", edit(t, s, "workspace/after.md", 0, "text", "可写"))
 	key := claim(t, s, "agent/test")
 	token := call(t, s, "review", nil)["token"]
 	putFile(t, s, paths[1], "updated")

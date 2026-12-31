@@ -1,5 +1,7 @@
 # 项目管理 Skill 设计
 
+[工作流选择与恢复](../../.agents/skills/story-project/references/workflows.md)由管理 Agent 执行。受信 Skill 包中的 WORKFLOW.md 定义创作顺序与复核点，内部笔记记录选择、版本和断点。CLI 不加载或执行工作流文件。默认顺写保留历史命令行为。可用 choose --list 枚举角色，context --no-plan、--no-previous 选择输入，assemble --episodes 指定成稿顺序。省略自动输入不改变实际引用的验证。以下调用策略以默认流程为例。
+
 [总览](README.md) · [可执行的工作说明](../../.agents/skills/story-project/SKILL.md) · [操作协议](api.md)
 
 管理 Skill 是外部 Agent 读取的一份工作方法。CLI 不运行它，也不自动写总结。每一次有效记录都是 Agent 主动提交的项目数据。关闭会话后，另一位 Agent 用同一项目继续，前任所用模型和聊天记录均可缺席。

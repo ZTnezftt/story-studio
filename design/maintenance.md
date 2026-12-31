@@ -223,13 +223,15 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 项目管理与连续创作
 
+变更工作流须核对管理 Skill 入口、默认顺写和先写结局、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。
+
 匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context、handoff 和 choose 读取自定义规划及配置，歧义需明确。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
 定长短剧用 --target-ms 与 --trial-ms 核对实际试读差额。目标随本集草稿独立保存，修订沿用，明确 --clear-target 撤销。读数按正文摘要复用。检查 targetMs、reviewHint、两向差额、无试读和取消后重放。检查 `creativeBasis.draftTrial`、续集不因纯计时变更待核、改词后不套旧读数、ZIP 不带计时记录。--review-from 在指定保存号读取选定区间的 notesJSON，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
 
-- 实现 `.agents/skills/story-project/SKILL.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
-- 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
+- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/workflows/default/WORKFLOW.md` `.agents/skills/story-project/workflows/ending-first/WORKFLOW.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
+- 说明 `README.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
+- 验证 `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
 
 ### 编剧、导演与交稿转换
 
@@ -255,7 +257,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 - 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/adapt.go` `internal/skill/roles.go` `internal/skill/choose.go` `cmd/studio/main.go` `cmd/studio/help.go` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md`
 - 说明 `design/headless/project-skill.md` `.agents/skills/story-project/references/creative.md` `README.md`
-- 验证 `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `tests/skill_adapter.py` `tests/creative.py`
+- 验证 `internal/skill/cli_test.go` `tests/skill_adapter.py` `tests/creative.py`
 
 ### 分镜换版、画面和声音
 

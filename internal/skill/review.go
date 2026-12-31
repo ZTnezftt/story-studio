@@ -225,15 +225,18 @@ func (m manager) review(o episodeOptions) string {
 	}
 	lines = append(lines, render(ep, o.keys || o.sources, false))
 	if o.sources && basis != nil {
-		paths := append([]string{required(basis, "plan")}, texts(basis["notes"])...)
-		for i, path := range paths[:min(20, len(paths))] {
+		paths := texts(basis["notes"])
+		if basis["noPlan"] != true {
+			paths = append([]string{required(basis, "plan")}, paths...)
+		}
+		for _, path := range paths[:min(20, len(paths))] {
 			v := obj(basis["inputs"])[path]
-			if i == 0 {
+			if path == basis["plan"] {
 				v = basis["planVersion"]
 			}
 			data := m.data("read", M{"target": path, "version": v})
 			text := noteSelection(data, obj(basis["noteLines"])[path])
-			if i == 0 {
+			if path == basis["plan"] {
 				all := strings.Split(text, "\n")
 				text = withoutConstraints(noteSelection(data, basis["lines"]))
 				for _, val := range values(basis["constraintLines"]) {

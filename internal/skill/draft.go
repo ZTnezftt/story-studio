@@ -87,8 +87,16 @@ func bindInputs(req, body, card M, o episodeOptions) {
 		pins[str(p, "target")] = p["version"]
 	}
 	plan := str(spec, "plan")
-	planning := M{"config": spec["config"], "plan": plan, "version": pins[plan], "inputs": pins}
-	delete(pins, plan)
+	planning := M{"config": spec["config"], "inputs": pins}
+	if spec["noPlan"] == true {
+		planning["noPlan"] = true
+	} else {
+		planning["plan"], planning["version"] = plan, pins[plan]
+		delete(pins, plan)
+	}
+	if spec["noPrevious"] == true {
+		planning["noPrevious"] = true
+	}
 	if has(card, "wholeInputs") {
 		planning["wholeInputs"] = card["wholeInputs"]
 	}
@@ -264,7 +272,9 @@ func (m manager) save(o episodeOptions) (string, M) {
 	root := object(data, "object")
 	if replay {
 		planning := object(body, "planning")
-		planning["version"] = object(m.note(str(spec, "plan"), commit), "object")["version"]
+		if spec["noPlan"] != true {
+			planning["version"] = object(m.note(str(spec, "plan"), commit), "object")["version"]
+		}
 		pins := object(planning, "inputs")
 		for source := range pins {
 			pins[source] = object(m.note(source, commit), "object")["version"]
@@ -293,7 +303,10 @@ func (m manager) save(o episodeOptions) (string, M) {
 	if book.ids != nil {
 		header += fmt.Sprintf(" 已引%d/%d段", report["linkedParagraphs"], report["sourceParagraphs"])
 	}
-	header += fmt.Sprintf(" 规划 v%v 采用记忆%d 直引%d", object(parsed, "planning")["version"], len(texts(spec["notes"])), report["sourceLinks"])
+	if spec["noPlan"] != true {
+		header += fmt.Sprintf(" 规划 v%v", object(parsed, "planning")["version"])
+	}
+	header += fmt.Sprintf(" 采用记忆%d 直引%d", len(texts(spec["notes"])), report["sourceLinks"])
 	proof := M{"project": ctx["project"], "number": n, "commit": commit, "hash": data["hash"], "marks": card["marks"], "summary": object(reply, "data")["summary"]}
 	if generated := obj(report["generatedKeys"]); len(generated) > 0 {
 		proof["generatedKeys"] = generated

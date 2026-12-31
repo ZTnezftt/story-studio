@@ -100,6 +100,10 @@ bin/studio "$P" asset audit --summary
 
 创作判断由读过 Skill 的 Agent 或人完成。使用 `bin/studio --skill prepare` 准备草稿。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
 
+### 选择创作工作流
+
+可直接告诉项目管理 Agent「用 ending-first 把这本小说改成三集剧本，先写结局」。没有指定时沿用项目选择，新项目默认[按集顺写](.agents/skills/story-project/workflows/default/WORKFLOW.md)。[先写结局](.agents/skills/story-project/workflows/ending-first/WORKFLOW.md)先写末集，补齐前文后回看结局。复制一份 WORKFLOW.md 即可[增加流程、恢复进度或做同源盲评](.agents/skills/story-project/references/workflows.md)，无需重新编译。工作流由 Agent 阅读，CLI 只执行单次工具调用。
+
 ### 接入已有 Skill
 
 如果你有自己的编剧或导演，先请 Agent 使用 [studio-adapter](.agents/skills/studio-adapter/SKILL.md) 做一次适配。可以用[渡口样例](examples/creative/ferry/SKILL.md)试接，也可以直接给出自己的 Skill 目录。
@@ -188,7 +192,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
-原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再用 `bin/studio --skill episode "$P" context 1 --note workspace/人物.md` 加载第一集。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
+默认工作流中原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再用 `bin/studio --skill episode "$P" context 1 --note workspace/人物.md --out "$T/c01.json"` 加载第一集。T 是作品外的私有临时目录。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
 
 ```sh
 T=$(mktemp -d)

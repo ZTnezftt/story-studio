@@ -185,7 +185,12 @@ def choices(tmp):
     second = Project(tmp / "second")
     second.call("init", title="乙")
     (tmp / other.name).rename(other)
+    available = pick("--list")
+    assert available["status"] == "list" and "name" not in available
+    assert available["builtin"] == "novel-to-screenplay"
+    pick("--list", "--use", writer.name, error="用法")
     pending = pick("--save", "undecided", book=second)
+    assert available["options"] == pending["options"]
     assert pending["status"] == "choose" and [o["name"] for o in pending["options"]] == [other.name, writer.name]
     assert second.call("brief")["through"] == 0
     with second.lock("agent/manager"):

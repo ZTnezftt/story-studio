@@ -122,6 +122,11 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	n := num(spec["number"])
 	target := draftPath(n)
 	args := M{"number": n, "after": spec["after"], "planLines": spec["lines"], "config": spec["config"], "plan": spec["plan"], "previousEpisode": spec["previousEpisode"], "textLimit": 10000, "limit": 100}
+	for _, key := range []string{"noPlan", "noPrevious"} {
+		if spec[key] == true {
+			args[key] = true
+		}
+	}
 	if keys != nil {
 		args["draftKeys"] = keys
 	}
@@ -135,7 +140,7 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	check(ctx["project"] == spec["project"] && current["id"] == target && (book.basis == nil || book.basis["project"] == ctx["project"]), "项目或草稿目标不符")
 	check(num(ctx["diagnosticCount"]) == 0 && current["pending"] != true, "请先查 status 核对诊断或未同步草稿")
 	check(ctx["planningChoices"] == nil, "有多份规划依据，请按 handoff 的 planningChoices 指定 --config、--plan")
-	config, plan := object(ctx, "config"), object(ctx, "plan")
+	config, plan := object(ctx, "config"), obj(ctx["plan"])
 	spec["config"], spec["plan"] = config["id"], plan["id"]
 	notes, lines := texts(spec["notes"]), obj(spec["noteLines"])
 	check(spec["config"] != spec["plan"], "配置与规划须分开")
@@ -164,6 +169,9 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	}
 	planRefs := []M{}
 	for _, k := range []string{"config", "plan"} {
+		if k == "plan" && spec["noPlan"] == true {
+			continue
+		}
 		row := object(ctx, k)
 		path := required(row, "id")
 		check(row["missing"] != true && row["pending"] != true, path+" 尚未保存或有外部修改")
@@ -217,7 +225,7 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	}
 	var prev M
 	formal := []M{}
-	if n > 1 {
+	if n > 1 && spec["noPrevious"] != true {
 		p := object(ctx, "previous")
 		check(p["missing"] != true && p["pending"] != true, "请先核对上集草稿与待同步文件，沿用正式上集可传 --previous-episode 单集ID")
 		if p["adopted"] == true {

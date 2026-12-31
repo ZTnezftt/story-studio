@@ -14,6 +14,8 @@
 
 ## 选择与保存
 
+工作流可用 `bin/studio --skill choose screenplay --list` 只列可用编剧，导演用 storyboard。返回 options 及可用时的 builtin，检查 explicitOnly。列举不传 --project、--use 或 --save，不选人、不改配置。下述自动选择为默认工作流的快捷方式。
+
 用 `bin/studio --skill help` 查看本地工具。默认读取可执行文件所在 bin 目录上级的 .agents/skills，另装时用 `--skills DIR` 明确指定受信的 Skill 根目录。管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。这两项均不参与选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
 
 ```sh
@@ -39,7 +41,7 @@ bin/studio --skill choose screenplay --project "$P" --use ferry-writer --save pi
 1. 用 `bin/studio "$P" init '{"title":"作品暂名"}'` 建立新库，按[锁约定](cli.md)领取会话并核对 handoff。已有库跳过初始化，先读其现有配置与笔记。
 2. 先把创作配置存入 `workspace/创作配置.json`。已有等效记录可沿用。只填已知要求和[已选入口](#选择与保存)，创作假设另列，未定项留空。下例仅示范用户要求“60 集、每集 1 分钟、红果风格”的情况。创作配置是内部笔记，不改 docdb.json，也不将示例参数作为其他作品的默认值。
 3. 通过下方请求执行 preview、submit、read，解析回读的 fields.text 核对配置。用户改需求时先核对影响，按版本更新配置，保留旧依据。
-4. 有原著时用 novelFile 保留原件。纯文本首次导入须带 title，可传 `"shortKeys":true`，按非空行生成 p1、p2 等短名。有明确章界时同时传 productFile 和 novelFile，沿用结构化稿的 key。已有剧本按实际来源导入或直接检出。没有小说直接进入[逐集创作](episodes.md)。素材与创作依据分开，重要取舍和原始出处先记入方案。已有整份原生 screenplay/1 仍可直接预览、提交。检查回执和检出范围，再开始创作分析。
+4. 有原著时用 novelFile 保留原件。纯文本首次导入须带 title，可传 `"shortKeys":true`，按非空行生成 p1、p2 等短名。有明确章界时同时传 productFile 和 novelFile，沿用结构化稿的 key。已有剧本按实际来源导入或直接检出。没有小说按[所选工作流](workflows.md)准备下一项输入。素材与创作依据分开，重要取舍和原始出处先记入方案。已有整份原生 screenplay/1 仍可直接预览、提交。检查回执和检出范围，再开始创作分析。
 
 ```json
 {"mode":"edit","requestId":"config-1","edits":[{"target":"workspace/创作配置.json","base":0,"set":{"text":"{\"用户要求\":{\"交付\":\"漫剧剧本\",\"集数\":60,\"单集目标秒数\":60,\"风格\":\"红果风格\"},\"创作假设\":[],\"待定\":[]}"}}]}
@@ -66,6 +68,8 @@ bin/studio --skill prepare "$T/book.json" --format screenplay/1 --excerpt --chap
 核对选区边界的章题、引号和上下文，避免截断同一事件。用 --excerpt 输出的选区可交给创作方。原始凭据始终保存在管理者侧。
 
 ## 分阶段保存与恢复
+
+以下以默认工作流为例。其他流程按[选择与恢复](workflows.md)确定阶段顺序、规划与前情输入，逐集保存和核对要求相同。
 
 由持锁的管理 Agent 在工作过程中执行。外部创作方按集或可续写的片段交回，无法分段返回时由管理方拆小委托。只读分析或明确不入库的试写保持原范围。
 

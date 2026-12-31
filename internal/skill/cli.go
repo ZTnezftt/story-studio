@@ -29,7 +29,7 @@ var tools = map[string]tool{
 	"rebind":  {"rebind DIR EPISODE BOARD SHOTS NEW_OUTPUT --request-id ID [--insert FILE] [--candidate] [--reason TEXT] [--target-ms N] [--short-drama] [--shot-trial-ms KEY N]...", rebind},
 	"prepare": {"prepare [CHECKOUT] DRAFT NEW_OUTPUT | CHECKOUT --excerpt [--format screenplay/1|storyboard/2] [--chapters SET|--paragraphs SET] [--draft-request N --request-id ID] [--target-ms N] [--short-drama] [--shot-trial-ms KEY N]...", prepare},
 	"demo":    {"demo screenplay|storyboard INPUT NEW_OUTPUT [--opening FILE]", demo},
-	"choose":  {"choose screenplay|storyboard [--project DIR [--config PATH] [--save REQUEST_ID]] [--use NAME] [--skills DIR]", choose},
+	"choose":  {"choose screenplay|storyboard [--list | [--project DIR [--config PATH] [--save REQUEST_ID]] [--use NAME]] [--skills DIR]", choose},
 	"adapt":   {"adapt SOURCE DEST --role screenplay|storyboard --description TEXT --keep START[-END]... [--include FILE]... [--explicit-only]", adapt},
 }
 

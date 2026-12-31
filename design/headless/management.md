@@ -86,7 +86,9 @@ Agent 直接阅读时在当前 Shell 设置 `export STUDIO_FORMAT=agent`，单�
 
 编辑、换版和恢复预览分别用 `contentChanged` 表示字段或顺序变化，`referencesChanged` 表示引用或依据变化。两者均未变时 `metadataOnly` 为真。明确保存同值编辑仍会增加工作修订。恢复原文会保留中间修订，先前引用的版本仍可能过期。相同依据、成员、正文及引用不会重复生成正式版。
 
-`episode-context` 用 `target` 指定已保存单集，或用 `number` 指定草稿集号。`config`、`plan` 可指定内部配置和规划路径。`planLines` 是从 1 开始的首末行，包含两端。`textLimit` 限制摘录长度，默认 600，允许 1 到 10000。`changes` 设 `scan:false` 会略去待同步清单，需要完整交接时另查 `status`。
+`episode-context` 用 `target` 指定已保存单集，或用 `number` 指定草稿集号。草稿查询传 `noPlan:true` 略过规划，不能同时传 plan 或 planLines。传 `noPrevious:true` 略过上集，不能同时传 previousEpisode。两者都只改变本次取材，不删除已有依据。草稿明确未用规划时 creativeBasis 带 noPlan，仍核对配置和实际输入。
+
+`config`、`plan` 可指定内部配置和规划路径。`planLines` 是从 1 开始的首末行，包含两端。`textLimit` 限制摘录长度，默认 600，允许 1 到 10000。`changes` 设 `scan:false` 会略去待同步清单，需要完整交接时另查 `status`。
 
 候选采用前先用 `proposal` 核对 `stale`，管理方用 `workspace:"both"` 查 `referenceInputs` 与私有冲突。省略版本的外部引用按提出时点核验，明确选定的历史版按原版采用。默认视图的 `hiddenReferences` 表示隐藏了未采用的笔记引用。见[交稿与候选](manual/submit.md)。
 

@@ -32,7 +32,11 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 	dependencies := map[string]M{}
 	selected := M{}
 	base := extract(book, draftOptions{format: scriptFormat})
-	for n := first; n <= last; n++ {
+	for i := range o.count {
+		n := first + i
+		if o.episodes != nil {
+			n = o.episodes[i]
+		}
 		path := draftPath(n)
 		check(!pending[path], path+" 有未同步修改")
 		item := m.note(path, status["commit"])
@@ -90,7 +94,11 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 		}
 		// Drafts in the output already carry their pins. Do not re-read all
 		// preceding drafts as dependencies again during a long assembly.
-		for _, key := range append([]string{required(plan, "plan")}, slices.Sorted(maps.Keys(obj(plan["inputs"])))...) {
+		inputs := slices.Sorted(maps.Keys(obj(plan["inputs"])))
+		if plan["noPlan"] != true {
+			inputs = append([]string{required(plan, "plan")}, inputs...)
+		}
+		for _, key := range inputs {
 			if !pinned[key] && dependencies[key] == nil {
 				dependencies[key] = pin(m.note(key, status["commit"]))
 			}
@@ -102,7 +110,11 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 			uses = append(uses, dependencies[id])
 		}
 	}
-	record := M{"path": o.record, "text": fmt.Sprintf("《%s》按集号汇总第 %d 至 %d 集，创作依据见对应草稿版本。", o.title, first, last), "outputs": outputs, "uses": uses}
+	order := fmt.Sprintf("按集号汇总第 %d 至 %d 集", first, last)
+	if o.episodes != nil {
+		order = "按指定顺序汇总草稿 " + numbers(o.episodes)
+	}
+	record := M{"path": o.record, "text": fmt.Sprintf("《%s》%s，创作依据见对应草稿版本。", o.title, order), "outputs": outputs, "uses": uses}
 	bundle, report := packageDraft(base, M{"title": o.title, "episodes": eps, "records": []M{record}}, draftOptions{timing: o.timing})
 	check(len(issues) == 0, "汇总前请核对依据，按版本 --revise 修订或确认沿用原文："+strings.Join(issues, "；"))
 	var outside []string
@@ -125,7 +137,9 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 	} else {
 		result += "，提交省略 basisFile"
 	}
-	if first != 1 {
+	if o.episodes != nil {
+		result += "。" + order
+	} else if first != 1 {
 		result += fmt.Sprintf("。独立汇总第%d至%d集，未复制前稿", first, last)
 	}
 	if len(outside) > 0 {
@@ -139,7 +153,11 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 	}
 	for _, w := range optionalRows(report, "paceWindows") {
 		w["first"], w["last"] = first, last
-		result += "\n" + windowSummary(w)
+		if o.episodes != nil {
+			result += "\n成稿位置 " + windowSummary(w)
+		} else {
+			result += "\n" + windowSummary(w)
+		}
 	}
 	if o.tail > 0 {
 		sizes := map[int]int{}

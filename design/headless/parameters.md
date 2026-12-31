@@ -82,7 +82,7 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `number` | `asset shot`、`episode-context` |
-| `memory`、`planLines`、`textLimit`、`draftKeys`、`previousEpisode` | `episode-context` |
+| `memory`、`planLines`、`textLimit`、`draftKeys`、`previousEpisode`、`noPlan`、`noPrevious` | `episode-context` |
 | `config`、`plan` | `handoff`、`episode-context` |
 | `reviewToken` | `project-diff`、`snapshot` |
 | `message` | `snapshot` |

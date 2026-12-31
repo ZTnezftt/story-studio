@@ -257,10 +257,16 @@ func (m manager) context(o episodeOptions) (string, M) {
 		}
 		lines = append(lines, fmt.Sprintf("采用 %s v%v%s %s", path, object(data, "object")["version"], scope, noteSelection(data, limits)))
 	}
-	if known != nil && known["plan"] != marks["plan"] {
+	if spec["noPlan"] != true && known != nil && known["plan"] != marks["plan"] {
 		lines = append(lines, "规划已更新，请复核本集内容和跨集约束")
 	}
 	if o.revise > 0 {
+		if spec["noPlan"] == true && has(old, "plan") {
+			lines = append(lines, fmt.Sprintf("本次不再自动跟踪原规划 %s v%v，请核对原约束", old["plan"], old["version"]))
+		}
+		if n > 1 && spec["noPrevious"] == true && (old["previous"] != nil || has(obj(old["inputs"]), draftPath(n-1))) {
+			lines = append(lines, "本次不再自动跟踪原上集，请核对前情")
+		}
 		if len(dropped) > 0 {
 			lines = append(lines, "本次不再跟踪 "+strings.Join(dropped, "、"))
 		}
@@ -272,19 +278,26 @@ func (m manager) context(o episodeOptions) (string, M) {
 		}
 		lines = append(lines, fmt.Sprintf("待修订 v%d %s", o.revise, render(prior, true, false)))
 	}
-	if n > 1 && obj(object(ctx, "previous")["draftReview"])["needsReview"] == true {
+	if prev != nil && obj(object(ctx, "previous")["draftReview"])["needsReview"] == true {
 		lines = append(lines, fmt.Sprintf("第%d集依据有变化，请核对 episode-context 的 previous.draftReview", n-1))
 	}
-	plan := object(ctx, "plan")
-	if pair := values(plan["preambleLines"]); len(pair) == 2 {
-		lines = append(lines, fmt.Sprintf("规划第%v至%v行含未纳入本集的总纲，按需回读 %s v%v，跨集依据用 @约束 指定", pair[0], pair[1], plan["id"], plan["version"]))
+	if spec["noPrevious"] == true {
+		lines = append(lines, "未自动引用上集")
 	}
-	if review["preambleChanged"] == true {
-		lines = append(lines, "原稿之后总纲有变动，请核对其适用范围")
+	if spec["noPlan"] == true {
+		lines = append(lines, "未采用分集规划")
+	} else {
+		plan := object(ctx, "plan")
+		if pair := values(plan["preambleLines"]); len(pair) == 2 {
+			lines = append(lines, fmt.Sprintf("规划第%v至%v行含未纳入本集的总纲，按需回读 %s v%v，跨集依据用 @约束 指定", pair[0], pair[1], plan["id"], plan["version"]))
+		}
+		if review["preambleChanged"] == true {
+			lines = append(lines, "原稿之后总纲有变动，请核对其适用范围")
+		}
+		lines = append(lines, texts(plan["constraintIssues"])...)
+		lines = append(lines, "规划 "+str(plan, "text"))
+		lines = append(lines, texts(plan["constraints"])...)
 	}
-	lines = append(lines, texts(plan["constraintIssues"])...)
-	lines = append(lines, "规划 "+str(plan, "text"))
-	lines = append(lines, texts(plan["constraints"])...)
 	if book.product != nil {
 		lines = append(lines, fmt.Sprintf("本集选取 %d/%d 段", len(book.keys), len(book.positions)))
 		if len(book.outside) > 0 {

@@ -133,6 +133,7 @@ func (m manager) note(path string, at any) M {
 
 type episodeOptions struct {
 	timing
+	episodes                                                                                []int
 	command, project, book, output, seen, actor, id, format, targetID, board, title, record string
 	number, revise, count, first, tail, review                                              int
 	keys, sources, clear                                                                    bool
@@ -145,18 +146,18 @@ var episodeForms = map[string]string{
 	"context":  "[CHECKOUT] NUMBER --out NEW_OUTPUT",
 	"save":     "CONTEXT DRAFT --request-id ID",
 	"read":     "--number NUMBER | --target EPISODE_ID",
-	"assemble": "[CHECKOUT] --count N --title TEXT --record NOTE --out NEW_OUTPUT",
+	"assemble": "[CHECKOUT] (--count N | --episodes N,N,...) --title TEXT --record NOTE --out NEW_OUTPUT",
 }
 
 var episodeOptionsByCommand = map[string]string{
-	"context":  "chapters paragraphs previous-episode plan-lines config plan note-lines note reference drop-note after seen out revise",
+	"context":  "chapters paragraphs no-plan no-previous previous-episode plan-lines config plan note-lines note reference drop-note after seen out revise",
 	"save":     "revise request-id format out keys with-lock cite clear-target short-drama target-ms review-from trial-ms trial-scope scene-ms",
 	"read":     "number target keys sources board short-drama target-ms shot-trial-ms review-from trial-ms trial-scope scene-ms",
-	"assemble": "first count title record out short-drama target-ms tail-from",
+	"assemble": "first count episodes title record out short-drama target-ms tail-from",
 }
 
 func parseEpisode(args []string) episodeOptions {
-	o := episodeOptions{project: args[0], command: args[1], first: 1}
+	o := episodeOptions{project: args[0], command: args[1]}
 	spec := M{"basis": nil, "chapters": nil, "paragraphs": nil, "config": nil, "plan": nil, "lines": nil, "after": 0, "previousEpisode": nil, "revise": nil}
 	notes, drops, sections := []string{}, []string{}, []string{}
 	ranges := M{}
@@ -175,6 +176,19 @@ func parseEpisode(args []string) episodeOptions {
 		field := func() string { return take(&args, k) }
 		number := func() int { return positive(field(), k) }
 		switch name {
+		case "no-plan":
+			spec["noPlan"] = true
+		case "no-previous":
+			spec["noPrevious"] = true
+		case "episodes":
+			check(o.episodes == nil, "--episodes 只传一次")
+			seen := map[int]bool{}
+			for _, part := range strings.Split(field(), ",") {
+				n := positive(part, k)
+				check(!seen[n], "--episodes 集号重复")
+				seen[n] = true
+				o.episodes = append(o.episodes, n)
+			}
 		case "config", "plan":
 			spec[name] = field()
 		case "chapters", "paragraphs":
@@ -272,6 +286,8 @@ func parseEpisode(args []string) episodeOptions {
 			o.book = files[0]
 		}
 		o.number = positive(files[len(files)-1], "集号")
+		check(spec["noPlan"] != true || spec["plan"] == nil && spec["lines"] == nil, "--no-plan 与 --plan、--plan-lines 互斥")
+		check(spec["noPrevious"] != true || spec["previousEpisode"] == nil && o.seen == "", "--no-previous 与 --previous-episode、--seen 互斥")
 		for _, path := range sections {
 			check(!slices.Contains(notes, path), "同一笔记请选择整份或一段连续行")
 		}
@@ -282,7 +298,12 @@ func parseEpisode(args []string) episodeOptions {
 	case "save":
 		check(len(files) == 2 && o.id != "", "请提供上下文、单集草稿和 --request-id")
 	case "assemble":
-		check(len(files) <= 1 && o.title != "" && o.record != "" && o.count > 0, "请指定 --title、--count 与 --record")
+		if o.episodes != nil {
+			check(o.count == 0 && o.first == 0 && o.tail == 0, "--episodes 与 --count、--first、--tail-from 互斥")
+			o.count = len(o.episodes)
+		}
+		o.first = max(1, o.first)
+		check(len(files) <= 1 && o.title != "" && o.record != "" && o.count > 0, "请指定 --title、--count 或 --episodes 与 --record")
 		if len(files) > 0 {
 			o.book = files[0]
 		}

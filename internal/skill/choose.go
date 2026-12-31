@@ -24,6 +24,7 @@ func choose(args []string) (any, error) {
 		return nil, fmt.Errorf("invalid choice %q，请选 screenplay 或 storyboard", kind)
 	}
 	f := options("choose")
+	list := f.Bool("list", false, "")
 	project := f.String("project", "", "")
 	config := f.String("config", "", "")
 	use := f.String("use", "", "")
@@ -38,6 +39,9 @@ func choose(args []string) (any, error) {
 			invalid = true
 		}
 	})
+	if *list && (*use != "" || *project != "") {
+		return nil, flag.ErrHelp
+	}
 	if invalid || f.NArg() != 0 || *project == "" && (*config != "" || *save != "") {
 		return nil, flag.ErrHelp
 	}
@@ -53,7 +57,7 @@ func choose(args []string) (any, error) {
 		return nil, err
 	}
 	if *project == "" {
-		return selectRole(dir, kind, *use, nil)
+		return selectRole(dir, kind, *use, nil, *list)
 	}
 	st := studio.Open(*project)
 	defer st.Close()
@@ -61,7 +65,7 @@ func choose(args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, err := selectRole(dir, kind, *use, c.saved)
+	result, err := selectRole(dir, kind, *use, c.saved, false)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +81,7 @@ func choose(args []string) (any, error) {
 	return result, nil
 }
 
-func selectRole(dir, kind, requested string, saved M) (M, error) {
+func selectRole(dir, kind, requested string, saved M, list bool) (M, error) {
 	r := roles[kind]
 	name, reason := requested, "requested"
 	if requested == "" {
@@ -103,7 +107,7 @@ func selectRole(dir, kind, requested string, saved M) (M, error) {
 			entries = []os.DirEntry{fs.FileInfoToDirEntry(info)}
 		}
 	}
-	var choices []M
+	choices := []M{}
 	for _, e := range entries {
 		if !e.IsDir() || !validName(e.Name()) || reason != "only" && e.Name() != name {
 			continue
@@ -135,6 +139,15 @@ func selectRole(dir, kind, requested string, saved M) (M, error) {
 			return nil, err
 		}
 		choices = append(choices, M{"name": e.Name(), "description": spec["description"], "explicitOnly": explicit || restricted})
+	}
+	if list {
+		result := M{"role": r.label, "status": "list", "options": choices}
+		if _, err := localFile(dir, filepath.Join(r.builtin, "SKILL.md")); err == nil {
+			result["builtin"] = r.builtin
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+		return result, nil
 	}
 	if reason != "only" && name != r.builtin && len(choices) == 0 {
 		return nil, fmt.Errorf("%s %s 未安装或职责不符，请恢复或重新选择", r.label, name)

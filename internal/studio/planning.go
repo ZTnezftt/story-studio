@@ -245,6 +245,8 @@ type draftTrial struct {
 }
 
 type draftPlanning struct {
+	NoPlan      bool
+	NoPrevious  bool
 	TargetMS    int `json:"targetMs,omitempty"`
 	Trial       *draftTrial
 	Budget      *draftBudget
@@ -280,7 +282,11 @@ func (s *session) planningPaths(r M, number int) (planningPaths, []planningPaths
 	for _, path := range []string{paths.Plan, paths.Config} {
 		ensure(notePath(path) && strings.HasPrefix(path, "workspace/"), "expected internal note path")
 	}
-	if explicitConfig != "" && explicitPlan != "" {
+	if r["noPlan"] == true {
+		ensure(draftNumber(paths.Config) == 0, "config must not be an episode draft")
+		paths.Plan = ""
+	}
+	if explicitConfig != "" && (explicitPlan != "" || r["noPlan"] == true) {
 		return paths, nil
 	}
 	var choices []planningPaths
@@ -295,14 +301,17 @@ func (s *session) planningPaths(r M, number int) (planningPaths, []planningPaths
 			continue
 		}
 		p := body.Planning
-		if !strings.HasPrefix(p.Config, "workspace/") || !strings.HasPrefix(p.Plan, "workspace/") ||
-			!notePath(p.Config) || !notePath(p.Plan) || p.Config == p.Plan ||
-			draftNumber(p.Config) != 0 || draftNumber(p.Plan) != 0 ||
-			p.Inputs[p.Config] < 1 || p.Version < 1 ||
-			s.revision(p.Config, draft.Commit, p.Inputs[p.Config]) == nil || s.revision(p.Plan, draft.Commit, p.Version) == nil {
+		if !strings.HasPrefix(p.Config, "workspace/") || !notePath(p.Config) || draftNumber(p.Config) != 0 ||
+			p.Inputs[p.Config] < 1 || s.revision(p.Config, draft.Commit, p.Inputs[p.Config]) == nil {
 			continue
 		}
 		pair := planningPaths{p.Config, p.Plan}
+		if r["noPlan"] == true {
+			pair.Plan = ""
+		} else if !strings.HasPrefix(p.Plan, "workspace/") || !notePath(p.Plan) || p.Config == p.Plan ||
+			draftNumber(p.Plan) != 0 || p.Version < 1 || s.revision(p.Plan, draft.Commit, p.Version) == nil {
+			continue
+		}
 		if explicitConfig != "" && pair.Config != explicitConfig || explicitPlan != "" && pair.Plan != explicitPlan {
 			continue
 		}
@@ -467,7 +476,14 @@ func (s *session) draftReview(o *Object, n int) M {
 		return M{"untracked": true}
 	}
 	p := payload.Planning
-	if !strings.HasPrefix(p.Plan, "workspace/") || !notePath(p.Plan) || p.Version < 1 || len(p.Inputs) == 0 || (len(p.Lines) != 0 && (len(p.Lines) != 2 || p.Lines[0] < 1 || p.Lines[1] < p.Lines[0])) {
+	if p.NoPrevious && p.Previous != nil {
+		return M{"untracked": true}
+	}
+	if p.NoPlan {
+		if p.Plan != "" || p.Version != 0 || len(p.Lines) != 0 || p.Inputs[p.Config] < 1 || draftNumber(p.Config) != 0 {
+			return M{"untracked": true}
+		}
+	} else if !strings.HasPrefix(p.Plan, "workspace/") || !notePath(p.Plan) || p.Version < 1 || len(p.Inputs) == 0 || (len(p.Lines) != 0 && (len(p.Lines) != 2 || p.Lines[0] < 1 || p.Lines[1] < p.Lines[0])) {
 		return M{"untracked": true}
 	}
 	changed := []string{}
@@ -512,17 +528,19 @@ func (s *session) draftReview(o *Object, n int) M {
 		}
 	}
 	preambleChanged := false
-	old := s.find(p.Plan, o.Commit, p.Version)
-	cur := s.find(p.Plan, s.at, 0)
-	if old == nil || cur == nil || s.dirty(p.Plan) {
-		changed = append(changed, p.Plan)
-	} else if cur.Version != p.Version {
-		before := selectPlan(str(old.Fields, "text"), n, p.Lines)
-		after := selectPlan(str(cur.Fields, "text"), n, p.Lines)
-		preambleChanged = before.preamble != after.preamble
-		if slices.Contains(p.WholeInputs, p.Plan) || before.issue != "" || after.issue != "" || before.numbered != after.numbered ||
-			before.text != after.text || !slices.Equal(before.constraints, after.constraints) || !slices.Equal(old.Refs, cur.Refs) {
+	if !p.NoPlan {
+		old := s.find(p.Plan, o.Commit, p.Version)
+		cur := s.find(p.Plan, s.at, 0)
+		if old == nil || cur == nil || s.dirty(p.Plan) {
 			changed = append(changed, p.Plan)
+		} else if cur.Version != p.Version {
+			before := selectPlan(str(old.Fields, "text"), n, p.Lines)
+			after := selectPlan(str(cur.Fields, "text"), n, p.Lines)
+			preambleChanged = before.preamble != after.preamble
+			if slices.Contains(p.WholeInputs, p.Plan) || before.issue != "" || after.issue != "" || before.numbered != after.numbered ||
+				before.text != after.text || !slices.Equal(before.constraints, after.constraints) || !slices.Equal(old.Refs, cur.Refs) {
+				changed = append(changed, p.Plan)
+			}
 		}
 	}
 	for path, lines := range p.NoteLines {
@@ -717,14 +735,22 @@ func (s *session) creativeBasis(draft *Object) M {
 			return nil
 		}
 	}
-	var section planSection
-	if plan := s.find(p.Plan, draft.Commit, p.Version); plan != nil {
-		section = selectPlan(str(plan.Fields, "text"), n, p.Lines)
+	basis := M{"draft": draft.ID, "draftVersion": draft.Version, "number": n,
+		"inputs": p.Inputs, "notes": p.Notes, "config": p.Config, "previous": p.Previous,
+		"noteLines": p.NoteLines, "scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
+	if p.NoPlan {
+		basis["noPlan"] = true
+	} else {
+		var section planSection
+		if plan := s.find(p.Plan, draft.Commit, p.Version); plan != nil {
+			section = selectPlan(str(plan.Fields, "text"), n, p.Lines)
+		}
+		basis["plan"], basis["planVersion"] = p.Plan, p.Version
+		basis["lines"], basis["constraintLines"] = section.lines, section.constraintLines
 	}
-	basis := M{"lines": section.lines, "constraintLines": section.constraintLines,
-		"draft": draft.ID, "draftVersion": draft.Version, "number": n,
-		"plan": p.Plan, "planVersion": p.Version, "inputs": p.Inputs, "notes": p.Notes,
-		"config": p.Config, "previous": p.Previous, "noteLines": p.NoteLines, "scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
+	if p.NoPrevious {
+		basis["noPrevious"] = true
+	}
 	if p.TargetMS > 0 && p.TargetMS <= maxDurationMs {
 		basis["targetMs"] = p.TargetMS
 	}

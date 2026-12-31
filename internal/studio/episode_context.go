@@ -18,7 +18,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 	ensure(maxText >= 1 && maxText <= 10000, "textLimit 1..10000")
 	ensure(limit <= 100, "episode-context limit 1..100")
 	if r["memory"] != nil {
-		for _, key := range []string{"target", "number", "plan", "config", "planLines", "after", "textLimit", "draftKeys", "previousEpisode"} {
+		for _, key := range []string{"target", "number", "plan", "config", "planLines", "after", "textLimit", "draftKeys", "previousEpisode", "noPlan", "noPrevious"} {
 			ensure(r[key] == nil, "memory cannot be combined with "+key)
 		}
 		return s.memoryUses(need(r, "memory"), integer(r, "offset"), limit)
@@ -29,6 +29,14 @@ func (s *session) episodeBrief(r M, limit int) M {
 	target, number := str(r, "target"), integer(r, "number")
 	ensure(target != "" && r["number"] == nil || number > 0 && r["target"] == nil, "choose one saved episode target or draft number")
 	out := M{"project": s.uid, "at": s.at, "after": after, "pendingCount": len(s.status()), "diagnosticCount": len(s.view.Diagnostics())}
+	for _, key := range []string{"noPlan", "noPrevious"} {
+		if r[key] != nil {
+			_, ok := r[key].(bool)
+			ensure(ok && number > 0, key+" requires a boolean and draft number")
+		}
+	}
+	ensure(r["noPlan"] != true || r["plan"] == nil && r["planLines"] == nil, "noPlan conflicts with plan or planLines")
+	ensure(r["noPrevious"] != true || r["previousEpisode"] == nil, "noPrevious conflicts with previousEpisode")
 	if r["previousEpisode"] != nil {
 		ensure(number > 1, "previousEpisode requires draft number greater than one")
 	}
@@ -82,6 +90,9 @@ func (s *session) episodeBrief(r M, limit int) M {
 	for _, name := range []string{"config", "plan"} {
 		path := paths.Config
 		if name == "plan" {
+			if r["noPlan"] == true {
+				continue
+			}
 			path = paths.Plan
 		}
 		note := s.find(path, s.at, 0)
@@ -161,7 +172,7 @@ func (s *session) episodeBrief(r M, limit int) M {
 		target = draft(number)
 		out["draftNumber"] = number
 		current = s.find(target, s.at, 0)
-		if number > 1 {
+		if number > 1 && r["noPrevious"] != true {
 			if r["previousEpisode"] != nil {
 				previous = s.get(need(r, "previousEpisode"), s.at)
 				ensure(previous.Kind == "episode", "previousEpisode must be an episode ID")

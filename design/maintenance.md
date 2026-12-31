@@ -221,11 +221,19 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 说明 `design/headless/storage.md` `design/headless/project-skill.md` `design/headless/delivery.md`
 - 验证 `internal/studio/records_test.go` `internal/studio/noterefs_test.go` `internal/studio/note_regression_test.go` `internal/studio/boundary_test.go` `internal/studio/delivery_scope_test.go` `tests/consistency.py`
 
+### 受管工作区与创作保存
+
+用新项目验证内置编剧从未分集的自然稿直接交回，随创作保存人物和伏笔，换人后再定集、采用、重新检出拆镜、登记资产。不要预制自由区或接收包。工作区允许按需新增路径与显式引用，核对同批版本、只读参考、私有记录和公开边界。仅凭备份改人物笔记，确认原依据仍可读，反查受影响的集、块和分镜。受管入口和独立交付分别核对。
+
+- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workspace.md` `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/studio/references.go` `internal/studio/planning.go`
+- 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/screenplay.md`
+- 验证 `tests/tracked_workspace.py` `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/creative.py` `tests/asset_extraction.py` `tests/creative_intake.py`
+
 ### 库外整理与纯文本接收
 
-独立整理者可只交阅读指引。核对接收清单、字段、大小和数量限制只留在管理方，接收示例与样包一致。`--skill intake` 只在本地检查指定包，按管理方给出的 KEY 预演同批私有新建请求，作品外独占输出。复用必须核对回执、实际版本、原文和关系。检查未决项与提案不自动采用、越界和循环拒绝、内容变化和未同步手改停止、失败无输出。整理者保留名不进入编剧或导演选择。
+独立整理者可只交阅读指引。核对接收清单、字段、大小和数量限制只留在管理方，接收示例与样包一致。`--skill intake` 只在本地检查指定包，按管理方给出的 KEY 预演同批私有新建请求，作品外独占输出。通用 note 与旧分类均可由接收方指定新的私有笔记路径。检查清单不能自定写入位置，覆盖越界路径、文件与目录冲突、大小写重名、默认与自选位置冲突、改路径重试、同批引用和索引。复用必须核对回执、实际版本、原文和关系。检查未决项与提案不自动采用、越界和循环拒绝、内容变化和未同步手改停止、失败无输出。整理者保留名不进入编剧或导演选择。
 
-对照样例的原文和单集逐行查漏。断开自由区后接收，停用输入、临时文件和旧库后只从已验证备份回读。用逐集材料和场块范围追溯旧依据，核对改动时的重写、候选、两次汇总和选稿。区分私有依据与公开引用，解压实际 ZIP 检查。链接、附件、同名、冲突和是否获准采用仍需人工核对。TestMaintenanceProjectOptions 另查只含位置参数的工具是否有说明和 CLI 用例。
+对照样例的原文和单集逐行查漏。断开自由区后接收，停用输入、临时文件和旧库后只从已验证备份回读。用逐集材料和场块范围追溯旧依据，核对改动时的重写、候选、两次汇总和选稿。区分私有依据与公开引用，解压实际 ZIP 检查。链接、附件、同名、冲突和是否获准采用仍需人工核对。TestMaintenanceProjectOptions 单独核对工具名和选项的说明与 CLI 用例。
 
 - 实现 `.agents/skills/story-organizer/SKILL.md` `.agents/skills/story-organizer/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/roles.go` `internal/skill/intake.go` `internal/outfile/path.go` `examples/creative/handoff/manifest.json` `examples/creative/handoff/research/试锁.md` `examples/creative/handoff/design/林秋.md` `examples/creative/handoff/screenplay/交钥匙.md` `examples/creative/keys.episode.json`
 - 说明 `.agents/skills/story-project/references/intake.md` `.agents/skills/story-project/SKILL.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `design/headless/commands.md` `design/headless/parameters.md` `README.md`

@@ -91,7 +91,21 @@ bin/studio "$P" asset audit --summary
 
 **按流程写作**　将 [story-workflow](.agents/skills/story-workflow/SKILL.md) 和编剧两个目录一起复制。可用普通文件走完[三套工作流](#选择创作工作流)，在开头、中途或交付时按需接入项目。
 
-**整理或接收库外稿**　[story-organizer](.agents/skills/story-organizer/SKILL.md) 可单独整理指定范围的原文、人物提案、戏稿和未决项。需要入库时由管理方用 `bin/studio --skill intake` 生成私有新建请求，审核后再提交。按[《交钥匙》可运行样例](.agents/skills/story-project/references/intake.md#可运行样例)从普通文件接收、逐集采用并追查依据。`python3 -B tests/regress.py standalone_skills creative_intake` 另测单包、备份换人改稿和默认 ZIP。
+**直接保存到作品库**　内置编剧、导演和美术直接交管理方通过 `bin/studio` 保存，已注册的受管角色遵循同样约定。受管的 `workspace/` 可以自由增补文档和引用。比如一份人物设定影响了哪段对白，改稿时可以从原版本反查。先写自然稿再定集也能从一开始就保存。见[直接保存和引用](.agents/skills/story-project/references/workspace.md#直接保存和引用)。
+
+```text
+作品目录/
+├── free/                 可选，外部自由稿，不纳入项目跟踪
+└── project/              传给 Studio 的作品库，名称与位置自定
+    ├── source/           导入原件
+    ├── workspace/        受跟踪的内部资料、设计、草稿与评审
+    ├── creative/         小说、剧本、分镜等正文对象
+    └── assets/           制作资产
+```
+
+只列创作相关目录，按实际内容产生。已有库无需搬迁。直接创作无需准备交接包，库外不另存一份同名工作区。
+
+**整理或接收库外稿**　[story-organizer](.agents/skills/story-organizer/SKILL.md) 可单独整理指定范围的原文、人物提案、戏稿和未决项。需要接收时由管理方用 `bin/studio --skill intake` 生成私有新建请求，可为设计笔记指定新的库内路径，审核后再提交。按[《交钥匙》可运行样例](.agents/skills/story-project/references/intake.md#可运行样例)从普通文件接收、逐集采用并追查依据。`python3 -B tests/regress.py standalone_skills tracked_workspace creative_intake` 另测单包、备份换人改稿和默认 ZIP。
 
 **在本仓库管理作品**　例如「用 $story-project 为这篇小说建项目，改编成 60 集，每集 1 分钟，红果风格」。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
 

@@ -19,9 +19,10 @@ DESIGN = "workspace/design/keys/lin.md"
 SCENE = "workspace/manuscripts/keys/scene.md"
 
 
-def intake(p, package, out, key=KEY, error=None):
+def intake(p, package, out, key=KEY, error=None, targets=()):
     env = dict(ENV, STUDIO_SESSION=p.key) if p.key else ENV
-    result = subprocess.run([STUDIO, "--skill", "intake", p.path, package, key, out],
+    args = [arg for item, path in targets for arg in ("--note-target", item, path)]
+    result = subprocess.run([STUDIO, "--skill", "intake", p.path, package, key, out, *args],
                             capture_output=True, timeout=60, env=env)
     stdout, stderr = result.stdout.decode(), result.stderr.decode()
     for private in ("试锁原记", "人物提案", "另一稿", p.key):
@@ -35,6 +36,46 @@ def intake(p, package, out, key=KEY, error=None):
 
 def text(p, path, **version):
     return p.call("read", target=path, **version)["object"]["fields"]["text"]
+
+
+def custom_notes(tmp):
+    """Only the receiver maps selected items into the project's own vocabulary."""
+    p = Project(tmp / "custom")
+    p.call("init", title="复用已有目录")
+    folder = tmp / "picked"
+    folder.mkdir()
+    (folder / "约定.txt").write_text("小时候用两声轻敲提醒对方。")
+    (folder / "回收.md").write_text("最后听到两声敲门才收回手。")
+    (folder / "另一稿.md").write_text("未决，是否能听见。")
+    items = [dict(id=name, file=file, kind=kind, intent="preserve", visibility="private")
+             for name, file, kind in (("cue", "约定.txt", "research"), ("payoff", "回收.md", "note"),
+                                      ("open", "另一稿.md", "note"))]
+    items[1]["uses"] = ["cue"]
+    dump(folder / "manifest.json", dict(items=items))
+    cue, payoff = "workspace/旧约定.md", "workspace/声音/伏笔与回收.md"
+    paths = [("cue", cue), ("payoff", payoff)]
+    request, replay = tmp / "custom-request", tmp / "custom-replay"
+    result = intake(p, folder, request, key="knock", targets=paths)
+    assert result["status"] == "prepared" and not p.call("brief")["through"]
+    with p.lock("agent/receiver"):
+        p.save(read(request), expected=1)
+        assert text(p, "workspace/notes/knock/open.md") == (folder / "另一稿.md").read_text()
+        assert text(p, payoff) == (folder / "回收.md").read_text()
+        link, = p.call("read", target=payoff)["referencedNotes"]
+        assert link["path"] == cue and link["version"] == 1 and link["text"] == (folder / "约定.txt").read_text()
+        mapping = json.loads(text(p, result["index"]))
+        assert {x["id"]: x["target"] for x in mapping["items"]} == {**dict(paths), "open": "workspace/notes/knock/open.md"}
+        assert intake(p, folder, replay, key="knock", targets=reversed(paths))["status"] == "reused"
+        intake(p, folder, replay, key="knock", targets=paths[:1], error="接收记录")
+        intake(p, folder, replay, key="other", targets=paths, error="VERSION_CONFLICT")
+        assert not replay.exists() and p.call("brief")["through"] == 1
+        # An existing directory can also have a Markdown-looking name.
+        note(p, "workspace/声音.md/备选.md", "保留它。", "other-option")
+        for blocked in (cue + "/内容.md", "workspace/声音.md"):
+            intake(p, folder, replay, key="other", targets=[("cue", blocked)], error="接收位置")
+        assert not replay.exists() and p.call("brief")["through"] == 2
+        p.request("read", target="workspace/handoffs/other.json", error="NOT_FOUND")
+        assert p.call("check")["verified"]
 
 
 def collisions(tmp):
@@ -271,10 +312,11 @@ if __name__ == "__main__":
     assert manifest == read(EXAMPLE / "manifest.json")
     with TemporaryDirectory() as t:
         root = Path(t).resolve()
+        custom_notes(root)
         collisions(root)
         project = experiment(root)
         selected = recover(project, root)
         public_excerpt(project, selected, root)
         episode, = project.call("read", target=selected)["object"]["children"]
         protected_rewrite(project, episode)
-    print("私有接收、断点复用、备份接手、依据变化、两版汇总和默认 ZIP 通过")
+    print("私有接收、自定义笔记、路径冲突、断点复用、备份接手、依据变化、两版汇总和默认 ZIP 通过")

@@ -512,7 +512,7 @@ func TestMaintenanceProjectOptions(t *testing.T) {
 	}
 }
 
-// Positional-only tools (such as intake) don't appear in a flag check.
+// Check each tool independently of flags shared across commands.
 func skillCovered(name, docs, tests string) bool {
 	invoke := regexp.MustCompile(`["']--skill["']\s*,\s*["']` + regexp.QuoteMeta(name) + `["']`)
 	return exactWord(docs, "--skill "+name) && invoke.MatchString(tests)

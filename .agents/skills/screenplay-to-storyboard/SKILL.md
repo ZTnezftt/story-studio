@@ -6,7 +6,7 @@ description: 用于 StoryStudio 文字分镜创作和修订。基于已采用的
 # 从一集剧本到文字分镜
 
 先读[分镜交接](../story-project/references/storyboard.md)。本次只做分镜。
-完整项目先由 [story-project](../story-project/SKILL.md) 接手。受托时按选区直接交回本阶段成果，项目操作留给管理方。
+完整项目先由 [story-project](../story-project/SKILL.md) 接手。受托时按选区直接交回本阶段成果，项目操作留给管理方。需要延续的调度决定、揭晓时机和接戏疑点随创作交回，注明依据与涉及的镜头。管理方直接保存到[受管工作区](../story-project/references/workspace.md)，随分镜交回的判断可用私有记录关联实际镜头。无需经自由区整理。
 
 上游剧本已修订时先读[调度与时间的修订核对](references/direct.md#修订时保持原意和版本)。需要换版时，由管理方把分镜差异和新依据[一次提交](../story-project/references/rebind.md)。
 

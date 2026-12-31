@@ -2,9 +2,11 @@ package skill
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +21,7 @@ import (
 // A handoff is a selection of self-contained texts, never a directory to
 // import recursively. The manager supplies the key, not the manifest.
 var intakeFolders = map[string]string{
+	"note":             "notes",
 	"research":         "research",
 	"character-design": "design",
 	"screenplay":       "manuscripts",
@@ -31,15 +34,28 @@ var attachment = regexp.MustCompile(`(?im)\]\s*\(|^\s*\[[^\]\n]+\]:|!\[|<(img|vi
 func intakeID(s string) bool { return len(s) <= 63 && skillName.MatchString(s) }
 
 func intake(args []string) (any, error) {
-	if len(args) != 4 {
+	if len(args) < 4 || (len(args)-4)%3 != 0 {
 		return nil, flag.ErrHelp
 	}
 	project, pkg, key, dest := args[0], args[1], args[2], args[3]
 	check(intakeID(key), "KEY 需为不超过 63 位的小写字母或数字，可用单个连字符分隔")
+	// Only the receiving manager can choose project paths. Neither file
+	// names nor metadata in an incoming package grant that authority.
+	destinations := map[string]string{}
+	for rest := args[4:]; len(rest) > 0; rest = rest[3:] {
+		if rest[0] != "--note-target" {
+			return nil, flag.ErrHelp
+		}
+		id, target := rest[1], rest[2]
+		check(intakeID(id) && destinations[id] == "", "--note-target 的 ID 无效或重复")
+		check(fs.ValidPath(target) && strings.HasPrefix(target, "workspace/") && strings.HasSuffix(target, ".md") &&
+			!strings.Contains(target, "/.") && !strings.ContainsAny(target, "\\:\x00\t\r\n"), "--note-target 需要 workspace/ 下非隐藏的 .md 路径")
+		destinations[id] = target
+	}
 	if outfile.CheckDirectory(project, pkg, "", false) != nil || outfile.CheckDirectory(pkg, project, "", false) != nil {
 		return nil, fmt.Errorf("作品与交接包需要两个存在且互不包含的目录")
 	}
-	request, summary, err := intakeRequest(pkg, key)
+	request, summary, err := intakeRequest(pkg, key, destinations)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +76,11 @@ func intake(args []string) (any, error) {
 		return nil, fmt.Errorf("请在作品与交接包之外指定未使用的新文件名")
 	}
 	preview := m.reply("preview", request)
-	checkIntakeFiles(m, rows(request, "edits"), num(preview["commit"]))
+	edits := rows(request, "edits")
+	checkIntakeFiles(m, edits, num(preview["commit"]))
+	if err := checkNewIntakePaths(project, edits); err != nil {
+		return nil, err
+	}
 	if err := writeJSON(dest, request); err != nil {
 		return nil, err
 	}
@@ -68,7 +88,7 @@ func intake(args []string) (any, error) {
 	return summary, nil
 }
 
-func intakeRequest(dir, key string) (M, M, error) {
+func intakeRequest(dir, key string, destinations map[string]string) (M, M, error) {
 	// Resolve a directory alias before joining any relative file names.
 	dir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -101,31 +121,49 @@ func intakeRequest(dir, key string) (M, M, error) {
 		check(utf8.Valid(b) && !bytes.ContainsRune(b, 0) && len(bytes.TrimSpace(b)) > 0, label+" 需要非空 UTF-8 文本")
 		return b
 	}
-	request, summary := planIntake(key, read)
+	request, summary := planIntake(key, destinations, read)
 	return request, summary, nil
 }
 
-func planIntake(key string, read func(string, string) []byte) (M, M) {
+func planIntake(key string, destinations map[string]string, read func(string, string) []byte) (M, M) {
 	manifest, err := studio.Parse(read("manifest.json", "manifest.json"))
 	check(err == nil, "请检查 manifest.json 的对象格式和重复字段")
 	only(manifest, "items unresolved", "不支持的交接清单")
 	items := rows(manifest, "items")
 	check(len(items) > 0 && len(items) <= 64, "items 需要 1 到 64 项")
 	unresolved := optionalStrings(manifest, "unresolved")
+	requestID, index := "intake-"+key, "workspace/handoffs/"+key+".json"
 	targets := map[string]string{}
+	assigned := map[string]bool{index: true}
 	for i, item := range items {
 		label := fmt.Sprintf("items/%d", i)
 		only(item, "id kind file intent visibility uses", label)
 		id, kind := required(item, "id"), required(item, "kind")
 		check(intakeID(id) && targets[id] == "", label+" 的 id 无效或重复")
-		check(intakeFolders[kind] != "", label+" 仅支持 research、character-design 和 screenplay")
+		check(intakeFolders[kind] != "", label+" 仅支持 note、research、character-design 和 screenplay")
 		check(item["visibility"] == "private", label+" 只能接收 private 材料")
 		check(item["intent"] == "preserve" || item["intent"] == "propose", label+" 只允许 preserve 或 propose")
-		targets[id] = "workspace/" + intakeFolders[kind] + "/" + key + "/" + id + ".md"
+		target := destinations[id]
+		if target == "" {
+			target = "workspace/" + intakeFolders[kind] + "/" + key + "/" + id + ".md"
+		}
+		name := strings.ToLower(target)
+		check(!assigned[name], label+" 的接收路径重复")
+		assigned[name], targets[id] = true, target
+	}
+	for id := range destinations {
+		check(targets[id] != "", "--note-target 的 ID 不在接收清单中")
+	}
+	// A new file cannot also serve as the parent of another item or index.
+	for name := range assigned {
+		for i, c := range name {
+			if c == '/' {
+				check(!assigned[name[:i]], "接收路径中的文件与目录冲突")
+			}
+		}
 	}
 	// The same selection can arrive in a different order or at a new path.
 	slices.SortFunc(items, func(a, b M) int { return strings.Compare(str(a, "id"), str(b, "id")) })
-	requestID, index := "intake-"+key, "workspace/handoffs/"+key+".json"
 	var edits, entries, links []M
 	uses := map[string][]string{}
 	for _, item := range items {
@@ -205,8 +243,25 @@ func verifyIntake(m manager, edits []M, record M, head int) {
 	checkIntakeFiles(m, edits, head)
 }
 
-// A preview is dry and doesn't publish files. In particular, check for
-// unmanaged files at new destinations before preparing a request.
+// Preview checks object identity but does not create files. Catch a path
+// occupied by a directory, an alias, or a file in a parent position. The
+// Store checks again during the actual transaction.
+func checkNewIntakePaths(project string, edits []M) error {
+	root, err := os.OpenRoot(project)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for _, edit := range edits {
+		target := str(edit, "target")
+		if _, err := root.Lstat(filepath.FromSlash(target)); !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("接收位置已占用或无法访问，请核对文件和目录 %s", target)
+		}
+	}
+	return nil
+}
+
+// Check for external edits on both new and replayed requests.
 func checkIntakeFiles(m manager, edits []M, head int) {
 	last := m.reply("status", M{})
 	check(num(last["commit"]) == head, "核对时作品发生变动，请重新运行 intake")

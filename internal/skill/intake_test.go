@@ -35,7 +35,7 @@ func TestIntakePackage(t *testing.T) {
 	}
 	first, second := item("a", "a.md", "b"), item("b", "b.txt")
 	put("manifest.json", list(second, first))
-	request, _, err := intakeRequest(pkg, "key")
+	request, _, err := intakeRequest(pkg, "key", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,12 +50,12 @@ func TestIntakePackage(t *testing.T) {
 	if err := os.Symlink(project, filepath.Join(pkg, "escape")); err != nil {
 		t.Fatal(err)
 	}
-	reject := func(manifest, reason string) {
+	reject := func(manifest, reason string, options ...string) {
 		t.Helper()
 		put("manifest.json", manifest)
 		dst := filepath.Join(t.TempDir(), "new.json")
 		var out bytes.Buffer
-		err := Run([]string{"intake", project, pkg, "key", dst}, &out)
+		err := Run(append([]string{"intake", project, pkg, "key", dst}, options...), &out)
 		if err == nil || !strings.Contains(err.Error(), reason) || strings.Contains(err.Error(), secret) || out.Len() != 0 {
 			t.Fatalf("expected %q, got %v", reason, err)
 		}
@@ -72,9 +72,22 @@ func TestIntakePackage(t *testing.T) {
 	reject(list(first), "uses")
 	reject(list(item("a", "a.md", "b", "b"), second), "uses")
 	reject(list(first, item("b", "b.txt", "a")), "循环")
+	const target = "workspace/疑点/最后一幕.md"
+	reject(list(first, second), "接收路径重复", "--note-target", "a", "workspace/research/key/b.md")
+	reject(list(first, second), "接收路径重复", "--note-target", "a", "workspace/research/key/B.md")
+	reject(list(first, second), "文件与目录冲突", "--note-target", "a", "workspace/research/key/b.md/c.md")
+	reject(list(second), "文件与目录冲突", "--note-target", "b", "workspace/handoffs/key.json/x.md")
+	reject(list(second), "不在接收清单", "--note-target", "unknown", target)
+	reject(list(second), "无效或重复", "--note-target", "b", target, "--note-target", "b", target)
+	reject(list(second), "用法", "--note-target", "b")
+	for _, path := range []string{"", "free/a.md", "creative/a.md", "comments/a.md", "workspace/工作流.json",
+		"workspace/../a.md", "workspace//a.md", "workspace/.git/a.md", "workspace/.a.md",
+		"workspace/./a.md", "workspace/a\\b.md", "workspace/x:y.md", "workspace/a\nb.md"} {
+		reject(list(second), "workspace/", "--note-target", "b", path)
+	}
 	for _, test := range []struct{ key, bad, reason string }{
 		{"visibility", "public", "private"}, {"intent", "adopt", "preserve"},
-		{"kind", "asset", "research"}, {"command", "run", "字段"},
+		{"kind", "asset", "research"}, {"command", "run", "字段"}, {"target", target, "字段"},
 	} {
 		x := item("b", "b.txt")
 		x[test.key] = test.bad

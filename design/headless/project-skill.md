@@ -8,7 +8,9 @@
 
 [独立编剧](../../.agents/skills/novel-to-screenplay/SKILL.md)只依赖包内资料。独立改编可以写完整部，指定受管项目后由管理方提供选区和[剧本交付格式](../../.agents/skills/story-project/references/screenplay.md)，再按授权检出、核对、保存。
 
-[整理者](../../.agents/skills/story-organizer/SKILL.md) 也可单独分发。普通整理可交阅读指引。管理方只对选定的自足文本另制接收清单。`--skill intake` 把包内关系转成同批内部笔记与版本引用，生成可审的作品外请求，用固定批次标识、回执和回读核实复用。它不决定采用，也不更新已有目标。按[纯文本交接](../../.agents/skills/story-project/references/intake.md)另行登记单集实际依据、回读旧稿和核对公开范围。
+受管创作在作品库内保留唯一的工作版本。内置和受管副本直接交管理方使用 Studio 保存。人物推演、自然稿、分析与备选在 [workspace/](../../.agents/skills/story-project/references/workspace.md) 里按需要增补、自定层级并登记引用。采用的正文与制作资产通过相应接口写入。工作流可以晚给规格，同时从第一份设计就跟踪版本。自由区在库外，独立稿与正式记录之间没有自动同步。
+
+[整理者](../../.agents/skills/story-organizer/SKILL.md) 也可单独分发。普通整理可交阅读指引。管理方只对选定的库外自足文本另制临时接收清单，按作品需要指定笔记路径。`--skill intake` 把包内关系转成同批内部笔记与版本引用，生成可审的作品外请求，用固定批次标识、回执和回读核实复用。它不决定采用，也不更新已有目标。按[纯文本交接](../../.agents/skills/story-project/references/intake.md)另行登记单集实际依据、回读旧稿和核对公开范围。
 
 ## 独占写入与接手
 

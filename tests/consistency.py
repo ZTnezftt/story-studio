@@ -1,4 +1,5 @@
 """The same work through different Studio entry points must yield the same result."""
+from copy import deepcopy
 import csv
 import io
 import json
@@ -9,7 +10,7 @@ import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docdb_common import ENV, PREPARE, STUDIO, Project, dump
+from docdb_common import ENV, PREPARE, STUDIO, Project, check_summary, dump
 
 NOTE = 'workspace/guide.md'
 
@@ -645,6 +646,49 @@ class Consistency(unittest.TestCase):
         for reply in (preview, trial, saved, after):
             self.assertTrue(any(NOTE in w and '第 1 版' in w for w in reply.get('warnings', [])))
         self.assertEqual([r['version'] for r in after['referencedNotes']], [1])
+
+    def test_review_receipt_identity(self):
+        p = self.p
+        episode = create(p)['keys']['e1']
+        basis = p.call('checkout', target=episode)['basis']
+        # An explicit name can look exactly like an auto-generated one.
+        named, empty = 'k_' + '1' * 24, 'sc_' + '2' * 24
+        product = cut([dict(action='等。'), dict(key=named, action='开门。')])
+        product['scenes'].extend([dict(scene='院子', shots=[]), dict(scene='院子', shots=[], key=empty)])
+        req = dict(mode='create', requestId='unnamed', product=product, basis=basis)
+        preview = p.call('preview', **req)
+        saved = p.save(req)
+        original = deepcopy((preview, saved))
+        check_summary(p, req, preview, saved)
+        self.assertEqual((preview, saved), original)
+
+        for index, fields in [(0, dict(shot=2)), (0, dict(key=named)), (0, dict(issue='missingPicture')),
+                              (1, dict(key='k_' + '3' * 24)), (2, dict(sceneKey=empty)),
+                              (3, dict(sceneKey='sc_' + '4' * 24))]:
+            with self.subTest(index=index, fields=fields), self.assertRaises(AssertionError):
+                altered = deepcopy(saved)
+                altered['summary']['review'][index].update(fields)
+                check_summary(p, req, preview, altered)
+        altered = deepcopy(saved)
+        altered['summary']['timing']['knownDurationMs'] += 1
+        with self.assertRaises(AssertionError):
+            check_summary(p, req, preview, altered)
+        altered = deepcopy(saved)
+        altered['shots'][0]['id'] = '5' * 24
+        with self.assertRaises(AssertionError):
+            check_summary(p, req, preview, altered)
+
+        key = saved['id']
+        scenes = saved['scenes'] + [dict(scene='门口', count=0)]
+        p.save(dict(mode='edit', requestId='scene', edits=[p.edit(key, dict(scenes=scenes))]))
+        insert = dict(scene='room', before=named, shots=[dict(action='看表。')])
+        addition = dict(mode='edit', requestId='insert', edits=[p.edit(key, dict(insert=insert))])
+        before = p.call('preview', **addition)
+        after = p.save(addition)
+        # A generated key from a previous commit is now a stable identity.
+        after['summary']['review'][0]['key'] = 'k_' + '6' * 24
+        with self.assertRaises(AssertionError):
+            check_summary(p, addition, before, after)
 
     def test_picture_equality(self):
         p = self.p

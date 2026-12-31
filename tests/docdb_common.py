@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,56 @@ def cmd(*args):
     if c.returncode:
         raise ValueError((c.stderr or c.stdout).decode()[:800])
     return json.loads(c.stdout)
+
+def review_summary(project, req, result):
+    """Match provisional names only to new rows in this particular receipt."""
+    summary = result['summary']
+    if not summary.get('review'):
+        return summary
+    plan = result.get('plan', result)
+    shots, scenes = {}, {}
+
+    def new_scenes(board, source, rows):
+        assert len(rows) == len(source)
+        for index, (raw, row) in enumerate(zip(source, rows)):
+            if 'key' not in raw and row['count'] == 0:
+                assert row['scene'] == raw['scene'] and re.fullmatch('sc_[0-9a-f]{24}', row['key'])
+                scenes[board, row['scene'], row['key']] = ('new scene', index)
+
+    if 'scenes' in plan:
+        product = req.get('product') or read(req['productFile'])
+        new_scenes(None, product.get('product', product)['scenes'], plan['scenes'])
+    edits = {e['target']: e['set']['scenes'] for e in req.get('edits', []) if 'scenes' in e.get('set', {})}
+    for record in [plan, *plan.get('written', [])]:
+        board = record.get('id') if summary['boardCount'] > 1 else None
+        for field in ('shots', 'inserted'):
+            for index, row in enumerate(record.get(field, [])):
+                if row['key'] == 'k_' + row['id'] and row['version'] == 1:
+                    shots[board, row['number'], row['key']] = (field, index)
+        boundaries = edits.get(record.get('id'), [])
+        if any('key' not in sc and sc['count'] == 0 for sc in boundaries):
+            after = record.get('after') or project.call('read', target=record['id'])['object']['fields']
+            new_scenes(board, boundaries, after['scenes'])
+
+    review = []
+    for issue in summary['review']:
+        row = issue.copy()
+        key = (row.get('board'), row.get('shot'), row.get('key'))
+        scene = (row.get('board'), row.get('scene'), row.get('sceneKey'))
+        if key in shots:
+            row['key'] = shots[key]
+        if scene in scenes:
+            row['sceneKey'] = scenes[scene]
+        review.append(row)
+    return dict(summary, review=review)
+
+
+def check_summary(project, req, preview, saved):
+    if saved['summary'] != dict(preview['summary'], requestId=req['requestId']):
+        expected = dict(review_summary(project, req, preview), requestId=req['requestId'])
+        assert review_summary(project, req, saved) == expected, (
+            'preview/submit summaries disagree', preview['summary'], saved['summary'])
+
 
 class Project:
     def __init__(self,path):
@@ -88,8 +139,7 @@ class Project:
         preview=self.call('preview',**req)
         resp=self.request('submit',**req)
         assert preview['changes']>0
-        assert resp['data']['summary']==dict(preview['summary'], requestId=req['requestId']), (
-            'preview/submit summaries disagree', preview['summary'], resp['data']['summary'])
+        check_summary(self, req, preview, resp['data'])
         if expected is not None:
             assert resp['commit']==expected
         assert self.call('receipt',requestId=req['requestId'])['record']==resp

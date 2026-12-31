@@ -75,7 +75,7 @@ bin/studio "$P" lock-status
 `get`、`read` 和 `find` 返回本镜现有字段，时长为整数毫秒 `durationMs`。`set` 也可用与交换稿一致的秒数 `duration`，同次只选一种。省略保留原值，`null` 清空可选字段。例如 `"set":{"duration":null,"notes":"镜长待试读"}`。清空画面或时长允许保存，回执提示待补。`audio` 和 `links` 各按整数组替换，先读原件再局部修改。每条台词的 `text` 必填。改声音内容或发声者后，相应下标的人工决定会解除，单改 `note` 则保留。也可在同次更新中明确给出校对后的 `links`。
 
 - 人工确认本镜首句用 `"set":{"links":[{"kind":"audio","cue":0,"target":"b7"}]}`。修正时替换 `target`，取消手工决定用 `"links":[]`，允许查询时自动定位。明确不关联这一句用 `"links":[{"kind":"unlinked","cue":0}]`。整镜新增用 `"links":[{"kind":"added"}]`，不能与局部决定混用。参见[手工关联](../formats.md#手工关联)。
-- 整稿回读用 `shot-context`。`summary` 中单稿 `timing` 汇总含台词镜数和已填镜长，`reviewCount` 是空场、缺画面、缺镜长和发声者未明的总数，`review` 最多给十项。多稿批量保存时样本附 `board`，按稿分别查看 `shot-context` 的时长。候选采用前不要使用预览生成的身份。
+- 整稿回读用 `shot-context`。`summary` 中单稿 `timing` 汇总含台词镜数和已填镜长，`reviewCount` 是空场、缺画面、缺镜长和发声者未明的总数，`review` 最多给十项。多稿批量保存时样本附 `board`，按稿分别查看 `shot-context` 的时长。新建场次和镜头省略短名时，预览与提交会分别生成短名。预览时按场次和镜号核对提示，后续操作以提交或采用回执中的正式身份为准。
 
 ## 插镜、复制和场次边界
 

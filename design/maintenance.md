@@ -153,7 +153,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - read `change-summary` `shot-context` `batch-refs`
 - 实现 `internal/studio/change_summary.go` `internal/studio/shot_context.go` `internal/studio/shot_script.go` `internal/studio/shot_checks.go` `internal/studio/speech_diff.go` `internal/studio/batch_refs.go` `internal/studio/brief.go` `internal/studio/shot_review.go` `internal/studio/interchange.go` `internal/studio/query.go` `cmd/studio/shot_view.go` `cmd/studio/view.go` `cmd/studio/commands.go` `internal/studio/shot_match.go` `internal/studio/layout.go`
 - 说明 `design/headless/manual/shot-context.md` `design/headless/management.md` `design/headless/cli-agent-findings.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/cli.md` `design/development/storyboard-v2.md`
-- 验证 `internal/studio/shot_context_test.go` `internal/studio/batch_refs_test.go` `internal/studio/speech_diff_test.go` `internal/studio/shot_review_test.go` `tests/shot_context.py` `tests/review_trial.py` `internal/studio/agent_workflow_test.go` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/query_cost.py`
+- 验证 `internal/studio/shot_context_test.go` `internal/studio/batch_refs_test.go` `internal/studio/speech_diff_test.go` `internal/studio/shot_review_test.go` `tests/shot_context.py` `tests/review_trial.py` `internal/studio/agent_workflow_test.go` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/query_cost.py` `tests/multiround.py`
 
 ### 局部保存
 
@@ -166,7 +166,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - write `save`
 - 实现 `internal/studio/save.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/language_model.go` `internal/studio/write_summary.go` `internal/studio/picture.go` `internal/studio/layout.go` `internal/studio/references.go`
 - 说明 `design/headless/language.md` `design/headless/manual/save.md` `design/headless/formats.md`
-- 验证 `internal/studio/language_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `internal/studio/agent_workflow_test.go` `tests/agent_receipts.py` `tests/storyboard_v2.py` `tests/consistency.py`
+- 验证 `internal/studio/language_test.go` `cmd/studio/language_test.go` `tests/studio_language.py` `internal/studio/agent_workflow_test.go` `tests/agent_receipts.py` `tests/storyboard_v2.py` `tests/consistency.py` `tests/multiround.py`
 
 ### 导入、交稿与回执
 
@@ -267,7 +267,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 - 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/shot_review.go` `.agents/skills/story-project/scripts/rebind.py` `internal/studio/render.go` `internal/studio/shot_match.go` `internal/studio/layout.go`
 - 说明 `.agents/skills/story-project/references/rebind.md` `design/headless/shot-audio.md` `design/headless/management.md` `design/headless/formats.md`
-- 验证 `internal/studio/storyboard_v2_test.go` `internal/studio/rebind_edit_test.go` `tests/rebind_layout.py` `internal/studio/shot_review_test.go` `internal/studio/shot_context_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/agent_pacing.py`
+- 验证 `internal/studio/storyboard_v2_test.go` `internal/studio/rebind_edit_test.go` `tests/rebind_layout.py` `internal/studio/shot_review_test.go` `internal/studio/shot_context_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/agent_pacing.py` `tests/multiround.py`
 
 ### 通用类型与资产
 
@@ -330,7 +330,7 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - write `release`
 - 实现 `internal/studio/render.go` `internal/studio/interchange.go` `internal/studio/delivery.go` `internal/studio/delivery_selection.go` `internal/studio/noterefs.go` `internal/studio/keys.go` `internal/studio/release.go` `cmd/studio/download.go` `cmd/studio/export.html` `cmd/studio/main.go` `cmd/studio/view.go` `internal/studio/options.go`
 - 说明 `design/headless/delivery.md` `design/headless/parameters.md` `.agents/skills/story-project/references/operations.md` `design/headless/manual/export.md` `.agents/skills/story-project/references/cli.md` `design/headless/management.md` `design/headless/manual/assets.md`
-- 验证 `internal/studio/delivery_test.go` `internal/studio/delivery_scope_test.go` `internal/studio/release_test.go` `cmd/studio/download_test.go` `tests/delivery.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/agent_pacing.py`
+- 验证 `internal/studio/delivery_test.go` `internal/studio/delivery_scope_test.go` `internal/studio/release_test.go` `cmd/studio/download_test.go` `tests/delivery.py` `internal/studio/agent_workflow_test.go` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py` `tests/consistency.py` `internal/studio/layout_test.go` `tests/agent_pacing.py` `tests/multiround.py`
 
 ## 历史、存储与服务
 
@@ -425,8 +425,8 @@ Headless 格式 6 保存场次边界、镜头正文和整数毫秒。旧开发�
 
 检查范围含 tests。新增独立脚本须进维护清单并由回归入口自动发现。辅助脚本需明确排除。验证漏入口、额外运行模式、禁用断言和下游失败。
 
-共享验收助手变更要复查所有调用脚本。可选测量只读测试样本。改本页结构时同步检查解析、入口链接和本页说明，在临时副本中分别试漏登记、失效文档及无关改动。增加源码目录或新种类的入口时扩展发现范围。
+共享验收助手变更要复查所有调用脚本。核对本次新建镜头和空场的临时短名，同时验证旧名、手填短名、镜号、问题和时长不一致时测试仍能失败。可选测量只读测试样本。改本页结构时同步检查解析、入口链接和本页说明，在临时副本中分别试漏登记、失效文档及无关改动。增加源码目录或新种类的入口时扩展发现范围。
 
 - 实现 `tests/docdb_common.py` `tests/agent_tokens.cjs` `tests/studio_tokens.cjs` `tests/docdb_tokens.cjs` `cmd/studio/maintenance_test.go` `tests/regress.py`
 - 说明 `design/development/workflow.md` `design/development/architecture.md` `design/development/storage.md` `design/development/build.md` `AGENTS.md` `README.md` `design/headless/cli-agent-findings.md`
-- 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py` `tests/regression_plan.py` `tests/consistency.py` `tests/agent_batch.py` `tests/query_cost.py`
+- 验证 `cmd/studio/maintenance_test.go` `internal/studio/bench_test.go` `tests/agent_scale.py` `tests/agent_io.py` `tests/regression_plan.py` `tests/consistency.py` `tests/agent_batch.py` `tests/query_cost.py` `tests/multiround.py`

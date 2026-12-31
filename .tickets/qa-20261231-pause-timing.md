@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-pause-timing
-status: awaiting_qa
+status: closed
 type: bug
 priority: 2
 tags: [skill, friction, timing]
@@ -31,3 +31,6 @@ created: 2026-12-31T10:11:00Z
 - 2026-12-31T10:11:00Z | QA | 创建 r1 | 用户指出停顿问题。
 - 2026-12-31T04:10:41Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，评估含停顿的逐镜试读与镜长核对。
 - 2026-12-31T04:18:03Z | DEV | in_progress → awaiting_qa | r1 fix 已合 dev e3b5c59895634196d7a0cbb2f3972f9f9e3a51cf，逐镜提示和实测差额已自测，实际自然试读待 QA 独立复核。
+
+## Notes 追加（QA · 2026-12-31裁决）
+样本镜提示+回填超1000ms正确，覆盖低估92%。保留：漏5镜单逗号、提示面56%偏宽。关单。证据 attachments/verify-pause/report.md

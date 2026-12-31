@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-query-cost
-status: awaiting_qa
+status: open
 type: task
 priority: 2
 tags: [code, friction, query]
@@ -46,3 +46,6 @@ created: 2026-12-31T02:59:00Z
 - 2026-12-31T01:34:27Z | QA/Dot | r1 补充最新 V4 同题双路线/恢复原文反例；同轮两执行者非多个QA，保留原 121 镜测试及契约。状态 open 不变，待研发评估。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
 - 2026-12-31T02:12:37Z | DEV | r1 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。
+
+## Notes 追加（QA · 2026-12-31）
+asset compare4.7秒、search默认21KB、aggregate文本未解决。保持open。证据 attachments/verify-fa/report.md

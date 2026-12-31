@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-coverage-noise
-status: awaiting_qa
+status: closed
 type: bug
 priority: 2
 tags: [code, friction, workflow]
@@ -81,3 +81,6 @@ coverage已移除（dev 1838a73），V3验收pending全0噪声清零。关单。
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
 - 2026-12-31T02:12:37Z | DEV | r1 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。
+
+## Notes 追加（QA · 2026-12-31裁决）
+独立审核3/3、60集抽查逐字一致。未测误重复/倒序/回放注明。关单。证据 attachments/hongguo-audit/report.md

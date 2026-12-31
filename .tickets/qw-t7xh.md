@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: awaiting_qa
+status: open
 contract_rev: 2
 owner: DEV/Codex
 deps: []
@@ -117,3 +117,6 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r2，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
 - 2026-12-31T02:12:37Z | DEV | r2 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。
+
+## Notes 追加（QA · 2026-12-31）
+规划预算工具不校验，时长靠集纲自觉。保持open。证据 attachments/verify-fa/report.md

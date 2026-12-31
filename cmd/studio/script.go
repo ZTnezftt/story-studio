@@ -213,6 +213,9 @@ func (s *scriptSpec) parseArgs(argv []string, help bool) (string, studio.M, erro
 	if op == "" {
 		return "", nil, fmt.Errorf("missing operation")
 	}
+	if s.name == "asset" && op == "uses" && exclusive["query"] == "" {
+		return "", nil, fmt.Errorf("asset uses 需要名称或 --batch")
+	}
 	for _, arg := range positional {
 		if !arg.Optional {
 			return "", nil, fmt.Errorf("missing argument %s", arg.Name)

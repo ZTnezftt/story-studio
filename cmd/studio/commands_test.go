@@ -126,13 +126,17 @@ func TestQueryDiscoveryMatchesStore(t *testing.T) {
 func TestScriptFlags(t *testing.T) {
 	script := commands.commands["asset"].Script
 	for _, line := range []string{
-		"uses", "uses box --rel", "uses box --role", "uses box --role invalid", "uses box --count --detail",
+		"uses", "uses --count", "uses box --batch []", "uses box --rel", "uses box --role", "uses box --role invalid", "uses box --count --detail",
 		"uses box --related --exact", "uses box --count=false", "uses box --episode 0", "shot 2 -1",
 		"find box extra", "--edition v1 find --edition v2", "submit", "../../local.py", "uses box --related --related",
 	} {
 		if _, _, err := script.parse(strings.Fields(line)); err == nil {
 			t.Errorf("accepted %s", line)
 		}
+	}
+	batch := "[{\"name\":\"长剑\"}]"
+	if op, fields, err := script.parse([]string{"uses", "--batch", batch}); err != nil || op != "uses" || fields["batch"] != batch {
+		t.Fatal(op, fields, err)
 	}
 	args, display, err := parseOutput(strings.Fields("DIR asset --edition v4 uses 长剑 --role=visible --episode 2 --related --count --format agent --json-out result.json"))
 	if err != nil || !display.jsonOut || display.format != "agent" {

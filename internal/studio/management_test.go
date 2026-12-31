@@ -177,7 +177,7 @@ func TestBranchHashAndHandProtection(t *testing.T) {
 	peer := Open(path)
 	defer peer.Close()
 	manual := func(db *Store, base int, word string) {
-		q := edit(t, s, a.b9, base, "text", word)
+		q := edit(t, db, a.b9, base, "text", word)
 		q["actor"] = "human/ui"
 		call(t, db, "submit", q)
 	}
@@ -185,13 +185,17 @@ func TestBranchHashAndHandProtection(t *testing.T) {
 	manual(peer, 1, "B")
 	q := edit(t, s, a.b9, 2, "text", "C")
 	q["actor"] = "human/ui"
-	q["edits"].([]M)[0]["baseHash"] = read(t, s, a.b9).Hash()
+	// The version numbers agree but the two saved texts differ. A request
+	// checked out from s must fail on peer, without changing either copy.
 	bad(t, peer, "VERSION_CONFLICT", "submit", q)
+	if read(t, s, a.b9).Fields["text"] != "A" || read(t, peer, a.b9).Fields["text"] != "B" {
+		t.Fatal("conflicting write changed a branch")
+	}
 	manual(peer, 2, "C")
 	bad(t, peer, "PROTECTED", "submit", edit(t, peer, a.b9, 3, "text", "D"))
 	bad(t, peer, "PROTECTED", "restore", M{"target": a.b9, "version": 1})
-	if read(t, peer, a.b9).Version != 3 {
-		t.Fatal("corruption")
+	if got := read(t, peer, a.b9); got.Version != 3 || got.Fields["text"] != "C" || read(t, s, a.b9).Fields["text"] != "A" {
+		t.Fatal("validated peer write or protection changed the wrong branch")
 	}
 }
 func TestDocDBPrimaryAndVerifiedBackup(t *testing.T) {

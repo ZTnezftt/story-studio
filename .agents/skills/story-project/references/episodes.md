@@ -41,9 +41,8 @@
 下例从仓库根目录执行，P 为作品目录，T 为作品外的已有私有目录，TITLE 为实际剧名。
 
 ```sh
-FLOW=.agents/skills/story-project/scripts/episode.py
-python3 -B "$FLOW" "$P" read --number 10 --short-drama
-python3 -B "$FLOW" "$P" assemble --count 60 --title "$TITLE" --record workspace/汇总核对.md --out "$T/" --short-drama --tail-from 52
+bin/studio --skill episode "$P" read --number 10 --short-drama
+bin/studio --skill episode "$P" assemble --count 60 --title "$TITLE" --record workspace/汇总核对.md --out "$T/" --short-drama --tail-from 52
 ```
 
 编号规划中，紧挨下一集的独立 Markdown 分幕标题如 `## 第二幕 · 出发` 不归入上一集。标题之后若还有正文，仍视为上集内容。适用多集的事实用 `@约束` 指明范围。
@@ -53,8 +52,7 @@ python3 -B "$FLOW" "$P" assemble --count 60 --title "$TITLE" --record workspace/
 所有剧本共用同一条命令。默认加载配置、本集规划、跨集约束和上集结尾。以下例子假定人物设定已经保存。无需其他记忆时省略 `--note`。仅参考的内容后来决定采用时，重新取本集上下文，将该路径放到 `--note`。
 
 ```sh
-FLOW=.agents/skills/story-project/scripts/episode.py
-python3 -B "$FLOW" "$P" context 1 --note workspace/人物.md --out "$T/c01.json"
+bin/studio --skill episode "$P" context 1 --note workspace/人物.md --out "$T/c01.json"
 ```
 
 接续已采用的剧本可用 `context 2 --previous-episode 上集ID --out "$T/c2.json"`。先核对采用的版本和在原剧本中的集序。工具固定该集完整检出并检查上级和全部内容，后续修订默认沿用该对象，无需补造第一集草稿。`handoff` 的 `draftProgress.continuations` 列出这类接续。`firstMissing` 只统计草稿路径，不能据此重复补写已采用集。
@@ -64,19 +62,19 @@ python3 -B "$FLOW" "$P" context 1 --note workspace/人物.md --out "$T/c01.json"
 每次 context 和 save 的 `--out` 都要指定项目外的新文件，保留前一次回执。核对原文、规划、人工修改和未决事项。由剧本创作方写本集，`01.json` 仅含一个 episode 对象，保留全剧唯一的集、场、块 key 和实际取材 from。管理方确认允许新建本集内部草稿后执行。
 
 ```sh
-python3 -B "$FLOW" "$P" save "$T/c01.json" "$T/01.json" --request-id draft-01 --out "$T/v01.json"
+bin/studio --skill episode "$P" save "$T/c01.json" "$T/01.json" --request-id draft-01 --out "$T/v01.json"
 ```
 
 管理工具保留显式短名，为缺少 key 的新集、场、块分配如 ep2、ep2_s1、ep2_s1_b1 的全稿短名并回显。可从回执 `generatedKeys` 或 `read --keys` 取回。提交前会提示与哪一集冲突，手工指定冲突对象的新短名并同步引用。修订保留已有短名，同时删除和新增时请显式列明短名。
 
 默认每份采用的记忆作用于整集。可在上面的 save 命令追加 `--cite s1 workspace/人物.md` 将范围限定到场次 s1，或指定某个内容块的短名。可重复指定多个短名，必须属于本集。修订沿用原范围，传新范围会替换这份记忆的旧范围。改为整集时用本集短名。笔记路径和范围只存入私有草稿，勿将内部设定放进公开 noteRefs。
 
-已有会话沿用原凭据。无会话时本次 save 可加 `--with-lock agent/editor`，持锁校验后释放。`--out "$T/"` 在已有私有目录取新文件名，路径见标准错误。save 校验规划、采用的记忆和直引出处，核对单项预览后提交。用提交回执直接核对请求号与预览中的单项笔记摘要，再按保存号回读并比对完整 JSON 字符串、引用和版本，核对现行稿。`episode.py save` 默认用 `--format agent` 显示核验结果和库内整集正文。供程序取回执时用 `--format json`，内容与 `--out` 相同，含保存号、校验摘要、复用标记和本次写入的 `summary`，不含正文。只拿回执时仍需另用 read 复盘。失败先检查退出码和标准错误。△ 表示动作，〔〕标声音来源，（）标语气。逐项复盘人物、物件、节奏、改编新增和结尾。同类争执重现时，对照上次回应，核实这次谁改变了行动。下一集回读时查后果是否兑现，延后兑现的随既有记忆交接。发现问题先处理。程序无法替代这一步。
+已有会话沿用原凭据。无会话时本次 save 可加 `--with-lock agent/editor`，持锁校验后释放。`--out "$T/"` 在已有私有目录取新文件名，路径见标准错误。save 校验规划、采用的记忆和直引出处，核对单项预览后提交。用提交回执直接核对请求号与预览中的单项笔记摘要，再按保存号回读并比对完整 JSON 字符串、引用和版本，核对现行稿。`bin/studio --skill episode DIR save` 默认用 `--format agent` 显示核验结果和库内整集正文。供程序取回执时用 `--format json`，内容与 `--out` 相同，含保存号、校验摘要、复用标记和本次写入的 `summary`，不含正文。只拿回执时仍需另用 read 复盘。失败先检查退出码和标准错误。△ 表示动作，〔〕标声音来源，（）标语气。逐项复盘人物、物件、节奏、改编新增和结尾。同类争执重现时，对照上次回应，核实这次谁改变了行动。下一集回读时查后果是否兑现，延后兑现的随既有记忆交接。发现问题先处理。程序无法替代这一步。
 
 同一对话刚读完上集时可用 `--seen` 传上集核验文件，只省略没变的配置、整篇读过的指定笔记和已读上集结尾。换人、恢复或上下文压缩后省略该参数。本集内容和适用的跨集约束每次都显示。别集改动后按集号重新定位。若有诊断、待同步、候选或人工改动，用 status、episode-context、changes 和原稿核对。这里的 `--after` 只筛相关人工变化，不推进项目读取位置。
 
 ```sh
-python3 -B "$FLOW" "$P" context 2 --seen "$T/v01.json" --out "$T/c02.json"
+bin/studio --skill episode "$P" context 2 --seen "$T/v01.json" --out "$T/c02.json"
 ```
 
 ## 中断、补读与修订
@@ -86,8 +84,8 @@ python3 -B "$FLOW" "$P" context 2 --seen "$T/v01.json" --out "$T/c02.json"
 复盘草稿用 `read --number 1 --keys` 看版本、原笔记路径、选区和每块的来源。加 `--sources` 对照原本的段落摘录，按首次引用列出，最多 100 段、每段 160 字。标明 stale、pending 或 truncated 时回到原检出核查。段号合法仍可能指错原文。确认要修订或核实依据后沿用原文时，context 与 save 同时指明原草稿版本。仍用原笔记就带 `--note` 或 `--note-lines`，明确放弃某份原笔记才用 `--drop-note 路径`。核对旧稿、手改和新依据后再写，保留历史。已采用稿另用 `read --target 单集ID` 和原检出修订。
 
 ```sh
-python3 -B "$FLOW" "$P" context 1 --revise 1 --note workspace/人物.md --out "$T/c01-v2.json"
-python3 -B "$FLOW" "$P" save "$T/c01-v2.json" "$T/01-v2.json" --revise 1 --request-id draft-01-v2 --out "$T/v01-v2.json"
+bin/studio --skill episode "$P" context 1 --revise 1 --note workspace/人物.md --out "$T/c01-v2.json"
+bin/studio --skill episode "$P" save "$T/c01-v2.json" "$T/01-v2.json" --revise 1 --request-id draft-01-v2 --out "$T/v01-v2.json"
 ```
 
 发生中断先查 receipt，同一请求号和原稿重跑只核对原保存，不覆盖。核验文件仅供当前管理方临时使用，不能替代库内草稿、取材依据或创作判断。
@@ -97,14 +95,14 @@ python3 -B "$FLOW" "$P" save "$T/c01-v2.json" "$T/01-v2.json" --revise 1 --reque
 定长项目可给 save 和 read 加 `--target-ms 60000`，示例仅适用于委托明确为 60 秒的情况。read 显示剧本对白和旁白字数。已采用单集只有一份分镜时还会列出该稿的台词字数和已填镜长，多稿请指定 `--board 分镜ID`。核对单镜实测时明确指定单集和分镜，按[逐镜试读](creative.md#逐镜试读与逐场核对)传 `--shot-trial-ms 镜头短名 毫秒`。整集 `--trial-ms` 不分摊到镜头。若分镜仍用旧剧本，先按旧依据核对，再决定是否换版。
 
 ```sh
-python3 -B "$FLOW" "$P" read --target 单集ID --board 分镜ID --target-ms 60000
+bin/studio --skill episode "$P" read --target 单集ID --board 分镜ID --target-ms 60000
 ```
 
 ## 查创作依据与修改影响
 
 ```sh
-python3 -B "$FLOW" "$P" read --number 1 --sources
-python3 -B "$FLOW" "$P" read --target 已采用集ID --sources
+bin/studio --skill episode "$P" read --number 1 --sources
+bin/studio --skill episode "$P" read --target 已采用集ID --sources
 bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20}'
 ```
 
@@ -115,7 +113,7 @@ bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20}'
 没有任何原文直引时，汇总不传小说文件，提交也省略 `basisFile`。下面以两集为例。先审查汇总包，确认采用后再提交。
 
 ```sh
-python3 -B "$FLOW" "$P" assemble --count 2 --title "剧名" --record workspace/汇总-1.md --out "$T/script.json"
+bin/studio --skill episode "$P" assemble --count 2 --title "剧名" --record workspace/汇总-1.md --out "$T/script.json"
 bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"mode\":\"create\",\"requestId\":\"script-take-1\"}"
 ```
 
@@ -124,7 +122,7 @@ bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"mode\":\"create\",
 若有内容块填了非空 `from`，汇总提供同一部小说的完整检出，提交时用对应 `basisFile`。各集可以来自同一历史中的不同保存点。工具按各自原检出复查选区，再用本次检出核对全部所选段落的身份和版本。变化只在选区外时会提示示例，遇到选区内变更、章序变更、不同原著或分叉历史先核对并修订。示例按第 1 至 60 集读取，检查缺集、短名、选区和来源。汇总包用一份新的内部记录绑定草稿、配置、规划及有关笔记的实际版本。若缺少依据或依据变化，按最早受影响的集开始逐集核对。只变动其他编号段落不会让本集失效。命令只生成标准包并预览，审查后按[整稿交回](creative.md#交回单份新稿及其笔记)和实际授权选择 create 或 candidate。若输入来自不同检出、需要保留旧依据或已有草稿待修订，先核对差异，按[恢复流程](creative.md#分阶段保存与恢复)处理。
 
 ```sh
-python3 -B "$FLOW" "$P" assemble "$T/book.json" --count 60 --title "剧名" --record workspace/汇总-1.md --out "$T/script.json"
+bin/studio --skill episode "$P" assemble "$T/book.json" --count 60 --title "剧名" --record workspace/汇总-1.md --out "$T/script.json"
 ```
 
-按版本修订可增加或移除直接取材，原稿与原有出处留在历史中。离线 prepare.py 仅做格式转换，逐集保存和汇总使用上面的项目流程。
+按版本修订可增加或移除直接取材，原稿与原有出处留在历史中。离线 bin/studio --skill prepare 仅做格式转换，逐集保存和汇总使用上面的项目流程。

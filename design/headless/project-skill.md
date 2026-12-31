@@ -35,7 +35,7 @@
 
 [studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 只在接入或升级时工作。Agent 选择原 Skill 里可复用的创作方法，在独立副本中替换输入、交稿和进度管理。按交付物分入口，保留同一编剧内部的方法选择与按需加载。副本通过相对链接复用管理方维护的约定，无需再处理一遍完整的原生稿件。
 
-项目管理方用 [choose.py](../../.agents/skills/story-project/scripts/choose.py) 选择编剧和导演。接入和选择共用[角色及调用约定](../../.agents/skills/story-project/scripts/creative_roles.py)。选择时只读同级目录的 studio.json 和调用策略，不递归搜集参考资料，也不执行副本代码。本次点名、作品选择依次优先。尚未选择时用唯一接入的副本，有多个或须明确调用时先让用户选，无接入才用[内置实现](drama-skills.md)。项目偏好不能放宽调用限制。作品笔记仅记录编剧和导演的名称，缺失或职责错误时由用户重选或恢复。详见[选择与保存](../../.agents/skills/story-project/references/creative.md#选择与保存)。Go 核心不参与选择。
+项目管理方用 `bin/studio --skill choose` 选择编剧和导演。接入和选择共用[角色及调用约定](../../internal/skill/roles.go)。选择时只读同级目录的 studio.json 和调用策略，不递归搜集参考资料，也不执行副本代码。本次点名、作品选择依次优先。尚未选择时用唯一接入的副本，有多个或须明确调用时先让用户选，无接入才用[内置实现](drama-skills.md)。项目偏好不能放宽调用限制。作品笔记仅记录编剧和导演的名称，缺失或职责错误时由用户重选或恢复。详见[选择与保存](../../.agents/skills/story-project/references/creative.md#选择与保存)。Go 核心不参与选择。
 
 交回正式稿时，可在产物外附加可读的 Markdown 决定，和本次正文在同一提交中登记。未采用的候选只保留拟议记录。长任务由持锁 Agent 在关键节点主动提交。CLI 沿用普通版本和引用机制，保存频率由 Agent 结合工作量掌握。完整样例和操作见[交接创作产物](../../.agents/skills/story-project/references/creative.md)。
 

@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
 
-from agent_workflow import Project, dump, note, run, setup as long_book, episode, read, workflow
+from agent_workflow import Project, dump, note, run, setup as long_book, episode, read
 from docdb_common import STUDIO, ENV
 import subprocess
 from agent_workflow_edges import PLAN, NOTE, FIRST, setup, sample
@@ -33,25 +33,13 @@ def check(p, tmp):
     note(p, PLAN, newer, "ep3-changed", 2)
     assert p.call("episode-context", number=1)["plan"]["text"] == "第01集 取钥匙"
     do_save = ["save", tmp/"first", tmp/"draft", "--request-id", "first"]
-    operations = []
-    def recorded(op, **args):
-        operations.append(op)
-        return p.request(op, **args)
-    text, _ = workflow.save(recorded, read(tmp/"first"), read(tmp/"draft"), "first")
-    assert "已核 1" in text and operations.count("submit") == 1 and "receipt" not in operations
-    assert operations[operations.index("submit")+1:].count("read") >= 2
+    assert "已核 1" in run(p, *do_save)
     assert "已核回执" in run(p, *do_save)
     one = p.call("read", target=FIRST)
     assert one["draftReview"]["changed"] == []
     cited = run(p,"read","--number",1,"--sources")
     assert "原依据摘录 3/3" in cited and "p4 v1 ← b1_1 段4" in cited and "段3 " not in cited
     assert "原依据摘录" not in run(p,"read","--number",1)
-    linked = [dict(id=f"workspace/{i}.md",text="无关长句"*2500) for i in range(100)]
-    meta=dict(pendingCount=0,diagnosticCount=0,openCount=0,relatedOpenCount=0,humanChangeCount=0,
-              noteCount=len(linked),notes=linked)
-    hints = "\n".join(workflow.alerts(meta,["workspace/0.md"]))
-    assert len(hints)<1800 and "8/100" in hints and "未列完" in hints and "truncated" in hints
-    assert len(linked[0]["text"])==10000 and hints.count("无关长句")==7*30
     assert json.loads(one["object"]["fields"]["text"])["planning"]["version"] == 3
     context(2, "wrong", "--plan-lines", 4, 4, error="去掉")
     assert "规划 第2集 离开" in context(2, "cold")
@@ -149,7 +137,6 @@ def six_episodes(tmp):
 def scopes(root):
     """Only the actual inputs follow a draft, regardless of output scope."""
     from original_episodes import original
-    import sys
     cfg, plan = "workspace/本季.json", "workspace/本季.md"
     p = Project(root/"scope")
     p.call("init",title="局部依据")
@@ -182,7 +169,7 @@ def scopes(root):
         assert "乙无伤" not in run(p,"read","--number",1,"--sources")
         row, = p.call("episode-context",memory=NOTE)["items"]
         assert row["lines"]==[1,1] and row["keys"]==["b1_1"]
-        choose = [sys.executable,"-B",workflow.STUDIO.parents[1]/".agents/skills/story-project/scripts/choose.py",
+        choose = [STUDIO,"--skill","choose",
                   "storyboard","--project",p.path,"--use","screenplay-to-storyboard"]
         subprocess.run([*choose,"--save","director"],capture_output=True,check=True,
                        env=dict(ENV,STUDIO_SESSION=p.key))

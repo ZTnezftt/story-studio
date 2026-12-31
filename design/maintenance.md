@@ -56,11 +56,11 @@ Go 功能测试由全量命令覆盖。按影响范围选取下方列出的 Pyth
 
 复核导出路径、预览和单项导出分别提示，续期、解锁、目录跨稿分页以及精简字段对照与实际输出一致。
 
-原生命令从注册表走参数校验、`prepare` 和核心分发。核对 `help`、`--help` 的文本、JSON 与 Agent 输出，区分单次 CLI、NDJSON 和仅本地入口。脚本声明和同名 Python 一起编译，逐项检查位置参数、互斥、值域及文件输入。把原生命令标为 `read` 会自动允许脚本调用，先确认无写入、无凭据暴露。写入交给调用者审查。 CLI 特有的 `selectionFile` 只接受带分集索引的 ZIP 预览。核对正式导出误传 `episodeIndex` 时提示去掉该字段且不写文件，保留 `selectionFile` 可复用原选稿。脚本入口误用 NDJSON 要提示本地命令。
+原生命令从注册表走参数校验、`prepare` 和核心分发。核对 `help`、`--help` 的文本、JSON 与 Agent 输出，区分单次 CLI、NDJSON 和仅本地入口。业务命令的 JSON 声明和注册的 Go 函数一起编译，逐项检查位置参数、互斥、值域及文件输入。把原生命令标为 `read` 会自动允许脚本调用，先确认无写入、无凭据暴露。写入交给调用者审查。 CLI 特有的 `selectionFile` 只接受带分集索引的 ZIP 预览。核对正式导出误传 `episodeIndex` 时提示去掉该字段且不写文件，保留 `selectionFile` 可复用原选稿。脚本入口误用 NDJSON 要提示本地命令。
 
 本地命令表以 withLock 标明哪些原生写入可用 --with-lock。同步单项帮助、参数索引和命令解析。脚本的位置参数也能与选项互斥，核对 asset compare 的名称与 --all 二选一。
 
-- 实现 `cmd/studio/main.go` `cmd/studio/commands.go` `cmd/studio/help.go` `cmd/studio/script.go` `cmd/studio/script.py` `internal/studio/options.go` `internal/studio/store.go`
+- 实现 `cmd/studio/main.go` `cmd/studio/commands.go` `cmd/studio/help.go` `cmd/studio/script.go` `internal/studio/options.go` `internal/studio/store.go`
 - 说明 `design/headless/commands.md` `design/headless/parameters.md` `design/headless/manual/README.md` `.agents/skills/story-project/references/cli.md` `design/headless/manual/export.md`
 - 验证 `cmd/studio/commands_test.go` `internal/studio/options_test.go` `tests/command_registry.py` `tests/delivery.py` `cmd/studio/language_test.go` `tests/agent_accuracy.py` `tests/agent_session.py`
 
@@ -70,7 +70,7 @@ JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐
 
 --json-out 和 --full-out 传已有目录 DIR/ 时在作品外生成独占新文件，标准错误给出路径。逐集 --out 沿用相同约定。检查已有文件、路径别名、写入前预检、失败回执、流与脚本。
 
-- 实现 `cmd/studio/view.go` `cmd/studio/shot_view.go` `cmd/studio/script.go` `cmd/studio/main.go` `internal/studio/view.go` `cmd/studio/maintenance_test.go` `.gitignore` `cmd/studio/help.go` `.agents/skills/story-project/scripts/episode.py`
+- 实现 `cmd/studio/view.go` `cmd/studio/shot_view.go` `cmd/studio/script.go` `cmd/studio/main.go` `internal/studio/view.go` `cmd/studio/maintenance_test.go` `.gitignore` `cmd/studio/help.go` `internal/skill/episode.go`
 - 说明 `design/headless/commands.md` `.agents/skills/story-project/references/cli.md` `design/headless/cli-agent-findings.md` `design/headless/continuous-creation.md` `design/headless/manual/practice.md` `design/headless/manual/save.md`
 - 验证 `internal/studio/view_test.go` `tests/shot_context.py` `cmd/studio/language_test.go` `tests/agent_io.py` `tests/studio_language.py` `tests/review_trial.py` `cmd/studio/maintenance_test.go` `tests/agent_receipts.py` `tests/agent_session.py`
 
@@ -89,11 +89,11 @@ JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐
 
 CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续期、竞争、失效和释放，脚本与输出不得泄露凭据。人工修改保护另按对象检查。 核对超限提示、过期后的拒绝、续期沿用原凭据和竞争写锁。
 
-本机单笔 save、submit、import 与 episode.py save 可用 --with-lock ACTOR 临时领锁。测试竞争、已有会话拒绝混用、请求失败释放、版本冲突、幂等重试和凭据隔离。NDJSON、HTTP、长会话仍显式持锁。
+本机单笔 save、submit、import 与 studio --skill episode DIR save 可用 --with-lock ACTOR 临时领锁。测试竞争、已有会话拒绝混用、请求失败释放、版本冲突、幂等重试和凭据隔离。NDJSON、HTTP、长会话仍显式持锁。
 
 - read `lock-status`
 - manage `lock` `renew` `unlock`
-- 实现 `internal/studio/lease.go` `internal/studio/store.go` `cmd/studio/serve.go` `cmd/studio/main.go` `cmd/studio/commands.go` `cmd/studio/view.go` `.agents/skills/story-project/scripts/episode.py`
+- 实现 `internal/studio/lease.go` `internal/studio/store.go` `cmd/studio/serve.go` `cmd/studio/main.go` `cmd/studio/commands.go` `cmd/studio/view.go` `internal/skill/episode.go`
 - 说明 `design/headless/management.md` `design/headless/manual/save.md` `.agents/skills/story-project/references/cli.md`
 - 验证 `internal/studio/management_test.go` `tests/management.py` `tests/docdb_integrity.py` `tests/agent_io.py` `tests/agent_session.py`
 
@@ -124,7 +124,7 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。本机 episode-context 用 memory 和 offset 分页反查草稿、采用集和绑定分镜。creativeBasis 从同次汇总的 outputs、uses 还原各集创作依据。核对版本、范围、隐私与规划局部变化。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。 单独的 Markdown 分幕标题紧接下一集时不计入前集。验证保留正文、约束和已写稿依据。
 
 - read `brief` `handoff` `changes` `episode-context`
-- 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `.agents/skills/story-project/scripts/episode.py` `internal/studio/planning.go`
+- 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/studio/query.go` `internal/skill/episode.go` `internal/studio/planning.go`
 - 说明 `.agents/skills/story-project/references/cli.md` `.agents/skills/story-project/references/episodes.md` `design/headless/manual/query.md` `design/headless/project-skill.md` `design/headless/management.md` `design/headless/agent-workflow-checklist.md`
 - 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py`
 
@@ -180,10 +180,10 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 分镜主版本从 Schema 的 format.const 读取。`storyboard/2` 以场次为序、画面任选、声音独立、镜长可缺。以错版本、旧字段、非正数和误差超出整毫秒的输入验证拒绝且不写入。
 
-三种正文的 Schema 同时影响树形拆装、逻辑查询、编辑校验和草稿转换。核对 `key`、`extra`、必填与可选、空值、引用和整数单位。从 `prepare.py` 跟到 `reservedField` 和 `checkPatch`，按父子层级比较检出和交回，核对 Markdown、Fountain、CSV、镜头表。目录和历史响应的 Schema 另随查询更新。
+三种正文的 Schema 同时影响树形拆装、逻辑查询、编辑校验和草稿转换。核对 `key`、`extra`、必填与可选、空值、引用和整数单位。从 `studio --skill prepare` 跟到 `reservedField` 和 `checkPatch`，按父子层级比较检出和交回，核对 Markdown、Fountain、CSV、镜头表。目录和历史响应的 Schema 另随查询更新。
 
 - read `schema`
-- 实现 `.agents/skills/story-project/scripts/prepare.py` `internal/studio/save.go` `internal/studio/objects.go` `internal/studio/schema/novel.json` `internal/studio/schema/screenplay.json` `internal/studio/schema/storyboard.json` `internal/studio/language_model.go` `examples/fixture/novel.json` `examples/fixture/screenplay.json` `examples/fixture/storyboard.json` `examples/fixture/screenplay.md` `examples/fixture/storyboard.md` `internal/studio/picture.go`
+- 实现 `internal/skill/prepare.go` `internal/studio/save.go` `internal/studio/objects.go` `internal/studio/schema/novel.json` `internal/studio/schema/screenplay.json` `internal/studio/schema/storyboard.json` `internal/studio/language_model.go` `examples/fixture/novel.json` `examples/fixture/screenplay.json` `examples/fixture/storyboard.json` `examples/fixture/screenplay.md` `examples/fixture/storyboard.md` `internal/studio/picture.go`
 - 说明 `design/headless/formats.md` `design/headless/content-api.md` `design/headless/example.md` `design/development/storyboard-v2.md`
 - 验证 `internal/studio/catalog_test.go` `internal/studio/studio_test.go` `cmd/studio/catalog_test.go` `tests/creative.py` `tests/storyboard_v2.py`
 
@@ -197,13 +197,13 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 项目管理与连续创作
 
-匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方脚本、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context、handoff 和 choose 读取自定义规划及配置，歧义需明确。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。episode.py save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
+匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context、handoff 和 choose 读取自定义规划及配置，歧义需明确。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
 定长短剧用 --target-ms 与 --trial-ms 核对实际试读差额。目标随本集草稿独立保存，修订沿用，明确 --clear-target 撤销。读数按正文摘要复用。检查 targetMs、reviewHint、两向差额、无试读和取消后重放。检查 `creativeBasis.draftTrial`、续集不因纯计时变更待核、改词后不套旧读数、ZIP 不带计时记录。--review-from 在指定保存号读取选定区间的 notesJSON，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
 
-- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/scripts/episode.py` `.agents/skills/story-project/scripts/episode_timing.py` `.agents/skills/story-project/scripts/prepare.py` `internal/studio/planning.go` `.agents/skills/story-project/scripts/rebind.py`
+- 实现 `.agents/skills/story-project/SKILL.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
 - 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
+- 验证 `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
 
 ### 编剧、导演与交稿转换
 
@@ -211,23 +211,23 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 用已存在的输出验证 PREPARE_IO、旧文件时间和内容不变，再换路径重试。对读相似台词的实际后果。用同句异果和换景同果作对照，复核相邻集回读与延后兑现。检查非法声音项的字段路径，核对 prepare 失败的 JSON、显式目标差额、极短镜和跨镜台词的原文及字数。
 
-剧本和分镜分别交付。管理方保存剧本后重新检出指定集才转交导演。检查原文选区、局部标识、取材映射、草稿转换、逐镜试读、逐场串读和随稿笔记。演示转换器和样例遵循同一协议，转换时不根据正文填写镜长。角色改名时同步检查 `agents/openai.yaml` 的调用提示和角色选择器。
+剧本和分镜分别交付。管理方保存剧本后重新检出指定集才转交导演。检查原文选区、局部标识、取材映射、草稿转换、逐镜试读、逐场串读和随稿笔记。`studio --skill demo` 演示转换器和样例遵循同一协议，转换时不根据正文填写镜长。角色改名时同步检查 `agents/openai.yaml` 的调用提示和角色选择器。
 
-分集估算事件容量，回读时核对移集与收尾。`episode_timing.py` 为 prepare.py、rebind.py 及逐集工具提供字数、镜长和显式目标统计。双方按 `voicedShots`、`estimatedShots`、`knownDurationMs`、缺项后的起止与完整稿的 `differenceMs` 对读。`--short-drama` 仅补充所选范围的发声均值或画面同文。分镜对照实际发声总量，不按人名分类。用单集静默、多人抢话、自然拆句、缺镜长、缺稿和历史回读验证。旧语速开关须拒绝。编剧核对整集，导演和管理方按分镜交接逐镜试读并逐场对照。
+分集估算事件容量，回读时核对移集与收尾。`internal/skill/timing.go` 为交稿和换版提供字数、镜长和显式目标统计。双方按 `voicedShots`、`estimatedShots`、`knownDurationMs`、缺项后的起止与完整稿的 `differenceMs` 对读。`--short-drama` 仅补充所选范围的发声均值或画面同文。分镜对照实际发声总量，不按人名分类。用单集静默、多人抢话、自然拆句、缺镜长、缺稿和历史回读验证。旧语速开关须拒绝。编剧核对整集，导演和管理方按分镜交接逐镜试读并逐场对照。
 
-分镜准备、指定分镜回读与换版预览用 `--shot-trial-ms` 按镜头短名核对含停顿的本次实测。检查多处断句、连续标点、省略号、接话的 `pauseMarks` 与 `pauseReview`，未测不推算时长。检查整集达标时单镜仍提示超时、缺镜长无差额、插镜重排后 `shotTrialDifferenceMs` 对应正确、重复或无效短名拒绝、请求和作品不带实测。
+交稿和 `studio --skill rebind` 换版复用核心的秒转毫秒、字数和时间轴统计。分镜准备、指定分镜回读与换版预览用 `--shot-trial-ms` 按镜头短名核对含停顿的本次实测。检查多处断句、连续标点、省略号、接话的 `pauseMarks` 与 `pauseReview`，未测不推算时长。检查整集达标时单镜仍提示超时、缺镜长无差额、插镜重排后 `shotTrialDifferenceMs` 对应正确、重复或无效短名拒绝、请求和作品不带实测。
 
-- 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `.agents/skills/demo-novel-to-screenplay/scripts/convert.py` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `.agents/skills/demo-screenplay-to-storyboard/scripts/convert.py` `.agents/skills/story-project/scripts/prepare.py` `examples/creative/script.draft.json` `examples/creative/board.draft.json` `.agents/skills/story-project/scripts/episode_timing.py`
+- 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `internal/skill/prepare.go` `internal/skill/script.go` `internal/skill/board.go` `internal/skill/timing.go` `internal/skill/demo.go` `internal/skill/input.go` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `examples/creative/script.draft.json` `examples/creative/board.draft.json`
 - 说明 `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
 - 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py`
 
 ### 外部 Skill 接入与选择
 
-仅编剧和导演可替换。核对角色元数据、保留原件、按交付物制作副本、引用文件、明确点名限制、作品选择记忆和回退。接入副本按实际授权单独验收，不扫描或执行作品中的代码。
+通过 `studio --skill` 调用本地工具。新增入口时登记帮助、手册和用例，核对无 Python 的 PATH、文件拒绝覆盖与非法参数。仅编剧和导演可替换。核对角色元数据、保留原件、按交付物制作副本、引用文件、明确点名限制、作品选择记忆和回退。接入副本按实际授权单独验收，不扫描或执行作品中的代码。
 
-- 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `.agents/skills/studio-adapter/scripts/adapt.py` `.agents/skills/story-project/scripts/creative_roles.py` `.agents/skills/story-project/scripts/choose.py` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md`
+- 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/adapt.go` `internal/skill/roles.go` `internal/skill/choose.go` `cmd/studio/main.go` `cmd/studio/help.go` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md`
 - 说明 `design/headless/project-skill.md` `.agents/skills/story-project/references/creative.md` `README.md`
-- 验证 `tests/skill_adapter.py` `tests/creative.py`
+- 验证 `internal/skill/cli_test.go` `tests/skill_adapter.py` `tests/creative.py`
 
 ### 分镜换版、画面和声音
 
@@ -235,7 +235,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 改剧本块、镜头画面或声音时核对两条读取路径。`shot_review.go` 供写入、回读和交付汇总结构缺项与已填镜长。`shot_match.go` 只在 `shot-context` 和换版预览按稿定位原句，手工关系和唯一位置按 `cue` 读取。重复、改写或未命中时保留双方原文，不造引用、候选、缺词或超时提醒。验证漏整句、重播、倒序、正常拆句和跨块声桥不改变原文及缺项数。换版由 boardBasis 核对整板原检出。先按全部原 ID 重排，再按场次锚点插镜。核对跨场变化、真实新镜身份、空场、保护、遗漏与重复拒绝。分批 locate 验证 999、1000、1001 镜，定位期间上游变化时拒绝旧请求。换版仍需显式指定新依据，核对 `scriptChanges`、原稿回读、整批修订、保护与候选。资产登记与用途审计另行核对。
 
-- 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/shot_review.go` `.agents/skills/story-project/scripts/rebind.py` `internal/studio/render.go` `internal/studio/shot_match.go`
+- 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/shot_review.go` `internal/skill/rebind.go` `internal/outfile/path.go` `internal/studio/render.go` `internal/studio/shot_match.go`
 - 说明 `.agents/skills/story-project/references/rebind.md` `design/headless/shot-audio.md` `design/headless/management.md` `design/headless/formats.md`
 - 验证 `internal/studio/storyboard_v2_test.go` `internal/studio/rebind_edit_test.go` `tests/rebind_layout.py` `internal/studio/shot_review_test.go` `internal/studio/shot_context_test.go` `internal/studio/rebind_protection_test.go` `internal/studio/delivery_test.go` `tests/agent_workflow_edges.py` `tests/storyboard_v2.py`
 
@@ -256,14 +256,14 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 核对新卡类型、历史查询和用途提示。全库审计与选稿疑点的操作提示仅在 Agent 视图显示，保留完整 JSON。
 
-同一次查询固定保存号并取完分页。asset uses --batch 按原序逐项与单查对照，检查多页、多稿、选稿历史、角色混用、部分非法和派生路径。asset overview --summary 对照目录及画风。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。同名、名单与词面命中只提供查阅线索。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
+同一次查询固定保存号并取完分页。asset uses --batch 按原序逐项与单查对照，检查多页、多稿、选稿历史、角色混用、部分非法和派生路径。asset overview --summary 对照目录及画风。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `internal/asset/library.go` 的 `Run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。同名、名单与词面命中只提供查阅线索。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
 
 asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时给出 accuracy。单卡 --text 对照 mention 的逐镜去重和画面、对白、现场、屏内、发声的独立口径。逐稿只展开一次原依据，区分登记状态、版本待核和名称匹配疑点。测试派生、重名、屏内、发声、仅提及、未选稿、补登与旧预览。Agent 示例有上限，完整 JSON 供逐项核对。
 
 - read `asset` `asset overview` `asset boards` `asset find` `asset read` `asset show` `asset why` `asset resolve` `asset shot` `asset uses` `asset compare` `asset audit`
-- 实现 `cmd/studio/scripts/asset.json` `cmd/studio/scripts/asset.py` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`
+- 实现 `cmd/studio/scripts/asset.json` `internal/asset/library.go` `internal/asset/fold.go` `internal/asset/graph.go` `internal/asset/review.go` `internal/asset/uses.go` `internal/asset/compare.go` `internal/asset/audit.go` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`
 - 说明 `design/headless/manual/assets.md` `design/headless/manual/query.md` `design/headless/manual/asset-cards.md` `design/headless/asset-extraction.md` `design/headless/manual/export.md`
-- 验证 `tests/asset_extraction.py` `tests/asset_boundaries.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py`
+- 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/asset_boundaries.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py`
 
 ### 资产登记和整卡修订
 
@@ -274,9 +274,9 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 重复短名、缺失来源和已登记绑定摘要的提示必须指向实际取值位置。asset read 和 asset shot 的 --for-plan 可带回当前卡片或绑定、依据和摘要，保留显式请求号、来源复核与版本校验，验证多层派生、未登记镜头的原依据与旧绑定不会被静默升级。
 
 - read `asset plan`
-- 实现 `cmd/studio/scripts/asset.json` `cmd/studio/scripts/asset.py` `.agents/skills/asset-extraction/SKILL.md`
+- 实现 `cmd/studio/scripts/asset.json` `internal/asset/plan.go` `internal/asset/schemas.json` `internal/asset/library.go` `internal/asset/graph.go` `.agents/skills/asset-extraction/SKILL.md`
 - 说明 `design/headless/manual/asset-plan.md` `design/headless/manual/asset-cards.md` `design/headless/manual/practice.md` `design/headless/asset-extraction.md`
-- 验证 `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py`
+- 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py`
 
 ### 单项导出、打包与签发
 

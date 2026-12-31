@@ -1,35 +1,9 @@
+"""Frozen Python reference for differential tests only. No CLI entry point."""
 """Count spoken text and add director-entered durations. Never time speech from text."""
 import re
 from decimal import Decimal
 
 MAX_MS = 9007199254740991
-
-
-def options(parser, *, board=False):
-    if board:
-        parser.add_argument("--shot-trial-ms", nargs=2, metavar=("镜头短名", "毫秒"), action="append",
-                            help="本稿单镜连读实测，含停顿、换气和接话。每镜一次，可传多镜，只用于本次核对")
-    parser.add_argument("--short-drama", action="store_true", help="汇总所读范围的发声字数，分镜列出画面同文")
-    parser.add_argument("--target-ms", type=int, help="单集目标毫秒数，save 随内部草稿保存并在修订时沿用，read 只作本次对照")
-
-
-def settings(args):
-    trial = getattr(args, "trial_ms", None)
-    for key, value in (("--target-ms", args.target_ms), ("--trial-ms", trial)):
-        if value is not None and value <= 0:
-            raise ValueError(key + " 请填写正整数毫秒数")
-        if value is not None and value > MAX_MS:
-            raise ValueError(key + " 超出可精确表示的毫秒数")
-    timing = dict(target_ms=args.target_ms, short_drama=args.short_drama, trial_ms=trial)
-    for key, raw in getattr(args, "shot_trial_ms", None) or []:
-        trials = timing.setdefault("shot_trials", {})
-        if not key.strip() or key in trials:
-            raise ValueError(f"--shot-trial-ms 需填写不重复的镜头短名：{key}")
-        raw = raw.lstrip("0")
-        if not raw.isascii() or not raw.isdecimal() or len(raw) > len(str(MAX_MS)) or int(raw) > MAX_MS:
-            raise ValueError(f"--shot-trial-ms {key} 请填写可精确表示的正整数毫秒数")
-        trials[key] = int(raw)
-    return timing
 
 
 def pace_window(rows, first, last):

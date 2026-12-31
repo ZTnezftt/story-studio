@@ -13,6 +13,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"story.studio/headless/internal/outfile"
+	"story.studio/headless/internal/skill"
 	"story.studio/headless/internal/studio"
 )
 
@@ -207,12 +209,12 @@ func prepare(op, arg string) (studio.M, error) {
 // redirect it into the project or elsewhere through an existing symlink.
 func saveDelivery(project, path string, content []byte) (string, error) {
 	if path != "" {
-		if err := checkOutputPath(project, path); err != nil {
+		if err := outfile.CheckPath(project, path); err != nil {
 			return "", err
 		}
 	} else {
 		const dir = "deliveries"
-		if err := checkOutputDirectory(project, "."); err != nil {
+		if err := outfile.CheckDirectory(project, "."); err != nil {
 			return "", err
 		}
 		if err := os.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
@@ -225,7 +227,7 @@ func saveDelivery(project, path string, content []byte) (string, error) {
 		if !info.IsDir() {
 			return "", fmt.Errorf("deliveries must be a directory, or specify output outside the project")
 		}
-		if err := checkOutputDirectory(project, dir); err != nil {
+		if err := outfile.CheckDirectory(project, dir); err != nil {
 			return "", err
 		}
 	}
@@ -274,12 +276,12 @@ func reserveOutput(project, path string) (*os.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := checkOutputDirectory(project, dir); err != nil {
+		if err := outfile.CheckDirectory(project, dir); err != nil {
 			return nil, err
 		}
 		return os.CreateTemp(dir, "studio-*.json")
 	}
-	if err := checkOutputPath(project, path); err != nil {
+	if err := outfile.CheckPath(project, path); err != nil {
 		return nil, err
 	}
 	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -314,6 +316,13 @@ func runWithLock(s *studio.Store, request studio.M, actor string) (out studio.M,
 
 func main() {
 	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "--skill" {
+		if err := skill.Run(args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if handled, err := handleHelp(args); handled {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

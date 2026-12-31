@@ -9,12 +9,10 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DRAFTS = ROOT / "examples/creative"
-TOOL = ROOT / ".agents/skills/story-project/scripts/prepare.py"
 ENV = {k: v for k, v in os.environ.items() if k not in ("STUDIO_SESSION", "STUDIO_FORMAT")}
 
 
@@ -41,7 +39,7 @@ def checkout(target, name):
 
 
 def prepare(*args, fails=None):
-    result = subprocess.run([sys.executable, "-B", TOOL, *args], env=ENV,
+    result = subprocess.run([ROOT / "bin/studio", "--skill", "prepare", *args], env=ENV,
                             capture_output=True, timeout=20)
     if fails:
         assert result.returncode and fails in result.stderr.decode(), result.stderr
@@ -114,7 +112,7 @@ def check_metrics(book, episode):
 
 
 def review(ep, *args, fails=None):
-    result = subprocess.run([sys.executable, "-B", TOOL.with_name("episode.py"), project,
+    result = subprocess.run([ROOT / "bin/studio", "--skill", "episode", project,
                              "read", "--target", ep, *args], env=ENV, capture_output=True, timeout=20)
     if fails:
         assert result.returncode and fails in result.stderr.decode(), result.stderr
@@ -243,14 +241,14 @@ def check_local_edits(ep, board, block, shot):
     pinned, target, path = checkout(board, "rebind-board.json"), checkout(ep, "rebind-ep.json"), tmp / "rebind.json"
     shots = tmp / "shots.json"
     save(shots, load(pinned)["data"]["product"]["scenes"][0]["shots"])
-    preview = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
+    preview = subprocess.run([ROOT / "bin/studio", "--skill", "rebind", project, target, pinned,
                               shots, path, "--request-id", "timed-rebind", "--target-ms", "30000"],
                              env=ENV, capture_output=True, timeout=20)
     assert preview.returncode == 0, preview.stderr
     timing = json.loads(preview.stdout)["timing"]
     assert timing["differenceMs"] == -3000 and timing["spokenChars"] == 25 and "timing" not in load(path)
     candidate = tmp/"candidate-rebind.json"
-    result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
+    result = subprocess.run([ROOT / "bin/studio", "--skill", "rebind", project, target, pinned,
                              shots, candidate, "--request-id", "rebind-option", "--candidate",
                              "--reason", "核对对白变化", "--short-drama"], env=ENV, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
@@ -258,7 +256,7 @@ def check_local_edits(ep, board, block, shot):
     timing = json.loads(result.stdout)["timing"]
     assert "matchingPictureText" in timing and not {"targetMs", "readMs"} & timing.keys()
     rejected = tmp/"rate-rebind.json"
-    result = subprocess.run([sys.executable, "-B", TOOL.with_name("rebind.py"), project, target, pinned,
+    result = subprocess.run([ROOT / "bin/studio", "--skill", "rebind", project, target, pinned,
                              shots, rejected, "--request-id", "rate", "--chars-per-second", "4"],
                             env=ENV, capture_output=True, timeout=20)
     assert result.returncode and b"--chars-per-second" in result.stderr and not rejected.exists()

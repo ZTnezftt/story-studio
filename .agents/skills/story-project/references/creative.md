@@ -4,7 +4,7 @@
 
 ## 一步只交一种正文
 
-按当前委托选用一个创作入口。适配副本与内置实现遵循相同的[剧本](screenplay.md)或[分镜](storyboard.md)约定。管理方按需提供对应约定和材料，直接接收一次结构化交稿。prepare.py 的 --format 指定期望交回的格式，省略时按检出推断，不查 Skill 名称。
+按当前委托选用一个创作入口。适配副本与内置实现遵循相同的[剧本](screenplay.md)或[分镜](storyboard.md)约定。管理方按需提供对应约定和材料，直接接收一次结构化交稿。bin/studio --skill prepare 的 --format 指定期望交回的格式，省略时按检出推断，不查 Skill 名称。
 
 只写或改剧本时不进入拆镜步骤。只改分镜时读取实际绑定的剧本和要改的镜头，不重做剧本。新建稿使用下列准备工具。修改已有对象按文末的 edit 流程。
 
@@ -14,11 +14,10 @@
 
 ## 选择与保存
 
-管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。这两项均不参与选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
+用 `bin/studio --skill help` 查看本地工具。默认读取可执行文件所在 bin 目录上级的 .agents/skills，另装时用 `--skills DIR` 明确指定受信的 Skill 根目录。管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。这两项均不参与选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
 
 ```sh
-PICK=.agents/skills/story-project/scripts/choose.py
-python3 -B "$PICK" screenplay --project "$P"
+bin/studio --skill choose screenplay --project "$P"
 ```
 
 - 无作品时省略 `--project`。用户点名时加 `--use 名称`，给出路径时先核对它是本仓库对应入口。只临时试用或切换时保持只读。
@@ -28,7 +27,7 @@ python3 -B "$PICK" screenplay --project "$P"
 
 ```sh
 # 已持锁，使用新请求号。只有一个可自动调用的副本时可省略 --use 和名称。
-python3 -B "$PICK" screenplay --project "$P" --use ferry-writer --save pick-writer-1
+bin/studio --skill choose screenplay --project "$P" --use ferry-writer --save pick-writer-1
 ```
 
 `--save` 通过 bin/studio 预览、提交和回读作品配置，默认用 `workspace/创作配置.json` 或草稿记录的唯一路径，多套时用 `--config` 指定，仅更新对应角色，选择未定或未变时不提交。配置示例为 `{"用户要求":{"风格":"红果"},"创作工具":{"编剧":"universal-writer"}}`。把风格及创作要求原样交给编剧。各种内部技巧由该编剧按需调用，均不另列为候选或单独登记。
@@ -57,10 +56,9 @@ bin/studio "$P" import '{"novelFile":"小说.txt","title":"作品暂名","shortK
 以下命令从仓库根目录执行，P 指向项目，T 指向空的私有临时目录。按[锁约定](cli.md)在需要写稿时先领取会话。检查 handoff 的 pendingCount 与异常，按需展开 status，确认未登记改动不会让本次取材失真。检查已有候选、用户批注和相关内部笔记。
 
 ```sh
-PACK=.agents/skills/story-project/scripts/prepare.py
 bin/studio "$P" checkout '{"target":"小说根ID"}' --format json > "$T/book.json"
 # 仅在需要向外部创作方提供结构化选区时执行
-python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$T/selected.json"
+bin/studio --skill prepare "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$T/selected.json"
 ```
 
 小说转剧本使用 novel/1。--chapters 使用从 1 开始的章序，可选 1-3,6。有明确选区和实际引用时，准备工具带 `sourceKeys`，用原始检出核对所选段落、父章和书根。没有选区或内部记录直接关联章节（`wholeBookForRecords`）时核对整本。原始 TXT 默认按非空行放进同一章。可将 --chapters 1-2 换成 --paragraphs 2-45,50，按全书从 1 开始的段序选取。两种范围参数二选一。长篇也可先按明确章界整理为 novel/1。无需在对话里展开全书。剧本转分镜从单集 episode ID 检出 screenplay/1，不传章节参数。
@@ -93,10 +91,10 @@ python3 "$PACK" "$T/book.json" --format screenplay/1 --excerpt --chapters 1 > "$
 
 ## 交回单份新稿及其笔记
 
-草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。脚本只整理人或 Agent 写好的内容。有检出时保留管理方自己的完整 checkout 文件。无原文直引的整稿用 `python3 -B "$PACK" "$T/script.draft.json" "$T/script.json"`，下方预览和提交省略 basisFile。逐集汇总包已准备好，直接审查，不再转换。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。仅在本次退出码为 0 后预览该路径。PREPARE_IO 报冲突时 path 和 existingMtimeNs 指向旧文件及其修改时间，换新路径重跑并同步更新后续引用。
+草稿使用[剧本示例](../../../../examples/creative/script.draft.json)或[分镜示例](../../../../examples/creative/board.draft.json)。工具只整理人或 Agent 写好的内容。有检出时保留管理方自己的完整 checkout 文件。无原文直引的整稿用 `bin/studio --skill prepare "$T/script.draft.json" "$T/script.json"`，下方预览和提交省略 basisFile。逐集汇总包已准备好，直接审查，不再转换。剧本选区参数要和前一步一致，单章样例用 --chapters 1，分镜不传。输出文件使用全新路径，报告写到标准输出。仅在本次退出码为 0 后预览该路径。PREPARE_IO 报冲突时 path 和 existingMtimeNs 指向旧文件及其修改时间，换新路径重跑并同步更新后续引用。
 
 ```sh
-python3 "$PACK" "$T/book.json" "$T/script.draft.json" "$T/script.json" --format screenplay/1 --chapters 1 &&
+bin/studio --skill prepare "$T/book.json" "$T/script.draft.json" "$T/script.json" --format screenplay/1 --chapters 1 &&
 bin/studio "$P" preview "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\"}" --compact &&
 bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/book.json\",\"mode\":\"create\",\"requestId\":\"script-take-1\"}" --compact --full-out "$T/script-receipt.json"
 ```
@@ -110,34 +108,33 @@ bin/studio "$P" submit "{\"productFile\":\"$T/script.json\",\"basisFile\":\"$T/b
 仅在用户需要分镜时执行。P 指向项目，T 指向新的空目录。依据 catalog 找到目标集。选定已采用的单集，读取相关批注和笔记。若分镜已存在且只需修订，核对该分镜的 basis，按其 target 和 at 读取原绑定版本，保留未改镜头的 ID 和版本。
 
 ```sh
-PACK=.agents/skills/story-project/scripts/prepare.py
 bin/studio "$P" catalog '{"parent":"剧本根ID"}' --compact
 bin/studio "$P" episode-context '{"target":"该集ID"}'
 bin/studio "$P" checkout '{"target":"该集ID"}' --compact --full-out "$T/episode.json"
-python3 "$PACK" "$T/episode.json" --format storyboard/2 --excerpt > "$T/selected.json"
+bin/studio --skill prepare "$T/episode.json" --format storyboard/2 --excerpt > "$T/selected.json"
 ```
 
 到这里才开始创作新分镜。使用本集检出结果和相关项目材料。交回后核对镜头、笔记和来源。
 
 ```sh
-python3 "$PACK" "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/2 &&
+bin/studio --skill prepare "$T/episode.json" "$T/board.draft.json" "$T/board.json" --format storyboard/2 &&
 bin/studio "$P" preview "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\"}" --compact &&
 bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/episode.json\",\"mode\":\"create\",\"requestId\":\"board-e1-take-1\"}" --compact --full-out "$T/board-receipt.json"
 ```
 
 ## 逐镜试读与逐场核对
 
-离线单集草稿用 `prepare.py --draft-request 集号 --request-id 请求号` 仅准备内部笔记请求。项目内连续创作仍用 `episode.py context` 和 `save` 核对规划、采用范围及真实保存结果。
+离线单集草稿用 `bin/studio --skill prepare --draft-request 集号 --request-id 请求号` 仅准备内部笔记请求。项目内连续创作仍用 `bin/studio --skill episode DIR context` 和 `save` 核对规划、采用范围及真实保存结果。
 
 交分镜前按[分镜交接](storyboard.md#声音复核)逐镜试读、逐场对照。管理方保存后按回执的分镜 ID 和提交号读完整 `shot-context`，逐场核对 `script` 和 `shots[].audio`。例如用 `bin/studio "$P" shot-context '{"target":"分镜ID","selection":"all","compareSpeech":true}'` 查看当前稿，核对历史稿时再传 `at`。`speechDiff` 按出现顺序列出含标点的文字和发声者差异，原句缺失可看前后镜号。重复语句的具体位置请结合上下文核实。核实 `basisAt`，别拿新版剧本误判旧分镜。只读摘要、单镜或 `outline` 会遗漏上下文。`review` 只列结构缺项，即使为空也要串读。同一差异范围可能包含多处问题，按原句、发声人和播放顺序分别查漏读、改词、错人和倒序，核实重复是否为有意回放。统计用 `shot-context` 的 `speechSummary`，不能用字数或差异范围数直接判错。发现错漏时回到具体镜头和原句，按授权修订，再核对相邻切点。
 
-`prepare.py`、逐集脚本和 `rebind.py` 可加 `--target-ms` 标明委托的单集目标毫秒数。`--short-drama` 可看[分段字数](episodes.md#短剧复盘)或回看分镜中画面文字完全相同的镜头 `matchingPictureText`，机位和运动需另看实稿。两项均可省略，不能用于 `--excerpt`。剧本按对白和旁白正文分别统计。分镜只汇总发声字数，保留原说话人，按实际 `audio[].text` 的字母与数字（含汉字）统计。标点、人物名栏、空格、备注和音效不计。这些数字只用于复盘，不换算成语音时长，报告不写入作品。
+`bin/studio --skill prepare`、逐集工具和 `bin/studio --skill rebind` 可加 `--target-ms` 标明委托的单集目标毫秒数。`--short-drama` 可看[分段字数](episodes.md#短剧复盘)或回看分镜中画面文字完全相同的镜头 `matchingPictureText`，机位和运动需另看实稿。两项均可省略，不能用于 `--excerpt`。剧本按对白和旁白正文分别统计。分镜只汇总发声字数，保留原说话人，按实际 `audio[].text` 的字母与数字（含汉字）统计。标点、人物名栏、空格、备注和音效不计。这些数字只用于复盘，不换算成语音时长，报告不写入作品。
 
 `duration` 输入为秒。`voicedShots` 为含台词或旁白的镜数，同镜多人只计一镜。`estimatedShots` 和 `knownDurationMs` 为已填镜数与已知毫秒数。`untimedShots` 列出缺镜长的镜号。`timeline` 保留每镜字数和已填镜长，从首个缺项起省略起止。镜长全填时报告 `durationMs`，同时给出目标才有 `differenceMs`（合计减目标）。单镜超过明确的全集目标时提醒核对单位。剧本试读见[单集核对](episodes.md#短剧复盘)。
 
 逐镜看 `timeline`。`pauseMarks` 只数同一条发声文字内部的断句位置，连续标点算一处，首尾不计。`pauseReview` 列出尚未提供单镜计时且有至少两处断句、有省略号或有多条发声的镜号，`pauseHint` 摘要最多列六镜。提示帮助安排试读顺序，所有有声镜都要核对。不要给每个逗号或句号加固定秒数。
 
-有本稿单镜实测时，可在 `prepare.py` 准备分镜、`rebind.py` 预览或 `episode.py read --target 单集ID --board 分镜ID` 时加 `--shot-trial-ms m2 5000`。用有声镜的明确短名和正整数毫秒数，每镜一次，多镜重复传参。未填短名时请先核实短名，不能用显示镜号代替。示例中若镜长 4 秒，`shotTrialMs` 为 5000，`shotTrialDifferenceMs` 为 +1000，`warnings` 提醒超时。镜长未填就只列试读值。整集达标也要处理单镜超时。改词、改切点后重新试读，读数只用于本次报告，不改变计划时长或提交内容。
+有本稿单镜实测时，可在 `bin/studio --skill prepare` 准备分镜、`bin/studio --skill rebind` 预览或 `bin/studio --skill episode DIR read --target 单集ID --board 分镜ID` 时加 `--shot-trial-ms m2 5000`。用有声镜的明确短名和正整数毫秒数，每镜一次，多镜重复传参。未填短名时请先核实短名，不能用显示镜号代替。示例中若镜长 4 秒，`shotTrialMs` 为 5000，`shotTrialDifferenceMs` 为 +1000，`warnings` 提醒超时。镜长未填就只列试读值。整集达标也要处理单镜超时。改词、改切点后重新试读，读数只用于本次报告，不改变计划时长或提交内容。
 
 ## 修改已有正文
 

@@ -5,27 +5,27 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 
+	"story.studio/headless/internal/asset"
 	"story.studio/headless/internal/studio"
 )
 
 // A script is registered only by a manifest and a same-named source compiled
 // into this binary. Neither the project nor the caller supplies runnable code.
 //
-//go:embed scripts/*.json scripts/*.py
+//go:embed scripts/*.json
 var bundled embed.FS
 
-//go:embed script.py
-var scriptRuntime string
+type businessHandler func(asset.Read, string, studio.M) (studio.M, error)
+
+var businessHandlers = map[string]businessHandler{
+	"asset": asset.Run,
+}
 
 type scriptSpec struct {
 	Description string     `json:"description"`
@@ -34,7 +34,7 @@ type scriptSpec struct {
 	Options     []argument `json:"options"`
 	Actions     []action   `json:"actions"`
 	name        string
-	source      []byte
+	run         businessHandler
 }
 
 type action struct {
@@ -75,9 +75,9 @@ func registerScripts(r *registry) {
 		if err := dec.Decode(&spec); err != nil {
 			panic(err)
 		}
-		spec.source, err = bundled.ReadFile("scripts/" + name + ".py")
-		if err != nil {
-			panic(err)
+		spec.run = businessHandlers[name]
+		if spec.run == nil {
+			panic("missing compiled handler: " + name)
 		}
 		if len(spec.Actions) == 0 || !json.Valid(raw) {
 			panic("invalid script manifest: " + name)
@@ -238,37 +238,34 @@ func (r registry) readOperations() []string {
 }
 
 func (r registry) runScript(c command, dir, op string, args studio.M) (studio.M, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
-	req, err := json.Marshal(studio.M{"action": op, "arguments": args, "reads": r.readOperations()})
-	if err != nil {
-		return nil, err
-	}
-	// Isolate imports from the current directory, the project and PYTHONPATH.
-	cmd := exec.Command("python3", "-I", "-S", "-B", "-X", "utf8")
-	// Apple's launcher normally supplies this read-only stdlib cache via
-	// the environment. -I ignores it, -B prevents writing back to it.
-	if runtime.GOOS == "darwin" && cmd.Path == "/usr/bin/python3" {
-		if cache, err := os.UserCacheDir(); err == nil {
-			cmd.Args = append(cmd.Args, "-X", "pycache_prefix="+filepath.Join(cache, "com.apple.python"))
+	st := studio.Open(dir)
+	defer st.Close()
+	read := func(name string, fields studio.M) studio.M {
+		cmd := r.commands[name]
+		_, session := fields["session"]
+		_, override := fields["op"]
+		if cmd.Handler != "native" || cmd.Permission != "read" || session || override {
+			return studio.M{"ok": false, "error": studio.M{"code": "FORBIDDEN", "message": "无权调用 " + name}}
 		}
-	}
-	cmd.Args = append(cmd.Args, "-", exe, dir, string(req))
-	cmd.Env = append(os.Environ(), "STUDIO_SESSION=", "STUDIO_TOKEN=")
-	cmd.Stdin = io.MultiReader(strings.NewReader(scriptRuntime+"\n"), bytes.NewReader(c.Script.source), strings.NewReader("\n_studio_start()\n"))
-	out, err := cmd.Output()
-	if err != nil {
-		if exit, ok := err.(*exec.ExitError); ok {
-			if failure, parseErr := studio.Parse(out); parseErr == nil && failure["code"] != nil {
-				return failure, fmt.Errorf("studio %s: %v", c.Name, failure["message"])
+		request := studio.M{"op": name}
+		maps.Copy(request, fields)
+		reply := st.Run(request)
+		if reply["ok"] != true {
+			// The Store uses typed error values. Expose the public error envelope.
+			raw, err := json.Marshal(reply)
+			if err == nil {
+				if normalized, err := studio.Parse(raw); err == nil {
+					return normalized
+				}
 			}
-			return nil, fmt.Errorf("studio %s: %s", c.Name, strings.TrimSpace(string(exit.Stderr)))
 		}
-		return nil, fmt.Errorf("studio %s requires Python 3.9+ (python3): %w", c.Name, err)
+		return reply
 	}
-	return studio.Parse(out)
+	result, err := c.Script.run(read, op, args)
+	if err != nil {
+		return result, fmt.Errorf("studio %s: %w", c.Name, err)
+	}
+	return result, nil
 }
 
 // Keep the script's JSON usable as-is (notably for plan -> preview). Only
@@ -422,7 +419,18 @@ func (r registry) executeScript(c command, dir string, argv []string, display ou
 	if display.format == "agent" {
 		view := result
 		if runErr == nil {
-			view = scriptDisplay(result)
+			// Only the generic agent renderer needs untyped JSON arrays.
+			raw, encodeErr := json.Marshal(result)
+			if encodeErr != nil {
+				fmt.Fprintln(os.Stderr, encodeErr)
+				return 1
+			}
+			normalized, decodeErr := studio.Parse(raw)
+			if decodeErr != nil {
+				fmt.Fprintln(os.Stderr, decodeErr)
+				return 1
+			}
+			view = scriptDisplay(normalized)
 			if c.Name == "asset" {
 				assetDisplay(op, view["data"].(studio.M))
 			}

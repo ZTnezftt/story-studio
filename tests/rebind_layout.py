@@ -2,12 +2,22 @@
 from pathlib import Path
 import json
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 
-from docdb_common import ENV, PREPARE, Project, dump, read
-sys.path.insert(0, str(PREPARE.parent))
-import rebind
+from docdb_common import ENV, STUDIO, Project, dump, read
+def prepare_rebind(p, ep, board, shots, rid, *, fail=None):
+    with TemporaryDirectory() as folder:
+        tmp=Path(folder)
+        for name,obj in [("ep",ep),("board",board),("shots",shots)]:
+            dump(tmp/name,obj)
+        cmd=[STUDIO,"--skill","rebind",p.path,tmp/"ep",tmp/"board",tmp/"shots",tmp/"out","--request-id",rid]
+        result=subprocess.run(cmd,env=dict(ENV, STUDIO_SESSION=p.key),capture_output=True,timeout=90)
+        if fail:
+            assert result.returncode and fail in result.stderr.decode() and not (tmp/"out").exists(),result.stderr
+            return
+        assert result.returncode==0,result.stderr
+        return read(tmp/"out")
+
 
 
 def seed(p, size):
@@ -34,15 +44,10 @@ def layout(p, tmp):
                     links=[dict(kind="audio", cue=0, target="word")])
     insert = dict(scene="room", before="m1", shots=[addition])
     for n, value in enumerate((revised[:-1], [*revised[:-1], revised[1]], [*revised[:-1], addition])):
-        try:
-            rebind.request(p.request, ep, board, value, f"bad{n}")
-        except ValueError as err:
-            assert "保留全部原镜头" in str(err)
-        else:
-            raise AssertionError("omitted or added a shot implicitly")
+        prepare_rebind(p, ep, board, value, f"bad{n}", fail="保留全部原镜头")
     for name, obj in [("ep", ep), ("board", board), ("revised", revised), ("insert", insert)]:
         dump(tmp/name, obj)
-    command = [sys.executable, "-B", PREPARE.with_name("rebind.py"), p.path, tmp/"ep",
+    command = [STUDIO, "--skill", "rebind", p.path, tmp/"ep",
                tmp/"board", tmp/"revised", tmp/"request", "--request-id", "combined",
                "--insert", tmp/"insert", "--candidate", "--target-ms", "16000", "--shot-trial-ms", "new", "2500"]
     preview = subprocess.run(command, env=dict(ENV, STUDIO_SESSION=p.key), capture_output=True, check=True)
@@ -88,43 +93,22 @@ def layout(p, tmp):
 def many(p, tmp):
     ep, board, shots = seed(p, 1001)
     bid = board["data"]["object"]["id"]
-    for count, pages in [(999,[999]), (1000,[1000]), (1001,[1000,1])]:
-        calls = []
-
-        def tracked(op, **kwargs):
-            if op == "locate":
-                assert kwargs["basis"] == board["data"]["basis"]
-                calls.append(len(kwargs["keys"]))
-            return p.request(op, **kwargs)
-
+    # TestRebindPaging verifies page sizes and interleaved failures in-process.
+    for count in (999,1000,1001):
         revised = [dict(s, duration=4) if i < count else s for i,s in enumerate(shots)]
-        req = rebind.request(tracked, ep, board, revised, "many")
-        assert calls == pages and len(req["edits"]) == count
+        req = prepare_rebind(p, ep, board, revised, "many")
+        assert len(req["edits"]) == count
     assert p.call("preview", **req)["summary"]["shotsChanged"] == 1001
     start = p.call("brief")["through"]
     saved = p.call("submit", **dict(req, confirm=True))
     assert saved["summary"]["shotsChanged"] == 1001
     assert p.call("brief")["through"] == start+1
     board = p.request("checkout", target=bid)
-    assert rebind.episode_timing.board_shots(board["data"]["product"]) == revised
-    calls = []
-
-    def interrupted(op, **kwargs):
-        reply = p.request(op, **kwargs)
-        if op == "locate":
-            calls.append(len(kwargs["keys"]))
-            if len(calls) == 1:
-                p.call("submit", mode="edit", requestId="other", basis=board["data"]["basis"],
-                       edits=[dict(key="m0", set=dict(duration=9))])
-        return reply
-
-    try:
-        rebind.request(interrupted, ep, board, shots, "interrupted")
-    except RuntimeError as err:
-        assert "INPUT_CHANGED" in str(err)
-    else:
-        raise AssertionError("a second page used a stale board")
-    assert calls == [1000] and p.call("brief")["through"] == start+2
+    assert [s for scene in board["data"]["product"]["scenes"] for s in scene["shots"]] == revised
+    p.call("submit", mode="edit", requestId="other", basis=board["data"]["basis"],
+           edits=[dict(key="m0", set=dict(duration=9))])
+    prepare_rebind(p,ep,board,shots,"interrupted",fail="INPUT_CHANGED")
+    assert p.call("brief")["through"] == start+2
     assert p.call("check")["verified"]
 
 

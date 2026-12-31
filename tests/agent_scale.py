@@ -4,14 +4,12 @@ from collections import defaultdict
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
-from docdb_common import ENV, PREPARE, STUDIO
+from docdb_common import ENV, STUDIO
 from agent_io import compact
 
-sys.path.insert(0, str(PREPARE.parent))
-import prepare
+from reference import prepare
 
 
 LINES = ["雨水打在玻璃窗上，老钟又慢了三分钟。", "她从抽屉里找出一张折痕发白的旧车票。",

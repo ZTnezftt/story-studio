@@ -41,11 +41,11 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 ## 直引小说选段
 
-`episode.py` 和 `prepare.py` 生成的剧本包可带 `sourceKeys`。保留整个包和配套 `basisFile`，提交方不要手拼或删减选区。提交与候选采用会重新核验[选区及上级](sources.md#按原文选区核对)。新剧本的 `sourceBasis` 与实际输入必须一致，取材关系和原文记录只能指向这些段落。直接写内部草稿时也能随 `mode=edit` 使用该范围。它不能缩小按短名编辑已有正文的检查范围，也不能与 `inputPolicy=pinned` 同用。需要引用整章或原著全本时沿用完整检出。
+`bin/studio --skill episode DIR` 和 `bin/studio --skill prepare` 生成的剧本包可带 `sourceKeys`。保留整个包和配套 `basisFile`，提交方不要手拼或删减选区。提交与候选采用会重新核验[选区及上级](sources.md#按原文选区核对)。新剧本的 `sourceBasis` 与实际输入必须一致，取材关系和原文记录只能指向这些段落。直接写内部草稿时也能随 `mode=edit` 使用该范围。它不能缩小按短名编辑已有正文的检查范围，也不能与 `inputPolicy=pinned` 同用。需要引用整章或原著全本时沿用完整检出。
 
 ## 新交一份分镜
 
-剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/2` 产物。以下仅用于新稿。导演可先交 `scene` 与 `shots`，多场用 `scenes`，由 [prepare.py](../../../.agents/skills/story-project/references/creative.md#开始独立的分镜任务) 封装。场镜短名可省略。按实际回执 `data.scenes` 和 `data.shots` 核对身份、顺序、镜号及版本，预览生成的短名和 ID 不用于后续编辑。
+剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/2` 产物。以下仅用于新稿。导演可先交 `scene` 与 `shots`，多场用 `scenes`，由 [bin/studio --skill prepare](../../../.agents/skills/story-project/references/creative.md#开始独立的分镜任务) 封装。场镜短名可省略。按实际回执 `data.scenes` 和 `data.shots` 核对身份、顺序、镜号及版本，预览生成的短名和 ID 不用于后续编辑。
 
 ```json
 {
@@ -56,4 +56,4 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 提交后用 `asset boards` 和 `checkout` 回读，释放自己的锁。
 
-prepare.py 校验失败时标准错误输出 JSON，error.code 为 INVALID_REQUEST，文件系统错误为 PREPARE_IO。按 error.path 定位场、镜、声音项或手工关联。成功时按[声音复核](../../../.agents/skills/story-project/references/storyboard.md#声音复核)逐镜试读、逐场对照。`--target-ms` 只和填齐的镜长合计比较。
+bin/studio --skill prepare 校验失败时标准错误输出 JSON，error.code 为 INVALID_REQUEST，文件系统错误为 PREPARE_IO。按 error.path 定位场、镜、声音项或手工关联。成功时按[声音复核](../../../.agents/skills/story-project/references/storyboard.md#声音复核)逐镜试读、逐场对照。`--target-ms` 只和填齐的镜长合计比较。

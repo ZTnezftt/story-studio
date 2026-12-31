@@ -1,13 +1,11 @@
 """Changes of wording and revisions must not silently alter selected artwork."""
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 
 from agent_receipts import run
-from docdb_common import PREPARE, Project, dump
+from docdb_common import Project, dump
 
-sys.path.insert(0, str(PREPARE.parent))
-import rebind
+from rebind_layout import prepare_rebind
 
 
 def exercise(root):
@@ -237,7 +235,7 @@ def review_scope(root):
         assert board_check('source')[1]['totalReviewShotCount']==1
         revised=list(shots)
         revised[3]=dict(shots[3],audio=[dict(speaker='甲',text=new)])
-        req=rebind.request(p.request,p.request('checkout',target=ep),p.request('checkout',target=cut['id']),
+        req=prepare_rebind(p,p.request('checkout',target=ep),p.request('checkout',target=cut['id']),
                            revised,'audio')
         assert req['edits'][0]['set'].get('links')==shots[3]['links'],req['edits']
         req['confirm']=True

@@ -28,7 +28,7 @@
 4. 仅当需要分镜时，结束编剧调用并从已采用的单集重新 checkout。通过 refs 配合 workspace=both 找改编记录，再用 read 读正文和版本。导演用当前集里的 key 排镜。管理者可将影响本次拆镜的笔记作为 uses 加入分镜记录。
 5. 分镜按集提交，回读核对本集计划时长和引用。用户需要文档时才转换交付格式。任务结束时检查 pendingFiles 并释放会话。下一位 Agent 从项目恢复上下文。
 
-[可执行步骤](../../.agents/skills/story-project/references/creative.md) · [草稿准备工具](../../.agents/skills/story-project/scripts/prepare.py) · [剧本草稿](../../examples/creative/script.draft.json) · [分镜草稿](../../examples/creative/board.draft.json)
+[可执行步骤](../../.agents/skills/story-project/references/creative.md) · [草稿准备工具](../../internal/skill/prepare.go) · [剧本草稿](../../examples/creative/script.draft.json) · [分镜草稿](../../examples/creative/board.draft.json)
 
 ## 内容和内部记录如何分开
 

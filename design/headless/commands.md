@@ -1,4 +1,4 @@
-# Studio 命令目录与脚本接入
+# Studio 命令目录与业务命令接入
 
 ## 查找操作
 
@@ -34,11 +34,11 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 
 `--json-out DIR/` 或 `--compact --full-out DIR/` 在已有的作品外目录中生成唯一文件，路径用标准错误输出，详见[单次写入与私有输出](../../.agents/skills/story-project/references/cli.md#单次写入与私有输出)。本地 `save`、`submit`、`import` 的帮助标明 `withLock`，可在核对后用 `--with-lock ACTOR` 领取本次短锁。该开关只在单次 CLI 生效。
 
-`asset` 子操作在本地 CLI 运行，脚本内部用原生 NDJSON 查询。用户侧不要把 `asset uses`、`asset plan` 作为 op 发送。跨稿登记可用[多稿 assignments](manual/asset-plan.md#只改卡和跨稿批量登记)，查询差异用 `asset compare`。ZIP 的 `selectionFile` 仅读本地成功预览的选版字段。在 Agent 会话里给程序传输出时显式加 `--format json`。不要按 actor、会话凭据或是否重定向猜测接收方。
+`asset` 子操作在本地 CLI 运行，通过进程内只读接口查询。用户侧不要把 `asset uses`、`asset plan` 作为 op 发送。跨稿登记可用[多稿 assignments](manual/asset-plan.md#只改卡和跨稿批量登记)，查询差异用 `asset compare`。ZIP 的 `selectionFile` 仅读本地成功预览的选版字段。在 Agent 会话里给程序传输出时显式加 `--format json`。不要按 actor、会话凭据或是否重定向猜测接收方。
 
 ## 新增业务命令
 
-在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置同名的 JSON 声明和 Python 脚本，重新构建。新增子操作时扩展现有声明和实现。准备交付的命令和子操作还要按[功能关联与维护清单](../maintenance.md)登记权限、补操作说明和实测用例，核对相关 Skill。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子，仅在临时构建中生效。
+在 [cmd/studio/scripts](../../cmd/studio/scripts/) 下放置 JSON 声明，在 [businessHandlers](../../cmd/studio/script.go) 按文件名注册 Go 函数后重新构建。新增子操作时扩展现有声明和实现。准备交付的命令和子操作还要按[功能关联与维护清单](../maintenance.md)登记权限、补操作说明和实测用例，核对相关 Skill。以下是[扩展测试](../../tests/command_registry.py)使用的临时命令的简化例子，仅在临时构建中生效。
 
 `probe.json`
 
@@ -57,13 +57,20 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 }
 ```
 
-`probe.py`
+在 `cmd/studio` 包增加以下函数，在 `businessHandlers` 中登记 `"probe": probe,`。
 
-```python
-def run(call, action, args):
-    at = call("brief", limit=1)["through"]
-    page = call("find", at=at, collection="shots", select=["key"], limit=args.get("limit", 2))
-    return {"at": at, "total": page["total"], "data": page["items"]}
+```go
+func probe(read asset.Read, action string, args studio.M) (studio.M, error) {
+    limit := 2
+    if n, ok := args["limit"].(int); ok {
+        limit = n
+    }
+    reply := read("find", studio.M{"collection": "shots", "select": []string{"key"}, "limit": limit})
+    if reply["ok"] != true {
+        return nil, fmt.Errorf("%v", reply["error"])
+    }
+    return reply["data"].(studio.M), nil
+}
 ```
 
 ```sh
@@ -75,8 +82,8 @@ bin/studio "$P" probe shots --limit 2 --format agent
 - 声明的 `options` 为全组共用选项，`actions[].arguments` 为单项参数。名称以 `--` 开头的是具名选项，其余按声明顺序取值。可选位置参数加 `optional: true`。
 - 单项操作可在 `actions[].fileExample` 直接放 JSON 模板。仅这项操作的帮助展示它，运行脚本时仍须调用方提供真实文件。
 - 默认类型为字符串。`positive` 接受正整数，`flag` 表示无值开关，`choices` 限制字符串取值。同一 `exclusive` 组最多选一项。参数不可重复。格式选项由 Studio 统一处理。
-- 入口 `run(call, action, args)` 接收已校验的操作名和参数字典。具名选项去掉前导 `--`，省略的参数不出现在字典里。函数返回可序列化的 JSON 对象。用 `ValueError` 报告业务错误。标准输出留给运行器。
-- `call` 只调用已登记的只读原生操作，返回响应中的 `data`。一次命令复用一个 NDJSON 进程。跨请求读取先固定 `at`，按各自的 `next` 或 `nextOffset` 继续取页。示例只展示一页。需要写入时返回计划，由调用者审查后经原生接口保存。
-- 脚本是随 Studio 构建的受信代码，使用 Python 3.9+ 标准库。导入隔离和只读调用接口不能替代操作系统沙箱。运行时不扫描作品目录、不从请求加载可执行代码，也不向脚本传递写锁和服务口令。
+- Go 函数接收只读接口、已校验的操作名和参数。具名选项去掉前导 `--`，省略的参数不出现在字典里。返回可序列化的 JSON 对象和错误。标准输出留给运行器。
+- `read` 只调用已登记的只读原生操作，返回完整回执。一次命令复用同一个 Store。跨请求读取先固定 `at`，按各自的 `next` 或 `nextOffset` 继续取页。示例只展示一页。需要写入时返回计划，由调用者审查后经原生接口保存。
+- 注册的 Go 函数是编译时受信代码。只读接口拒绝传入会话和覆盖操作名。运行时不扫描作品目录、不从请求加载可执行代码。为兼容既有帮助消费者，业务命令保留 `handler=script` 标识。
 
 [命令注册](../../cmd/studio/commands.go)汇总原生命令和编译时声明。DocDB 的查询参数由底层校验器提供，Studio 补充时点、版本和工作区选项。业务命令使用同一份声明生成帮助并校验参数。新增原生命令还需实现相应的核心操作，按原有权限边界审查。

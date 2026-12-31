@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 import subprocess
-import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,7 +10,6 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 STUDIO=ROOT/'bin/studio'
 DOCDB=ROOT/'bin/docdb'
-PREPARE=ROOT/'.agents/skills/story-project/scripts/prepare.py'
 ENV={k:v for k,v in os.environ.items() if not k.startswith(('STUDIO_', 'DOCDB_', 'GIT_'))}
 ENV['PYTHONDONTWRITEBYTECODE']='1'
 

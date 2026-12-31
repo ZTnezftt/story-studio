@@ -19,18 +19,23 @@ MANIFEST = {
     ],
 }
 
-SCRIPT = '''
-import os
-
-def run(call, action, args):
-    assert not os.environ.get("STUDIO_SESSION") and not os.environ.get("STUDIO_TOKEN")
-    if action == "denied":
-        return call("save", preview=True, ops=[])
-    at = call("brief", limit=1)["through"]
-    page = call("find", collection="shots", at=at, select=["key"], limit=args.get("limit", 1))
-    report = call("aggregate", collection="shots", at=at, metrics={"n":{"count":True}})
-    return {"at":at, "total":report["items"][0]["metrics"]["n"], "data":page["items"]}
-'''
+SCRIPT = """
+func probe(read asset.Read, action string, args studio.M) (studio.M, error) {
+    if action=="denied" {
+        reply:=read("save",studio.M{"preview":true,"ops":[]any{}})
+        return nil,fmt.Errorf("%v",reply["error"])
+    }
+    brief:=read("brief",studio.M{"limit":1})
+    at:=brief["data"].(studio.M)["through"]
+    page:=read("find",studio.M{"collection":"shots","at":at,"select":[]string{"key"},"limit":args["limit"]})
+    report:=read("aggregate",studio.M{"collection":"shots","at":at,"metrics":studio.M{"n":studio.M{"count":true}}})
+    if page["ok"]!=true||report["ok"]!=true{return nil,fmt.Errorf("%v %v",page,report)}
+    raw,_:=json.Marshal(report)
+    result,_:=studio.Parse(raw)
+    item:=result["data"].(studio.M)["items"].([]any)[0].(studio.M)
+    return studio.M{"at":at,"total":item["metrics"].(studio.M)["n"],"data":page["data"].(studio.M)["items"]},nil
+}
+"""
 
 
 def check_examples(tmp):
@@ -97,11 +102,12 @@ def check_examples(tmp):
 def verify(tmp):
     # A manifest and function are the entire extension. Go's overlay changes
     # only this temporary build, leaving the main executable untouched.
-    manifest, script = tmp/'probe.json', tmp/'probe.py'
+    manifest, script = tmp/'probe.json', tmp/'script.go'
     dump(manifest, MANIFEST)
-    script.write_text(SCRIPT)
+    registry = ROOT/'cmd/studio/script.go'
+    script.write_text(registry.read_text().replace('"asset": asset.Run,', '"asset": asset.Run, "probe": probe,') + SCRIPT)
     overlay, binary = tmp/'overlay.json', tmp/'studio'
-    dump(overlay, {"Replace": {str(ROOT/'cmd/studio/scripts'/p.name): str(p) for p in (manifest, script)}})
+    dump(overlay, {"Replace": {str(ROOT/'cmd/studio/scripts'/manifest.name): str(manifest), str(registry): str(script)}})
     subprocess.run(['go', 'build', '-trimpath', '-overlay', overlay, '-o', binary, './cmd/studio'],
                    cwd=ROOT, env=dict(ENV, PWD=str(ROOT)), check=True, timeout=240)
 

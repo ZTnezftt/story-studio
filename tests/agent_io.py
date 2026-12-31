@@ -2,10 +2,9 @@
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
-from docdb_common import ENV, PREPARE, ROOT, STUDIO, dump, read
+from docdb_common import ENV, ROOT, STUDIO, dump, read
 
 
 def compact(value):
@@ -98,7 +97,7 @@ def small(tmp):
         draft_file = tmp / "episode.json"
         dump(draft_file, draft)
         req_file = tmp / "draft-request.json"
-        pack = [sys.executable, "-B", PREPARE, tmp/"newbook.json", draft_file, req_file,
+        pack = [STUDIO, "--skill", "prepare", tmp/"newbook.json", draft_file, req_file,
                 "--draft-request", "1", "--request-id", "draft", "--paragraphs"]
         fail = subprocess.run([*pack, "1"], capture_output=True, env=ENV)
         assert fail.returncode and "取材超出选区" in fail.stderr.decode() and not req_file.exists()

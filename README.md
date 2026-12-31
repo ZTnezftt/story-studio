@@ -4,7 +4,7 @@
 
 ## 开始使用
 
-本机运行需要 Git。制作资产命令 `asset` 由 Go 调用内嵌的 Python 脚本，执行时需要 Python 3.9+，查看帮助无需 Python。创作 Skill 脚本也需要 Python 3.9+。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
+本机运行需要 Git。制作资产和创作工具都内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
 
 ```sh
 P=./projects/my-story
@@ -21,7 +21,7 @@ bin/studio "$P" check
 
 第一次使用可打开 [Studio 操作手册](design/headless/manual/README.md)。按任务查[来源追溯](design/headless/manual/sources.md)、[分镜对照与批量取材](design/headless/manual/shot-context.md)、[资产批次 JSON](design/headless/manual/asset-plan.md)、[恢复确认](design/headless/manual/restore.md)和[分镜导出](design/headless/manual/export.md)，也可以用[临时样例](design/headless/manual/practice.md)试一遍。
 
-从目录进入一组命令，或直接查一项操作。帮助不打开作品，也不启动 Python。
+从目录进入一组命令，或直接查一项操作。帮助不打开作品。
 
 ```sh
 bin/studio help
@@ -69,7 +69,7 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 [整卡读取、人设修订和风格更换](design/headless/manual/asset-cards.md) · [临时项目实操](design/headless/manual/practice.md#整卡读写练习)
 
-用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 设计总体美术风格和三类设定。用 `asset overview` 看总体风格和目录，`asset read` 一次读取整张设定卡。总体风格、人物信息、视觉设定和角色声音各用一段多行文本，按“中文标签：描述”组织。从分镜登记后还可以查选用、派生和组合关系。命令内置脚本，需 Python 3.9+ 标准库。P 为作品目录，名称、集号和镜号换成作品中的实际值。
+用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 设计总体美术风格和三类设定。用 `asset overview` 看总体风格和目录，`asset read` 一次读取整张设定卡。总体风格、人物信息、视觉设定和角色声音各用一段多行文本，按“中文标签：描述”组织。从分镜登记后还可以查选用、派生和组合关系。P 为作品目录，名称、集号和镜号换成作品中的实际值。
 
 ```sh
 bin/studio help asset
@@ -98,7 +98,7 @@ bin/studio "$P" asset audit --summary
 - [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
-创作判断由读过 Skill 的 Agent 或人完成。准备草稿需要 Python 3.9+ 标准库。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
+创作判断由读过 Skill 的 Agent 或人完成。使用 `bin/studio --skill prepare` 准备草稿。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
 
 ### 接入已有 Skill
 
@@ -116,7 +116,7 @@ bin/studio "$P" asset audit --summary
 
 > 用 $story-project 接手这部作品，让 $ferry-writer 改编第一章。剧本采用后用 $ferry-director 做第一集文字分镜。
 
-管理方只收一次结构化稿件。日常由管理脚本读取副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。用 `python3 -B tests/skill_adapter.py` 可在临时作品中复核接入、选择和交稿。
+管理方只收一次结构化稿件。日常由管理工具读取副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。用 `python3 -B tests/skill_adapter.py` 可在临时作品中复核接入、选择和交稿。
 
 ## 管理 CLI 与公开数据
 
@@ -188,7 +188,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
-原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再用 [episode.py](.agents/skills/story-project/scripts/episode.py) 的 `context 1 --note workspace/人物.md` 加载第一集。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
+原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再用 `bin/studio --skill episode "$P" context 1 --note workspace/人物.md` 加载第一集。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
 
 ```sh
 T=$(mktemp -d)

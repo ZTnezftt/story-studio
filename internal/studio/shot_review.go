@@ -66,13 +66,13 @@ func reviewCut(board *Object, shots []*Object) *cutReview {
 			cut.rows = append(cut.rows, row)
 		}
 	}
-	cut.timing = timingSummary(len(shots), timed, elapsed, voiced)
+	cut.timing = TimingSummary(len(shots), timed, elapsed, voiced)
 	cut.timing["spokenChars"] = spoken
 	return cut
 }
 
 // estimatedShots counts durations actually supplied by the director.
-func timingSummary(count, timed, ms, voiced int) M {
+func TimingSummary(count, timed, ms, voiced int) M {
 	result := M{"shots": count, "estimatedShots": timed, "missingDurations": count - timed, "knownDurationMs": ms, "voicedShots": voiced}
 	if timed == count && count > 0 {
 		result["durationMs"] = ms

@@ -33,6 +33,20 @@ func shotParts(f M) (string, string, string) {
 // Never silently round a partial millisecond or turn an absent estimate into zero.
 const maxDurationMs = 9007199254740991
 
+// DurationMillis accepts positive decimal seconds with exact millisecond
+// precision in both offline drafts and project writes.
+func DurationMillis(v any) (int, bool) {
+	r, valid := new(big.Rat).SetString(enc(v))
+	if !valid || r.Sign() <= 0 {
+		return 0, false
+	}
+	r.Mul(r, big.NewRat(1000, 1))
+	if !r.IsInt() || !r.Num().IsInt64() || r.Num().Int64() > maxDurationMs {
+		return 0, false
+	}
+	return int(r.Num().Int64()), true
+}
+
 func storeDuration(p M, path string) {
 	if v, ok := p["duration"]; ok {
 		if _, other := p["durationMs"]; other {
@@ -43,14 +57,11 @@ func storeDuration(p M, path string) {
 			p["durationMs"] = nil
 			return
 		}
-		r, valid := new(big.Rat).SetString(enc(v))
-		if valid {
-			r.Mul(r, big.NewRat(1000, 1))
-		}
-		if !valid || !r.IsInt() || !r.Num().IsInt64() || r.Sign() <= 0 || r.Num().Int64() > maxDurationMs {
+		ms, valid := DurationMillis(v)
+		if !valid {
 			failAt("INVALID_FORMAT", path+"/duration", "expected positive seconds with millisecond precision")
 		}
-		p["durationMs"] = int(r.Num().Int64())
+		p["durationMs"] = ms
 	}
 	if ms := p["durationMs"]; ms != nil {
 		var n int

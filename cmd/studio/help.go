@@ -120,6 +120,7 @@ func (p helpPage) text() string {
 	if len(p.Groups) > 0 {
 		fmt.Fprintln(&b, "StoryStudio ·", p.Usage)
 		fmt.Fprintln(&b, "  studio help GROUP | COMMAND [ACTION]    --format json|agent")
+		fmt.Fprintln(&b, "  studio --skill help    本地创作工具")
 		fmt.Fprintln(&b, "  studio DIR    NDJSON (one request per line)")
 		fmt.Fprintln(&b, "  通用选项 --format json|agent  --json-out NEW_FILE（demo、serve 除外）\n  --json-out 和 --full-out 也可传已有的作品外目录 DIR/，自动取新文件名并在标准错误显示路径。")
 		fmt.Fprintln(&b, "  Agent 会话设置 STUDIO_FORMAT=agent，单次命令与帮助默认用标签。脚本取 JSON 用 --format json，NDJSON 逐行指定 view。")

@@ -22,7 +22,7 @@ bin/studio "$P" checkout "{\"target\":\"$E\"}" --compact --full-out "$T/episode.
 将 `board.json` 中的 `data.product.scenes` 按顺序展开所有镜头（如 `jq '[.data.product.scenes[].shots[]]' "$T/board.json" > "$T/shots.json"`）。在该数组上合并经审查的改动。该文件是完整数组，缺少可选字段表示删除。每个原镜头 key 恰好出现一次。可按获准的顺序重排，原场次镜数仍界定各场，跨场时注意重新核对场次和依据。不要交局部字段数组或未采用的候选。
 
 ```sh
-python3 -B .agents/skills/story-project/scripts/rebind.py "$P" "$T/episode.json" "$T/board.json" "$T/shots.json" "$T/request.json" --request-id "$RID"
+bin/studio --skill rebind "$P" "$T/episode.json" "$T/board.json" "$T/shots.json" "$T/request.json" --request-id "$RID"
 ```
 
 如需同时插镜，另传 `--insert "$T/insert.json"`。例如 `{"scene":"前厅短名","before":"原镜短名","shots":[{"action":"门灯熄灭。","duration":1.2}]}`。先按数组重排，随后在重排后的指定场次和锚点前插入，省略 before 则追加到该场末尾。
@@ -42,4 +42,4 @@ bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact
 
 检查单集回执、绑定的剧本版本、镜头数与顺序、听到的对白和画面文字、接戏和预计时长。用 history 的 tree 范围确认换版和改镜同一提交、每镜至多一个新修订。最后重新查 impact 与导出预览。零条差异只能说明已登记的引用跟上了，不能证明表演和语义正确。
 
-换版准备时可给 rebind.py 加 `--target-ms` 或 `--short-drama`。已有新稿单镜连读实测时，可加 `--shot-trial-ms 镜头短名 毫秒`，按重排、插镜后的稿子核对。预览中的 `timing` 汇总拟采用的镜长与字数，[试读与核对](creative.md#逐镜试读与逐场核对)结果只供复盘，不写入换版请求。
+换版准备时可给 bin/studio --skill rebind 加 `--target-ms` 或 `--short-drama`。已有新稿单镜连读实测时，可加 `--shot-trial-ms 镜头短名 毫秒`，按重排、插镜后的稿子核对。预览中的 `timing` 汇总拟采用的镜长与字数，[试读与核对](creative.md#逐镜试读与逐场核对)结果只供复盘，不写入换版请求。

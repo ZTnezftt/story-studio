@@ -242,7 +242,7 @@ func (s *session) delivery(r M, at int) M {
 		out["novelId"] = novel.ID
 		out["novelTitle"] = novel.Fields["title"]
 	}
-	maps.Copy(out, timingSummary(table.shots, table.timed, table.ms, table.voiced))
+	maps.Copy(out, TimingSummary(table.shots, table.timed, table.ms, table.voiced))
 	if len(picks) != count {
 		// The available boards are timed, but a missing episode has no runtime.
 		delete(out, "durationMs")

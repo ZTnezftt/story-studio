@@ -101,7 +101,7 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}" -
 - `--compact --full-out 新文件` 在项目外以 0600 权限独占创建成功回执。文件保留本次原查询及分页范围内的完整结果。显式 fields、limit 和本身有界的 handoff 不会扩展为全量。若提交后写文件失败，退出码非零，标准输出保留完整回执，先查 receipt 再决定是否原样重试。禁止把会话凭据传给创作方。
 - 正式创建的精简回执保留根 ID、数量和笔记，隐藏 keys。预览保留 preview 标记并移除创建时的临时 ID 映射。只有新建内部笔记且预览正文与请求完全一致时，才以 verifiedTextChars 代替回显。修改旧稿仍能检查前后差异。候选须经明确采用，正式 ID 从含 keys 的完整回执取。
 - `checkout --compact` 在 data.content 保留作品层次、章题和场次。段落为 `[key,text]`，内容块为 `[key,kind,text]`，有其余属性时追加一个对象，含 speaker、delivery、tone、extra 等。引用笔记仅列定位、版本和变化标记。需要完整产物可在本地用 `jq -ce '.data.product' "$T/episode.json"` 提取。提交使用原始完整检出文件。
-- 导入纯文本时 `shortKeys:true` 生成 c1 和按非空行编号的 p1、p2 等短名，保留原件字节。检出小说后可用 [prepare.py](../../.agents/skills/story-project/scripts/prepare.py) 的 `--excerpt` 配合 `--chapters` 或 `--paragraphs` 取选区，`--draft-request` 为一集生成新建草稿的请求。已有草稿按版本修订。每一集都要提交并回读复核，详见[逐集保存和中断恢复](../../.agents/skills/story-project/references/creative.md#分阶段保存与恢复)。
+- 导入纯文本时 `shortKeys:true` 生成 c1 和按非空行编号的 p1、p2 等短名，保留原件字节。检出小说后可用 [studio --skill prepare](../../internal/skill/prepare.go) 的 `--excerpt` 配合 `--chapters` 或 `--paragraphs` 取选区，`--draft-request` 为一集生成新建草稿的请求。已有草稿按版本修订。每一集都要提交并回读复核，详见[逐集保存和中断恢复](../../.agents/skills/story-project/references/creative.md#分阶段保存与恢复)。
 - `locate` 接受同一次完整检出的 basisFile 和 1 至 1000 个互异短名。edit 或 candidate 可在 edits 中用 key。检出凭据的 editHead 绑定原始保存历史，覆盖相同提交号、相同正文但不同引用或保护状态的副本。提交和采用时核对项目、检出树、版本、待同步文件和集序。不能混用显式 target、base、baseHash、order 或 pinned。遇到冲突先查差异。
 - `episode-context` 用 target 指定已入库的集，用 number 指定内部草稿，二选一。默认读 `workspace/创作配置.json`、`workspace/分集规划.md`，可用 config、plan 改路径。planLines 按从 1 开始的闭区间取正文，省略时仅展示规划摘录。附上集末两块、固定版本的取材、显式关联的笔记、after 之后的相关人工变更和未决候选。每组默认 8 条、每段 600 字，可用 limit 和 textLimit 调整。检查 missing、pending、stale、viaStale、invalidBasis、invalidSources 和截断标记，回查原文后再决定。
 
@@ -166,7 +166,7 @@ bin/studio "$P" receipt '{"requestId":"line-b4-take1"}' --compact
 | P0 | 纯正文与紧凑检出，保留章界、场次、对白和声音字段 | [正文还原](../../tests/agent_scale.py) |
 | P1 | 目录选列、批量定位、同名隔离、重排与旧版冲突 | [检出及编辑范围](../../internal/studio/agent_test.go) |
 | P1 | 项目和创作 Skill、单集请求、回读与恢复 | [逐集草稿](../../tests/agent_io.py)、[换人接手](../../tests/creative.py) |
-| P1 | 写前按需加载、保存后逐字核对、汇总前检查 | [工作流](../../.agents/skills/story-project/scripts/episode.py)、[异常与恢复](../../tests/agent_workflow_edges.py)、[独立分词](../../tests/agent_tokens.cjs) |
+| P1 | 写前按需加载、保存后逐字核对、汇总前检查 | [工作流](../../internal/skill/episode.go)、[异常与恢复](../../tests/agent_workflow_edges.py)、[独立分词](../../tests/agent_tokens.cjs) |
 | P2 | 单集上下文、取材版本、明确关联的笔记、人工修改与未决候选 | [单集上下文](../../internal/studio/agent_test.go) |
 
 | 位置 | 关注点 |

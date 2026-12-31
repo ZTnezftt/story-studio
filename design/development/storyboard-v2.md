@@ -67,10 +67,10 @@ Studio 管理身份、顺序、依据、版本、资产和交付。创作者只�
 
 以下为基线上的入口。实施时同步[维护清单](../maintenance.md)、帮助、接口说明、Skill、示例和测试。采用新格式，旧作品目录原样保留，不自动覆盖、转换或删除。
 
-- [x] **协议与入库**　[Schema](../../internal/studio/schema/storyboard.json)、[对象和引用](../../internal/studio/objects.go)、[画面组合](../../internal/studio/picture.go)、[创作准备](../../.agents/skills/story-project/scripts/prepare.py)。同时调整导入、局部写入、机器可读字段和演示转换器。移除三段齐填、手写 key、use/span、sources 和 omit 的强制要求。
+- [x] **协议与入库**　[Schema](../../internal/studio/schema/storyboard.json)、[对象和引用](../../internal/studio/objects.go)、[画面组合](../../internal/studio/picture.go)、[创作准备](../../internal/skill/prepare.go)。同时调整导入、局部写入、机器可读字段和演示转换器。移除三段齐填、手写 key、use/span、sources 和 omit 的强制要求。
 - [x] **查询与换版**　[镜头展开](../../internal/studio/shot_script.go)、[精简视图](../../internal/studio/shot_context.go)、[分镜缺项与镜长汇总](../../internal/studio/shot_review.go)、[换版](../../internal/studio/rebind_edit.go)。保留本镜正文，补齐视图字段。整稿与局部修改使用相同的依据逻辑。
-- [x] **镜长与缺项**　[创作统计](../../.agents/skills/story-project/scripts/episode_timing.py)、[镜头复核](../../internal/studio/shot_checks.go)。按本镜实际 `audio` 统计字数和含台词镜数，按导演填写的镜长给出合计与缺项。CLI 与脚本保留明确给出的目标。
-- [x] **资产**　[资产工具](../../cmd/studio/scripts/asset.py) 通过 shot-context 的 outline 读取镜头。核对字段白名单、说话人、场景定位和缺少 sources 的路径。覆盖 plan、compare、uses、audit 以及单镜回读。
+- [x] **镜长与缺项**　[创作统计](../../internal/skill/timing.go)、[镜头复核](../../internal/studio/shot_checks.go)。按本镜实际 `audio` 统计字数和含台词镜数，按导演填写的镜长给出合计与缺项。CLI 与脚本保留明确给出的目标。
+- [x] **资产**　[资产工具](../../internal/asset/review.go) 通过 shot-context 的 outline 读取镜头。核对字段白名单、说话人、场景定位和缺少 sources 的路径。覆盖 plan、compare、uses、audit 以及单镜回读。
 - [x] **交付**　[单项导出](../../internal/studio/render.go)、[制作表](../../internal/studio/interchange.go)、[打包](../../internal/studio/delivery.go)、[选稿](../../internal/studio/delivery_selection.go)。保留公开表头和本镜原话。缺项用 `review`，ZIP 每集索引用 `reviewCount`。
 - [x] **创作入口**　更新内置和外接导演交接、项目管理、资产提取和换版说明。保留剧本入库后重新检出单集、分角色交稿、审查与写入权限。
 

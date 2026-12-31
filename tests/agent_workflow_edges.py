@@ -3,7 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 import tempfile
 
-from agent_workflow import Project, compact, dump, note, read, run, workflow
+from agent_workflow import Project, compact, dump, note, read, run
 
 CFG = "workspace/创作配置.json"
 PLAN = "workspace/分集规划.md"
@@ -39,27 +39,6 @@ def setup(p, tmp):
     note(p, PLAN, "# 计划\n第一行\n第二行\n第三行", "plan")
     note(p, NOTE, "乙还没下车", "note")
     return book
-
-
-def fault(p, card, ep, stage, marker):
-    def intercept(op, **args):
-        reply = p.request(op, **args)
-        if stage == "preview" and op == stage:
-            reply["data"]["plan"]["written"][0]["after"]["refs"][0]["at"] += 1
-        if stage == "read" and op == stage and args["target"] == FIRST:
-            # A same-length one-character substitution must also fail.
-            fields = reply["data"]["object"]["fields"]
-            fields["text"] = fields["text"].replace("咔嗒", "咔哒")
-        if stage == "current" and op == "read" and args["target"] == FIRST and args.get("at") is None:
-            reply["data"]["hash"] = "current-differs"
-        return reply
-
-    try:
-        workflow.save(intercept, card, ep, "one")
-    except ValueError as exc:
-        assert marker in str(exc), exc
-    else:
-        raise AssertionError("accepted corrupted " + stage)
 
 
 def cases(p, tmp):
@@ -104,10 +83,9 @@ def cases(p, tmp):
     damaged["spec"]["paragraphs"] = "1-4"
     dump(tmp/"damaged", damaged)
     run(p, "save", tmp/"damaged", draft, "--request-id", "one", error="依据或选区变化")
-    fault(p, read(first), ep, "preview", "预览内容")
+    # Fault injection at the Store boundary lives in TestDraftProof.
     assert p.request("brief")["commit"] == before
-    fault(p, read(first), ep, "read", "回读与本次请求不符")
-    fault(p, read(first), ep, "current", "核对现行稿")
+    assert "已核 1" in run(p, *save)
     assert p.request("brief")["commit"] == before+1
     restored = run(p, *save, "--out", proof)
     assert "已核回执" in restored and p.request("brief")["commit"] == before+1
@@ -188,14 +166,6 @@ def cases(p, tmp):
 
 
 if __name__ == "__main__":
-    split = sample(3)
-    left, right, last = (deepcopy(split["scenes"][0]) for _ in range(3))
-    left["blocks"], right["blocks"], last["blocks"] = left["blocks"][:-2], right["blocks"][-2:-1], last["blocks"][-1:]
-    right.update(key="s3_2", location="车里")
-    last.update(key="s3_3", location="路口")
-    split["scenes"] = [left, right, last]
-    ending = workflow.render(split, ending=True)
-    assert "站台" not in ending and "车里" in ending and "路口" in ending and "切黑" in ending
     with tempfile.TemporaryDirectory(prefix="studio-guard-") as folder:
         tmp = Path(folder)
         p = Project(tmp/"project")

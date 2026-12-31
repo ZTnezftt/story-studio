@@ -13,7 +13,7 @@
 交接记录写清 review 的 after、through、按同一令牌查到的唯一文件和对象数、未读页和变化引用的处置。若交付预览 at 晚于已审 through，用 change-summary 核对两者之间各集各稿的变化，再补审。只拿到令牌不能声称已审完。
 
 ## 保存和核对
-- Agent 会话默认看标签。需要精简 JSON 时用 `--compact` 查看 import、preview、submit、adopt、read 和 checkout。需要原始检出或完整回执时加 `--full-out` 指向私有临时目录内的新文件。仅阅读选区时把 `checkout --format json` 的结果重定向到文件，再用 prepare.py --excerpt。原始凭据、完整映射由管理方保管。重新使用原请求号时请求内容须相同，异常时先读原始错误和提示。
+- Agent 会话默认看标签。需要精简 JSON 时用 `--compact` 查看 import、preview、submit、adopt、read 和 checkout。需要原始检出或完整回执时加 `--full-out` 指向私有临时目录内的新文件。仅阅读选区时把 `checkout --format json` 的结果重定向到文件，再用 bin/studio --skill prepare --excerpt。原始凭据、完整映射由管理方保管。重新使用原请求号时请求内容须相同，异常时先读原始错误和提示。
 - 导入 TXT 时传 `novelFile`。已有分章的 `novel/1` 时在同一次 import 中传 `productFile` 和 `novelFile`，保留原文件的换行、空白和题记。只有结构化稿时如实标注，不能把重排稿当成原件。
 - 仅在需要交付文件时转换结构化正文。整季用 `export '{"preview":true,"episodeIndex":true}' --json-out 新文件` 核对稿件、时长、缺稿和提醒。按实际集 ID 填 boardByEpisode。默认只附选稿公开引用的笔记。仅在授权范围内按 `novelId` 附指定小说或用 `includeAssetNotes:true` 附全局资产公开引用。`episodeIndex` 仅用于预览。正式导出 ZIP 时去掉它，用 `selectionFile` 复用成功预览。单独导出剧本用 fountain，文字分镜用 shotlist。详见[交付说明](../../../../design/headless/delivery.md)。
 - 按[交接创作产物](creative.md)提取选区，把创作草稿整理成标准包。新建稿可带 records 一次写入新的内部笔记。采用前用 proposal 加 workspace=both 一起核对拟提交的笔记和依据。检查过的原笔记可用 uses 保留确切版本。需要修改已有笔记时用 edit。

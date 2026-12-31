@@ -6,10 +6,9 @@ import csv
 import io
 import json
 import subprocess
-import sys
 import zipfile
 
-from docdb_common import Project, PREPARE, ROOT, cmd, dump
+from docdb_common import STUDIO, Project, ROOT, cmd, dump
 
 
 def example():
@@ -40,8 +39,8 @@ def test(tmp):
         ep = script["keys"]["ep"]
         checkout = p.request("checkout",target=ep)
         dump(tmp/"ep",checkout)
-        demo = PREPARE.parents[2]/"demo-screenplay-to-storyboard/scripts/convert.py"
-        subprocess.run([sys.executable,"-B",demo,tmp/"ep",tmp/"demo"],check=True)
+        demo = [STUDIO,"--skill","demo","storyboard"]
+        subprocess.run([*demo,tmp/"ep",tmp/"demo"],check=True)
         demo_product = json.loads((tmp/"demo").read_text())["product"]
         demo_shots = demo_product["scenes"][0]["shots"]
         blocks = screenplay()["episodes"][0]["scenes"][0]["blocks"]
@@ -51,11 +50,11 @@ def test(tmp):
         assert preview["summary"]["timing"]["missingDurations"]==len(blocks)
         scene = example()
         dump(tmp/"draft",scene)
-        timing = cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"draft",tmp/"product","--short-drama","--target-ms","60000")
+        timing = cmd(STUDIO,"--skill","prepare",tmp/"ep",tmp/"draft",tmp/"product","--short-drama","--target-ms","60000")
         assert (timing["durationMs"], timing["estimatedShots"], timing["targetMs"]) == (36500,13,60000)
         assert timing["spokenChars"]==79 and timing["voicedShots"]==sum(bool(s.get("audio")) for s in scene["shots"])
         assert not {"readMs","overrunShots","requiredCharsPerSecond"} & timing.keys()
-        plain = cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"draft",tmp/"plain")
+        plain = cmd(STUDIO,"--skill","prepare",tmp/"ep",tmp/"draft",tmp/"plain")
         assert "targetMs" not in plain and "differenceMs" not in plain
         assert (tmp/"plain").read_bytes()==(tmp/"product").read_bytes()
         result = p.save(dict(mode="create",basisFile=str(tmp/"ep"),productFile=str(tmp/"product"),requestId="cut"))
@@ -165,7 +164,7 @@ def test(tmp):
         for n in (6,13):
             variant["shots"][n-1].pop("duration")
         dump(tmp/"variant",variant)
-        timing=cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"variant",tmp/"partial","--short-drama","--target-ms","60000")
+        timing=cmd(STUDIO,"--skill","prepare",tmp/"ep",tmp/"variant",tmp/"partial","--short-drama","--target-ms","60000")
         assert timing["estimatedShots"]==11 and timing["knownDurationMs"]==31000
         assert "durationMs" not in timing and "differenceMs" not in timing
         assert all("startMs" not in r and "endMs" not in r for r in timing["timeline"][5:])
@@ -179,7 +178,7 @@ def test(tmp):
         # The reviewer needs the complete long line and the one-second shot side by side.
         variant["shots"][9]["duration"] = 1
         dump(tmp/"fast",variant)
-        fast=cmd(sys.executable,"-B",PREPARE,tmp/"ep",tmp/"fast",tmp/"fast_product","--short-drama")
+        fast=cmd(STUDIO,"--skill","prepare",tmp/"ep",tmp/"fast",tmp/"fast_product","--short-drama")
         assert fast["timeline"][9]["spokenChars"]==11 and fast["timeline"][9]["durationMs"]==1000
         assert not {"targetMs","readMs","overrunShots","requiredCharsPerSecond"} & fast.keys()
         target10=alt["shots"][9]["id"]

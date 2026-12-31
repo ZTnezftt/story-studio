@@ -65,7 +65,7 @@ def check_entry_point():
     assert unsupported.returncode==1 and not unsupported.stdout and not project.exists()
     assert call('help','asset',PATH=str(outside)).stdout==index.stdout
     no_python=call(project,'asset','boards',PATH=str(outside))
-    assert no_python.returncode and b'Python 3.9+' in no_python.stderr
+    assert no_python.returncode and b'NO_PROJECT' in no_python.stderr
     return call, actions
 
 
@@ -178,6 +178,11 @@ def design_before_storyboard():
 def run():
     outside, actions=check_entry_point()
     info=json.loads(subprocess.check_output([CLI,project,'demo'],env=env))['data']
+    isolated = project.parent/'git-only'
+    isolated.mkdir()
+    (isolated/'git').symlink_to(shutil.which('git'))
+    boards = outside(project, 'asset', 'boards', PATH=str(isolated))
+    assert not boards.returncode and json.loads(boards.stdout)['data'][0]['board']==info['board'], boards.stderr
     b=info['board']
     moved=outside(project,'asset','boards')
     boards=helper('boards')

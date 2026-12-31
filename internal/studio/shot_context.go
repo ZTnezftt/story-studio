@@ -297,7 +297,7 @@ func (q *shotReview) speechSummary(b reviewBoard) M {
 				speakers = append(speakers, speakerTotal{Speaker: name})
 			}
 			speakers[i].Cues++
-			speakers[i].SpokenChars += spokenLength(str(cue, "text"))
+			speakers[i].SpokenChars += SpokenLength(str(cue, "text"))
 			counts["cues"]++
 		}
 	}

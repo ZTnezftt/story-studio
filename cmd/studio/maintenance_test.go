@@ -18,6 +18,7 @@ import (
 	"testing"
 	"unicode"
 
+	"story.studio/headless/internal/skill"
 	"story.studio/headless/internal/studio"
 	"story.studio/headless/third_party/docdb"
 )
@@ -450,10 +451,16 @@ func TestMaintenanceProjectOptions(t *testing.T) {
 		return b.String()
 	}
 	const root = ".agents/skills/story-project/"
-	docs, tests := collect(root+"references/*.md"), collect("tests/*.py")
-	flags := regexp.MustCompile(`\.add_argument\(\s*["'](--[a-z0-9-]+)["']`)
-	for _, match := range flags.FindAllStringSubmatch(collect(root+"scripts/*.py"), -1) {
-		arg := match[1]
+	docs := collect(root+"references/*.md") + collect(".agents/skills/*/SKILL.md")
+	tests := collect("tests/*.py") + collect("internal/skill/*_test.go")
+	var help strings.Builder
+	for _, args := range [][]string{{"help"}, {"episode", "--help"}} {
+		if err := skill.Run(args, &help); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flags := regexp.MustCompile(`--[a-z0-9-]+`)
+	for _, arg := range flags.FindAllString(help.String(), -1) {
 		if !exactWord(docs, arg) || !exactWord(tests, arg) {
 			t.Errorf("document %s in story-project/references and exercise it in tests", arg)
 		}

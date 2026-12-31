@@ -1,7 +1,7 @@
 {
   "description": "制作资产、分镜选用和关联查询",
   "example": "uses 长剑 --related",
-  "note": "只读已保存的资产。plan 仅生成请求。运行需要 Python 3.9+。",
+  "note": "只读已保存的资产。plan 仅生成请求。",
   "options": [
     {"name": "--edition", "choices": ["v4"], "description": "只支持 V4，不回退或转换旧目录"}
   ],

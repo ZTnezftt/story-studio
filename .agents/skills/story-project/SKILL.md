@@ -24,7 +24,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 选择本次创作 Skill
 
-只为编剧和导演选用外接 Skill。首次选人或接手时运行 `python3 -B .agents/skills/story-project/scripts/choose.py screenplay --project "$P"`，导演用 storyboard。无作品时省略 --project。本次点名加 --use 名称，其次沿用作品选择。未选时自动用唯一接入的副本，多个或需要明确调用时返回 choose，先问用户。没有接入才用内置。指定或已选入口缺失时请用户恢复或重选。按[选择与保存](references/creative.md#选择与保存)记住作品选择，临时换用时不保存。
+只为编剧和导演选用外接 Skill。首次选人或接手时运行 `bin/studio --skill choose screenplay --project "$P"`，导演用 storyboard。无作品时省略 --project。本次点名加 --use 名称，其次沿用作品选择。未选时自动用唯一接入的副本，多个或需要明确调用时返回 choose，先问用户。没有接入才用内置。指定或已选入口缺失时请用户恢复或重选。按[选择与保存](references/creative.md#选择与保存)记住作品选择，临时换用时不保存。
 
 只读所选入口及其交接约定。把风格要求交给创作者，万能编剧自行选用内部技巧。只在接入或升级时使用 [studio-adapter](../studio-adapter/SKILL.md)，日常不加载它或原版 Skill。
 
@@ -45,7 +45,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 ## 长任务主动保存
 
 1. 获准写入后，影响下一步的决定当场保存并回读。先存取材范围、分集落点和跨集约束，再写本集。禁止先写完整部再补存。长项目先按[事件容量与复盘](references/episodes.md#事件容量与复盘)核对事件能撑几集、还缺什么，再在分集规划里用“第01集 …”分段，用“@约束 3,6 事实与出处”把要点带回指定集。
-2. 按[逐集操作](references/episodes.md)用 `episode.py context 集号` 加载已存配置、分集规划和前情。若前集只有已采用稿，用 `--previous-episode` 指定该集，接续稿可从 `assemble --first` 指定的草稿独立汇总。采用的方案、人物设定等用 `--note` 固定版本，仅参考用 `--reference`。小说按需补读，不要求逐块关联。用 save 保存并回读，特定场次或内容块采用的记忆可用 `--cite 短名 路径`。换人、恢复或压缩后省略 --seen。修订先看原版本与依据，用 --revise。查影响用 episode-context 的 memory。
+2. 按[逐集操作](references/episodes.md)用 `bin/studio --skill episode DIR context 集号` 加载已存配置、分集规划和前情。若前集只有已采用稿，用 `--previous-episode` 指定该集，接续稿可从 `assemble --first` 指定的草稿独立汇总。采用的方案、人物设定等用 `--note` 固定版本，仅参考用 `--reference`。小说按需补读，不要求逐块关联。用 save 保存并回读，特定场次或内容块采用的记忆可用 `--cite 短名 路径`。换人、恢复或压缩后省略 --seen。修订先看原版本与依据，用 --revise。查影响用 episode-context 的 memory。
 3. 写完一集就核对回执和库内正文，复盘衔接后再推进。定长对白短剧用[短剧复盘](references/episodes.md#短剧复盘)检查当集、主要转折和实际收尾。发现事件提前用尽时先重新分配后续行动。保留可恢复草稿和取材依据。分镜按已采用剧本逐集提交。已有授权提交或候选沿用回执，不重复抄稿。长场次暂停、切换任务或交锁前先保存有效片段和疑问。
 4. [恢复或汇总](references/creative.md#分阶段保存与恢复)先查 handoff 的 planProgress 和 draftProgress，核对已采用稿、候选、内部草稿和来源。回执不明先查 receipt 和 changes，同一请求重试才复用请求号。只补缺失项，不能只凭计划或导出判定完成。
 

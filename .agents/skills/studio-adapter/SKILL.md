@@ -25,25 +25,24 @@ description: 把已有编剧或导演 Skill 一次性接入 StoryStudio，生成
 ## 制作副本
 
 1. 在作品和 Skill 搜索路径之外建临时目录。按用户指定名称或原名加 `-studio` 命名，多入口加角色区分。保留创作理念、原话、步骤、风格和范例。把读全书、写固定目录、维护进度、整部批量生成等换成从管理方接收选区、直接逐集交回、等回读再继续。只改冲突环节。需要回查更多原文时由管理方补充材料。不要附加内置编剧或导演的写法。
-2. 用 `nl -ba` 查看源 SKILL.md 行号（包含空行和文件头）。用 [adapt.py](scripts/adapt.py) 提取已审过的正文段落和依赖。下面用[渡口样例](../../../examples/creative/ferry/SKILL.md)制作编剧副本。实际接入时按源文件重选行号和依赖。脚本只做确定性复制和接口连接，语义取舍由你完成。
+2. 用 `nl -ba` 查看源 SKILL.md 行号（包含空行和文件头）。用 `bin/studio --skill adapt` 提取已审过的正文段落和依赖。下面用[渡口样例](../../../examples/creative/ferry/SKILL.md)制作编剧副本。实际接入时按源文件重选行号和依赖。工具只做确定性复制和接口连接，语义取舍由你完成。
 
 ```sh
-A=.agents/skills/studio-adapter/scripts/adapt.py
 SOURCE=examples/creative/ferry
 T=$(mktemp -d)
 ln -s "$PWD/.agents/skills/story-project" "$T/story-project"
-python3 -B "$A" "$SOURCE" "$T/ferry-writer" --role screenplay \
+bin/studio --skill adapt "$SOURCE" "$T/ferry-writer" --role screenplay \
   --description '以误听和短对白写渡口微电影。' --keep 6 --keep 9-10 \
   --include references/style.md
 ```
 
-3. 临时链接只用于试读本仓库的交接约定，不随副本安装。脚本在副本根目录生成 `studio.json`，仅含 role、description 和 explicitOnly。说明用一句话概括该创作者。内部技巧不另写标记。
-4. 脚本自动继承源 `agents/openai.yaml` 的 `policy.allow_implicit_invocation: false` 和 SKILL.md 文件头的 `disable-model-invocation: true`。未选择复制完整客户端配置时，只为受限副本生成禁止自动调用的策略。若原文另有点名要求，加 `--explicit-only` 收紧。核对副本调用策略，遇到不明确的布尔值按须点名处理。
+3. 临时链接只用于试读本仓库的交接约定，不随副本安装。工具在副本根目录生成 `studio.json`，仅含 role、description 和 explicitOnly。说明用一句话概括该创作者。内部技巧不另写标记。
+4. 工具自动继承源 `agents/openai.yaml` 的 `policy.allow_implicit_invocation: false` 和 SKILL.md 文件头的 `disable-model-invocation: true`。未选择复制完整客户端配置时，只为受限副本生成禁止自动调用的策略。若原文另有点名要求，加 `--explicit-only` 收紧。核对副本调用策略，遇到不明确的布尔值按须点名处理。
 5. 对照原稿修订暂存副本。创作与读写指令混在一句时，手工保留创作部分。检查引用文件、示例和脚本依赖中的旧出入口。只带已核对的必需文件，保留许可、署名、相关元数据和原有调用限制。SKILL.md 头部只生成 name 和 description，其他头字段与 agents/openai.yaml 需按原件核对补齐，更新旧名称。不复制凭据、项目数据、未审工具或外部链接目标。
 
 ## 验收
 
 - 对照源文件核对方法、授权边界和相对链接。用新入口独立试接一份最小输入，只读对应协议，检验实际交稿。缺上游、手改保护或跨类型要求须交回管理方处理。只测试临时作品，不把写凭据交给副本。
 - 按[交回步骤](../story-project/references/creative.md)用对应格式验证试稿。用 `bin/studio` 预览并在临时项目回读，核对内容和来源。可用 `python3 -B tests/skill_adapter.py` 离线复核两个交接示例和调用限制。固定测试不能证明新副本的实际写作行为。
-- 验收后放到本仓库 `.agents/skills/新名称/`，与 story-project 同级。保持目录名与 name 相同。确认目标及新名称未被占用，使用拒绝覆盖的目录复制，例如 Python 的 `shutil.copytree` 默认模式。升级时基于新源另建副本，对比已接入版的本地调整。不要向全局安装、改注册表或改管理脚本。
-- 用 `python3 -B .agents/skills/story-project/scripts/choose.py screenplay` 按实际角色只读检查[候选及选择方式](../story-project/references/creative.md#选择与保存)。确认副本只出现一次。接入本身不更改已有作品。告知用户副本路径、调用示例、保留和调整的部分、实际验证范围及未接入项。
+- 验收后放到本仓库 `.agents/skills/新名称/`，与 story-project 同级。保持目录名与 name 相同。确认目标及新名称未被占用，使用拒绝覆盖的目录复制，例如 Python 的 `shutil.copytree` 默认模式。升级时基于新源另建副本，对比已接入版的本地调整。不要向全局安装、改注册表或改管理工具。
+- 用 `bin/studio --skill choose screenplay` 按实际角色只读检查[候选及选择方式](../story-project/references/creative.md#选择与保存)。确认副本只出现一次。接入本身不更改已有作品。告知用户副本路径、调用示例、保留和调整的部分、实际验证范围及未接入项。

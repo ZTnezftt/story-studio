@@ -1,15 +1,8 @@
-"""Assemble a screenplay draft, optionally citing a novel, or a storyboard against a checked-out episode.
-
-Offline. No CLI execution, session access, inference, or project writes.
-"""
-import argparse
+"""Frozen Python reference for differential tests only. No CLI entry point."""
 import copy
-from datetime import datetime, timezone
 import json
-from pathlib import Path
-import sys
 
-import episode_timing
+from . import episode_timing
 
 
 class InvalidField(ValueError):
@@ -21,10 +14,6 @@ class InvalidField(ValueError):
 def require(ok, message):
     if not ok:
         raise ValueError(message)
-
-
-def read(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def text(obj, key):
@@ -393,70 +382,3 @@ def draft_request(checkout, episode, number, request_id, chapters, paragraphs, t
         report["generatedKeys"] = generated
     report["target"] = path
     return request, report
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", nargs="+", type=Path, metavar="文件",
-                        help="[检出文件] 草稿文件 新输出路径（已存在则停止，请勿提交旧文件）。仅取摘录时只传检出文件")
-    parser.add_argument("--format", choices=[p[0] for p in PRODUCTS.values()],
-                        help="期望交回的产物格式，省略时按检出输入推断")
-    choice = parser.add_mutually_exclusive_group()
-    choice.add_argument("--chapters", help="按章序号选区，例如 1-3,6")
-    choice.add_argument("--paragraphs", help="按全书段序选区，例如 2-45,50")
-    parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
-    parser.add_argument("--draft-request", type=int, metavar="集号", help="用单集 episode 生成新建内部草稿的请求")
-    parser.add_argument("--request-id", help="本次草稿保存的唯一请求号")
-    episode_timing.options(parser, board=True)
-    args = parser.parse_args()
-    try:
-        if args.excerpt:
-            require(len(args.files) == 1, "选区模式只需提供 checkout 和选区信息")
-        else:
-            require(len(args.files) in (2, 3), "请提供 [检出文件] 草稿文件 新输出路径")
-        if len(args.files) == 2:
-            require(args.format in (None, "screenplay/1"), "分镜必须提供单集检出")
-            args.format = "screenplay/1"
-            checkout = None
-        else:
-            checkout = read(args.files[0])
-            require(checkout is not None, "请提供原始 checkout 回执")
-        timing = episode_timing.settings(args)
-        require(args.draft_request is not None or args.request_id is None, "--request-id 只用于逐集草稿")
-        if args.excerpt:
-            require(args.draft_request is None
-                    and not any(timing.values()), "选区模式只需提供 checkout 和选区信息")
-            print(json.dumps(extract(checkout, args.chapters, args.paragraphs, args.format), ensure_ascii=False, separators=(",", ":")))
-            return
-        draft, output = args.files[-2:]
-        if args.draft_request is not None:
-            require(args.format in (None, "screenplay/1"), "逐集草稿只接受剧本")
-            result, report = draft_request(checkout, read(draft), args.draft_request, args.request_id,
-                                           args.chapters, args.paragraphs, timing)
-        else:
-            result, report = prepare(checkout, read(draft), args.chapters, args.paragraphs, args.format, timing)
-        with output.open("x", encoding="utf-8") as out:
-            json.dump(result, out, ensure_ascii=False, indent=2)
-            out.write("\n")
-        print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
-    except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
-        code = "PREPARE_IO" if isinstance(exc, OSError) else "INVALID_REQUEST"
-        error = dict(code=code, message=f"准备失败　{exc}")
-        if isinstance(exc, FileExistsError):
-            try:
-                stamp = output.lstat().st_mtime_ns
-                error["existingMtimeNs"] = stamp
-                when = datetime.fromtimestamp(stamp // 1_000_000_000, timezone.utc)
-                modified = f"（修改时间 {when.isoformat()}）"
-            except (OSError, OverflowError, ValueError):
-                modified = "（无法读取修改时间）"
-            error["path"] = str(output)
-            error["message"] = f"准备失败　输出已存在 {output}{modified}。本次未生成文件，勿提交旧稿，请换新路径重试。"
-        if isinstance(exc, InvalidField):
-            error["path"] = exc.path
-        print(json.dumps(dict(ok=False, error=error), ensure_ascii=False), file=sys.stderr)
-        raise SystemExit(1)
-
-
-if __name__ == "__main__":
-    main()

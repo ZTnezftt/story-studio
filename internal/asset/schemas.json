@@ -1,0 +1,157 @@
+{
+  "element-v4": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "kind": {
+        "enum": [
+          "character",
+          "prop",
+          "location"
+        ]
+      },
+      "origin": {
+        "enum": [
+          "original",
+          "commission"
+        ]
+      },
+      "profile": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "visual": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "voice": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "aliases": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "uniqueItems": true
+      },
+      "base": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,79}$"
+      },
+      "references": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "asset": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,79}$"
+            },
+            "role": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "asset",
+            "role"
+          ]
+        },
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "name",
+      "kind",
+      "aliases",
+      "references"
+    ],
+    "if": {
+      "properties": {
+        "kind": {
+          "const": "character"
+        }
+      }
+    },
+    "then": {
+      "anyOf": [
+        {
+          "required": [
+            "profile"
+          ]
+        },
+        {
+          "required": [
+            "visual"
+          ]
+        },
+        {
+          "required": [
+            "voice"
+          ]
+        }
+      ]
+    },
+    "else": {
+      "required": [
+        "visual"
+      ],
+      "not": {
+        "required": [
+          "voice"
+        ]
+      }
+    }
+  },
+  "shot-use-v4": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "boardId": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "detail": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "required": [
+      "boardId"
+    ]
+  },
+  "art-style-v1": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
+    "required": [
+      "description"
+    ]
+  }
+}

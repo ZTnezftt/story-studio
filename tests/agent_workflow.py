@@ -4,20 +4,20 @@ from collections import defaultdict
 import json
 from pathlib import Path
 import subprocess
-import sys
+import shutil
 import tempfile
 
 from agent_scale import episode, LINES, prepare
 from agent_io import compact
-from docdb_common import ENV, PREPARE, Project, STUDIO, dump, read
-import episode as workflow
+from docdb_common import ENV, Project, STUDIO, dump, read
+from reference import episode as workflow
 
-FLOW = PREPARE.with_name("episode.py")
+FLOW = [STUDIO,"--skill","episode"]
 
 
 def run(p, *args, error=None):
     env = dict(ENV, STUDIO_SESSION=p.key) if p.key else ENV
-    result = subprocess.run([sys.executable, "-B", FLOW, p.path, *map(str, args)],
+    result = subprocess.run([*FLOW, p.path, *map(str, args)],
                             env=env, capture_output=True, timeout=240)
     out, err = result.stdout.decode(), result.stderr.decode()
     if p.key:
@@ -92,6 +92,10 @@ def measure(tmp, p):
         rid = f"draft-{n}"
         req, report = prepare.draft_request(book, ep, n, rid, None, region)
         workflow.bind_inputs(req, read(card))
+        # The note is an opaque string to the request digest. Match Go's stable
+        # key order, preserving the independently generated values and guards.
+        fields = req["edits"][0]["set"]
+        fields["text"] = json.dumps(json.loads(fields["text"]), ensure_ascii=False, sort_keys=True, separators=(",",":"))
         assert len(req["requires"]) == (3 if n > 1 else 2)
         preview = p.request("preview", view="compact", **req)
         dump(local, ep)
@@ -197,6 +201,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="studio-workflow-") as folder:
         tmp = Path(folder)
+        # Every project operation, from first import to final assembly, must
+        # work with only the installed studio binary and Git on PATH.
+        tools = tmp/"tools"
+        tools.mkdir()
+        (tools/"git").symlink_to(shutil.which("git"))
+        ENV["PATH"] = str(tools)
         p = Project(tmp/"project")
         p.call("init", title="测试样本")
         with p.lock("agent/bench"):

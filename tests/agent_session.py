@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 
 from agent_workflow import FLOW, note, run
@@ -27,7 +26,7 @@ def verify(tmp):
     actor='agent/short'
     lock=['--with-lock',actor]
     cli=[STUDIO,p.path]
-    flow=[sys.executable,'-B',FLOW,p.path]
+    flow=[*FLOW,p.path]
 
     def generated(result):
         header='studio output '

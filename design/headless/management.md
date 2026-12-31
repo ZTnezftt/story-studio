@@ -200,7 +200,7 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 
 `episode-context` 的 `number` 选取草稿和“第01集”一类编号段。草稿按 planning 保存创作依据，无须小说。只有直接取材才增加 basis 和 selection。已采用稿按 `target` 查，不能从集序猜它属于哪一份规划。`@约束` 独立按范围选取，每次回读。约束列表也受 textLimit 限制。看 `constraintCount`、`constraintsTruncated` 和 `issue`。截断时按 `constraintLines` 从原版本读全。总纲范围见 `preambleLines`。约束诊断、草稿的 `preambleChanged` 与是否需要复核分别报告。现行 `read` 及单集上下文的 `draftReview` 根据历史规划片段、适用约束、引用及配置、上集、笔记版本判断。草稿没有跟踪记录时标 untracked。当前 `impact` 查询明确包括内部区且没有集合筛选、分组、定位或仅计数时，第一页附草稿进度，不加入引用问题 total。汇总字段计入每页字节预算。分集影响的 total 按集统计，totalShots 为跨页去重镜数。
 
-新草稿交回前，指定 `number` 与 `draftKeys` 查短名冲突。`keyConflicts` 给出已保存的集号和冲突键。`previousEpisode` 只用于续写第 2 集及以后，选择已采用的前一集 ID，核实位置、整集检出和父稿。`draftProgress.continuations` 单列接续位置，`firstMissing` 仍按内部路径计算。上集结尾显示 `blockCount`，修订时用 `episode.py` 对读前后版本。只更新自动前情版本不会逐集传递待核。
+新草稿交回前，指定 `number` 与 `draftKeys` 查短名冲突。`keyConflicts` 给出已保存的集号和冲突键。`previousEpisode` 只用于续写第 2 集及以后，选择已采用的前一集 ID，核实位置、整集检出和父稿。`draftProgress.continuations` 单列接续位置，`firstMissing` 仍按内部路径计算。上集结尾显示 `blockCount`，修订时用 `bin/studio --skill episode DIR` 对读前后版本。只更新自动前情版本不会逐集传递待核。
 
 小说直引按[选区](manual/sources.md#按原文选区核对)的全部段落登记对象。选区外变化不阻断，同时保留原检出与各集旧依据。内部说明的 `noteLines` 指定采用哪几行，`scopes` 指定用到本集哪些部分。另有显式整篇引用的同一份笔记仍按完整版本复核。创作配置仅排除顶层 `创作工具`、`交稿日期`、`交付日期`、`导出说明` 和 `交稿说明`，影响创作的委托要求保留在 `用户要求` 等创作字段中。
 

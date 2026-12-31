@@ -1,6 +1,7 @@
 """Interrupt our own temporary CLI batch, recover, and test cross-client locks.
 Run python3 tests/docdb_integrity.py [RESULT.json]. No existing project is used.
 """
+import sys
 import time
 from docdb_common import *
 

@@ -3,12 +3,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
-import sys
 import zipfile
 
 from agent_workflow import Project, dump, note, read, run
 from agent_workflow_edges import CFG, PLAN, NOTE, FIRST, sample, setup
-from docdb_common import ENV, PREPARE
+from docdb_common import STUDIO, ENV
 
 
 def original(n):
@@ -102,11 +101,11 @@ def pure(p, tmp):
     p.request("episode-context",memory=NOTE,workspace="creative",error="INVALID_REQUEST")
     run(p, *assemble, tmp/"stale", error="汇总前请核对依据")
     assert p.call("check")["verified"]
-    subprocess.run([sys.executable, "-B", PREPARE, ep, tmp/"offline", "--draft-request", "2",
+    subprocess.run([STUDIO, "--skill", "prepare", ep, tmp/"offline", "--draft-request", "2",
                     "--request-id", "offline"], env=ENV, check=True, capture_output=True)
     assert "basis" not in read(tmp/"offline")
     dump(tmp/"whole", dict(title="归途", episodes=[original(1), original(2)]))
-    subprocess.run([sys.executable, "-B", PREPARE, tmp/"whole", tmp/"prepared"],
+    subprocess.run([STUDIO, "--skill", "prepare", tmp/"whole", tmp/"prepared"],
                    env=ENV, check=True, capture_output=True)
     prepared = read(tmp/"prepared")
     assert "sourceBasis" not in prepared and not prepared["links"]
@@ -259,8 +258,8 @@ def continuation(p, tmp):
     assert "【对白】有人吗？" in p.call("export", target=target, format="md")["content"]
     assert "@未署名\n有人吗？" in p.call("export", target=target, format="fountain")["content"]
     dump(tmp/"official", checkout)
-    demo = PREPARE.parents[2]/"demo-screenplay-to-storyboard/scripts/convert.py"
-    subprocess.run([sys.executable, "-B", demo, tmp/"official", tmp/"board"],
+    demo = [STUDIO,"--skill","demo","storyboard"]
+    subprocess.run([*demo, tmp/"official", tmp/"board"],
                    env=ENV, check=True, capture_output=True)
     board = read(tmp/"board")["product"]
     assert board["scenes"][0]["shots"][0]["audio"] == [dict(text="有人吗？")]
@@ -331,7 +330,7 @@ def ranges(p, tmp):
 def reading(p, tmp):
     book = setup(p, tmp)
     dump(tmp/"whole", dict(title="改写", episodes=[original(1)]))
-    subprocess.run([sys.executable, "-B", PREPARE, tmp/"book", tmp/"whole", tmp/"prepared"],
+    subprocess.run([STUDIO, "--skill", "prepare", tmp/"book", tmp/"whole", tmp/"prepared"],
                    env=ENV, check=True, capture_output=True)
     assert "sourceBasis" not in read(tmp/"prepared")
     run(p, "context", tmp/"book", 1, "--paragraphs", 1, "--out", tmp/"card")

@@ -96,7 +96,7 @@ func usesChanged(o *Object, changes map[string]bool) bool {
 	return false
 }
 
-func spokenLength(text string) int {
+func SpokenLength(text string) int {
 	count := 0
 	for _, ch := range text {
 		if unicode.IsLetter(ch) || unicode.IsNumber(ch) {
@@ -114,7 +114,7 @@ func shotRow(o *Object, number int) M {
 	if row["audio"] != nil {
 		cues := as[[]M](row["audio"])
 		for _, cue := range cues {
-			spoken += spokenLength(str(cue, "text"))
+			spoken += SpokenLength(str(cue, "text"))
 		}
 		row["audio"] = cues
 	}

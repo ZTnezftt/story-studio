@@ -1,6 +1,6 @@
 # 04　资产登记
 
-`asset plan @batch.json` 只生成编辑请求。使用 UTF-8 文件，不直接传 JSON 正文。报错 /file 时先检查文件路径、编码和格式，NOT_FOUND 表示未找到文件，INVALID_REQUEST 会提示修正方法。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。需 Python 3.9+，只处理 V4。旧作品目录原样保留，不回退或转换。
+`asset plan @batch.json` 只生成编辑请求。使用 UTF-8 文件，不直接传 JSON 正文。报错 /file 时先检查文件路径、编码和格式，NOT_FOUND 表示未找到文件，INVALID_REQUEST 会提示修正方法。用 `asset overview` 核对已有风格和卡片。单独保存[总体美术风格](../asset-extraction.md#agent-交回)无需分镜。登记镜头时先查该镜和已有卡，避免重复建卡。只处理 V4。旧作品目录原样保留，不回退或转换。
 
 每镜按实际画面核对，合批和拆批采用相同规则。可用 `detail` 补充画面依据。画外发声用 `voice`，屏内人物用 `screen`。需要从文字查漏时用 `asset compare --all --text`。只有工作区笔记改动时可沿用原 `at`，创作数据变化或手改待同步时先核对。
 

@@ -17,7 +17,7 @@ bin/studio "$P" asset uses 长剑 --related --episode 2 --detail
 bin/studio "$P" asset shot 2 17 --expand recorded
 ```
 
-`asset` 是[本地业务命令](commands.md)。构建时嵌入[操作声明](../../cmd/studio/scripts/asset.json)和[资产脚本](../../cmd/studio/scripts/asset.py)。查看帮助无需 Python。执行时使用 Python 3.9+ 标准库，通过同一个 Studio 进程的 NDJSON 接口读取。
+`asset` 是[本地业务命令](commands.md)。构建时嵌入[操作声明](../../cmd/studio/scripts/asset.json)，由[资产查询和计划生成](../../internal/asset/library.go)在同一进程调用 Studio 只读接口。每次查询固定保存号。
 
 未设置 STUDIO_FORMAT 时查询默认返回紧凑 JSON，包含 `project`、`at`、`edition`、`pendingFiles` 和 `data`。其中 `at` 是本次读取的业务保存号。查询可加 `--format agent`，要保留同次 JSON 再加 `--json-out 项目外新文件`。只有 `plan` 直接返回编辑请求。预览和提交使用完整 JSON。通用 `assets`、HTTP 和 NDJSON 的操作集保持原样。
 

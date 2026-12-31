@@ -4,13 +4,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 
 from docdb_common import ENV, ROOT, STUDIO, Project, cmd, dump, read
 
 SKILLS = ROOT / ".agents/skills"
-ADAPT = SKILLS / "studio-adapter/scripts/adapt.py"
+ADAPT = [STUDIO, "--skill", "adapt"]
 
 
 def assemble(tmp):
@@ -26,7 +25,7 @@ def assemble(tmp):
     shutil.copytree(SKILLS / "story-project", output / "story-project")
 
     def build(dest, *options, fail=False):
-        result = subprocess.run([sys.executable, "-B", ADAPT, source, dest, "--description", "渡口", *options],
+        result = subprocess.run([*ADAPT, source, dest, "--description", "渡口", *options],
                                 env=ENV, capture_output=True, timeout=10)
         assert (result.returncode != 0) == fail and b"Traceback" not in result.stderr, result.stderr
 
@@ -77,7 +76,7 @@ def invocation_policy(tmp):
 
     def stage(name, *options, fail=False):
         dest = tmp / name
-        result = subprocess.run([sys.executable, "-B", ADAPT, source, dest, "--role", "storyboard",
+        result = subprocess.run([*ADAPT, source, dest, "--role", "storyboard",
                                  "--description", "渡口导演", "--keep", "11", *options],
                                 env=ENV, capture_output=True, timeout=10)
         if fail:
@@ -111,7 +110,7 @@ def invocation_policy(tmp):
 
 def choices(tmp):
     skills = tmp / ".agents/skills"
-    choose = skills / "story-project/scripts/choose.py"
+    choose = [STUDIO, "--skill", "choose"]
     (tmp / "bin").mkdir()
     (tmp / "bin/studio").symlink_to(STUDIO)
     config = "workspace/创作配置.json"
@@ -122,7 +121,7 @@ def choices(tmp):
             args = (*args, "--project", book.path)
             if book.key:
                 env = dict(ENV, STUDIO_SESSION=book.key)
-        result = subprocess.run([sys.executable, "-B", choose, role, *args], env=env,
+        result = subprocess.run([*choose, role, "--skills", skills, *args], env=env,
                                 capture_output=True, text=True, timeout=30)
         if error:
             assert result.returncode and error in result.stderr and "Traceback" not in result.stderr, result.stderr
@@ -162,7 +161,7 @@ def choices(tmp):
     for file, style in (("references/hongguo.md", "红果"), ("references/mystery.md", "悬疑")):
         (source / file).write_text(style, encoding="utf-8")
         options.extend(["--include", file])
-    subprocess.run([sys.executable, "-B", ADAPT, source, writer, *options],
+    subprocess.run([*ADAPT, source, writer, *options],
                    env=ENV, capture_output=True, check=True)
     assert rule in (writer / "SKILL.md").read_text(encoding="utf-8")
     for file in (source / "references").iterdir():
@@ -219,7 +218,7 @@ def choices(tmp):
     writer.rename(tmp / writer.name)
     (source / "agents").mkdir()
     (source / "agents/openai.yaml").write_text("policy:\n  allow_implicit_invocation: false # explicit\n")
-    subprocess.run([sys.executable, "-B", ADAPT, source, writer, *options],
+    subprocess.run([*ADAPT, source, writer, *options],
                    env=ENV, capture_output=True, check=True)
     assert pick()["status"] == "choose" and pick(book=first)["status"] == "choose"
     assert pick("--use", writer.name, book=first)["name"] == writer.name
@@ -233,17 +232,16 @@ def handoff(tmp, examples):
         source = tmp / "小说.txt"
         source.write_text("门外有人。阿遥问，谁？", encoding="utf-8")
         novel = project.call("import", requestId="book", novelFile=str(source), title="来客", shortKeys=True)
-        prepare = tmp / ".agents/skills/story-project/scripts/prepare.py"
 
         def submit(target, draft, fmt):
             file = tmp / fmt.split("/")[0]
             src, dst = file.with_suffix(".json"), file.with_suffix(".out")
             checkout = project.request("checkout", target=target)
             dump(file, checkout)
-            selected = cmd(sys.executable, "-B", prepare, file, "--format", fmt, "--excerpt")
+            selected = cmd(STUDIO, "--skill", "prepare", file, "--format", fmt, "--excerpt")
             assert selected == checkout["data"]["product"]
             dump(src, draft)
-            cmd(sys.executable, "-B", prepare, file, src, dst, "--format", fmt)
+            cmd(STUDIO, "--skill", "prepare", file, src, dst, "--format", fmt)
             package = read(dst)
             assert package["sourceBasis"] == checkout["data"]["basis"]
             result = project.save(dict(mode="create", requestId=file.name, basisFile=str(file), productFile=str(dst)))

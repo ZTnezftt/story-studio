@@ -4,7 +4,7 @@
 
 下列命令列出构建和完整回归范围。按[分阶段验证](workflow.md#分阶段验证)选择本次要跑的部分。开发时按影响范围选专项，合入 `dev` 前核对全量 Go 测试、静态检查和相关专项的有效结果。正式发布时完整回归。
 
-Go 1.26+、Git，`asset` 命令、测试和 Skill 脚本使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](../../third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
+Go 1.26+、Git，仅 Python 回归测试使用 Python 3.9+。依赖随 vendor 提供，Go 代码通过[公开接口](../../third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](storage.md)说明了会话、保存及升级检查。测试使用 macOS arm64。
 
 ```sh
 (cd third_party/docdb && shasum -a 256 -c EMBEDDED.sha256)
@@ -40,8 +40,8 @@ python3 -B tests/formal_recovery.py
 
 作品放在独立目录。提交源码时请排除作品库、导出稿和本机二进制文件。
 
-## 制作资产迁移评估
+## 运行依赖与回归
 
-目前 Go 负责参数、进程隔离、读取授权和正式保存。Python 3.9+ 负责卡片查询、依赖图、逐镜审计与生成待预览请求。缺少解释器时帮助仍可用，资产执行失败。可用 tests/asset_extraction.py 的隔离 PATH 用例核对。
+运行资产和创作命令需要 `bin/studio` 和 Git。可在只含 Git 的 PATH 中运行临时项目回归，见 [资产入口](../../tests/asset_extraction.py) 和 [本地工具](../../internal/skill/cli_test.go)。发布时不携带测试目录。`tests/reference` 仅为生成预期结果保留创作算法的对照实现。
 
-建议分三次独立交付。先移只读查询与名称解析，再移版本图、选稿和审计，最后移计划生成和错误定位。每步用相同临时作品对比 JSON、权限、分页、历史稿和失败无副作用，核对 tests/agent_accuracy.py、tests/agent_receipts.py 和 tests/asset_extraction.py。最后一步通过再移除资产运行时的 Python 依赖。创作脚本仍需 Python。计划生成涉及版本绑定、私有依据和整批预览，风险最高。当前版本保留双语言，避免同时更换实现和登记规则。
+资产查询通过同一进程的只读接口取页，生成的编辑计划仍须预览、确认和提交。回归时核对临时项目的版本引用、选稿历史、错误路径与失败后无写入。

@@ -102,7 +102,7 @@ bin/studio "$P" asset audit --summary
 
 ### 选择创作工作流
 
-可直接告诉项目管理 Agent「用 ending-first 把这本小说改成三集剧本，先写结局」。没有指定时沿用项目选择，新项目默认[按集顺写](.agents/skills/story-project/workflows/default/WORKFLOW.md)。[先写结局](.agents/skills/story-project/workflows/ending-first/WORKFLOW.md)先写末集，补齐前文后回看结局。复制一份 WORKFLOW.md 即可[增加流程、恢复进度或做同源盲评](.agents/skills/story-project/references/workflows.md)，无需重新编译。工作流由 Agent 阅读，CLI 只执行单次工具调用。
+可直接告诉项目管理 Agent「用 ending-first 把这本小说改成三集剧本，先写结局」。没有指定时沿用项目选择，新项目默认[按集顺写](.agents/skills/story-project/workflows/default/WORKFLOW.md)。[先写结局](.agents/skills/story-project/workflows/ending-first/WORKFLOW.md)先写末集，补齐前文后回看结局。想先按红果风格自由创作，可指定 [free-first](.agents/skills/story-project/workflows/free-first/WORKFLOW.md)。先保留连续戏稿和备选，再对照交付规格重排、扩写或改写。复制一份 WORKFLOW.md 即可[增加流程、恢复进度或做同源盲评](.agents/skills/story-project/references/workflows.md)，无需重新编译。工作流由 Agent 阅读，CLI 只执行单次工具调用。
 
 ### 接入已有 Skill
 

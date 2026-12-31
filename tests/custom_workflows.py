@@ -1,4 +1,4 @@
-"""Replay two management Skill procedures against the same novel in isolated stores."""
+"""Replay management Skill procedures against the same novel in isolated stores."""
 import hashlib
 import json
 from pathlib import Path
@@ -118,8 +118,59 @@ def exercise(tmp, name):
         return p.call("brief")["project"]
 
 
+def free_first(tmp):
+    """Keep prose separate from episode numbers until the commission is reintroduced."""
+    tmp.mkdir()
+    p = Project(tmp/"project")
+    p.call("init", title="先写戏再定集")
+    brief = "workspace/自由稿/创作简报.md"
+    scene = "workspace/自由稿/F001.md"
+    index = "workspace/自由稿/索引.md"
+    spec = {"集数": 1, "每集毫秒": 57000, "风格": "红果"}
+    raw = "她递上欠条。“是你签的？”父亲点头，把一张医院的收据压在欠条上。"
+    with p.lock("agent/manager"):
+        note(p, CFG, json.dumps(spec, ensure_ascii=False), "cfg")
+        note(p, CHOICE, json.dumps(selection("free-first")), "flow")
+        note(p, brief, "红果风格。父亲隐瞒了救女儿的代价。", "brief")
+        note(p, scene, raw, "fragment")
+        note(p, index, "F001 v1 揭开签名，留下钱的用途", "index")
+        note(p, PROGRESS, json.dumps(dict(workflowVersion=1, stage="free",
+             completed=[dict(target=scene, version=1)], next="review")), "pause")
+
+    p = Project(p.path)
+    assert not p.call("handoff").get("draftProgress", {}).get("saved")
+    assert saved(p, CHOICE) == selection("free-first")
+    assert saved(p, PROGRESS)["completed"] == [dict(target=scene, version=1)]
+    def text(path):
+        return p.call("read", target=path)["object"]["fields"]["text"]
+
+    packet = [text(path) for path in (brief, index, scene)]
+    assert packet[-1] == raw and not any(k in "".join(packet) for k in ("集数", "毫秒", "57000"))
+    assert saved(p, CFG) == spec
+    with p.lock("agent/rewrite"):
+        note(p, "workspace/规格复盘.md", "委托一集 57 秒。补写认账后的反应。未实测。", "review")
+        note(p, PLAN, "第1集 F001 v1 从认账到发现收据", "plan")
+        ctx, draft = tmp/"card", tmp/"draft"
+        view = run(p, "context", 1, "--note", scene, "--out", ctx)
+        assert raw in view and "57000" in view and "F001 v1" in view
+        dump(draft, dict(key="e1", scenes=[dict(key="s1", blocks=[
+            dict(key="ask", kind="dialogue", speaker="女儿", text="是你签的？"),
+            dict(key="answer", kind="action", text="父亲点头。她抓起欠条，一张医院收据飘落。"),
+        ])]))
+        proof = json.loads(run(p, "save", ctx, draft, "--request-id", "cut", "--cite", "s1", scene,
+                               "--target-ms", spec["每集毫秒"], "--scene-ms", "s1", 47000, "--format", "json"))
+        assert proof["timing"]["budget"]["differenceMs"] == -10000 and "trialMs" not in proof["timing"]
+        basis = p.call("episode-context", number=1)["current"]["creativeBasis"]
+        assert basis["inputs"][scene] == 1 and basis["scopes"][scene] == ["s1"]
+        assert text(scene) == raw and not basis["needsReview"]
+        note(p, CFG, json.dumps(dict(spec, 每集毫秒=60000), ensure_ascii=False), "change", 1)
+        assert CFG in p.call("episode-context", number=1)["current"]["draftReview"]["changed"]
+        assert p.call("check")["verified"]
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         base = Path(folder)
+        free_first(base/"free")
         assert exercise(base/"a", "default") != exercise(base/"b", "ending-first")
-    print("顺写和结局先行的取材、断点恢复、修订、汇总及采用依据通过")
+    print("自由戏稿后定集、顺写和结局先行的取材、断点恢复、修订、汇总及采用依据通过")

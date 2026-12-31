@@ -1,5 +1,6 @@
 """Check isolated skill installations. No project or CLI is needed to use the copies."""
 import hashlib
+import json
 from pathlib import Path
 import re
 from shutil import copytree
@@ -43,6 +44,9 @@ def inspect(package):
     entry = (package / "SKILL.md").read_text()
     assert entry.startswith(f"---\nname: {package.name}\ndescription: ")
     ui = (package / "agents/openai.yaml").read_text()
+    # The shipped UI files use one quoted string per field.
+    description, = re.findall(r"^  short_description: (.+)$", ui, re.M)
+    assert 25 <= len(json.loads(description)) <= 64, package.name
     prompt = next(s for s in ui.splitlines() if s.strip().startswith("default_prompt:"))
     assert re.findall(r"\$([a-z-]+)", prompt) == [package.name]
     for file in package.rglob("*"):

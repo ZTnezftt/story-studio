@@ -178,6 +178,8 @@ bin/studio "$P" init '{"title":"新作"}'
 )
 ```
 
+研发和 QA 复测同一部小说时，使用[《保姆女儿冒领身份钓金龟婿，宴会上我带全家来打脸了》](examples/fixture/baomu.txt)。在仓库根目录运行上面的示例时，将 `小说.txt` 换成 `examples/fixture/baomu.txt`，并在复测记录中注明所用的 `dev` 提交。
+
 纯文本输入按非空行索引为一章，原文保留。持锁时可用 `bin/studio "$P" import @examples/fixture/screenplay.json` 开始。自由排版的剧本需要先由人或外部工具整理。查看[三种格式与镜头引用](design/headless/formats.md)和[完整数据](design/headless/example.md)。单独运行 `schema` 可以拿到实际使用的 JSON Schema。
 
 ### 调用约定

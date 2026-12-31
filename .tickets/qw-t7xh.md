@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: awaiting_qa
+status: open
 contract_rev: 2
 owner: DEV/Codex
 deps: []
@@ -134,3 +134,7 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 ## 历史（续记）
 
 - 2026-12-31T10:47:18Z | DEV | r2 | in_progress → awaiting_qa | DEV/Codex 交测 dev `c50bcc44b3cc8564340d93568071ebef2c914ca8`。逐场预算、试读范围、改稿后失效与换版交付。本轮附件 [研发验证](../attachments/qw-t7xh/dev-c50bcc4.md)，上轮正文见 `qa@ffd09e6a48a30a0c596257d1342c87f67b25f486` 及上方存档。等待独立 QA 复测。
+
+## Notes 追加（QA · 2026-12-31 c50bcc4验证）
+规划预算工具不校验超量，靠集纲自觉。非阻塞（60集靠预算自觉达标），后续优化：超量提示拆集。保持open。
+证据 attachments/verify-c50/report.md

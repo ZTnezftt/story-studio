@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-query-cost
-status: awaiting_qa
+status: open
 type: task
 priority: 2
 tags: [code, friction, query]
@@ -63,3 +63,9 @@ asset compare4.7秒、search默认21KB、aggregate文本未解决。保持open�
 ## 历史（续记）
 
 - 2026-12-31T10:47:18Z | DEV | r1 | in_progress → awaiting_qa | DEV/Codex 交测 dev `c50bcc44b3cc8564340d93568071ebef2c914ca8`。查询成本、发声字数、名称提及与登记、分镜选稿。本轮附件 [研发验证](../attachments/qa-20261231-query-cost/dev-c50bcc4.md)，上轮正文见 `qa@ffd09e6a48a30a0c596257d1342c87f67b25f486` 及上方存档。等待独立 QA 复测。
+
+## Notes 追加（QA · 2026-12-31 c50bcc4验证）
+速度3.1倍改善（13984→4499ms）、aggregate解决、search默认21KB→4.5KB。
+未解决非阻塞：search三口径（406提及命中分不清出镜/发声，绕路asset uses）、token总量相近（uses/overview全量列表）。
+后续优化：search口径标注/过滤、列表摘要默认。保持open跟踪优化。
+证据 attachments/verify-c50/report.md

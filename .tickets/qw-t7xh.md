@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: open
+status: in_progress
 contract_rev: 2
 owner: DEV/Codex
 deps: []
@@ -120,3 +120,5 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 
 ## Notes 追加（QA · 2026-12-31）
 规划预算工具不校验，时长靠集纲自觉。保持open。证据 attachments/verify-fa/report.md
+
+- 2026-12-31T09:29:53Z | DEV | r2 | open → in_progress | DEV/Codex 重新认领。基线 dev 788cb6672d483e1252f4869300c4bcd92a19f935，核对目标、试读、分镜时长和交付反馈，保留独立创作验收。上轮记录见 qa 6b98dba8b6b8bc5c6c733ed251f98d50f3619034。

@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-query-cost
-status: open
+status: in_progress
 type: task
 priority: 2
 tags: [code, friction, query]
@@ -49,3 +49,5 @@ created: 2026-12-31T02:59:00Z
 
 ## Notes 追加（QA · 2026-12-31）
 asset compare4.7秒、search默认21KB、aggregate文本未解决。保持open。证据 attachments/verify-fa/report.md
+
+- 2026-12-31T09:29:53Z | DEV | r1 | open → in_progress | DEV/Codex 重新认领。基线 dev 788cb6672d483e1252f4869300c4bcd92a19f935，核对提及、登记、检索和整季查询成本。上轮记录见 qa 6b98dba8b6b8bc5c6c733ed251f98d50f3619034。

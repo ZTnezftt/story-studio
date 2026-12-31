@@ -4,6 +4,8 @@
 
 需要填写完整请求或核对回执时，按任务查[操作手册](manual/README.md)。制作资产的输入结构见[登记批次示例](manual/asset-plan.md)。新增、改名或移除参数时，同步[参数与命令对照表](parameters.md)。
 
+本地创作工具另用 `bin/studio --skill help`。例如 [intake](../../.agents/skills/story-project/references/intake.md) 只预演交接请求并在项目外输出新文件，仍由管理方通过原生 preview 和 submit 核对、保存。`--skill` 不进入 HTTP 或 NDJSON。
+
 `help` 从二进制里的目录读取命令与示例，不打开作品。`describe` 查询具体作品在指定时点、权限范围内的字段。把 P 换成已有作品目录。
 
 ```sh

@@ -1,0 +1,20 @@
+{
+  "key": "e1",
+  "scenes": [
+    {
+      "key": "s1",
+      "location": "旧居门口",
+      "time": "日",
+      "cast": ["林秋", "弟弟"],
+      "blocks": [
+        {"key":"b1","kind":"action","text":"林秋把钥匙递给弟弟。弟弟拧了两下，锁没动。林秋的手伸到一半，转去抹门牌上的灰。"},
+        {"key":"b2","kind":"dialogue","speaker":"弟弟","text":"姐，搭把手。"},
+        {"key":"b3","kind":"dialogue","speaker":"林秋","text":"往上提。"},
+        {"key":"b4","kind":"action","text":"弟弟提着门把，一拧，门开了。他侧过身。"},
+        {"key":"b5","kind":"dialogue","speaker":"弟弟","text":"进来坐会儿？"},
+        {"key":"b6","kind":"action","text":"林秋把钥匙圈上的挂牌翻了个面。背面空着。"},
+        {"key":"b7","kind":"dialogue","speaker":"林秋","text":"写你名字吧。"}
+      ]
+    }
+  ]
+}

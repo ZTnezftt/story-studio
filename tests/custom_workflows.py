@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 from agent_workflow import Project, dump, note, read, run
 from agent_workflow_edges import CFG, PLAN, NOTE, sample
+from creative_intake import intake
 from docdb_common import ROOT
 
 CHOICE = "workspace/工作流.json"
@@ -18,8 +19,9 @@ NOVEL = dict(format="novel/1", title="雨", chapters=[
 def selection(name):
     path = ROOT / ".agents/skills/story-project/workflows" / name / "WORKFLOW.md"
     raw = path.read_bytes()
-    assert f"标识 `{name}`，版本 `1`" in raw.decode()
-    return dict(id=name, version=1, sha256=hashlib.sha256(raw).hexdigest())
+    version = {"default": 1, "ending-first": 1, "free-first": 2}[name]
+    assert f"标识 `{name}`，版本 `{version}`" in raw.decode()
+    return dict(id=name, version=version, sha256=hashlib.sha256(raw).hexdigest())
 
 
 def saved(p, path):
@@ -123,17 +125,26 @@ def free_first(tmp):
     tmp.mkdir()
     p = Project(tmp/"project")
     p.call("init", title="先写戏再定集")
-    brief = "workspace/自由稿/创作简报.md"
-    scene = "workspace/自由稿/F001.md"
-    index = "workspace/自由稿/索引.md"
+    brief = tmp / "给编剧的简报"
+    brief.write_text("红果风格。父亲隐瞒了救女儿的代价。")
+    scene = "workspace/manuscripts/rain/door.md"
+    index = "workspace/handoffs/rain.json"
     spec = {"集数": 1, "每集毫秒": 57000, "风格": "红果"}
     raw = "她递上欠条。“是你签的？”父亲点头，把一张医院的收据压在欠条上。"
+    free = tmp / "随手写"
+    free.mkdir()
+    (free / "末尾").write_text(raw)
+    package = tmp / "交接"
+    package.mkdir()
+    (package / "冻稿.txt").write_bytes((free / "末尾").read_bytes())
+    dump(package / "manifest.json", dict(items=[dict(id="door", kind="screenplay", file="冻稿.txt",
+                                                      intent="preserve", visibility="private")]))
+    free.rename(tmp / "停用")
     with p.lock("agent/manager"):
         note(p, CFG, json.dumps(spec, ensure_ascii=False), "cfg")
         note(p, CHOICE, json.dumps(selection("free-first")), "flow")
-        note(p, brief, "红果风格。父亲隐瞒了救女儿的代价。", "brief")
-        note(p, scene, raw, "fragment")
-        note(p, index, "F001 v1 揭开签名，留下钱的用途", "index")
+        assert intake(p, package, tmp / "request", key="rain")["status"] == "prepared"
+        p.save(read(tmp / "request"))
         note(p, PROGRESS, json.dumps(dict(workflowVersion=1, stage="free",
              completed=[dict(target=scene, version=1)], next="review")), "pause")
 
@@ -144,15 +155,17 @@ def free_first(tmp):
     def text(path):
         return p.call("read", target=path)["object"]["fields"]["text"]
 
-    packet = [text(path) for path in (brief, index, scene)]
+    packet = [brief.read_text(), text(scene)]
     assert packet[-1] == raw and not any(k in "".join(packet) for k in ("集数", "毫秒", "57000"))
+    assert saved(p, index)["items"][0]["target"] == scene
     assert saved(p, CFG) == spec
+    assert "57000" in run(p, "context", 1, "--no-plan", "--out", tmp/"manager-only")
     with p.lock("agent/rewrite"):
         note(p, "workspace/规格复盘.md", "委托一集 57 秒。补写认账后的反应。未实测。", "review")
-        note(p, PLAN, "第1集 F001 v1 从认账到发现收据", "plan")
+        note(p, PLAN, "第1集 door v1 从认账到发现收据", "plan")
         ctx, draft = tmp/"card", tmp/"draft"
         view = run(p, "context", 1, "--note", scene, "--out", ctx)
-        assert raw in view and "57000" in view and "F001 v1" in view
+        assert raw in view and "57000" in view and "door v1" in view
         dump(draft, dict(key="e1", scenes=[dict(key="s1", blocks=[
             dict(key="ask", kind="dialogue", speaker="女儿", text="是你签的？"),
             dict(key="answer", kind="action", text="父亲点头。她抓起欠条，一张医院收据飘落。"),

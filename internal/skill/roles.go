@@ -21,7 +21,7 @@ func validName(name string) bool {
 		return false
 	}
 	switch name {
-	case "story-project", "asset-extraction", "studio-adapter":
+	case "story-project", "story-organizer", "asset-extraction", "studio-adapter":
 		return false
 	}
 	for _, r := range roles {

@@ -221,9 +221,19 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 说明 `design/headless/storage.md` `design/headless/project-skill.md` `design/headless/delivery.md`
 - 验证 `internal/studio/records_test.go` `internal/studio/noterefs_test.go` `internal/studio/note_regression_test.go` `internal/studio/boundary_test.go` `internal/studio/delivery_scope_test.go` `tests/consistency.py`
 
+### 库外整理与纯文本接收
+
+独立整理者仅移交获准的普通文件。`--skill intake` 只在本地检查指定包，按管理方给出的 KEY 预演同批私有新建请求，作品外独占输出。复用必须核对回执、实际版本、原文和关系。检查未决项与提案不自动采用、越界和循环拒绝、内容变化和未同步手改停止、失败无输出。整理者保留名不进入编剧或导演选择。
+
+对照样例的原文和单集逐行查漏。断开自由区后接收，停用输入、临时文件和旧库后只从已验证备份回读。用逐集材料和场块范围追溯旧依据，核对改动时的重写、候选、两次汇总和选稿。区分私有依据与公开引用，解压实际 ZIP 检查。链接、附件、同名、冲突和是否获准采用仍需人工核对。TestMaintenanceProjectOptions 另查只含位置参数的工具是否有说明和 CLI 用例。
+
+- 实现 `.agents/skills/story-organizer/SKILL.md` `.agents/skills/story-organizer/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/roles.go` `internal/skill/intake.go` `internal/outfile/path.go` `examples/creative/handoff/manifest.json` `examples/creative/handoff/research/试锁.md` `examples/creative/handoff/design/林秋.md` `examples/creative/handoff/screenplay/交钥匙.md` `examples/creative/keys.episode.json`
+- 说明 `.agents/skills/story-project/references/intake.md` `.agents/skills/story-project/SKILL.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `design/headless/commands.md` `design/headless/parameters.md` `README.md`
+- 验证 `internal/skill/intake_test.go` `tests/creative_intake.py` `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/consistency.py` `internal/studio/language_test.go` `cmd/studio/maintenance_test.go`
+
 ### 项目管理与连续创作
 
-变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。自由创作阶段核对简报无集数和时长、未占用集号、片段可恢复。分集后核对委托重新生效、片段版本与规格变更影响。
+变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 2 版核对独立简报无集数和时长、自由稿未占用集号、版本与摘要不静默更新。分集后核对委托重新生效、片段版本与规格变更影响。
 
 匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context、handoff 和 choose 读取自定义规划及配置，歧义需明确。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
@@ -235,6 +245,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 编剧、导演与交稿转换
 
+编剧可整包独立分发。单独安装时核对包内链接、默认提示、受限简报与普通剧本交付，手工试写一部此前未准备好成稿的短篇。受管项目由管理方提供交接约定，另核对逐集和整稿格式、角色选择与定长复核。
 剧本和分镜共用严格 JSON 解码。复验 BOM、嵌套重复键、非有限数、精确和不可表示的毫秒，失败不生成待提交文件。
 
 内置与外接导演共用单场或多场输入。用不填场镜短名的最小示例、13 镜样例和演示转换器交回，核对实际台词、缺项和原句复核。
@@ -248,12 +259,12 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 交稿和 `studio --skill rebind` 换版复用核心的秒转毫秒、字数和时间轴统计。分镜准备、指定分镜回读与换版预览用 `--shot-trial-ms` 按镜头短名核对含停顿的本次实测。检查多处断句、连续标点、省略号、接话的 `pauseMarks` 与 `pauseReview`，未测不推算时长。检查整集达标时单镜仍提示超时、缺镜长无差额、插镜重排后 `shotTrialDifferenceMs` 对应正确、重复或无效短名拒绝、请求和作品不带实测。
 
 - 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `internal/skill/prepare.go` `internal/skill/script.go` `internal/skill/board.go` `internal/skill/timing.go` `internal/skill/demo.go` `internal/skill/input.go` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `examples/creative/script.draft.json` `examples/creative/board.draft.json`
-- 说明 `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
-- 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py` `tests/consistency.py`
+- 说明 `.agents/skills/novel-to-screenplay/NOTICE.md` `.agents/skills/novel-to-screenplay/strategies/hongguo.md` `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
+- 验证 `tests/standalone_skills.py` `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py` `tests/consistency.py`
 
 ### 外部 Skill 接入与选择
 
-通过 `studio --skill` 调用本地工具。新增入口时登记帮助、手册和用例，核对无 Python 的 PATH、文件拒绝覆盖与非法参数。仅编剧和导演可替换。核对角色元数据、保留原件、按交付物制作副本、引用文件、明确点名限制、作品选择记忆和回退。接入副本按实际授权单独验收，不扫描或执行作品中的代码。
+通过 `studio --skill` 调用本地工具。新增入口时登记帮助、手册和用例，核对无 Python 的 PATH、文件拒绝覆盖与非法参数。仅编剧和导演可替换。整理者名称仅为独立包保留。核对角色元数据、保留原件、按交付物制作副本、引用文件、明确点名限制、作品选择记忆和回退。接入副本按实际授权单独验收，不扫描或执行作品中的代码。
 
 - 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/adapt.go` `internal/skill/roles.go` `internal/skill/choose.go` `cmd/studio/main.go` `cmd/studio/help.go` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md`
 - 说明 `design/headless/project-skill.md` `.agents/skills/story-project/references/creative.md` `README.md`

@@ -465,6 +465,21 @@ func TestMaintenanceProjectOptions(t *testing.T) {
 			t.Errorf("document %s in story-project/references and exercise it in tests", arg)
 		}
 	}
+	if skillCovered("intake", "--skill intake-v2", `"--skill", "intake"`) ||
+		skillCovered("intake", "--skill intake", `"--skill", "choose"`) {
+		t.Fatal("a different tool cannot cover intake")
+	}
+	for _, match := range regexp.MustCompile(`(?m)^studio --skill ([a-z0-9-]+) `).FindAllStringSubmatch(help.String(), -1) {
+		if !skillCovered(match[1], docs, tests) {
+			t.Errorf("document --skill %s and exercise the CLI invocation", match[1])
+		}
+	}
+}
+
+// Positional-only tools (such as intake) don't appear in a flag check.
+func skillCovered(name, docs, tests string) bool {
+	invoke := regexp.MustCompile(`["']--skill["']\s*,\s*["']` + regexp.QuoteMeta(name) + `["']`)
+	return exactWord(docs, "--skill "+name) && invoke.MatchString(tests)
 }
 
 // Check each association, not just the presence of a shared name like

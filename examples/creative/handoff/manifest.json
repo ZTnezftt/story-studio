@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "id": "evidence",
+      "kind": "research",
+      "file": "research/试锁.md",
+      "intent": "preserve",
+      "visibility": "private"
+    },
+    {
+      "id": "lin",
+      "kind": "character-design",
+      "file": "design/林秋.md",
+      "intent": "propose",
+      "visibility": "private",
+      "uses": [
+        "evidence"
+      ]
+    },
+    {
+      "id": "scene",
+      "kind": "screenplay",
+      "file": "screenplay/交钥匙.md",
+      "intent": "preserve",
+      "visibility": "private"
+    }
+  ],
+  "unresolved": [
+    "另一稿里弟弟已先回过家。本次只保留他第一次开门的版本。"
+  ]
+}

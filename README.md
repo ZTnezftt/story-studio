@@ -87,7 +87,11 @@ bin/studio "$P" asset audit --summary
 
 ## 创作 Skill
 
-直接说「把这篇小说改编成 60 集，每集 1 分钟，红果风格」即可启动完整项目。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
+**只写剧本**　将 [novel-to-screenplay](.agents/skills/novel-to-screenplay/SKILL.md) 所在目录连同参考资料和策略一起复制到客户端的 Skill 目录。单包只需简报和获准素材，无需仓库、Git、Go 或 Studio。例如「用 $novel-to-screenplay 把这篇短篇写成一部完整的戏，暂不分集，直接交正文」。
+
+**整理或接收库外稿**　[story-organizer](.agents/skills/story-organizer/SKILL.md) 可单独整理指定范围的原文、人物提案、戏稿和未决项。需要入库时由管理方用 `bin/studio --skill intake` 生成私有新建请求，审核后再提交。按[《交钥匙》可运行样例](.agents/skills/story-project/references/intake.md#可运行样例)从普通文件接收、逐集采用并追查依据。`python3 -B tests/regress.py standalone_skills creative_intake` 另测单包、备份换人改稿和默认 ZIP。
+
+**在本仓库管理作品**　直接说「把这篇小说改编成 60 集，每集 1 分钟，红果风格」即可启动完整项目。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
 
 打开本仓库后，可以直接委托 Agent「用 $story-project 接手指定项目，将第一章改编成一集，保留取舍，提交后拆成文字分镜」。已有单集剧本可只做下一步。未自动发现 Skill 的客户端可以直接读下列文件。
 
@@ -98,15 +102,15 @@ bin/studio "$P" asset audit --summary
 - [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
-创作判断由读过 Skill 的 Agent 或人完成。使用 `bin/studio --skill prepare` 准备草稿。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
+创作判断由读过 Skill 的 Agent 或人完成。接入项目后由管理方使用 `bin/studio --skill prepare` 准备草稿。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
 
 ### 选择创作工作流
 
-可直接告诉项目管理 Agent「用 ending-first 把这本小说改成三集剧本，先写结局」。没有指定时沿用项目选择，新项目默认[按集顺写](.agents/skills/story-project/workflows/default/WORKFLOW.md)。[先写结局](.agents/skills/story-project/workflows/ending-first/WORKFLOW.md)先写末集，补齐前文后回看结局。想先按红果风格自由创作，可指定 [free-first](.agents/skills/story-project/workflows/free-first/WORKFLOW.md)。先保留连续戏稿和备选，再对照交付规格重排、扩写或改写。复制一份 WORKFLOW.md 即可[增加流程、恢复进度或做同源盲评](.agents/skills/story-project/references/workflows.md)，无需重新编译。工作流由 Agent 阅读，CLI 只执行单次工具调用。
+可直接告诉项目管理 Agent「用 ending-first 把这本小说改成三集剧本，先写结局」。没有指定时沿用项目选择，新项目默认[按集顺写](.agents/skills/story-project/workflows/default/WORKFLOW.md)。[先写结局](.agents/skills/story-project/workflows/ending-first/WORKFLOW.md)先写末集，补齐前文后回看结局。要先写完整戏稿再看规格，可指定 [free-first](.agents/skills/story-project/workflows/free-first/WORKFLOW.md)。第 2 版允许先在库外写作，冻结连续稿，再对照交付规格重排、扩写或改写。风格单独选择。旧项目核对所选版本和摘要后再继续。复制一份 WORKFLOW.md 即可[增加流程、恢复进度或做同源盲评](.agents/skills/story-project/references/workflows.md)，无需重新编译。工作流由 Agent 阅读，CLI 只执行单次工具调用。
 
 ### 接入已有 Skill
 
-如果你有自己的编剧或导演，先请 Agent 使用 [studio-adapter](.agents/skills/studio-adapter/SKILL.md) 做一次适配。可以用[渡口样例](examples/creative/ferry/SKILL.md)试接，也可以直接给出自己的 Skill 目录。
+外部创作者可直接交普通稿。要把已有编剧或导演安装为项目可选入口时，请 Agent 使用 [studio-adapter](.agents/skills/studio-adapter/SKILL.md) 做一次适配。可以用[渡口样例](examples/creative/ferry/SKILL.md)试接，也可以直接给出自己的 Skill 目录。
 
 > 用 $studio-adapter 把 examples/creative/ferry 里的编剧和导演接入 StoryStudio。保留原来的写法和参考资料，副本分别叫 ferry-writer 和 ferry-director。用临时作品试一下。
 

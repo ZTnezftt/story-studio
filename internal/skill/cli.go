@@ -25,6 +25,7 @@ type tool struct {
 }
 
 var tools = map[string]tool{
+	"intake":  {"intake DIR PACKAGE KEY NEW_OUTPUT", intake},
 	"episode": {"episode DIR context|save|read|assemble [OPTIONS]", episode},
 	"rebind":  {"rebind DIR EPISODE BOARD SHOTS NEW_OUTPUT --request-id ID [--insert FILE] [--candidate] [--reason TEXT] [--target-ms N] [--short-drama] [--shot-trial-ms KEY N]...", rebind},
 	"prepare": {"prepare [CHECKOUT] DRAFT NEW_OUTPUT | CHECKOUT --excerpt [--format screenplay/1|storyboard/2] [--chapters SET|--paragraphs SET] [--draft-request N --request-id ID] [--target-ms N] [--short-drama] [--shot-trial-ms KEY N]...", prepare},
@@ -68,6 +69,9 @@ func Run(args []string, out io.Writer) (err error) {
 	}
 	if slices.Contains(args[1:], "--help") || slices.Contains(args[1:], "-h") {
 		_, err := fmt.Fprintln(out, "studio --skill", t.usage)
+		if args[0] == "intake" && err == nil {
+			_, err = fmt.Fprintln(out, "  读取 PACKAGE/manifest.json，仅预演私有文本接收。KEY 用于复查同一批次。\n  prepared 在作品和包外生成新请求，审核后再提交。reused 已核对原回执，不生成文件。")
+		}
 		if args[0] == "episode" {
 			for _, sub := range []string{"context", "save", "read", "assemble"} {
 				fmt.Fprintln(out, "studio --skill episode DIR", sub, episodeForms[sub])

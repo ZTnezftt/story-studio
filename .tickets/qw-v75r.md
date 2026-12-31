@@ -1,6 +1,6 @@
 ---
 id: qw-v75r
-status: in_progress
+status: awaiting_qa
 owner: DEV/Codex
 contract_rev: 1
 deps: []
@@ -42,7 +42,13 @@ V2清零是样本差异非修复，关单过早。V3长流程（dev 8c4986e，8�
 沿用原 Acceptance Criteria 与最新 V3 重开 Notes 的要求（简称噪声趋近零且无泛称错认，不能仅靠分级），不改变验收。
 
 ## 当前研发交测
-- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- DEV/Codex · r1 · fix · 开工基线 `ea7c723c53b273f23ba4cc1d974ba6696cce7a14` · 已核实远端 dev `fa353bd7e6f5d8503bec1b2a7e600510e1e89549`。
+- 研发方案（fix）。正确登记明确别名能减少专称噪声，泛称子串会混淆不同实体。保留人工消歧，补充制卡时主动核实简称、交付时按选稿另审画面和局部入镜的步骤。单卡 --text 按镜合并画面和台词中的明确提及，不把发声者栏或歧义别名称作提及。查询提醒与交付入口同步，未降低验收标准。
+- 研发验证。python3 -B tests/asset_boundaries.py 的 121 镜对照，明确别名后 visibleNoName 从 121 降至 1，泛称仍需判断，旧选稿保持 121，未触发制作重做。python3 -B tests/agent_accuracy.py 分离医生在对白和屏幕的两次提及、一次屏内登记和零现场登记，核对别名、发声与历史稿。
+- 未测自主发现和实际创作误报率。请 QA 用新样本混合简称、泛称、同名、真实漏登、肩背局部入镜、否定和屏幕，按相同对照口径记录误报与漏报，补 Muse 免费版独立盲测。
+- 验证范围。macOS arm64，Go 1.27.5，独立临时项目。最终树 `923213632ea6ea058dd68eb82ed91e68388b36b0` 的 `go test -count=1 ./...` 和 `go vet ./...` 通过，复用同内容的专项结果。研发未作独立 QA 裁决。
+
+### 历史研发交测（r1 · 15d1986，保留原记录）
 
 - DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
 - 根因与取舍。V3 将 121 镜的 22 条差异中 16 条归于简称。即使使用者正确选卡，按全名反推在场仍会误报。只改排序或强写全名会把核对成本留给每镜。沿用卡片 `aliases`，让制卡人在有依据时一次注明，画面文字另用 `asset compare --all --text` 查看。默认核对明确发声、直接登记与版本，不把文字命中当成现场事实。按子串自动补别称会把同一个“车”分给不同车辆，也会混淆带括号的人名。
@@ -134,3 +140,4 @@ bin/studio "$P" asset uses car --detail --selection-file "$T/review.json"
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- 2026-12-31T02:12:37Z | DEV | r1 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。

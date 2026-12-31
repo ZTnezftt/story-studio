@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-asset-review-scope
-status: in_progress
+status: awaiting_qa
 type: task
 priority: 2
 tags: [code, friction, workflow]
@@ -31,7 +31,13 @@ created: 2026-12-30T18:51:45Z
 - [ ] 自主：相同最小修订的 Agent 能自行区分“引用刷新”与“真正需重制”，回读后只执行必要步骤；分别记录实际操作次数、误报、漏报和干预。不能用只减少 audit 数字作为通过。
 
 ## 当前研发交测
-- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- DEV/Codex · r1 · fix · 开工基线 `ea7c723c53b273f23ba4cc1d974ba6696cce7a14` · 已核实远端 dev `fa353bd7e6f5d8503bec1b2a7e600510e1e89549`。
+- 研发方案（fix，沿用已交付的分层机制并补回归）。仅引用老化不重新绑定。核对一笔修订只需读取卡与原依据、准备计划、预览确认、回读并按新选稿审计。真实外观或来源移除仍须定位。新增批量反查与单查复用同一待核规则，避免两套判断。
+- 研发验证。python3 -B tests/asset_boundaries.py 的 17 镜样本改一句，换版前待核 1 镜，换版后制作待核 0、依据变化 1、仅引用 8。别名变化涉及 14 镜但无制作待核，ZIP 保持相同。外观改变后 14 镜待核。显式移除共用场景的 evidence 引用并改用委托依据后，受影响的第 2 集 8 镜全部标出来源变化，旧选稿仍按原值读取。python3 -B tests/asset_extraction.py、tests/management.py 检查人工保护及拒绝覆盖，tests/agent_accuracy.py 检查无效来源与历史批查。
+- 未物理删除受管源文件。测试的是受支持的真实引用移除和无效来源，不替代文件损坏恢复或独立 Agent 复测。请 QA 补来源失效、旧版本冲突、保护手改恢复、Muse 免费版盲测，记录干预和最少操作。
+- 验证范围。macOS arm64，Go 1.27.5，独立临时项目。最终树 `923213632ea6ea058dd68eb82ed91e68388b36b0` 的 `go test -count=1 ./...` 和 `go vet ./...` 通过，复用同内容的专项结果。研发未作独立 QA 裁决。
+
+### 历史研发交测（r1 · 15d1986，保留原记录）
 
 - DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
 - 根因与取舍。即使正确改了一句台词或核实了别称，按“版本不同”逐镜要求重做仍会波及共用卡。只改提示无法消除操作，批量重写又会掩盖旧绑定。改按绑定版本、实际字段变化、继承和逐镜用途计算，分列 `referenceOnlyShots`、`evidenceChanges` 与 `reviewShots`。可反查所用版本与当前差异，保留旧引用。
@@ -71,3 +77,4 @@ created: 2026-12-30T18:51:45Z
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- 2026-12-31T02:12:37Z | DEV | r1 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。

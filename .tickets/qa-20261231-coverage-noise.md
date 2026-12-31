@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-coverage-noise
-status: in_progress
+status: awaiting_qa
 type: bug
 priority: 2
 tags: [code, friction, workflow]
@@ -22,7 +22,13 @@ created: 2026-12-31T01:20:00Z
 - [ ] 正常拆句pending≈0，真改词删对白仍定位
 - [ ] 计数无重复
 ## 当前研发交测（研发填写）
-- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- DEV/Codex · r1 · fix · 开工基线 `ea7c723c53b273f23ba4cc1d974ba6696cce7a14` · 已核实远端 dev `fa353bd7e6f5d8503bec1b2a7e600510e1e89549`。
+- 研发方案（fix，沿用逐稿对照并补回归）。正常跨镜拆句按顺序拼接，结构缺项与逐字差异分列。倒序可能显示为移动两端，差异段数不能解释成独立错误数。补充管理方复查原话、顺序、发声者和有意回放的说明，未增加按单镜重复计数的告警。
+- 研发验证。go test -count=1 ./internal/studio -run '^TestSpeechDiffRepetitionsAndEdits$' 通过。正常三镜拆句与重复原话差异为零，混合改词、漏第二次重复句、错人定位三处。新增调换相邻两句用例，保留插入、删除两端。回放多一句只列差异，结构复核数仍为零。python3 -B tests/shot_context.py 与 tests/storyboard_v2.py 验证实际 CLI、历史版本、完整稿和提纲。
+- 定向自测无法证明自主发现。请 QA 在未透露问题的混合长流程里独立验证 Muse 免费版，区分有意回放和误重复，逐项统计真实漏报、误报和重复定位。
+- 验证范围。macOS arm64，Go 1.27.5，独立临时项目。最终树 `923213632ea6ea058dd68eb82ed91e68388b36b0` 的 `go test -count=1 ./...` 和 `go vet ./...` 通过，复用同内容的专项结果。研发未作独立 QA 裁决。
+
+### 历史研发交测（r1 · 15d1986，保留原记录）
 
 - DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
 - 根因与取舍。正确拆句仍会让按单镜查整句的办法产生重复待核。完全关闭比较也会让真正的改词、删词失去定位。增加 `shot-context` 的 `compareSpeech:true`，在原稿顺序和实际发声顺序上按文字及发声人对照，`speechDiff` 单列原块、镜号和片段位置。保留标点、停顿文字和姓名，不推断创作意图，不改写来源、待核或作品。
@@ -74,3 +80,4 @@ coverage已移除（dev 1838a73），V3验收pending全0噪声清零。关单。
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- 2026-12-31T02:12:37Z | DEV | r1 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。

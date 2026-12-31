@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: in_progress
+status: awaiting_qa
 contract_rev: 2
 owner: DEV/Codex
 deps: []
@@ -29,7 +29,11 @@ tags: [workflow, creation, skill]
 - [ ] 独立验收：定向复测＋真正无上下文长流程，仍保留 Muse 免费版独立盲测（自主发现与创作行为）。报告实际模型、素材是否被人为固定、首次失败、干预成本和必要证据；不得由强模型成功或异常样本本身不满足目标直接关闭/定性。正确决策仍失败才归因产品机制，必要时另建工单。
 
 ## 当前研发交测（r2）
-- DEV/Codex 认领 r2，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- DEV/Codex · r2 · fix · 开工基线 `ea7c723c53b273f23ba4cc1d974ba6696cce7a14` · 已核实远端 dev `fa353bd7e6f5d8503bec1b2a7e600510e1e89549`。
+- 研发方案（fix）。即使按规定复核，正文一改，试读失效还会带走目标。将委托目标独立放在内部草稿 planning.targetMs，按采用的版本回读，修订默认保留，可明确变更或撤销。试读只给本版，核对正文摘要。用差额提示过密或留白，先核剧本容量再采用，镜长分配问题局部调整。避免以字数估算硬拦截无声表演。开发期不迁移旧 trial 内的目标。
+- 研发验证。python3 -B tests/agent_pacing.py 覆盖无声、无读数、双向差额、临时目标、撤销、重放及 ZIP 隔离。合成 60 秒目标的采用稿改词后旧 70250 ms 不再套用，目标仍为 60000 ms，沿用旧依据的分镜计划 107900 ms，差额 +47900 ms。原草稿和另一集读数保留。python3 -B tests/agent_workflow_edges.py 验证同号变更目标拒绝。python3 -B tests/creative.py、tests/rebind_layout.py、tests/delivery.py 分别核对换版、顺序和交付。
+- 待独立复测。计时是合成测试输入，未实拍、未作自由创作及 Muse 免费版盲测。并发新增的 qa-20261231-pause-timing 提到单镜标点停顿，需带自然停顿逐镜试读，整集目标差额无法证明该镜能演完。本轮不裁定该新单。请分别验证授权改稿、不可修改、明显过密、明显不足与合理无声动作，记录发现阶段、干预和回读路径，复核重新采用后只换版受影响分镜并核同一选稿交付。
+- 验证范围。macOS arm64，Go 1.27.5，独立临时项目。最终树 `923213632ea6ea058dd68eb82ed91e68388b36b0` 的 `go test -count=1 ./...` 和 `go vet ./...` 通过，复用同内容的专项结果。研发未作独立 QA 裁决。
 
 - 原 r1 交测与 QA 裁决保留在下方，已随契约更新撤销当前交测，不视为 r2 修复或通过。
 
@@ -112,3 +116,4 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
 - 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r2，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+- 2026-12-31T02:12:37Z | DEV | r2 | in_progress → awaiting_qa | DEV/Codex 交测 dev fa353bd7e6f5d8503bec1b2a7e600510e1e89549，详见当前研发交测。原记录见 qa 9e171059c701fcc05bd9e4a6e0cfd8d4b4b2f717。

@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-asset-review-scope
-status: awaiting_qa
+status: open
 type: task
 priority: 2
 tags: [code, friction, workflow]
@@ -38,7 +38,7 @@ created: 2026-12-30T18:51:45Z
 - 剩余成本与建议。引用变化依然需要按原因查看，分类不能替代审稿。请独立复测真实视觉、发声者、配饰、主空间变更、证据删除和旧版本冲突，检查选稿、反查与导出。另记实际 Agent 操作次数、误报、漏报和干预，研发脚本调用次数不代表自主完成成本。
 - 环境与范围。macOS arm64、Go 1.27.5、新建临时作品。受测文件树 `66c5c8c629a9c867824f3f27ccc5cd1919ad7452` 与交测提交一致，`go test -count=1 ./...` 和 `go vet ./...` 均通过。合入后用 `go build -trimpath -o bin/studio ./cmd/studio` 重建并核实版本。本次为研发定向自测，未做 Muse 免费版独立盲测，待 QA 复测。
 
-## 当前测试裁决
+## 上轮测试裁决
 - 待研发评估及交测。上述为初次问题证据，非复测通过。
 
 ## 历史（只追加）
@@ -47,3 +47,14 @@ created: 2026-12-30T18:51:45Z
 - 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。
 
 - 2026-12-30T20:23:24Z | DEV/Codex | r1 交测 fix，in_progress → awaiting_qa。dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。原认领区见 `qa@8c16acc741d29b3b125bb1a7d30db620a5d8aab4` 本单，现已补入对应版本、方案、对照结果、风险和复测建议。契约及 QA 裁决未改。
+
+
+## 当前测试裁决（QA · r1 · 2026-12-31T00:38:54Z）
+
+- 交测/实际构建均为 dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`；Linux amd64 / Go 1.26.0；Dot 原生默认代理分别定向与真正无上下文冷流，未指定具体模型；未使用 Muse 免费版。Go全量、vet、10项CLI研发回归均通过。
+- **定向功能通过；完整 r1 needs-evidence，awaiting_qa → open。** 独立40镜别名21引用/0制作待核，真实车辆修改21制作待核；改一镜台词前待核1，换版后0制作、1证据、40引用，无需重写绑定；真实场景/发声变化、旧base冲突、旧ZIP重放正确。冷跑副本补3别名影响52引用、0制作待核、78/78登记、check=true。未补证据物理删除全场景、保护手改独立Agent及 Muse 自主复测（研发 management 回归通过不等于独立盲测）。正面结果明确，原契约不减。
+- 证据：[本轮独立验收](../attachments/accept-dot-20261231-15d/report.md)。
+
+## 历史（续记）
+
+- 2026-12-31T00:38:54Z | QA/Dot | r1 独立验收，awaiting_qa → open，needs-evidence。保留原契约及研发交测；具体功能通过/未测边界见本轮裁决及报告。

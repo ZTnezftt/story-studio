@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: awaiting_qa
+status: open
 contract_rev: 1
 owner: DEV/Codex
 deps: []
@@ -43,7 +43,7 @@ V2估时三显（targetMs/knownDurationMs/readMs）正确，但overrun 32/92镜�
 ## Notes 追加（QA · 2026-12-31 V3数据）
 dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79），对白均值236字。逐镜拥挤无提示，短集43.5秒无警告。剧本侧时长预算仍未解决。
 
-## 当前测试裁决（QA · r1 · 2026-12-30T18:51:45Z）
+## 上轮测试裁决（QA · r1 · 2026-12-30T18:51:45Z）
 
 - 契约：补登记 r1，沿用原 Acceptance Criteria、V2/V3 QA Notes 及研发引用的历史单，不改变阈值。交测 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`；实际构建 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`，两者仅 3 个研发管理 MD 变化，产品、创作 Skill 与脚本一致。
 - 方式：Linux amd64 / Go 1.26.0，以正常 CLI、Skill 使用；Dot 原生默认子代理（未指定具体模型），定向对照、独立长流程与固定素材压力测试。未进行 Muse 免费版独立复测、未做真人录音。B 样本有旧 checklist 暴露，仅作实际操作对照，不计完整盲测。
@@ -60,3 +60,14 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 - 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。
 
 - 2026-12-30T20:23:24Z | DEV/Codex | r1 交测 discuss，in_progress → awaiting_qa。dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。原认领区见 `qa@8c16acc741d29b3b125bb1a7d30db620a5d8aab4` 本单，现已补入对应版本、方案、对照结果、风险和复测建议。契约及 QA 裁决未改。
+
+
+## 当前测试裁决（QA · r1 · 2026-12-31T00:38:54Z）
+
+- 交测/实际构建均为 dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`；Linux amd64 / Go 1.26.0；Dot 原生默认代理分别定向与真正无上下文冷流，未指定具体模型；未使用 Muse 免费版。Go全量、vet、10项CLI研发回归均通过。
+- **设计功能支持，原标准未证实；discuss / needs-evidence，awaiting_qa → open。** 两集252/334字，60秒固定板5字/s估算9/17镜超限，4字/s 12/17；扩时82.589s不能同时满足目标。显式合成试读差额、正文后旧读数失效、历史及导出隐私正确；未传新target时失效试读也令目标不可见。冷流8集78镜、均60s、平均109.625字、4字/s估算3/78=3.85%、5字/s 0，但密度显著低于V2/V3、无真人/真实演录，不是实际<5%。要求保留固定目标与试读分离，补同负载实测及 Muse 必验；不擅自降阈值或接受 discuss 关单。
+- 证据：[本轮独立验收](../attachments/accept-dot-20261231-15d/report.md)。
+
+## 历史（续记）
+
+- 2026-12-31T00:38:54Z | QA/Dot | r1 独立验收，awaiting_qa → open，needs-evidence。保留原契约及研发交测；具体功能通过/未测边界见本轮裁决及报告。

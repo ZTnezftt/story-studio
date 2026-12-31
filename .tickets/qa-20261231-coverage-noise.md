@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-coverage-noise
-status: awaiting_qa
+status: open
 type: bug
 priority: 2
 tags: [code, friction, workflow]
@@ -28,7 +28,7 @@ created: 2026-12-31T01:20:00Z
 - 剩余成本与建议。可选比较需要主动查看，重复语句的对齐并非唯一。请独立长流程混合拆合、跨镜、重排、有意重复和真删改，按每个可核事实分别记录定位、误报、漏报与重复。验证自主发现入口的能力，不能仅以默认待核为零判定。
 - 环境与范围。macOS arm64、Go 1.27.5、新建临时作品。受测文件树 `66c5c8c629a9c867824f3f27ccc5cd1919ad7452` 与交测提交一致，`go test -count=1 ./...` 和 `go vet ./...` 均通过。合入后用 `go build -trimpath -o bin/studio ./cmd/studio` 重建并核实版本。本次为研发定向自测，未做 Muse 免费版独立盲测，待 QA 复测。
 
-## 当前测试裁决（QA · r1 · 2026-12-30T18:51:45Z）
+## 上轮测试裁决（QA · r1 · 2026-12-30T18:51:45Z）
 - 对应契约 r1，原验收不变。交测 `57be4d6cb93824b6600ec9944656fb0c52d8d06c`，实测构建 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`，两者仅 3 份研发管理 MD 变化。Linux amd64 / Go 1.26.0，Dot 原生默认子代理（未明确具体模型），独立审稿、长流程及旧/新版本定向对照；未做 Muse 免费版独立盲测。B 有旧 checklist 暴露，不计完全盲测。
 - 正常场景：同一合成输入中一句拆三镜，且说话者有两次合法“等一下”。旧 43fa5f6 返回 4 条（2 pending + 2 unmatched，重复计同一歧义）；新版返回 0，原词与对应 speaker 完整，三片段分别定位同一原句。无多余计数。
 - 真错场景：同一输入故意改“没有”→“已经”、删一句重复原话、换发声者。旧版返回 7 条覆盖线索，新版结构 review=0、无 coverageIssues/unmatchedDialogue。这证明程序取消对白覆盖裁决，不等于原稿和分镜内容一致。另单测缺时长和缺说话人，新版仍准确返回 2 个结构问题。
@@ -50,3 +50,14 @@ coverage已移除（dev 1838a73），V3验收pending全0噪声清零。关单。
 - 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。
 
 - 2026-12-30T20:23:24Z | DEV/Codex | r1 交测 fix，in_progress → awaiting_qa。dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。原认领区见 `qa@8c16acc741d29b3b125bb1a7d30db620a5d8aab4` 本单，现已补入对应版本、方案、对照结果、风险和复测建议。契约及 QA 裁决未改。
+
+
+## 当前测试裁决（QA · r1 · 2026-12-31T00:38:54Z）
+
+- 交测/实际构建均为 dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`；Linux amd64 / Go 1.26.0；Dot 原生默认代理分别定向与真正无上下文冷流，未指定具体模型；未使用 Muse 免费版。Go全量、vet、10项CLI研发回归均通过。
+- **定向功能与本次强模型冷流通过；完整 r1 needs-evidence，awaiting_qa → open。** 9集111镜：正常拆合/重复0，真实反义/漏重复句/错人/乱序均定位，混合四真错聚合成2范围，需人工分辨实际缺陷数；标点与有意重放仅差异事实，结构review始终0。冷启动Agent主动发现compareSpeech，8集78镜全部diff0，独立核对原词、speaker顺序一致。未做真实混合问题的 Muse 免费版独立盲审，不能按强模型完成或默认0关单；原验收不变。
+- 证据：[本轮独立验收](../attachments/accept-dot-20261231-15d/report.md)。
+
+## 历史（续记）
+
+- 2026-12-31T00:38:54Z | QA/Dot | r1 独立验收，awaiting_qa → open，needs-evidence。保留原契约及研发交测；具体功能通过/未测边界见本轮裁决及报告。

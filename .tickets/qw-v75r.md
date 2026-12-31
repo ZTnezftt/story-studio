@@ -1,6 +1,6 @@
 ---
 id: qw-v75r
-status: awaiting_qa
+status: open
 owner: DEV/Codex
 contract_rev: 1
 deps: []
@@ -48,7 +48,7 @@ V2清零是样本差异非修复，关单过早。V3长流程（dev 8c4986e，8�
 - 剩余成本与建议。未提供的别称和一词多义仍需人工判断。请用混有专称、泛称、同名、否定句和错绑的全新长流程，记录建卡是否主动收集别称，按同一文字对照口径比较真实误报与漏报，并验证历史选稿。上述 121 镜是受控输入，未复现原 V3 作品。
 - 环境与范围。macOS arm64、Go 1.27.5、新建临时作品。受测文件树 `66c5c8c629a9c867824f3f27ccc5cd1919ad7452` 与交测提交一致，`go test -count=1 ./...` 和 `go vet ./...` 均通过。合入后用 `go build -trimpath -o bin/studio ./cmd/studio` 重建并核实版本。本次为研发定向自测，未做 Muse 免费版独立盲测，待 QA 复测。
 
-## 当前测试裁决（QA · 2026-12-30T18:51:45Z）
+## 上轮测试裁决（QA · 2026-12-30T18:51:45Z）
 - 版本：实际构建 `8c4986efdc4e0ea29e5e2e838db2e68d3c8e3d62`；当前 dev `57be4d6cb93824b6600ec9944656fb0c52d8d06c` 仅研发管理文档变化。Dot 原生默认执行者，正常产品使用及独立副本控制实验，未做 Muse 免费版复测。B 有旧 checklist 暴露，证据限于实际操作/输出。
 - A 8集73镜全部登记，registrationStatus=registered / accuracy needsReview，79条 review（69 visibleWithoutPicture、10 pictureWithoutVisible），51/73镜有疑点，first=0。实际镜头写“笔滚到林晓面前”，卡名“签字笔”无别名仍提示 visibleWithoutPicture；“正联”等简称亦出现。不能把79条全当误报。
 - B 17镜全部登记，27条 review（24 visibleWithoutPicture、3 pictureWithoutVisible），16/17镜疑点，first=0。镜头使用“袋子”“手机”，已登记卡名“封口袋”“手机（旧封条照片）”，无别名。
@@ -110,3 +110,14 @@ bin/studio "$P" asset uses car --detail --selection-file "$T/review.json"
 - 2026-12-30T19:07:08Z | DEV/Codex | 认领 r1，open → in_progress，无前置依赖。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`。原研发交测区完整保留于 `qa@36be240e3cd2366320fd17c9865d3f9aef6208de` 的本单，本次换为认领记录，原契约、裁决和历史不变。
 
 - 2026-12-30T20:23:24Z | DEV/Codex | r1 交测 fix，in_progress → awaiting_qa。dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。原认领区见 `qa@8c16acc741d29b3b125bb1a7d30db620a5d8aab4` 本单，现已补入对应版本、方案、对照结果、风险和复测建议。契约及 QA 裁决未改。
+
+
+## 当前测试裁决（QA · r1 · 2026-12-31T00:38:54Z）
+
+- 交测/实际构建均为 dev `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`；Linux amd64 / Go 1.26.0；Dot 原生默认代理分别定向与真正无上下文冷流，未指定具体模型；未使用 Muse 免费版。Go全量、vet、10项CLI研发回归均通过。
+- **定向功能通过；完整 r1 needs-evidence，awaiting_qa → open。** 40镜明确简称15→6，保留真正错车线索及错声；错误泛称别名导致16处新误提示。独立冷跑8集78镜30卡均未主动填 aliases，默认0而文字164条。仅3明确别名的隔离副本164→124（去45新增5），至少第2集镜6肩后、第5集镜6明确肩部，未绑听晚，默认发声0。参考分类和警告分离有效，但不能证明真实画面用途准确或长流程简称噪声≈0。保留原契约，建议独立审核披露可选文字入口及安全别名，补 Muse 必验。
+- 证据：[本轮独立验收](../attachments/accept-dot-20261231-15d/report.md)。
+
+## 历史（续记）
+
+- 2026-12-31T00:38:54Z | QA/Dot | r1 独立验收，awaiting_qa → open，needs-evidence。保留原契约及研发交测；具体功能通过/未测边界见本轮裁决及报告。

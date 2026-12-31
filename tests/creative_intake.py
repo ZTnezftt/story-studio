@@ -266,6 +266,9 @@ def public_excerpt(p, selected, folder):
 
 
 if __name__ == "__main__":
+    guide = (ROOT / ".agents/skills/story-project/references/intake.md").read_text()
+    manifest = json.loads(guide.split("```json\n")[1].split("```")[0])
+    assert manifest == read(EXAMPLE / "manifest.json")
     with TemporaryDirectory() as t:
         root = Path(t).resolve()
         collisions(root)

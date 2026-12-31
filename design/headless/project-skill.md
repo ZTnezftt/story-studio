@@ -1,6 +1,6 @@
 # 项目管理 Skill 设计
 
-[工作流选择与恢复](../../.agents/skills/story-project/references/workflows.md)由管理 Agent 执行。受信 Skill 包中的 WORKFLOW.md 定义创作顺序与复核点，内部笔记记录选择、版本和断点。CLI 不加载或执行工作流文件。默认顺写保留历史命令行为。可用 choose --list 枚举角色，context --no-plan、--no-previous 选择输入，assemble --episodes 指定成稿顺序。省略自动输入不改变实际引用的验证。以下调用策略以默认流程为例。
+[故事工作流](../../.agents/skills/story-workflow/SKILL.md)负责选流程、组织输入、判断完成和返工。每套顺序只有一份受信的 WORKFLOW.md。独立时按外层记录与实际稿件恢复。接入项目后，管理方按[工作流选择与恢复](../../.agents/skills/story-project/references/workflows.md)核实内部笔记、选择版本、实际稿件和回执。CLI 不加载或执行工作流文件。默认顺写保留历史命令行为。可用 choose --list 枚举角色，context --no-plan、--no-previous 选择输入，assemble --episodes 指定成稿顺序。省略自动输入不改变实际引用的验证。以下调用策略以默认流程为例。
 
 [总览](README.md) · [可执行的工作说明](../../.agents/skills/story-project/SKILL.md) · [操作协议](api.md)
 
@@ -8,7 +8,7 @@
 
 [独立编剧](../../.agents/skills/novel-to-screenplay/SKILL.md)只依赖包内资料。独立改编可以写完整部，指定受管项目后由管理方提供选区和[剧本交付格式](../../.agents/skills/story-project/references/screenplay.md)，再按授权检出、核对、保存。
 
-[整理者](../../.agents/skills/story-organizer/SKILL.md) 也可单独分发。管理方只接收选定的自足文本。`--skill intake` 把包内关系转成同批内部笔记与版本引用，生成可审的作品外请求，用固定批次标识、回执和回读核实复用。它不决定采用，也不更新已有目标。按[纯文本交接](../../.agents/skills/story-project/references/intake.md)另行登记单集实际依据、回读旧稿和核对公开范围。
+[整理者](../../.agents/skills/story-organizer/SKILL.md) 也可单独分发。普通整理可交阅读指引。管理方只对选定的自足文本另制接收清单。`--skill intake` 把包内关系转成同批内部笔记与版本引用，生成可审的作品外请求，用固定批次标识、回执和回读核实复用。它不决定采用，也不更新已有目标。按[纯文本交接](../../.agents/skills/story-project/references/intake.md)另行登记单集实际依据、回读旧稿和核对公开范围。
 
 ## 独占写入与接手
 
@@ -18,7 +18,7 @@
 
 | 时机 | 读什么 | 何时写、写到哪里 |
 | --- | --- | --- |
-| 新作品启动 | 核对委托范围、来源及有无对应项目 | 仓库内未另选模式的完整委托默认建项。新库持锁后先保存并回读创作配置，再导入原料。已有作品按接手流程处理 |
+| 新作品启动 | 核对委托范围、来源及有无对应项目 | 仅在获准管理时建项。新库持锁后先保存并回读创作配置，再导入原料。已有作品按接手流程处理 |
 | 初次接手 | 目标作品、目录、用户原始要求、现有内部资料。先确认是原创、小说改编还是已有剧本 | 有持续约束或重要入口时，写 `workspace/README.md` 指向资料。一次性查看不建空档案 |
 | 恢复或切换 Agent | 当前进度、未决问题，从上次读到的位置补读两个工作区。再看需要的差异、引用和原文 | 只有发生决策、进度或理解变化才更新相应笔记。看过一条修改不能自动关闭旧问题 |
 | 人改了作品 | 改前改后、原话、关联对象、旧改编决定。新加内容要对照目录，空反查无法证明没有影响 | 有实质影响时写明影响和依据。作者没有说明的意图单列为推测。仅改镜头时长通常无需撰写人物分析 |

@@ -4,7 +4,7 @@
 
 ## 开始使用
 
-本机运行需要 Git。制作资产和创作工具都内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
+只写剧本、组织创作或整理稿件时可直接[使用独立 Skill](#创作-skill)，无需建库。本机管理项目需要 Git。制作资产和项目工具内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
 
 ```sh
 P=./projects/my-story
@@ -89,13 +89,15 @@ bin/studio "$P" asset audit --summary
 
 **只写剧本**　将 [novel-to-screenplay](.agents/skills/novel-to-screenplay/SKILL.md) 所在目录连同参考资料和策略一起复制到客户端的 Skill 目录。单包只需简报和获准素材，无需仓库、Git、Go 或 Studio。例如「用 $novel-to-screenplay 把这篇短篇写成一部完整的戏，暂不分集，直接交正文」。
 
+**按流程写作**　将 [story-workflow](.agents/skills/story-workflow/SKILL.md) 和编剧两个目录一起复制。可用普通文件走完[三套工作流](#选择创作工作流)，在开头、中途或交付时按需接入项目。
+
 **整理或接收库外稿**　[story-organizer](.agents/skills/story-organizer/SKILL.md) 可单独整理指定范围的原文、人物提案、戏稿和未决项。需要入库时由管理方用 `bin/studio --skill intake` 生成私有新建请求，审核后再提交。按[《交钥匙》可运行样例](.agents/skills/story-project/references/intake.md#可运行样例)从普通文件接收、逐集采用并追查依据。`python3 -B tests/regress.py standalone_skills creative_intake` 另测单包、备份换人改稿和默认 ZIP。
 
-**在本仓库管理作品**　直接说「把这篇小说改编成 60 集，每集 1 分钟，红果风格」即可启动完整项目。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
+**在本仓库管理作品**　例如「用 $story-project 为这篇小说建项目，改编成 60 集，每集 1 分钟，红果风格」。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
 
 打开本仓库后，可以直接委托 Agent「用 $story-project 接手指定项目，将第一章改编成一集，保留取舍，提交后拆成文字分镜」。已有单集剧本可只做下一步。未自动发现 Skill 的客户端可以直接读下列文件。
 
-每次只调用负责当前正文的创作 Skill。仅改分镜就只改镜头。若用户希望从小说得到分镜，先完成剧本并正式提交，再检出具体集，之后才开始独立拆镜。允许同一 Agent 连续执行两次，也允许编剧释放写锁后由另一位 Agent 只凭项目接手。双方可以留下 Markdown 判断，不共用同时包含剧本与分镜设计的中间稿。
+受管项目每次只调用负责当前正文的创作 Skill。仅改分镜就只改镜头。若用户希望从小说得到分镜，先完成剧本并正式提交，再检出具体集，之后才开始独立拆镜。允许同一 Agent 连续执行两次，也允许编剧释放写锁后由另一位 Agent 只凭项目接手。双方可以留下 Markdown 判断，不共用同时包含剧本与分镜设计的中间稿。
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
 - [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 按[文字分镜 V2](design/headless/formats.md#4-文字分镜-storyboard2)规划机位、切点和镜长，逐镜试读、逐场对照原稿。
@@ -106,7 +108,15 @@ bin/studio "$P" asset audit --summary
 
 ### 选择创作工作流
 
-可直接告诉项目管理 Agent「用 ending-first 把这本小说改成三集剧本，先写结局」。没有指定时沿用项目选择，新项目默认[按集顺写](.agents/skills/story-project/workflows/default/WORKFLOW.md)。[先写结局](.agents/skills/story-project/workflows/ending-first/WORKFLOW.md)先写末集，补齐前文后回看结局。要先写完整戏稿再看规格，可指定 [free-first](.agents/skills/story-project/workflows/free-first/WORKFLOW.md)。第 2 版允许先在库外写作，冻结连续稿，再对照交付规格重排、扩写或改写。风格单独选择。旧项目核对所选版本和摘要后再继续。复制一份 WORKFLOW.md 即可[增加流程、恢复进度或做同源盲评](.agents/skills/story-project/references/workflows.md)，无需重新编译。工作流由 Agent 阅读，CLI 只执行单次工具调用。
+可直接说「用 $story-workflow 和 $novel-to-screenplay 按红果风格改这篇小说，先写完整故事，保留自然稿，再看我给的分集规格，直接交剧本」。风格由编剧处理。完整写作本身不要求建库。
+
+| 写作顺序 | 如何使用 |
+|---|---|
+| [按集顺写](.agents/skills/story-workflow/workflows/default/WORKFLOW.md) | 先核对已知要求和计划，一集写完回读再写下一集 |
+| [先写结局](.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md) | 点名 `ending-first`，例如先写第三集，补齐第一、二集后再回看末集 |
+| [先写戏，再定集](.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md) | 点名 `free-first`，先复核自然稿和容量，后看集数、时长，再重排和改写 |
+
+未点名时沿用已核实的选择，没有选择才默认顺写。中断后回读实际成果。可[增加流程和比较成稿](.agents/skills/story-workflow/references/resume.md#扩展与比较)，无需重编译。受管项目按[接入和恢复约定](.agents/skills/story-project/references/workflows.md)核对已选版本及摘要，旧项目不自动换版。
 
 ### 接入已有 Skill
 
@@ -196,7 +206,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
-默认工作流中原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再用 `bin/studio --skill episode "$P" context 1 --note workspace/人物.md --out "$T/c01.json"` 加载第一集。T 是作品外的私有临时目录。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
+受管顺写中原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再用 `bin/studio --skill episode "$P" context 1 --note workspace/人物.md --out "$T/c01.json"` 加载第一集。T 是作品外的私有临时目录。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
 
 ```sh
 T=$(mktemp -d)

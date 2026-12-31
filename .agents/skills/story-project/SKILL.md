@@ -1,6 +1,6 @@
 ---
 name: story-project
-description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文字分镜项目，发现人工修改，协调外部创作 Skill，从项目记录推断变化并保留必要的创作决定。承接新作品的完整创作、改编和已有项目续作。受管作品按需建项。只写剧本或明确不入库时直接使用编剧。
+description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文字分镜项目，发现人工修改，协调外部创作 Skill，从项目记录推断变化并保留必要的创作决定。用于指定项目、获准入库、版本核对、受管创作和正式交付。仅指定创作顺序或写稿时无需建项。
 ---
 
 # StoryStudio 项目管理
@@ -9,7 +9,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 受管作品的入口
 
-只写剧本或暂不入库时可直接使用[独立编剧](../novel-to-screenplay/SKILL.md)，不建项目。受管作品先核对目录和授权。完整创作、改编或续作按[工作流选择与恢复](references/workflows.md)确定本次流程，只读选中的 WORKFLOW.md，按它决定阶段、输入、写作顺序与复核点。未指定且没有已存选择时使用[默认工作流](workflows/default/WORKFLOW.md)。已有作品先按下节接手。新作先查重，按[新作启动](references/creative.md#新作启动)建独立项目、保存并回读配置。查资料、试写、讨论、明确不入库或仅受托片段按原范围处理。补录已有稿如实记录来源，不补造过程。
+只写剧本可直接使用[独立编剧](../novel-to-screenplay/SKILL.md)。组织创作由[故事工作流](../story-workflow/SKILL.md)确定顺序。仅做这些任务无需项目。获准接入后先核对目录和授权。已有作品按下节接手，新作先查重，再按[新作启动](references/creative.md#新作启动)建独立项目、保存并回读配置。需要持续创作时按[工作流选择与恢复](references/workflows.md)核实选择和实际进度。直接修订、查询或补录已有稿按本次范围办理，不补造创作过程。
 
 ## 接手
 

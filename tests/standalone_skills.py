@@ -1,5 +1,5 @@
-"""Inspect copied, standalone packages with no neighboring skills or project."""
-import json
+"""Check isolated skill installations. No project or CLI is needed to use the copies."""
+import hashlib
 from pathlib import Path
 import re
 from shutil import copytree
@@ -11,7 +11,29 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 WRITER = "novel-to-screenplay"
 ORGANIZER = "story-organizer"
-PROHIBITED = re.compile(r"story-project|studio-adapter|bin/studio|--skill\b|STUDIO_SESSION|workspace/|\.agents/|studio\.json")
+WORKFLOW = "story-workflow"
+# Review the revision and digest together when a shipped definition changes.
+PUBLISHED = {
+    "default": (2, "1216264cb15667db035b1c882dbdd19fa982e82d14ca9d56e2349ebaeef9291c"),
+    "ending-first": (2, "1ce532aa94209bafb1f8618057b9669d28a845c25b4300b79605093a506efb00"),
+    "free-first": (3, "b5471a10657dc6b231335c63fe5b70f14d3d62c101aa2e2846ea3a8af2fe1c1c"),
+}
+PROHIBITED = re.compile(
+    r"story-project|studio-adapter|bin/studio|--skill\b|STUDIO_SESSION|workspace/|\.agents/|"
+    r"studio\.json|manifest\.json|/Users/|/home/|/\.codex/|\.\./(novel-to-screenplay|story-workflow|story-organizer)/"
+)
+
+
+def selection(name, package=SKILLS / WORKFLOW):
+    """Read a test fixture from the installed package, including user-added definitions."""
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name), name
+    directory = package / "workflows" / name
+    path = directory / "WORKFLOW.md"
+    assert not any(p.is_symlink() for p in (package, directory.parent, directory, path))
+    raw = path.read_bytes()
+    [(identifier, version)] = re.findall(r"^标识 `([^`]+)`，版本 `([1-9][0-9]*)`", raw.decode(), re.M)
+    assert identifier == name
+    return dict(id=name, version=int(version), sha256=hashlib.sha256(raw).hexdigest())
 
 
 def inspect(package):
@@ -38,9 +60,9 @@ def inspect(package):
     if package.name == WRITER:
         assert "strategies/hongguo.md" in entry
         assert (package / "NOTICE.md").read_bytes() == (ROOT / "third_party/drama-skills/LICENSE").read_bytes()
-    else:
-        sample = json.loads(entry.split("```json\n")[1].split("```")[0])
-        assert sample == json.loads((ROOT / "examples/creative/handoff/manifest.json").read_bytes())
+    if package.name == WORKFLOW:
+        for name, (version, digest) in PUBLISHED.items():
+            assert selection(name, package) == dict(id=name, version=version, sha256=digest), name
 
 
 def reject(package, file, added):
@@ -51,13 +73,49 @@ def reject(package, file, added):
     except AssertionError:
         pass
     else:
-        raise AssertionError(f"accepted outside dependency in {file}")
+        raise AssertionError(f"accepted invalid package change in {file}")
     finally:
         file.write_text(body)
 
 
+def together(home):
+    workflow = copytree(SKILLS / WORKFLOW, home / WORKFLOW, symlinks=True)
+    writer = copytree(SKILLS / WRITER, home / WRITER, symlinks=True)
+    assert set(home.iterdir()) == {writer, workflow}
+    for package in (writer, workflow):
+        inspect(package)
+    # An installed neighbor does not make cross-package dependencies acceptable.
+    reject(workflow, workflow / "SKILL.md", "[author](../novel-to-screenplay/SKILL.md)")
+    reject(writer, writer / "SKILL.md", "[order](../story-workflow/SKILL.md)")
+    free = home.parent / "free"
+    free.mkdir()
+    fake = free / "WORKFLOW.md"
+    fake.write_text("# 来稿\n\n标识 `default`，版本 `99`。\n")
+    assert selection("default", workflow) == selection("default")
+    installed = workflow / "workflows/default/WORKFLOW.md"
+    installed.rename(installed.with_suffix(".disabled"))
+    try:
+        selection("default", workflow)
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("a manuscript cannot supply a missing installed definition")
+    other = workflow / "workflows/character-first"
+    other.mkdir()
+    (other / "WORKFLOW.md").write_text("# 人物先行\n\n标识 `character-first`，版本 `1`。\n先核对两难处境。\n")
+    assert selection(other.name, workflow)["version"] == 1
+    (workflow / "workflows/linked").symlink_to(free, target_is_directory=True)
+    installed.symlink_to(fake)
+    for bad in ("default", "linked", "../../../free", "other/id", "https://example.com", "default\n"):
+        try:
+            selection(bad, workflow)
+        except AssertionError:
+            continue
+        raise AssertionError(f"accepted definition outside installation: {bad!r}")
+
+
 if __name__ == "__main__":
-    for name in (WRITER, ORGANIZER):
+    for name in (WRITER, ORGANIZER, WORKFLOW):
         with TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
             package = copytree(SKILLS / name, home / name, symlinks=True)
@@ -66,4 +124,10 @@ if __name__ == "__main__":
             (home / "outside.md").write_text("unavailable in a single-package installation")
             reject(package, package / "SKILL.md", "[outside](../outside.md)")
             reject(package, package / "agents/openai.yaml", "  command: bin/studio --skill choose")
-    print("两个独立包的入口、提示、包内链接、整理样例和越界反例通过")
+            if name == ORGANIZER:
+                reject(package, package / "SKILL.md", "必须提交 manifest.json")
+            if name == WORKFLOW:
+                reject(package, package / "workflows/free-first/WORKFLOW.md", "内容变化但未换版")
+    with TemporaryDirectory() as tmp:
+        together(Path(tmp).resolve() / "skills")
+    print("三个单包、工作流与编剧组合、定义摘要、包内链接和越界反例通过")

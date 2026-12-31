@@ -1,5 +1,4 @@
 """Replay management Skill procedures against the same novel in isolated stores."""
-import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,7 +6,7 @@ from tempfile import TemporaryDirectory
 from agent_workflow import Project, dump, note, read, run
 from agent_workflow_edges import CFG, PLAN, NOTE, sample
 from creative_intake import intake
-from docdb_common import ROOT
+from standalone_skills import selection
 
 CHOICE = "workspace/工作流.json"
 PROGRESS = "workspace/工作流进度.json"
@@ -16,16 +15,37 @@ NOVEL = dict(format="novel/1", title="雨", chapters=[
 ])
 
 
-def selection(name):
-    path = ROOT / ".agents/skills/story-project/workflows" / name / "WORKFLOW.md"
-    raw = path.read_bytes()
-    version = {"default": 1, "ending-first": 1, "free-first": 2}[name]
-    assert f"标识 `{name}`，版本 `{version}`" in raw.decode()
-    return dict(id=name, version=version, sha256=hashlib.sha256(raw).hexdigest())
+def saved(p, path, **options):
+    return json.loads(p.call("read", target=path, **options)["object"]["fields"]["text"])
 
 
-def saved(p, path):
-    return json.loads(p.call("read", target=path)["object"]["fields"]["text"])
+def existing_choice(tmp):
+    """A new installation must leave a previous choice and its evidence recoverable."""
+    p = Project(tmp / "previous")
+    p.call("init", title="换版核对")
+    # Original standalone-compatible revision, distributed with story-project at a0f04e1.
+    old = dict(id="free-first", version=2,
+               sha256="a7c993b5f71f6d4a0b1441a9854a028b036a09ae5c71b4d1a64407612dc1a4ed")
+    with p.lock("agent/original"):
+        note(p, CFG, '{"集数":3}', "cfg")
+        note(p, CHOICE, json.dumps(old), "select")
+        note(p, PROGRESS, json.dumps(dict(workflowVersion=1, stage="free")), "pause")
+    p = Project(p.path)
+    through = p.call("brief")["through"]
+    p.call("handoff")
+    latest = selection(old["id"])
+    assert old["version"] < latest["version"] and old["sha256"] != latest["sha256"]
+    assert saved(p, CHOICE) == old and saved(p, PROGRESS)["workflowVersion"] == 1
+    assert p.call("check")["verified"] and p.call("brief")["through"] == through
+    # Model an explicitly approved change. Old progress still belongs to selection v1.
+    with p.lock("agent/upgrade"):
+        note(p, CHOICE, json.dumps(latest), "upgrade", 1)
+        assert saved(p, CHOICE, version=1) == old and saved(p, CHOICE) == latest
+        assert saved(p, PROGRESS)["workflowVersion"] == 1
+        note(p, PROGRESS, json.dumps(dict(workflowVersion=2, stage="free", completed=[])), "recheck", 1)
+        assert saved(p, PROGRESS, version=1)["workflowVersion"] == 1
+        assert saved(p, PROGRESS)["workflowVersion"] == 2
+        assert latest["version"] != 2
 
 
 def exercise(tmp, name):
@@ -184,6 +204,7 @@ def free_first(tmp):
 if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         base = Path(folder)
+        existing_choice(base)
         free_first(base/"free")
         assert exercise(base/"a", "default") != exercise(base/"b", "ending-first")
     print("自由戏稿后定集、顺写和结局先行的取材、断点恢复、修订、汇总及采用依据通过")

@@ -297,6 +297,42 @@ func TestMaintenance(t *testing.T) {
 	}
 	checkFiles(t, repo, covered)
 	checkLinks(t, repo, covered)
+	checkWorkflowDefinitions(t, repo, covered)
+}
+
+// Definitions are selected by the authoring agent. Keep their discovery and
+// metadata in the standalone package, separate from the CLI help registry.
+func checkWorkflowDefinitions(t *testing.T, repo fs.FS, covered map[string]bool) {
+	const root = ".agents/skills/story-workflow/"
+	entry := source(t, repo, root+"SKILL.md")
+	for name := range covered {
+		if !strings.HasPrefix(name, ".agents/skills/") || path.Base(name) != "WORKFLOW.md" {
+			continue
+		}
+		rel, ok := strings.CutPrefix(name, root)
+		if !ok || !workflowListed(entry, rel, source(t, repo, name)) {
+			t.Errorf("%s: expected one linked, versioned definition under %sworkflows", name, root)
+		}
+	}
+}
+
+func workflowListed(entry, rel, body string) bool {
+	id := path.Base(path.Dir(rel))
+	return rel == "workflows/"+id+"/WORKFLOW.md" &&
+		regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`).MatchString(id) &&
+		strings.Contains(entry, "]("+rel+")") &&
+		regexp.MustCompile("(?m)^标识 `"+id+"`，版本 `[1-9][0-9]*`").MatchString(body)
+}
+
+func TestMaintenanceWorkflowDefinitions(t *testing.T) {
+	const rel = "workflows/extra/WORKFLOW.md"
+	const entry = "[试写](" + rel + ")"
+	const body = "# 试写\n\n标识 `extra`，版本 `1`。"
+	if !workflowListed(entry, rel, body) || workflowListed("", rel, body) ||
+		workflowListed(entry, rel, strings.Replace(body, "extra", "other", 1)) ||
+		workflowListed(entry, rel, strings.Replace(body, "1", "0", 1)) {
+		t.Fatal("workflow links, ids and positive revisions must agree")
+	}
 }
 
 // Scope discovery to product sources and regression tools. Local projects, scratch files and

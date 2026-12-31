@@ -10,6 +10,8 @@ from docdb_common import ENV, ROOT, STUDIO, Project, cmd, dump, read
 
 SKILLS = ROOT / ".agents/skills"
 ADAPT = [STUDIO, "--skill", "adapt"]
+RESERVED = ("story-project", "story-workflow", "story-organizer", "asset-extraction", "studio-adapter",
+            "demo-novel-to-screenplay", "demo-screenplay-to-storyboard")
 
 
 def assemble(tmp):
@@ -53,7 +55,7 @@ def assemble(tmp):
     opts = ["--role", "screenplay", "--keep", "6-7"]
     for role in ("assets", "project"):
         build(output / "invalid", "--role", role, "--keep", "12", fail=True)
-    for reserved in ("asset-extraction", "story-project", "story-organizer", "novel-to-screenplay"):
+    for reserved in (*RESERVED, "novel-to-screenplay", "screenplay-to-storyboard"):
         build(tmp / reserved, *opts, fail=True)
         assert not (tmp / reserved).exists()
     (source / "studio.json").write_text("{}")
@@ -146,10 +148,12 @@ def choices(tmp):
         (stray / "SKILL.md").write_text("ignored")
         pick("--use", stray.name, "--save", "unsupported", role=role, book=first, error="invalid choice")
         pick("--use", stray.name, error="职责不符")
-    for reserved in ("story-project", "story-organizer", "asset-extraction"):
-        (skills / reserved).mkdir(exist_ok=True)
+    for reserved in RESERVED:
+        if not (skills / reserved).exists():
+            shutil.copytree(SKILLS / reserved, skills / reserved)
         dump(skills / reserved / "studio.json", dict(role="screenplay", description="内置", explicitOnly=False))
         pick("--use", reserved, error="职责不符")
+    assert pick("--list")["options"] == []
     assert pick("--save", "fallback", book=first)["reason"] == "builtin"
     assert first.call("brief")["through"] == 0
     source = tmp / "writer"

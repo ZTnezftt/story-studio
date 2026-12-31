@@ -223,7 +223,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 库外整理与纯文本接收
 
-独立整理者仅移交获准的普通文件。`--skill intake` 只在本地检查指定包，按管理方给出的 KEY 预演同批私有新建请求，作品外独占输出。复用必须核对回执、实际版本、原文和关系。检查未决项与提案不自动采用、越界和循环拒绝、内容变化和未同步手改停止、失败无输出。整理者保留名不进入编剧或导演选择。
+独立整理者可只交阅读指引。核对接收清单、字段、大小和数量限制只留在管理方，接收示例与样包一致。`--skill intake` 只在本地检查指定包，按管理方给出的 KEY 预演同批私有新建请求，作品外独占输出。复用必须核对回执、实际版本、原文和关系。检查未决项与提案不自动采用、越界和循环拒绝、内容变化和未同步手改停止、失败无输出。整理者保留名不进入编剧或导演选择。
 
 对照样例的原文和单集逐行查漏。断开自由区后接收，停用输入、临时文件和旧库后只从已验证备份回读。用逐集材料和场块范围追溯旧依据，核对改动时的重写、候选、两次汇总和选稿。区分私有依据与公开引用，解压实际 ZIP 检查。链接、附件、同名、冲突和是否获准采用仍需人工核对。TestMaintenanceProjectOptions 另查只含位置参数的工具是否有说明和 CLI 用例。
 
@@ -231,15 +231,25 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 说明 `.agents/skills/story-project/references/intake.md` `.agents/skills/story-project/SKILL.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `design/headless/commands.md` `design/headless/parameters.md` `README.md`
 - 验证 `internal/skill/intake_test.go` `tests/creative_intake.py` `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/consistency.py` `internal/studio/language_test.go` `cmd/studio/maintenance_test.go`
 
+### 独立创作工作流
+
+选创作手法、给出规格、接入 Studio 分开决定。每份 WORKFLOW.md 只在工作流包维护，改正文提升版本并核对测试中的摘要。TestMaintenance 检查入口能找到对应定义，项目工具的选项仍在接入说明和 CLI 测试中核对。检查编剧、整理者和工作流分别复制以及工作流加编剧组合的引用、提示和调用边界。管理、编排、整理和演示入口即使误放角色标记也不能被选成创作者，演示命令单独保留。
+
+独立演练只用仓库外新目录和合成素材。分别试顺写、先交末集再回看、先冻结自然稿再给规格。换人时故意只留大纲、空文件、错误进度或缺复盘，逐项打开实际产物，核对最早缺口和可复用稿。再试同名伪指令、缺失的已选角色、受限入口、旧摘要和自定义流程。自动化校验包和工具行为，创作品质、是否盲测和时长依据单列。
+
+- 实现 `.agents/skills/story-workflow/SKILL.md` `.agents/skills/story-workflow/agents/openai.yaml` `.agents/skills/story-workflow/references/resume.md` `.agents/skills/story-workflow/workflows/default/WORKFLOW.md` `.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md` `.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md` `internal/skill/roles.go`
+- 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workflows.md`
+- 验证 `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/skill_adapter.py` `cmd/studio/maintenance_test.go`
+
 ### 项目管理与连续创作
 
-变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 2 版核对独立简报无集数和时长、自由稿未占用集号、版本与摘要不静默更新。分集后核对委托重新生效、片段版本与规格变更影响。
+变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 3 版核对独立简报无集数和时长、自由稿未占用集号、版本与摘要不静默更新。分集后核对委托重新生效、片段版本与规格变更影响。
 
 匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context、handoff 和 choose 读取自定义规划及配置，歧义需明确。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
 定长短剧用 --target-ms 与 --trial-ms 核对实际试读差额。目标随本集草稿独立保存，修订沿用，明确 --clear-target 撤销。读数按正文摘要复用。检查 targetMs、reviewHint、两向差额、无试读和取消后重放。检查 `creativeBasis.draftTrial`、续集不因纯计时变更待核、改词后不套旧读数、ZIP 不带计时记录。--review-from 在指定保存号读取选定区间的 notesJSON，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
 
-- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/workflows/default/WORKFLOW.md` `.agents/skills/story-project/workflows/ending-first/WORKFLOW.md` `.agents/skills/story-project/workflows/free-first/WORKFLOW.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
+- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
 - 说明 `README.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
 - 验证 `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
 

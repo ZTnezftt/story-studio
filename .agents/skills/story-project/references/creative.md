@@ -16,9 +16,9 @@
 
 ## 选择与保存
 
-工作流可用 `bin/studio --skill choose screenplay --list` 只列可用编剧，导演用 storyboard。返回 options 及可用时的 builtin，检查 explicitOnly。列举不传 --project、--use 或 --save，不选人、不改配置。下述自动选择为默认工作流的快捷方式。
+管理方可用 `bin/studio --skill choose screenplay --list` 只列可用编剧，导演用 storyboard。返回 options 及可用时的 builtin，检查 explicitOnly。列举不传 --project、--use 或 --save，不选人、不改配置。下述选择规则仅适用于受管项目的编剧和导演。
 
-用 `bin/studio --skill help` 查看本地工具。默认读取可执行文件所在 bin 目录上级的 .agents/skills，另装时用 `--skills DIR` 明确指定受信的 Skill 根目录。管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。这两项均不参与选择。只查资料、导出或按已给定的入口受托交稿时无需选择。
+用 `bin/studio --skill help` 查看本地工具。默认读取可执行文件所在 bin 目录上级的 .agents/skills，另装时用 `--skills DIR` 明确指定受信的 Skill 根目录。管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。工作流、整理者、管理方、资产提取、适配工具和两个 demo 的内置名称不能用于创作者副本。演示转换仅供明确的联调任务。只查资料、导出或按已给定的入口受托交稿时无需选择。
 
 ```sh
 bin/studio --skill choose screenplay --project "$P"

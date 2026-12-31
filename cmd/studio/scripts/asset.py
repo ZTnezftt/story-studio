@@ -392,7 +392,10 @@ class Library:
     def style(self):
         return next((row for row in self.rows(type=STYLE) if row['id']==STYLE_ID), None)
 
-    def overview(self):
+    def overview(self, summary):
+        if summary:
+            counts = Counter(c['data']['kind'] for c in self.cards.values())
+            return dict(hasStyle=self.style() is not None, counts={kind:counts[kind] for kind in KINDS})
         groups = {kind: [] for kind in KINDS}
         for card in self.find('', None):
             if card['kind'] in groups:
@@ -610,33 +613,85 @@ class Library:
                 result['expansion'] = dict(mode=expand,nodes=self.graph.expand(roots,history))
         return result
 
-    def uses(self, term, role, ep, exact, related, view):
-        key = self.resolve(term)
+    def uses(self, args, view):
+        # Decode only names and roles. Never forward batch fields as Studio requests.
+        batch = 'batch' in args
+        if batch:
+            try:
+                queries = json.loads(args['batch'])
+            except (ValueError, RecursionError):
+                raise ScriptInputError('INVALID_REQUEST','/batch','--batch 需要 JSON 数组') from None
+            if not isinstance(queries,list) or not 1 <= len(queries) <= 100:
+                raise ScriptInputError('INVALID_REQUEST','/batch','--batch 需要 1 至 100 项')
+        else:
+            need(args.get('name'), 'asset uses 需要名称或 --batch')
+            queries = [dict(name=args['name'])]
+        ep, related = args.get('episode'), args.get('related')
+        requests = []
+        consumers = defaultdict(list)
+        for index, query in enumerate(queries):
+            if (not isinstance(query,dict) or set(query)-{'name','role'}
+                    or not isinstance(query.get('name'),str) or not query['name'].strip()
+                    or 'role' in query and (query['role'] not in ROLES or 'role' in args)):
+                raise ScriptInputError('INVALID_REQUEST',f'/batch/{index}',
+                    f'--batch 第 {index+1} 项需要 name，可选 role 为 setting、visible、screen、voice，不能重复指定 --role')
+            role = query.get('role',args.get('role'))
+            try:
+                key = self.resolve(query['name'])
+            except ValueError as exc:
+                if not batch:
+                    raise
+                raise ScriptInputError(getattr(exc,'code','INVALID_REQUEST'),f'/batch/{index}/name',
+                                       f'--batch 第 {index+1} 项：{exc}') from None
+            paths = {key:[]} if args.get('exact') else self.graph.consumers(key, related, with_paths=view=='detail' and related)
+            requests.append((key,role,paths))
+            for target in paths:
+                consumers[target].append(index)
         selected = set(self.episode_boards(ep)) if ep is not None else None
         if self.selection:
             if ep is not None:
                 need(ep <= self.selection['episodes'], '所选剧本没有第 %d 集' % ep)
             selected = self.chosen if selected is None else selected & self.chosen
         detail = view == 'detail'
-        paths = {key:[]} if exact else self.graph.consumers(key, related, with_paths=detail and related)
-        found = defaultdict(dict)
+        # Scan all pages once and preserve reference order for detail/related.
+        found = [defaultdict(dict) for _ in requests]
         for item in self.rows(type=self.use, fields=['id', 'data', 'refs']):
             bid = item['data']['boardId']
             if selected is not None and bid not in selected:
                 continue
             need(bid in self.boards(), f'{item["id"]} 的 boardId 无匹配分镜，请用 asset boards 核对')
-            used = [r for r in elements(item) if r['target'] in paths and (not role or role==r['kind'])]
-            if used:
+            matches = defaultdict(list)
+            for ref in elements(item):
+                for index in consumers.get(ref['target'], ()):
+                    role = requests[index][1]
+                    if not role or role == ref['kind']:
+                        matches[index].append(ref)
+            if matches:
                 bindings = refs(item,'of_shot')
                 need(len(bindings)==1, f'{item["id"]} 应有一条 of_shot，请核对镜头绑定')
                 sid = bindings[0]['target']
-                found[bid][sid] = (used,item) if detail else None
+                for index,used in matches.items():
+                    found[index][bid][sid] = (used,item) if detail else None
+        ordered = {}
+        results = []
+        for (key,role,paths),hits in zip(requests,found):
+            row = self.usage_groups(key,role,paths,hits,view,related,ordered if batch else None)
+            if batch:
+                row['role'] = role
+            results.append(row)
+        return results if batch else results[0]
+
+    def usage_groups(self, key, role, paths, found, view, related, ordered):
+        detail = view == 'detail'
         groups = []
         # Keep the board's saved order and reject dangling bindings even for counts.
         fields = ('key', 'refs', 'version', 'data') if detail else ()
         for b,by_id in found.items():
             shot_list = []
-            for i,s in enumerate(self.shots(b, *fields),1):
+            if ordered is not None and b not in ordered:
+                ordered[b] = list(self.shots(b, *fields))
+            shots = ordered[b] if ordered is not None else self.shots(b, *fields)
+            for i,s in enumerate(shots,1):
                 if s['id'] in by_id:
                     if not detail:
                         shot_list.append(i)
@@ -851,6 +906,10 @@ class Library:
                 for reason in discrepancies(hits,roles,kind,maybe):
                     flag(reason,where)
                 if text:
+                    # One mention per shot across picture and spoken words. Exclude
+                    # cast lists, speaker labels and ambiguous aliases.
+                    if hits.intersection(('picture','audioText')):
+                        flag('mention',where)
                     for clue in text_contrasts(hits,roles,kind,maybe):
                         flag(clue,where)
         result = dict(key=short(key) if key else None,labels=sorted(labels),boardCount=len(selected),
@@ -1361,13 +1420,12 @@ def run(call, action, args):
     if action == 'read':
         return dict(result, **lib.read(args['name'], args.get('version')))
     view = 'count' if args.get('count') else 'episodes' if args.get('episodes') else 'detail' if args.get('detail') else 'summary'
-    ops = dict(overview=lib.overview, boards=lambda: list(lib.boards().values()),
+    ops = dict(overview=lambda: lib.overview(args.get("summary")), boards=lambda: list(lib.boards().values()),
                audit=lambda: audit_result(lib, args.get('summary')),
                find=lambda: lib.find(args.get('text', ''), args.get('kind')),
                show=lambda: lib.show(args['name']),
                why=lambda: lib.why(args['name']),
                resolve=lambda: lib.expand(args['name'], args.get('version')),
-               uses=lambda: lib.uses(args['name'], args.get('role'), args.get('episode'),
-                                     args.get('exact'), args.get('related'), view),
+               uses=lambda: lib.uses(args, view),
                shot=lambda: lib.shot(args['episode'], args['number'], args.get('board'), args.get('expand')))
     return dict(result, data=ops[action]())

@@ -292,6 +292,21 @@ def run():
     # Inherited variants and components need the asset helper's traversal.
     direct=helper('uses','box','--exact','--role','visible','--detail')
     assert helper('uses','box')['groups']==[dict(episode=1,board=b,shots=[1,2])]
+    catalog=helper('overview')
+    assert helper('overview','--summary')==dict(hasStyle=bool(catalog['style']),
+            counts={k:len(catalog[k]) for k in ('character','prop','location')})
+    items=[dict(name='box',role='visible'),dict(name='room'),dict(name='box',role='voice')]
+    for flags in [[],['--related','--detail'],['--exact','--count']]:
+        multi=helper('uses','--batch',json.dumps(items),*flags)
+        assert len(multi)==len(items)
+        for item,hit in zip(items,multi):
+            role=item.get('role')
+            assert hit==dict(helper('uses',item['name'],*(['--role',role] if role else []),*flags),role=role)
+    for bad in ['[]','[','{}','[1]','[{"name":"box","role":"typo"}]',
+                '[{"name":"box","op":"save"}]','[{"name":"box"},{"name":"missing"}]',json.dumps(items*34)]:
+        helper('uses','--batch',bad,error='--batch')
+    helper('uses','--batch',json.dumps(items),'--role','visible',error='--batch')
+    helper('uses','box','--batch','[]',error='--batch')
     assert helper('uses','box','--count')=={'key':'box','count':2,'episodeCount':1}
     assert helper('uses','box','--exact','--count')=={'key':'box','count':1,'episodeCount':1}
     compared = helper('compare','箱子','--text','--episode',1)

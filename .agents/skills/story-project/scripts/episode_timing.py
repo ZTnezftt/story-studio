@@ -6,7 +6,7 @@ MAX_MS = 9007199254740991
 
 def options(parser):
     parser.add_argument("--short-drama", action="store_true", help="汇总所读范围的发声字数，分镜列出画面同文")
-    parser.add_argument("--target-ms", type=int, help="单集目标毫秒数，和实测试读或已填齐的镜长合计对照")
+    parser.add_argument("--target-ms", type=int, help="单集目标毫秒数，save 随内部草稿保存并在修订时沿用，read 只作本次对照")
 
 
 def settings(args):
@@ -83,6 +83,10 @@ def stats(episode, shots=None, target_ms=None, short_drama=False, trial_ms=None)
             result["spokenBlocks"] = [dict(key=b["key"], kind=b["kind"], spokenChars=count(b)) for b in lines]
             if trial_ms is not None:
                 result["trialDifferenceMs"] = trial_ms - target_ms
+                if trial_ms > target_ms:
+                    result["reviewHint"] = "试读超出目标，先复核剧本容量和表演节奏，获准修订后重读再采用"
+                elif trial_ms < target_ms:
+                    result["reviewHint"] = "试读短于目标，核对无声动作、停顿和并行表演，不能据此判定成片偏短"
         return result
 
     elapsed, timeline, long_shots, missing = 0, [], [], []
@@ -117,6 +121,9 @@ def stats(episode, shots=None, target_ms=None, short_drama=False, trial_ms=None)
         result["durationMs"] = elapsed
         if target_ms is not None:
             result["differenceMs"] = elapsed - target_ms
+            if elapsed != target_ms:
+                direction = "超出" if elapsed > target_ms else "短于"
+                result["reviewHint"] = f"分镜计划{direction}目标，核对镜长分配。若剧本容量冲突，先按授权修订并采用，再换版受影响的分镜"
 
     if short_drama:
         check_pictures(result, shots)
@@ -137,4 +144,6 @@ def summary(stats):
             parts.append(f"与目标相差 {delta:+d} 毫秒")
     if "spokenBlocks" in stats and "trialMs" not in stats:
         parts.append("尚无试读时长，按表演节奏连读并核对停顿、动作和留白")
+    if "reviewHint" in stats:
+        parts.append(stats["reviewHint"])
     return "，".join(parts + stats["warnings"])

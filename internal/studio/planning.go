@@ -235,11 +235,11 @@ func selectPlan(text string, n int, requested []int) planSection {
 // objects would also make cited workspace Markdown visible in exports.
 type draftTrial struct {
 	TrialMS     int    `json:"trialMs"`
-	TargetMS    int    `json:"targetMs,omitempty"`
 	EpisodeHash string `json:"episodeHash"`
 }
 
 type draftPlanning struct {
+	TargetMS    int `json:"targetMs,omitempty"`
 	Trial       *draftTrial
 	Previous    *checkoutBasis
 	SourceIDs   map[string]string
@@ -393,7 +393,7 @@ func draftNumber(id string) int {
 	return n
 }
 
-// A confirmation of episode N can update its automatic N-1 pin or trial time without
+// A confirmation of episode N can update its automatic N-1 pin or timing metadata without
 // changing anything read by N+1. Compare the saved objects, including all
 // scene fields, sources and other inputs. Never rewrite historical pins.
 func onlyContinuityMetadataChanged(before, after *Object, previous string) bool {
@@ -413,7 +413,8 @@ func onlyContinuityMetadataChanged(before, after *Object, previous string) bool 
 		plan, _ := body["planning"].(M)
 		inputs, _ := plan["inputs"].(M)
 		pins[i] = enc([]any{inputs[previous], plan["previous"]})
-		trials[i] = enc(plan["trial"])
+		trials[i] = enc([]any{plan["trial"], plan["targetMs"]})
+		delete(plan, "targetMs")
 		delete(plan, "trial")
 		pin, ok := inputs[previous].(json.Number)
 		if official, exists := plan["previous"].(M); exists {
@@ -716,7 +717,10 @@ func (s *session) creativeBasis(draft *Object) M {
 		"draft": draft.ID, "draftVersion": draft.Version, "number": n,
 		"plan": p.Plan, "planVersion": p.Version, "inputs": p.Inputs, "notes": p.Notes,
 		"config": p.Config, "previous": p.Previous, "noteLines": p.NoteLines, "scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
-	if t := p.Trial; t != nil && t.TrialMS > 0 && t.TrialMS <= maxDurationMs && t.TargetMS >= 0 && t.TargetMS <= maxDurationMs && validDigest(t.EpisodeHash) {
+	if p.TargetMS > 0 && p.TargetMS <= maxDurationMs {
+		basis["targetMs"] = p.TargetMS
+	}
+	if t := p.Trial; t != nil && t.TrialMS > 0 && t.TrialMS <= maxDurationMs && validDigest(t.EpisodeHash) {
 		basis["draftTrial"] = t
 	}
 	return basis

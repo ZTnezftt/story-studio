@@ -301,7 +301,7 @@ func assetDisplay(op string, fields studio.M) {
 	switch op {
 	case "audit":
 		if accuracy, ok := fields["accuracy"].(studio.M); ok {
-			fields["accuracy"] = fmt.Sprintf("按 %v 组角色与道具核对 %v 镜，跳过 %v 镜。%v 镜有 %v 条发声差异。按同份选稿用 asset compare --all --text 查文字线索",
+			fields["accuracy"] = fmt.Sprintf("按 %v 组角色与道具核对 %v 镜，跳过 %v 镜。%v 镜有 %v 条发声差异。发声差异为零也要复核局部出镜和明确别名。按同份选稿用 asset compare --all --text --summary 查文字线索",
 				accuracy["checkedFamilies"], accuracy["checkedShots"], accuracy["skippedShots"], accuracy["suspectShots"], accuracy["findingCount"])
 			fields["signals"] = accuracy["counts"]
 			if fmt.Sprint(accuracy["findingCount"]) != "0" {

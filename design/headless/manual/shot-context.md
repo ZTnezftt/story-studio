@@ -2,6 +2,8 @@
 
 每稿 `timing` 给出已填镜长的镜数 `estimatedShots`、缺项数 `missingDurations`、已知合计 `knownDurationMs`、含台词或旁白的镜数 `voicedShots` 和正文字数 `spokenChars`。可传正整数 `targetMs` 表示单集目标毫秒数。镜长齐全才有 `durationMs`，同时指定目标才有 `differenceMs`（总镜长减目标）。字数不换算成时长。
 
+只统计分镜发声量时运行 `bin/studio "$P" shot-context '{"speechSummary":true,"limit":20}'`。可用 target 指定剧本、单集或整板。逐稿按首现顺序列 `speakers`，每行按实际 speaker 原名累计 `cues` 和 `spokenChars`。空名独立计数。同镜多人或多条逐条算，按 audio 正文中的 Unicode 字母和数字计字，排除标点、备注和音效。整稿镜长和缺项见 timing。多稿逐稿分列，pageCounts 是本页所有稿的合计。沿 next 翻页，交付只汇总预览选中的 board 并固定 at。不能与局部选镜、after、neighbors、terms、outline、compareSpeech 合用。查实际差异还需另读原文。
+
 本地只读，适用于 CLI 和 NDJSON。把 P 换成作品目录，T 指向作品外的私有临时目录。命令读取业务保存记录，不领锁、不写批注、不切换剧本、不签发版本。
 
 ## 先核对范围

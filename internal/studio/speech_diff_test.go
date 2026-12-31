@@ -133,6 +133,15 @@ func TestSpeechDiffRepetitionsAndEdits(t *testing.T) {
 		!strings.Contains(enc(diff[2]["script"]), "乙") || !strings.Contains(enc(diff[2]["audio"]), "丙") {
 		t.Fatal(diff)
 	}
+	// A transposition is represented by the two ends of the move, not
+	// two independent errors. The original repeated lines are still valid.
+	swapped := append([]M{}, clean...)
+	swapped[5], swapped[6] = swapped[6], swapped[5]
+	moves := compare(swapped)
+	if len(moves) != 2 || !(enc(moves[0]["audio"]) == "[]" && enc(moves[1]["script"]) == "[]" ||
+		enc(moves[0]["script"]) == "[]" && enc(moves[1]["audio"]) == "[]") {
+		t.Fatal(moves)
+	}
 	replay := append(append([]M{}, clean...), clean[len(clean)-1])
 	if diff := compare(replay); len(diff) != 1 || enc(diff[0]["script"]) != "[]" || !strings.Contains(enc(diff[0]["audio"]), "🌙") {
 		t.Fatal(diff)

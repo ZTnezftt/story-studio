@@ -178,13 +178,32 @@ def trial_handoff(root):
         p.call("export",format="zip",output=str(archive),checklist=True)
         with zipfile.ZipFile(archive) as z:
             for name in z.namelist():
-                for private in (b"trialMs",b"55000",b"70250",b"episodeHash",b"draftTrial"):
+                for private in (b"targetMs",b"trialMs",b"55000",b"70250",b"episodeHash",b"draftTrial"):
                     assert private not in z.read(name)
         p.save(dict(requestId="replace", mode="edit", edits=[p.edit(saved["keys"]["b2"],dict(text="改过的台词"))]))
         review=run(p,"read","--target",ep)
+        assert "目标 60000" in review and "相差 +47900" in review and "分镜计划超出" in review
         assert "旧版试读未套用" in review and "整集试读 70250" not in review
         assert "整集试读 55000" in run(p,"read","--target",saved["keys"]["e1"])
         assert "整集试读 70250" in run(p,"read","--number",2)
+        assert "试读短于" in run(p,"read","--number",1)
+        # A target can outlive a trial or exist without one. Read overrides are transient.
+        for rev, flags, goal in [(1,[],60000),(2,["--target-ms",65000],65000),(3,["--clear-target"],None)]:
+            ctx=root/f"change{rev}"
+            run(p,"context",2,"--revise",rev,"--out",ctx)
+            dump(src,episode(2,290))
+            args=["save",ctx,src,"--request-id",f"new{rev}","--revise",rev]
+            if rev==1:
+                run(p,*args,"--clear-target","--target-ms",65000,error="--clear-target")
+            run(p,*args,*flags)
+            assert "已核回执" in run(p,*args,*flags)
+            now=run(p,"read","--number",2)
+            assert "70250" not in now
+            if goal is None:
+                assert "目标 " not in now
+            else:
+                assert f"目标 {goal}" in now and "尚无试读" in now
+        assert "目标 60000" in run(p,"read","--target",ep)
         assert p.call("check")["verified"]
 
 if __name__=="__main__":

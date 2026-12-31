@@ -129,7 +129,7 @@ bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/ep
 
 离线单集草稿用 `prepare.py --draft-request 集号 --request-id 请求号` 仅准备内部笔记请求。项目内连续创作仍用 `episode.py context` 和 `save` 核对规划、采用范围及真实保存结果。
 
-交分镜前按[分镜交接](storyboard.md#声音复核)逐镜试读、逐场对照。管理方保存后按回执的分镜 ID 和提交号读完整 `shot-context`，逐场核对 `script` 和 `shots[].audio`。例如用 `bin/studio "$P" shot-context '{"target":"分镜ID","selection":"all","compareSpeech":true}'` 查看当前稿，核对历史稿时再传 `at`。`speechDiff` 按出现顺序列出含标点的文字和发声者差异，原句缺失可看前后镜号。重复语句的具体位置请结合上下文核实。核实 `basisAt`，别拿新版剧本误判旧分镜。只读摘要、单镜或 `outline` 会遗漏上下文。`review` 只列结构缺项，即使为空也要串读。发现错漏时回到具体镜头和原句，按授权修订，再核对相邻切点。
+交分镜前按[分镜交接](storyboard.md#声音复核)逐镜试读、逐场对照。管理方保存后按回执的分镜 ID 和提交号读完整 `shot-context`，逐场核对 `script` 和 `shots[].audio`。例如用 `bin/studio "$P" shot-context '{"target":"分镜ID","selection":"all","compareSpeech":true}'` 查看当前稿，核对历史稿时再传 `at`。`speechDiff` 按出现顺序列出含标点的文字和发声者差异，原句缺失可看前后镜号。重复语句的具体位置请结合上下文核实。核实 `basisAt`，别拿新版剧本误判旧分镜。只读摘要、单镜或 `outline` 会遗漏上下文。`review` 只列结构缺项，即使为空也要串读。同一差异范围可能包含多处问题，按原句、发声人和播放顺序分别查漏读、改词、错人和倒序，核实重复是否为有意回放。统计用 `shot-context` 的 `speechSummary`，不能用字数或差异范围数直接判错。发现错漏时回到具体镜头和原句，按授权修订，再核对相邻切点。
 
 `prepare.py`、逐集脚本和 `rebind.py` 可加 `--target-ms` 标明委托的单集目标毫秒数。`--short-drama` 可看[分段字数](episodes.md#短剧复盘)或回看分镜中画面文字完全相同的镜头 `matchingPictureText`，机位和运动需另看实稿。两项均可省略，不能用于 `--excerpt`。剧本按对白和旁白正文分别统计。分镜只汇总发声字数，保留原说话人，按实际 `audio[].text` 的字母与数字（含汉字）统计。标点、人物名栏、空格、备注和音效不计。这些数字只用于复盘，不换算成语音时长，报告不写入作品。
 

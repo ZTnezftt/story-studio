@@ -61,12 +61,16 @@ bin/studio "$P" aggregate '{"collection":"shots","parent":"BOARD_ID","metrics":{
 ## 一次找齐位置和重复组
 
 ```sh
+bin/studio "$P" search '{"q":"钥匙","kind":"shot","countOnly":true}'
+bin/studio "$P" search '{"q":"钥匙","kind":"shot","summaryOnly":true,"limit":20}'
 bin/studio "$P" search '{"q":"钥匙","kind":"block","root":"SCRIPT_ID"}'
 bin/studio "$P" search '{"q":"门厅","kind":"paragraph","root":"NOVEL_ID","at":2}'
 bin/studio "$P" search '{"duplicates":true,"kind":"block","root":"SCRIPT_ID"}'
 bin/studio "$P" search '{"duplicates":true,"kind":"shot"}'
 bin/studio "$P" asset compare 钥匙 --summary
 ```
+
+普通 `search` 用 `countOnly` 返回全范围命中对象数 `count`，不传 offset 或 limit。同一镜命中多次也只算一次。用 `summaryOnly` 保留 ID、版本、根和简要定位，省去摘录、重复的父级 ID 及关联镜头样例。按返回的 at、nextOffset 续页。这两种方式互斥，均不用于 duplicates。检索包括可搜索字段和对象 ID，不能推断出镜或发声。查直接登记用 [asset uses --batch](assets.md#用料和正文各说了什么)，查分镜发声字数用 [shot-context](shot-context.md)。
 
 看 `location`、`shotCount` 和 `shots`。重复组按完整对白或画面文字相等统计，示例最多八项。分页固定 `data.at`，把 `nextOffset` 作为下一次 offset。`impact` 的 `groupBy=episode` 返回 `unit=episode`、`total` 集和跨页去重的 `totalShots` 镜。先取计数再决定需要哪些明细，未读完的页明确标为未核。
 

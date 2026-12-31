@@ -144,6 +144,10 @@ def verify(tmp, compound=False):
     assert selected(right,'compare','--all')['items']==[]
     assert selected(wrong,'compare','key','--text')['counts']['pictureNameOnly']==1
     assert selected(right,'compare','key','--summary')['counts']['visible']==1
+    doctor=selected(right,'compare','doctor','--text','--summary')['counts']
+    assert doctor['mention']==2 and doctor['screen']==1 and not doctor.get('visible') and not doctor.get('voice')
+    lin=selected(right,'compare','lin','--text','--summary')['counts']
+    assert lin['mention']==1 and lin['voice']==1 and not lin.get('visible')
     assert selected(right,'compare','钥匙','--literal')['counts']['picture']==1
     assert selected(wrong,'compare','--all','--episode',1,'--board',first)==scan
     assert 'items' not in selected(wrong,'audit','--summary')['accuracy']
@@ -198,6 +202,9 @@ def verify(tmp, compound=False):
     register('fix',[fix],[])
     assert selected(selection(first,'fixed.json'),'audit')['status']=='registered'
     assert selected(wrong,'audit')==audit
+    historical = selected(wrong,'uses','--batch','[{"name":"lin","role":"visible"},{"name":"key"}]')
+    assert historical == [dict(selected(wrong,'uses','lin','--role','visible'),role='visible'),
+                          dict(selected(wrong,'uses','key'),role=None)]
     assert selected(wrong,'compare','--all')==scan
     assert '项目或读取位置变化' in run(p,'asset','plan',tmp/'edit.json',fail=True)
     with p.lock('agent/editor'):

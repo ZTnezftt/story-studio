@@ -63,19 +63,23 @@ bin/studio "$P" asset compare 钥匙 --selection-file "$T/review.json" --episode
 
 默认只对照角色发声与登记。发声者与角色卡名或明确别名须完整对应，不截掉括号后缀。只命中跨角色的重名词时留待辨认，不据此推断多登或漏登。`speakerWithoutVoice` 表示发声者有对应卡而该镜未登记该角色发声，`voiceWithoutSpeaker` 则表示已登记发声却未找到对应的发声名。先核对声音切分、别名、旁白和身份是否公开。匿名、未建卡或重名的声音仍需逐句核对。发声差异、名单和文字线索独立列出，均不改写登记状态。
 
-需要比对文字时使用 `asset compare --all --text --selection-file 预览.json`。`textCounts`、`textItems` 分开列出文字与登记的差异。单卡用 `asset compare 短名 --text` 看本卡的 `counts` 和 `examples`。`pictureNameOnly` 指画面出现该名称、未登记现场或屏内。`visibleNoName` 指登记了现场而画面未写名称。`actionNameOutsideCast` 指剧本动作提及，名单无对应姓名。逐项回看原句和上下镜，例如“门口没有钥匙”也能匹配“钥匙”，代词可能对应真实出镜者。切勿按匹配结果批量改卡。
+需要比对文字时使用 `asset compare --all --text --selection-file 预览.json`。`textCounts`、`textItems` 分开列出文字与登记的差异。单卡用 `asset compare 短名 --text --summary` 同看 counts 的 mention（画面或对白正文含无歧义名称或别名，同镜只计一次）、visible（直接可见登记）、voice（直接发声登记）和 screen（屏内登记）。缺失的计数为零。发声者栏、名单和剧本动作不计入 mention。去掉 --summary 展开 examples。`pictureNameOnly` 指画面出现该名称、未登记现场或屏内。`visibleNoName` 指登记了现场而画面未写名称。`actionNameOutsideCast` 指剧本动作提及，名单无对应姓名。逐项回看原句和上下镜，例如“门口没有钥匙”也能匹配“钥匙”，代词可能对应真实出镜者。切勿按匹配结果批量改卡。
 
 每一行给出 `episode`、`board`、`basisAt`、`no`、`key`、`asset`、`bindings`、`evidence` 和 `reasons`。复核后再决定修改登记、修订画面或保留例外。此操作只读，不修改稿件和登记。
 
 ## 用料和正文各说了什么
 
 ```sh
+bin/studio "$P" asset overview --summary
+bin/studio "$P" asset uses --batch '[{"name":"甲","role":"visible"},{"name":"甲","role":"voice"},{"name":"钥匙"}]' --exact --count
 bin/studio "$P" asset uses 钥匙 --count
 bin/studio "$P" asset uses 钥匙 --episodes --format agent
 bin/studio "$P" asset compare 钥匙 --summary
 bin/studio "$P" asset compare 甲 --episode 3 --board BOARD_ID
 bin/studio "$P" asset compare 手机 --literal
 ```
+
+`asset overview --summary` 只看画风是否登记及三类卡片数量。查某类名单用 `asset find --kind location` 等。多项反查用 `asset uses --batch` 代替单个名称，传 1 至 100 项 JSON 数组。每项填 name，可单独填 role，或统一传 --role，两处不能同时指定。共用保存点、--selection-file、--episode、派生范围和输出方式。data 按输入顺序逐项返回单查结果及 role（不限时为 null）。任一项无效整批报错。按角色核对时分别查 visible、screen、voice，再用 search 或 compare 查看词面，两类计数不能互相替代。
 
 `uses` 的 count 按镜头 ID 去重，episodeCount 按单集 ID 去重。`--episodes` 逐集列 episodeId、集号、镜数、独立稿数。默认含派生，同集多稿各计镜数。同序号的不同剧本分开统计。`--format agent` 按分镜或单集分行，需要分组 JSON 时另加 `--json-out 新文件`。
 

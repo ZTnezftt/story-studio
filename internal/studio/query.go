@@ -100,13 +100,16 @@ func (s *session) query(op string, r M) M {
 		offset := integer(r, "offset")
 		ensure(offset >= 0, "offset")
 		q := ""
+		countOnly, summary := r["countOnly"] == true, r["summaryOnly"] == true
 		var locations *searchLocations
 		if op == "search" {
 			out["at"] = at
 			locations = &searchLocations{s, at, map[string]*Object{}, map[string]int{}}
 			if r["duplicates"] == true {
+				ensure(!summary && !countOnly, "duplicates cannot be combined with summaryOnly or countOnly")
 				return locations.duplicates(r, out, space, offset, limit)
 			}
+			ensure(!countOnly || !summary && r["offset"] == nil && r["limit"] == nil, "countOnly cannot be combined with summaryOnly, offset or limit")
 			q = need(r, "q")
 		}
 		rows := []M{}
@@ -121,14 +124,22 @@ func (s *session) query(op string, r M) M {
 			if q != "" && !strings.Contains(plain, q) && !strings.Contains(id, q) {
 				continue
 			}
-			if skipped < offset {
+			if countOnly || skipped < offset {
 				skipped++
 				continue
 			}
-			rows = append(rows, M{"id": id, "kind": o.Kind, "root": o.Root, "version": o.Version, "commit": o.Commit, "excerpt": o.excerpt(plain, q)})
+			row := M{"id": id, "kind": o.Kind, "root": o.Root, "version": o.Version}
+			if !summary {
+				row["commit"], row["excerpt"] = o.Commit, o.excerpt(plain, q)
+			}
+			rows = append(rows, row)
 			if len(rows) > limit {
 				break
 			}
+		}
+		if countOnly {
+			out["count"] = skipped
+			return out
 		}
 		if len(rows) > limit {
 			out["nextOffset"] = offset + limit
@@ -137,10 +148,17 @@ func (s *session) query(op string, r M) M {
 		if locations != nil {
 			for _, row := range rows {
 				if loc := locations.locate(s.get(str(row, "id"), at)); len(loc) > 0 {
+					if summary {
+						for _, key := range []string{"board", "episode", "scene", "screenplay"} {
+							delete(loc, key)
+						}
+					}
 					row["location"] = loc
 				}
 			}
-			locations.linkShots(rows)
+			if !summary {
+				locations.linkShots(rows)
+			}
 		}
 		out["items"] = rows
 		return out

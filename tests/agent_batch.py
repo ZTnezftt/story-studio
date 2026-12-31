@@ -80,6 +80,8 @@ def verify(root):
     agent = subprocess.check_output([STUDIO,p.path,'asset','uses','key','--episodes','--format','agent',
                                      '--json-out',root/'uses.json'],text=True,env=ENV,timeout=60)
     assert 'episodeId' in agent and len(agent.splitlines())>=60 and json.loads((root/'uses.json').read_text())['data']==uses
+    batch = p.asset('uses','--batch','[{"name":"key"},{"name":"room","role":"setting"}]','--episodes')['data']
+    assert batch[0]==dict(uses,role=None) and batch[1]['count']==915
     assert uses['count']==61 and uses['episodeCount']==60 and uses['episodes'][1]['boards']==2
     audit = p.asset('audit','--summary')['data']
     assert audit['boardCount']==61 and audit['missingShotCount']==0 and audit['mapped']==915

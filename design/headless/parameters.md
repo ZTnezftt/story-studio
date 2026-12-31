@@ -35,14 +35,16 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `q`、`duplicates` | `search` |
+| `summaryOnly` | `search`、`shot-context` |
 | `requestIds` | `change-summary` |
 | `select` | `get`、`find`、`context` |
 | `where`、`search`、`link`、`sort` | `find`、`aggregate` |
 | `metrics` | `aggregate` |
 | `groupBy` | `aggregate`、`impact` |
-| `countOnly`、`locate` | `impact` |
+| `countOnly` | `search`、`impact` |
+| `locate` | `impact` |
 | `before` | `context` |
-| `shotKey`、`neighbors`、`selection`、`summaryOnly`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
+| `shotKey`、`neighbors`、`selection`、`speechSummary`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
 | `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |
@@ -108,6 +110,6 @@
 | `file` | `asset plan` |
 | `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset compare`、`asset audit`、`asset plan` |
 | `--version` | `asset read`、`asset resolve` |
-| `--exact`、`--related`、`--role`、`--episodes`、`--detail`、`--count` | `asset uses` |
+| `--batch`、`--exact`、`--related`、`--role`、`--episodes`、`--detail`、`--count` | `asset uses` |
 | `--selection-file` | `asset uses`、`asset compare`、`asset audit` |
-| `--summary` | `asset uses`、`asset compare`、`asset audit` |
+| `--summary` | `asset overview`、`asset uses`、`asset compare`、`asset audit` |

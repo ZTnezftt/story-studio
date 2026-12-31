@@ -70,7 +70,7 @@ bin/studio "$P" impact '{"collection":"shots","locate":true}'
 
 交接时记录已读范围 `(after, through]`、已审集与镜头、待办、候选和外部文件。`handoff` 指定 after 时会列出所选规划和配置的 `planningChanges`。`episode-context` 列出同一集的分镜及相关手改，`plan.changedSinceAfter` 可提示范围外的规划变动。接班先看 `draftProgress` 与 `draftReview` 标出的集，按 `workspace=both` 分页核对变更。编号规划可按集号重取，行号仅适合已核实的自由规划。核对多笔写入用 `change-summary` 的 `requestIds`，详见[改稿核对](../../../../design/headless/manual/shot-context.md#按请求号核对改稿)。
 
-`search` 默认只查 `creative`，内部资料用 `internal`，双区用 `both`。查询按原文匹配，区分大小写，外部修改需同步后才可检索。摘要最多 120 个 Unicode 字符，优先显示命中的草稿正文。只匹配 ID 时显示 ID。
+`search` 默认只查 `creative`，内部资料用 `internal`，双区用 `both`。查询按原文匹配，区分大小写，外部修改需同步后才可检索。摘要最多 120 个 Unicode 字符，优先显示命中的草稿正文。只匹配 ID 时显示 ID。仅数命中对象用 countOnly，按页查位置用 summaryOnly，不混用。核对正式稿用 formal-versions，换版影响用 shot-context。
 
 `export` 无参数生成新 ZIP，`{"preview":true}` 仅列文件与提醒。只传 target 时返回单对象 Markdown。分镜可用 `format:"text"` 导出逐镜文字稿。多稿整包须传 `format:"zip"` 和剧本 target，必要时用 boardByEpisode 按集选分镜。剧本包默认不附小说或全局资产笔记。核对授权后用 novelId 附指定原文，includeAssetNotes=true 附全局资产引用笔记。用同一保存点和选稿参数交付，详见[交付说明](../../../../design/headless/delivery.md)。
 
@@ -78,6 +78,7 @@ bin/studio "$P" impact '{"collection":"shots","locate":true}'
 
 ```sh
 bin/studio "$P" change-summary '{"workspace":"both","limit":20}'
+bin/studio "$P" shot-context '{"speechSummary":true}'
 bin/studio "$P" shot-context '{"after":5,"at":8,"summaryOnly":true}'
 bin/studio "$P" shot-context '{"after":5,"at":8,"selection":"all"}' --format agent
 bin/studio "$P" batch-refs '{"at":8,"targets":["镜头ID",{"target":"块ID","version":2}]}'

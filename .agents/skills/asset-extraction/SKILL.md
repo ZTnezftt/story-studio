@@ -74,6 +74,7 @@ bin/studio "$P" asset find 手电筒
 bin/studio "$P" asset read torch
 bin/studio "$P" asset read stairs --version 1
 bin/studio "$P" asset uses 手电筒 --related
+bin/studio "$P" asset uses --batch '[{"name":"甲","role":"visible"},{"name":"甲","role":"voice"}]' --exact --count
 bin/studio "$P" asset shot 2 17 --expand recorded
 bin/studio "$P" asset audit --summary
 ```
@@ -87,7 +88,11 @@ bin/studio "$P" asset audit --summary
 
 先看所选稿的 `shot-context`（`outline:true`），用 `sceneKey` 区分同名场。逐镜读已有的 `start`、`action`、`end` 后单独填写 visible，缺起幅仍看动作和落幅。场次 cast、导演备注（如“不要露出某人”）、画外发声和仅被提及的人名都不能当出镜依据。按 `audio[].speaker` 逐句核对 voice，发声者改变要复核声音资产。仅时长变化仍要核对绑定版本，勿据此推断换人。复合地点按每镜实际机位选 setting，例如教室切校门时分开登记，屏内地点用 screen。先用一集跑 plan 和 compare --all，修正后再扩展。按实际画面确认重复出现的人物，代词和省写需结合前后镜。场名中的斜线不决定空间数量。先按同一份选稿处理漏登和版本差异，`referenceOnlyShots` 单列仅涉及旧引用的镜头，取材变化按 `evidenceChanges` 回看原依据。
 
+建卡前从画面和发声原文摘出确定指向同一对象的简称，核实同名和上下文后再按授权放入 `aliases`。不能把“车”作为特定车辆的别名。查数量可用 `asset overview --summary`。单卡运行 `asset compare 短名 --text --summary`，分别看 mention、visible、voice 和 screen。多卡一次反查按[批量用料](../../../design/headless/manual/assets.md#用料和正文各说了什么)取同一保存点。
+
 逐集登记后用 `asset compare --all --board 分镜ID` 检查整稿，不能靠抽几镜推断全稿。交付核对用 `asset audit --selection-file 预览.json`。反查同一批稿用 `asset uses 名称 --selection-file 预览.json`。分开报告缺稿、未登记、无效绑定、版本待核和未选稿数，详见[按选稿核对](../../../design/headless/manual/assets.md#只核交付所选的稿)。不得从别稿自动继承可见性。`accuracy` 列出明确发声者和登记的差异，核对旁白、匿名和别名。按同份选稿用 `asset compare --all --selection-file 预览.json` 取全表。需要查画面或剧本原文与用料的差异时加 `--text`，逐项核实否定、指代和遮挡。名单有人却缺少动作、发言和镜头依据时回看 `castGaps`，遇到 `ambiguousLabels` 先核对重名所指。全库统计不能代替入选稿的检查。
+
+交付制作资产时另做一次画面复核。先按同份预览跑 `asset compare --all --text --summary --selection-file 预览.json`，再按集去掉 --summary 展开线索。即使发声差异为零，也要对照构图逐镜复查肩后机位、画面边缘、倒影和屏幕。画中可辨认的肩背可能需要登记，镜外人物仅被叫到名字不能算出镜。分别记录真漏登、合理例外和未决处，不能用疑点条数代替错误数。
 
 1. 回看只闻其声、电话、门外、旁白和屏幕里的角色。逐镜区分发声、现场可见、屏内出现。台词提到的物件也要回看画面。
 2. 逐项核对集、稿、镜、实际用途和触发依据。身份明确时核实对应的造型。疑点可能来自指代、别名、错绑或有意留白。按授权修订，保留待核项和合理例外。修订后重做预览，不把旧版清单当作新版。

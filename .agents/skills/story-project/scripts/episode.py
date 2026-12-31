@@ -509,6 +509,8 @@ def context(call, supplied, spec, seen=None, reading=()):
     if rev is not None:
         if spec.get("dropNotes"):
             rows.append("本次不再跟踪 " + "、".join(spec["dropNotes"]))
+        if old.get("targetMs"):
+            rows.append(f"原委托目标 {old['targetMs']} 毫秒，修订时沿用。请复核新稿再提供试读。")
         if old.get("scopes"):
             rows.append("原稿记忆范围 " + encode(old["scopes"]))
         rows.append(f"待修订 v{rev} " + render(prior, keys=True))
@@ -567,11 +569,10 @@ def bind_inputs(req, card, citations=(), timing=None):
         planning["lines"] = spec["lines"]
     edit = req["edits"][0]
     body = decode(edit["set"]["text"])
+    if timing and timing.get("target_ms") is not None:
+        planning["targetMs"] = timing["target_ms"]
     if timing and timing.get("trial_ms") is not None:
-        trial = dict(trialMs=timing["trial_ms"], episodeHash=trial_fingerprint(body["episode"]))
-        if timing.get("target_ms") is not None:
-            trial["targetMs"] = timing["target_ms"]
-        planning["trial"] = trial
+        planning["trial"] = dict(trialMs=timing["trial_ms"], episodeHash=trial_fingerprint(body["episode"]))
     if citations:
         planning["scopes"] = scopes_for(body["episode"], spec["notes"], citations)
     edit["set"]["text"] = encode(dict(body, planning=planning))
@@ -601,13 +602,26 @@ def draft_window(call, n, at, timing, first=1):
     return dict(episode_timing.pace_window(rows, first, n), at=at)
 
 
-def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citations=(), review_from=None):
+def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citations=(), review_from=None, clear_target=False):
     spec = card["spec"]
     n = spec["number"]
     require(review_from is None or 1 <= review_from <= n, "--review-from 需要在本集或之前的正集号")
     require(spec.get("revise") == revise and (revise is None or revise > 0),
             "修订时 context 与 save 须明确指定相同的 --revise 原版本号")
+    timing = dict(timing or {})
+    require(not clear_target or (revise and timing.get("target_ms") is None),
+            "--clear-target 只用于撤销原目标的修订，不能同时指定 --target-ms")
     version = (revise or 0) + 1
+    if revise:
+        prior = call("read", target=draft_path(n), version=revise)["data"]
+        require(prior["hash"] == card["baseHash"], "草稿已变化，请重新 read 后核对")
+        previous_body = decode(prior["object"]["fields"]["text"])
+        if not clear_target and timing.get("target_ms") is None:
+            target = previous_body.get("planning", {}).get("targetMs")
+            if target is not None:
+                require(type(target) is int and 0 < target <= episode_timing.MAX_MS,
+                        "原目标无效，请明确 --target-ms 或 --clear-target")
+                timing["target_ms"] = target
     prepare.validate_episode(ep)
     cites = any(b.get("from") for scene in ep["scenes"] for b in scene["blocks"])
     book = source_book(call, spec) if cites else None
@@ -624,9 +638,6 @@ def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citat
     # A lost receipt refers to the original pins, even if a later unrelated
     # planning section changed. Never reissue an edit to recover a receipt.
     if revise:
-        prior = call("read", target=path, version=revise)["data"]
-        require(prior["hash"] == card["baseHash"], "草稿已变化，请重新 read 后核对")
-        previous_body = decode(prior["object"]["fields"]["text"])
         previous = previous_body.get("planning", {}).get("scopes", {})
         if report.get("generatedKeys"):
             supplied = set(keys_in_draft) - set(report["generatedKeys"].values())
@@ -765,16 +776,17 @@ def review(call, number, target, keys, board=None, timing=None, sources=False, r
         if keys and "selection" in payload:
             rows.append("原选区 " + encode(payload["selection"]))
     basis = cur.get("creativeBasis")
+    timing = dict(timing or {})
+    explicit_target = timing.get("target_ms") is not None
+    if not explicit_target and basis and "targetMs" in basis:
+        timing["target_ms"] = basis["targetMs"]
     recording = (basis or {}).get("draftTrial")
     if recording:
-        timing = dict(timing)
         if trial_fingerprint(ep) == recording["episodeHash"]:
             if timing.get("trial_ms") is None:
                 timing["trial_ms"] = recording["trialMs"]
                 label = f"试读来自第{basis['number']}集草稿 v{basis['draftVersion']}"
-                rows.append(label + ("，按本次目标对照" if timing.get("target_ms") is not None else ""))
-            if timing.get("target_ms") is None:
-                timing["target_ms"] = recording.get("targetMs")
+                rows.append(label + ("，按本次目标对照" if explicit_target else ""))
         else:
             rows.append(f"正文与第{basis['number']}集草稿 v{basis['draftVersion']} 不同，旧版试读未套用")
     if basis and (sources or keys or basis["needsReview"]):
@@ -956,6 +968,7 @@ def main():
     s.add_argument("--with-lock", metavar="ACTOR", help="本次保存自动领120秒短锁，核验或失败后释放，不能与已有会话同用")
     s.add_argument("--cite", nargs=2, action="append", default=[], metavar=("KEY", "PATH"),
                    help="将 --note 笔记限定到集、场或内容块短名，可重复。默认整集")
+    s.add_argument("--clear-target", action="store_true", help="仅修订时明确取消原单集目标，与 --target-ms 互斥")
     episode_timing.options(s)
     r = commands.add_parser("read", help="复盘已保存的草稿或已采用单集")
     which = r.add_mutually_exclusive_group(required=True)
@@ -1004,7 +1017,7 @@ def main():
                 text, value = context(call, book, spec, load(args.seen) if args.seen else None, args.reference)
             elif args.command == "save":
                 text, value = save(call, load(args.context), load(args.episode), args.request_id, args.keys,
-                                   episode_timing.settings(args), args.revise, args.cite, args.review_from)
+                                   episode_timing.settings(args), args.revise, args.cite, args.review_from, args.clear_target)
             elif args.command == "read":
                 text = review(call, args.number, args.target, args.keys, args.board, episode_timing.settings(args), args.sources, args.review_from)
             else:

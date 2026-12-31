@@ -284,6 +284,16 @@ def review_scope(root):
         affected,=[r for r in relink['reviewShots'] if r['id']==evidence]
         assert 'source' in affected['reasons'] and 'audioLinks' in affected['impacts']
         assert all('picture' not in r['impacts'] for r in relink['reviewShots'])
+        # A real removal of the shared evidence link must reach every user,
+        # including the one shot with no other pending production change.
+        office=p.asset('show','office')['data']
+        assert [item['id'] for item in office['evidence']]==[evidence]
+        p.save(plan('drop-link',[dict(office['data'],key='office',baseHash=office['hash'],origin='commission')]))
+        removed=board_check('removed')[1]
+        assert removed['totalReviewShotCount']==15
+        impacted=[s for s in removed['reviewShots'] if 'source' in s['impacts']]
+        assert len(impacted)==8 and {s['episode'] for s in impacted}=={2}
+        assert p.asset('audit','--selection-file',chosen)['data']==after
         assert p.call('check')['verified']
 
 if __name__=='__main__':

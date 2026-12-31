@@ -25,6 +25,12 @@ func (s *session) shotContext(r M, at, limit int) M {
 	q := &shotReview{s: s, at: at, after: integer(r, "after"), compare: r["after"] != nil,
 		summary: r["summaryOnly"] == true, outline: r["outline"] == true, selection: str(r, "selection"), neighbors: 1,
 		related: map[string][]M{}}
+	speech := r["speechSummary"] == true
+	if speech {
+		ensure(!q.compare && !q.outline && r["neighbors"] == nil && (r["selection"] == nil || q.selection == "all"),
+			"speechSummary requires whole boards without after, outline or neighbors")
+		q.summary = true
+	}
 	if r["terms"] != nil {
 		q.terms = as[[]string](r["terms"])
 		ensure(!q.summary && len(q.terms) > 0, "terms require a nonempty list and a detailed view")
@@ -61,6 +67,10 @@ func (s *session) shotContext(r M, at, limit int) M {
 		out["formalVersion"] = r["formalVersion"]
 	}
 	boards := q.boards(r, out)
+	if speech {
+		ensure(q.focus == "", "speechSummary requires a whole board, episode or screenplay")
+		out["speechSummary"] = true
+	}
 	if r["compareSpeech"] == true {
 		ensure(!q.summary && q.focus == "" && q.selection == "all", "compareSpeech compares complete boards. Use selection=all with details")
 		q.compareSpeech = true
@@ -86,7 +96,12 @@ func (s *session) shotContext(r M, at, limit int) M {
 	}
 	items, totals := []M{}, map[string]int{}
 	for _, b := range boards {
-		item := q.inspect(b)
+		var item M
+		if speech {
+			item = q.speechSummary(b)
+		} else {
+			item = q.inspect(b)
+		}
 		items = append(items, item)
 		for k, n := range item["counts"].(map[string]int) {
 			totals[k] += n
@@ -246,6 +261,50 @@ func (q *shotReview) collectRelated(boards []reviewBoard) {
 	}
 }
 
+func (q *shotReview) withTarget(timing M) M {
+	if q.targetMs > 0 {
+		timing["targetMs"] = q.targetMs
+		if ms, ok := timing["durationMs"].(int); ok {
+			timing["differenceMs"] = ms - q.targetMs
+		}
+	}
+	return timing
+}
+
+// Count the recorded cues of each cut, never the current script or a merged
+// set of alternatives. The empty speaker is distinct from named narrators.
+func (q *shotReview) speechSummary(b reviewBoard) M {
+	board, out := b.board, b.location
+	cut := q.s.boardReviewAt(board, q.at)
+	out["board"], out["version"], out["basisAt"] = board.ID, board.Version, board.Basis.At
+	out["timing"] = q.withTarget(cut.timing)
+	type speakerTotal struct {
+		Speaker     string `json:"speaker"`
+		Cues        int    `json:"cues"`
+		SpokenChars int    `json:"spokenChars"`
+	}
+	speakers := []speakerTotal{}
+	byName := map[string]int{}
+	counts := map[string]int{"boards": 1, "shots": len(cut.rows), "cues": 0, "spokenChars": integer(cut.timing, "spokenChars")}
+	for _, row := range cut.rows {
+		audio, _ := row["audio"].([]M)
+		for _, cue := range audio {
+			name := str(cue, "speaker")
+			i, ok := byName[name]
+			if !ok {
+				i = len(speakers)
+				byName[name] = i
+				speakers = append(speakers, speakerTotal{Speaker: name})
+			}
+			speakers[i].Cues++
+			speakers[i].SpokenChars += spokenLength(str(cue, "text"))
+			counts["cues"]++
+		}
+	}
+	out["speakers"], out["counts"] = speakers, counts
+	return out
+}
+
 // The two comparisons answer distinct questions. The first explains the
 // rebind. The second shows upstream work the selected board has not taken.
 func (q *shotReview) inspect(b reviewBoard) M {
@@ -282,13 +341,7 @@ func (q *shotReview) inspect(b reviewBoard) M {
 	out["basisChanges"], out["pendingScriptChanges"] = applied, outstanding
 	shots := s.shotsAt(board, q.at)
 	cut := current.locateCut(board, shots)
-	if q.targetMs > 0 {
-		cut.timing["targetMs"] = q.targetMs
-		if ms, ok := cut.timing["durationMs"].(int); ok {
-			cut.timing["differenceMs"] = ms - q.targetMs
-		}
-	}
-	out["timing"] = cut.timing
+	out["timing"] = q.withTarget(cut.timing)
 	out["scenes"] = board.Fields["scenes"]
 	var oldCut *cutSources
 	if oldBoard != nil {

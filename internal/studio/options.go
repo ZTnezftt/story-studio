@@ -19,8 +19,8 @@ var commandOptions = map[string][]string{
 	"refs":           {"target", "workspace", "at", "formalVersion", "version", "offset", "limit"},
 	"batch-refs":     {"targets", "workspace", "at", "direction", "limit"},
 	"change-summary": {"requestIds", "workspace", "target", "after", "through", "offset", "limit"},
-	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline", "terms", "compareSpeech"},
-	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates"},
+	"shot-context":   {"target", "shotKey", "at", "formalVersion", "after", "neighbors", "selection", "targetMs", "offset", "limit", "summaryOnly", "outline", "terms", "compareSpeech", "speechSummary"},
+	"search":         {"workspace", "q", "at", "kind", "root", "offset", "limit", "duplicates", "countOnly", "summaryOnly"},
 	"history":        {"workspace", "target", "at", "formalVersion", "scope", "after", "offset", "limit"},
 	"changes":        {"workspace", "target", "after", "through", "scan", "offset", "limit"},
 }
@@ -76,7 +76,7 @@ func checkOptions(op string, r M) {
 		}
 		v := r[k]
 		switch k {
-		case "preview", "confirm", "scan", "countOnly", "checklist", "includeAssetNotes", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline", "compareSpeech":
+		case "preview", "confirm", "scan", "countOnly", "checklist", "includeAssetNotes", "locate", "summaryOnly", "episodeIndex", "duplicates", "outline", "compareSpeech", "speechSummary":
 			_, ok := v.(bool)
 			ensure(ok, k+" must be a boolean")
 		case "targets":

@@ -272,3 +272,35 @@ func TestShotContextTracksNewEdgesAndPinOnly(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestSpeechSummaryAcrossCuts(t *testing.T) {
+	s := project(t)
+	basis, keys := v2Script(t, s)
+	lines := []M{{"speaker": "甲", "text": "等🌙等！"}, {"speaker": "乙", "text": "A2。"}, {"text": "啊"}, {"speaker": "甲", "text": "走"}}
+	board := call(t, s, "submit", M{"basis": basis, "product": v2Product(M{"scene": "门厅", "shots": []M{{"action": "开门", "audio": lines, "duration": 2}}})})["id"]
+	page := call(t, s, "shot-context", M{"speechSummary": true, "targetMs": 3000, "limit": 1})
+	got := as[[]M](page["items"])[0]
+	want := []M{{"speaker": "甲", "cues": 2, "spokenChars": 3}, {"speaker": "乙", "cues": 1, "spokenChars": 2}, {"speaker": "", "cues": 1, "spokenChars": 1}}
+	if enc(as[[]M](got["speakers"])) != enc(want) || integer(as[M](got["timing"]), "differenceMs") != -1000 ||
+		got["shots"] != nil || got["script"] != nil || integer(as[M](page["pageCounts"]), "cues") != 4 {
+		t.Fatal(page)
+	}
+	call(t, s, "submit", M{"basis": basis, "product": v2Product(M{"scene": "空", "shots": []M{{"action": "关门"}}})})
+	bad(t, s, "AMBIGUOUS", "shot-context", M{"target": keys["e"], "speechSummary": true})
+	first := call(t, s, "shot-context", M{"speechSummary": true, "limit": 1})
+	next := as[M](first["next"])
+	if next["speechSummary"] != true || next["at"] == nil {
+		t.Fatal(next)
+	}
+	second := call(t, s, "shot-context", next)
+	if integer(as[M](first["pageCounts"]), "cues")+integer(as[M](second["pageCounts"]), "cues") != 4 {
+		t.Fatal(first, second)
+	}
+	hist := oneBoard(t, s, M{"speechSummary": true, "at": page["at"]})
+	if hist["board"] != board || enc(hist["speakers"]) != enc(got["speakers"]) {
+		t.Fatal(hist)
+	}
+	for _, key := range []string{"outline", "compareSpeech"} {
+		bad(t, s, "INVALID_REQUEST", "shot-context", M{"speechSummary": true, key: true})
+	}
+}

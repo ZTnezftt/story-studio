@@ -6,7 +6,8 @@
     {"name": "--edition", "choices": ["v4"], "description": "只支持 V4，不回退或转换旧目录"}
   ],
   "actions": [
-    {"name": "overview", "description": "查看总体美术风格和角色、道具、场景三类设定目录"},
+    {"name": "overview", "description": "查看总体美术风格和角色、道具、场景三类设定目录",
+      "arguments": [{"name": "--summary", "type": "flag", "description": "只列三类卡片数量和总体画风登记状态"}]},
     {"name": "boards", "description": "列出分镜、集号和镜数"},
     {"name": "find", "description": "按短名、名称或别名搜索", "example": "长剑 --kind prop",
       "arguments": [
@@ -38,7 +39,8 @@
       ]},
     {"name": "uses", "description": "按镜去重反查，默认含派生并分组列出镜号", "example": "长剑 --related --count",
       "arguments": [
-        {"name": "name", "description": "短名、精确名称或别名"},
+        {"name": "name", "optional": true, "exclusive": "query", "description": "短名、精确名称或别名，与 --batch 二选一"},
+        {"name": "--batch", "exclusive": "query", "description": "1 至 100 项 JSON 数组，每项含 name 和可选 role。按输入顺序返回，同一选稿和保存点。例 '[{\"name\":\"长剑\",\"role\":\"visible\"}]'"},
         {"name": "--exact", "type": "flag", "exclusive": "scope", "description": "仅直接选用"},
         {"name": "--related", "type": "flag", "exclusive": "scope", "description": "加入组合依赖，不推定配件可见"},
         {"name": "--role", "choices": ["setting", "visible", "screen", "voice"], "description": "现场空间用 setting，屏内场景用 screen。限定直接登记的用途"},
@@ -50,7 +52,7 @@
         {"name": "--detail", "type": "flag", "exclusive": "view", "description": "含用途、待核原因，配合 --related 查看路径"}
       ]},
     {"name": "compare", "description": "对照名字在画面、声音、场次名单、动作与逐镜登记的差异", "example": "长剑 --episode 2",
-      "note": "查单卡仅算直接绑定。--all 合并派生，按已知名称和别名对照实际发声。--text 另列画面及动作词面差异，只供逐镜定位。--selection-file 固定 ZIP 预览和入选稿。",
+      "note": "单卡 --text 按镜去重列画面或对白提及 mention、直接可见 visible 和发声登记 voice。--all 合并派生，按已知名称和别名对照实际发声。--text 另列画面及动作词面差异，只供逐镜定位。--selection-file 固定 ZIP 预览和入选稿。",
       "arguments": [
         {"name": "name", "optional": true, "exclusive": "target", "description": "卡片短名、名称、别名或待查文字。省略时须选 --all"},
         {"name": "--all", "type": "flag", "exclusive": "target", "description": "一次核对全部角色与道具，含派生。完整疑点用 --json-out 保存"},

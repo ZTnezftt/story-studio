@@ -108,7 +108,7 @@ CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续�
 
 ### 目录、检出和定位
 
-目录、子项顺序、正文搜索和完整检出共享身份与时点。核对选列、短名作用域、`basisFile`、`nextOffset` 和历史版本，检出凭据能用于原范围交回。检索命中不能代替登记引用。`locate` 的 `keys` 查整稿，`sourceKeys` 限定小说段落。核对保存历史、选区外提示、段落父章和根顺序、越界、待同步及改回原文的新版本。 搜索按保存号返回集、场、块、镜和原文段序。查重与反查均标明样本截断，跨剧本和多稿需分开验证。
+目录、子项顺序、正文搜索和完整检出共享身份与时点。核对选列、短名作用域、`basisFile`、`nextOffset` 和历史版本，检出凭据能用于原范围交回。检索命中不能代替登记引用。`locate` 的 `keys` 查整稿，`sourceKeys` 限定小说段落。核对保存历史、选区外提示、段落父章和根顺序、越界、待同步及改回原文的新版本。 普通 search 验证 countOnly 全范围去重、summaryOnly 的定位与分页、私有隔离和冲突参数。搜索按保存号返回集、场、块、镜和原文段序。查重与反查均标明样本截断，跨剧本和多稿需分开验证。
 
 catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行，CLI 和 HTTP 共用。核实显式 limit、其他对象原有 40 行以及按保存点翻到第 101 条。
 
@@ -129,6 +129,8 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 - 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py`
 
 ### 分镜对照和批量引用
+
+speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声镜头、多稿和分页。只有入选稿参与交付统计。
 
 `shot-context` 按分镜实际依据展示原文、台词、画面和镜长。核对 `targetMs`、已填合计、含台词镜数、`counts.reviewCount` 及 `review`。定位信息只列明示决定和唯一命中。核对重复、改写、同名场、跨镜、同镜多个声音项的 `cue` 和跨块。改稿或插镜后按稳定 ID 关联原先命中项。
 
@@ -197,7 +199,7 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 
 匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方脚本、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context、handoff 和 choose 读取自定义规划及配置，歧义需明确。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。episode.py save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
-定长短剧用 --target-ms 与 --trial-ms 核对实际试读差额。只有明确给出的试读记录随内部草稿保存，按原版与采用正文核对后才能复用。检查 `creativeBasis.draftTrial`、续集不因纯计时变更待核、改词后不套旧读数、ZIP 不带计时记录。--review-from 在指定保存号读取选定区间的 notesJSON，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
+定长短剧用 --target-ms 与 --trial-ms 核对实际试读差额。目标随本集草稿独立保存，修订沿用，明确 --clear-target 撤销。读数按正文摘要复用。检查 targetMs、reviewHint、两向差额、无试读和取消后重放。检查 `creativeBasis.draftTrial`、续集不因纯计时变更待核、改词后不套旧读数、ZIP 不带计时记录。--review-from 在指定保存号读取选定区间的 notesJSON，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/scripts/episode.py` `.agents/skills/story-project/scripts/episode_timing.py` `.agents/skills/story-project/scripts/prepare.py` `internal/studio/planning.go` `.agents/skills/story-project/scripts/rebind.py`
 - 说明 `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
@@ -252,9 +254,9 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 
 核对新卡类型、历史查询和用途提示。全库审计与选稿疑点的操作提示仅在 Agent 视图显示，保留完整 JSON。
 
-同一次查询固定保存号并取完分页。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。同名、名单与词面命中只提供查阅线索。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
+同一次查询固定保存号并取完分页。asset uses --batch 按原序逐项与单查对照，检查多页、多稿、选稿历史、角色混用、部分非法和派生路径。asset overview --summary 对照目录及画风。检查总体风格、角色、道具、场景、别名、派生与组合、绑定时与当前版本、去重和漏登。内部派生理由不能混入公开交付。更新查询时核对 Skill 里的选择方法和引用手册。新增子操作同步 `asset.py` 的 `run` 分发和 `tests/asset_extraction.py` 的帮助检查，另实测调用结果和拒绝条件。 按集 ID 去重。对照画面、动作、声音、名单和角色用途，限定范围和样本上限。同名、名单与词面命中只提供查阅线索。 asset audit、asset uses 用 --selection-file 复用 ZIP 预览，按原保存号和入选稿计数。核对主空间提示、缺稿、未登记、无效绑定和后续修订。
 
-asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时给出 accuracy。逐稿只展开一次原依据，区分登记状态、版本待核和名称匹配疑点。测试派生、重名、屏内、发声、仅提及、未选稿、补登与旧预览。Agent 示例有上限，完整 JSON 供逐项核对。
+asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时给出 accuracy。单卡 --text 对照 mention 的逐镜去重和画面、对白、现场、屏内、发声的独立口径。逐稿只展开一次原依据，区分登记状态、版本待核和名称匹配疑点。测试派生、重名、屏内、发声、仅提及、未选稿、补登与旧预览。Agent 示例有上限，完整 JSON 供逐项核对。
 
 - read `asset` `asset overview` `asset boards` `asset find` `asset read` `asset show` `asset why` `asset resolve` `asset shot` `asset uses` `asset compare` `asset audit`
 - 实现 `cmd/studio/scripts/asset.json` `cmd/studio/scripts/asset.py` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`

@@ -117,9 +117,10 @@ def cases(p, tmp):
     assert "b1_1" not in restored and "p1" not in restored
     assert "[b1_1←p1,p4]" in run(p, "read", "--number", 1, "--keys")
     run(p, "read", "--number", 1, "--board", "none", error="--target")
-    for cmd in (save, ["read", "--number", 1]):
-        timed = run(p, *cmd, "--target-ms", 4000)
-        assert "对白 4 字，旁白 4 字，目标 4000 毫秒" in timed and "估读" not in timed
+    # The target now belongs to the saved draft. A replay must match that draft.
+    run(p, *save, "--target-ms", 4000, error="回读与本次请求不符")
+    timed = run(p, "read", "--number", 1, "--target-ms", 4000)
+    assert "对白 4 字，旁白 4 字，目标 4000 毫秒" in timed and "估读" not in timed
     assert run(Project(p.path), "read", "--number", 1).split("\n", 1)[1] == restored.split("\n", 1)[1]
     run(p, *save, "--out", proof, error="已存在")
     dump(draft, dict(ep, title="异稿"))

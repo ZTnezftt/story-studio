@@ -10,11 +10,11 @@
 | [编剧](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/SKILL.md) · [场次](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/references/script-craft.md) · [对白](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-write/references/dialogue-craft.md) | 同一位编剧把改编方案写成能表演的动作和能听懂的对白。用角色行动、信息差和物件推进冲突，按实际取材关联原段落 |
 | [分镜](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/SKILL.md) · [镜头](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/shot-craft.md) · [调度](https://github.com/zenstory-ai/drama-skills/blob/590755059d9d0d32c05a06effdabe6a25adc5869/skills/short-drama-storyboard/references/blocking-playbooks.md) | 按观众看到的变化拆镜。设计站位、首尾动作、切点和时长。原句可跨镜，画面文字与声音各自核对，记录影响下一镜的状态 |
 
-上游将开发、编剧和导演分开。仓库随附 [novel-to-screenplay](../../.agents/skills/novel-to-screenplay/SKILL.md) 和 [screenplay-to-storyboard](../../.agents/skills/screenplay-to-storyboard/SKILL.md) 作为没有外接编剧或导演时的内置实现。编剧可以整包独立使用，包内附带[上游许可](../../.agents/skills/novel-to-screenplay/NOTICE.md)。外部作者可交普通文件并按[纯文本交接](../../.agents/skills/story-project/references/intake.md)接收。需要改造外部创作方法时，[studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 默认交付独立副本。要作为项目可选入口时另按[受管接入](../../.agents/skills/story-project/references/adapter.md)制作。项目按[交付物选择创作者](../../.agents/skills/story-project/references/creative.md#选择与保存)。同一个编剧可以自由组合多种技巧。项目自己的决定、原稿与版本随作品保留。
+上游将开发、编剧和导演分开。仓库随附 [novel-to-screenplay](../../.agents/skills/novel-to-screenplay/SKILL.md) 和 [screenplay-to-storyboard](../../.agents/skills/screenplay-to-storyboard/SKILL.md) 作为没有外接编剧或导演时的内置实现。两者都可以整包独立使用，分别附带[编剧许可](../../.agents/skills/novel-to-screenplay/NOTICE.md)和[导演许可](../../.agents/skills/screenplay-to-storyboard/NOTICE.md)。独立导演可以从指定版本的普通剧本拆镜，正式接入时按[分镜交接](../../.agents/skills/story-project/references/storyboard.md)重新核对已采用的单集。外部作者可交普通文件并按[纯文本交接](../../.agents/skills/story-project/references/intake.md)接收。需要改造外部创作方法时，[studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 默认交付独立副本。要作为项目可选入口时另按[受管接入](../../.agents/skills/story-project/references/adapter.md)制作。项目按[交付物选择创作者](../../.agents/skills/story-project/references/creative.md#选择与保存)。同一个编剧可以自由组合多种技巧。项目自己的决定、原稿与版本随作品保留。
 
 未移植上游的项目目录、独立进度表、模型接入和图像视频生产环节。分集可以跨章，集长按作品需要决定。外部 Skill 仍可以提交原生的 [screenplay/1 和 storyboard/2](formats.md)。
 
-## 一次创作只输出一种正文
+## 受管创作一次只输出一种正文
 
 项目管理方根据委托选择一个创作 Skill。剧本和分镜各自负责本类正文的新增与修订。只有在需要两类正文时才安排两次调用。两次可以由同一位 Agent 完成，也可以由 A 写剧本、B 接手拆镜。只有 A 释放独占权后 B 才能领取。
 

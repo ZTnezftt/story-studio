@@ -226,7 +226,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 用新项目验证内置编剧从未分集的自然稿直接交回，随创作保存人物和伏笔，换人后再定集、采用、重新检出拆镜、登记资产。不要预制自由区或接收包。工作区允许按需新增路径与显式引用，核对同批版本、只读参考、私有记录和公开边界。仅凭备份改人物笔记，确认原依据仍可读，反查受影响的集、块和分镜。受管入口和独立交付分别核对。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workspace.md` `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/studio/references.go` `internal/studio/planning.go`
-- 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/screenplay.md`
+- 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `.agents/skills/story-project/references/assets.md`
 - 验证 `tests/tracked_workspace.py` `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/creative.py` `tests/asset_extraction.py` `tests/creative_intake.py`
 
 ### 库外整理与纯文本接收
@@ -241,7 +241,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 独立创作工作流
 
-选创作手法、给出规格、接入 Studio 分开决定。每份 WORKFLOW.md 只在工作流包维护，改正文提升版本并核对测试中的摘要。TestMaintenance 检查入口能找到对应定义，项目工具的选项仍在接入说明和 CLI 测试中核对。检查编剧、整理者和工作流分别复制以及工作流加编剧组合的引用、提示和调用边界。管理、编排、整理和演示入口即使误放角色标记也不能被选成创作者，演示命令单独保留。
+选创作手法、给出规格、接入 Studio 分开决定。每份 WORKFLOW.md 只在工作流包维护，改正文提升版本并核对测试中的摘要。TestMaintenance 检查入口能找到对应定义，项目工具的选项仍在接入说明和 CLI 测试中核对。检查编剧、导演、资产提取、整理者和工作流分别复制以及工作流加编剧、再加导演和资产提取时的引用、提示和调用边界。管理、编排、整理和演示入口即使误放角色标记也不能被选成创作者，演示命令单独保留。
 
 独立演练只用仓库外新目录和合成素材。分别试顺写、先交末集再回看、先冻结自然稿再给规格。换人时故意只留大纲、空文件、错误进度或缺复盘，逐项打开实际产物，核对最早缺口和可复用稿。再试同名伪指令、缺失的已选角色、受限入口、旧摘要和自定义流程。自动化校验包和工具行为，创作品质、是否盲测和时长依据单列。
 
@@ -266,7 +266,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 编剧可整包独立分发。单独安装时核对包内链接、默认提示、受限简报与普通剧本交付，手工试写一部此前未准备好成稿的短篇。受管项目由管理方提供交接约定，另核对逐集和整稿格式、角色选择与定长复核。
 剧本和分镜共用严格 JSON 解码。复验 BOM、嵌套重复键、非有限数、精确和不可表示的毫秒，失败不生成待提交文件。
 
-内置与外接导演共用单场或多场输入。用不填场镜短名的最小示例、13 镜样例和演示转换器交回，核对实际台词、缺项和原句复核。
+导演可只用普通剧本或片段。单包检查默认提示、许可和包内调度参考，移除参考或引入项目命令应失败。复核独立画面、连续运镜、跨镜声音、邻镜接戏和原镜边界。受管项目由管理方重新检出已采用的单集，核对独立试拆稿与正式依据。内置与外接导演共用单场或多场输入。用不填场镜短名的最小示例、13 镜样例和演示转换器交回，核对实际台词、缺项和原句复核。
 
 用已存在的输出验证 PREPARE_IO、旧文件时间和内容不变，再换路径重试。对读相似台词的实际后果。用同句异果和换景同果作对照，复核相邻集回读与延后兑现。检查非法声音项的字段路径，核对 prepare 失败的 JSON、显式目标差额、极短镜和跨镜台词的原文及字数。
 
@@ -277,7 +277,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 交稿和 `studio --skill rebind` 换版复用核心的秒转毫秒、字数和时间轴统计。分镜准备、指定分镜回读与换版预览用 `--shot-trial-ms` 按镜头短名核对含停顿的本次实测。检查多处断句、连续标点、省略号、接话的 `pauseMarks` 与 `pauseReview`，未测不推算时长。检查整集达标时单镜仍提示超时、缺镜长无差额、插镜重排后 `shotTrialDifferenceMs` 对应正确、重复或无效短名拒绝、请求和作品不带实测。
 
 - 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `internal/skill/prepare.go` `internal/skill/script.go` `internal/skill/board.go` `internal/skill/timing.go` `internal/skill/demo.go` `internal/skill/input.go` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `examples/creative/script.draft.json` `examples/creative/board.draft.json`
-- 说明 `.agents/skills/novel-to-screenplay/NOTICE.md` `.agents/skills/novel-to-screenplay/strategies/hongguo.md` `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
+- 说明 `.agents/skills/novel-to-screenplay/NOTICE.md` `.agents/skills/novel-to-screenplay/strategies/hongguo.md` `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/NOTICE.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
 - 验证 `tests/standalone_skills.py` `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py` `tests/consistency.py`
 
 ### 创作 Skill 独立适配
@@ -319,6 +319,14 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 说明 `design/headless/asset-runtime.md` `design/headless/language.md`
 - 验证 `internal/studio/assets_test.go` `internal/studio/language_test.go` `cmd/studio/serve_test.go`
 
+### 独立资产提取与美术设计
+
+资产提取只需一个包。检查普通材料、现有设定、提取清单、别名与造型匹配，再按委托核对画风和三类设计。只提取不补设，只有剧本不认定现场可见。单包检查参考资料、调用提示和先提取后设计的顺序，去掉设计参考、插入库内命令或依赖相邻 Skill 时应被拦下。项目特有的读取、批次、选稿审核和保存由管理方按下面两项验证。
+
+- 实现 `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/asset-extraction/agents/openai.yaml` `.agents/skills/asset-extraction/references/extraction.md` `.agents/skills/asset-extraction/references/matching.md` `.agents/skills/asset-extraction/references/art-direction.md` `.agents/skills/asset-extraction/references/character.md` `.agents/skills/asset-extraction/references/prop.md` `.agents/skills/asset-extraction/references/scene.md` `.agents/skills/asset-extraction/references/review.md`
+- 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/asset-extraction.md` `design/headless/project-skill.md` `.agents/skills/story-workflow/SKILL.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/assets.md`
+- 验证 `tests/standalone_skills.py` `tests/skill_adapter.py` `tests/tracked_workspace.py` `cmd/studio/maintenance_test.go`
+
 ### 制作资产查询与逐镜选用
 
 整季按计划中的分镜 ID 批量取各稿实际依据。词面提及独立于登记，复查未登记镜头与已登记镜头。
@@ -336,7 +344,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时给出 accuracy。单卡 --text 对照 mention 的逐镜去重和画面、对白、现场、屏内、发声的独立口径。逐稿只展开一次原依据，区分登记状态、版本待核和名称匹配疑点。测试派生、重名、屏内、发声、仅提及、未选稿、补登与旧预览。Agent 示例有上限，完整 JSON 供逐项核对。
 
 - read `asset` `asset overview` `asset boards` `asset find` `asset read` `asset show` `asset why` `asset resolve` `asset shot` `asset uses` `asset compare` `asset audit`
-- 实现 `cmd/studio/scripts/asset.json` `internal/asset/library.go` `internal/asset/fold.go` `internal/asset/graph.go` `internal/asset/review.go` `internal/asset/uses.go` `internal/asset/compare.go` `internal/asset/audit.go` `.agents/skills/asset-extraction/SKILL.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`
+- 实现 `cmd/studio/scripts/asset.json` `internal/asset/library.go` `internal/asset/fold.go` `internal/asset/graph.go` `internal/asset/review.go` `internal/asset/uses.go` `internal/asset/compare.go` `internal/asset/audit.go` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-project/references/assets.md` `internal/studio/shot_context.go` `cmd/studio/main.go` `cmd/studio/script.go` `internal/studio/delivery.go`
 - 说明 `design/headless/manual/assets.md` `design/headless/manual/query.md` `design/headless/manual/asset-cards.md` `design/headless/asset-extraction.md` `design/headless/manual/export.md`
 - 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/asset_boundaries.py` `cmd/studio/commands_test.go` `tests/skill_adapter.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/storyboard_v2.py` `tests/consistency.py` `tests/query_cost.py`
 
@@ -351,7 +359,7 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 重复短名、缺失来源和已登记绑定摘要的提示必须指向实际取值位置。asset read 和 asset shot 的 --for-plan 可带回当前卡片或绑定、依据和摘要，保留显式请求号、来源复核与版本校验，验证多层派生、未登记镜头的原依据与旧绑定不会被静默升级。
 
 - read `asset plan`
-- 实现 `cmd/studio/scripts/asset.json` `internal/asset/plan.go` `internal/asset/schemas.json` `internal/asset/library.go` `internal/asset/graph.go` `.agents/skills/asset-extraction/SKILL.md`
+- 实现 `cmd/studio/scripts/asset.json` `internal/asset/plan.go` `internal/asset/schemas.json` `internal/asset/library.go` `internal/asset/graph.go` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-project/references/assets.md`
 - 说明 `design/headless/manual/asset-plan.md` `design/headless/manual/asset-cards.md` `design/headless/manual/practice.md` `design/headless/asset-extraction.md`
 - 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/consistency.py`
 

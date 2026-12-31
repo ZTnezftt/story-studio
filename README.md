@@ -69,7 +69,7 @@ bin/studio "$P" finalize '{"target":"对象ID"}'
 
 [整卡读取、人设修订和风格更换](design/headless/manual/asset-cards.md) · [临时项目实操](design/headless/manual/practice.md#整卡读写练习)
 
-用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 设计总体美术风格和三类设定。用 `asset overview` 看总体风格和目录，`asset read` 一次读取整张设定卡。总体风格、人物信息、视觉设定和角色声音各用一段多行文本，按“中文标签：描述”组织。从分镜登记后还可以查选用、派生和组合关系。P 为作品目录，名称、集号和镜号换成作品中的实际值。
+用 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 提取需求，核对已有资产，按需补充美术设计。在受管项目中由管理方[查询与登记](.agents/skills/story-project/references/assets.md)。用 `asset overview` 看总体风格和目录，`asset read` 一次读取整张设定卡。总体风格、人物信息、视觉设定和角色声音各用一段多行文本，按“中文标签：描述”组织。从分镜登记后还可以查选用、派生和组合关系。P 为作品目录，名称、集号和镜号换成作品中的实际值。
 
 ```sh
 bin/studio help asset
@@ -89,9 +89,13 @@ bin/studio "$P" asset audit --summary
 
 **只写剧本**　将 [novel-to-screenplay](.agents/skills/novel-to-screenplay/SKILL.md) 所在目录连同参考资料和策略一起复制到客户端的 Skill 目录。单包只需简报和获准素材，无需仓库、Git、Go 或 Studio。例如「用 $novel-to-screenplay 把这篇短篇写成一部完整的戏，暂不分集，直接交正文」。
 
+**只做分镜**　单独复制 [screenplay-to-storyboard](.agents/skills/screenplay-to-storyboard/SKILL.md) 整个目录。给它指定版本的普通剧本或片段即可拆镜。也可提供原剧本和现有分镜，只核对或改指定的镜头。正式制作时由管理方[重新检出已采用单集](.agents/skills/story-project/references/storyboard.md)，核实来源后再保存。
+
+**只做资产**　单独复制 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 整个目录。用简报、剧本或分镜提取角色、道具和场景，有现成设定就一起提供。只要清单时不补设。需要美术设计时，同一个 Skill 先核对可复用的资产，再按缺口补充总体画风、角色造型与声音、道具和场景。只交普通稿即可。
+
 **按流程写作**　将 [story-workflow](.agents/skills/story-workflow/SKILL.md) 和编剧两个目录一起复制。可用普通文件走完[三套工作流](#选择创作工作流)，在开头、中途或交付时按需接入项目。
 
-**直接保存到作品库**　内置编剧、导演和美术直接交管理方通过 `bin/studio` 保存，已注册的受管角色遵循同样约定。受管的 `workspace/` 可以自由增补文档和引用。比如一份人物设定影响了哪段对白，改稿时可以从原版本反查。先写自然稿再定集也能从一开始就保存。见[直接保存和引用](.agents/skills/story-project/references/workspace.md#直接保存和引用)。
+**直接保存到作品库**　内置编剧、导演和资产提取的成果直接交管理方通过 `bin/studio` 保存，已注册的受管角色遵循同样约定。受管的 `workspace/` 可以自由增补文档和引用。比如一份人物设定影响了哪段对白，改稿时可以从原版本反查。先写自然稿再定集也能从一开始就保存。见[直接保存和引用](.agents/skills/story-project/references/workspace.md#直接保存和引用)。
 
 ```text
 作品目录/
@@ -115,7 +119,7 @@ bin/studio "$P" asset audit --summary
 
 - [小说转剧本](.agents/skills/novel-to-screenplay/SKILL.md) 组织分集、动作和对白，保留段落来源。
 - [剧本转分镜](.agents/skills/screenplay-to-storyboard/SKILL.md) 按[文字分镜 V2](design/headless/formats.md#4-文字分镜-storyboard2)规划机位、切点和镜长，逐镜试读、逐场对照原稿。
-- [全局资产设计与提取](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
+- [资产提取与美术设计](.agents/skills/asset-extraction/SKILL.md) 总体美术风格只写通用的渲染方式。角色卡写外貌、气质、造型、音色和说话习惯，道具与场景各自建卡。参见[同场设计示例](design/headless/asset-extraction.md#同场设计示例)。
 - [项目管理与交回](.agents/skills/story-project/references/creative.md) 只给创作方所需的材料，统一持锁、预览、提交和管理内部笔记。
 
 创作判断由读过 Skill 的 Agent 或人完成。接入项目后由管理方使用 `bin/studio --skill prepare` 准备草稿。运行 `python3 tests/creative.py` 可用[两份固定草稿](examples/creative/)在临时项目中复现完整交接。详见[Drama Skills 调研与适配](design/headless/drama-skills.md)。
@@ -144,7 +148,7 @@ bin/studio "$P" asset audit --summary
 
 > 用 $studio-adapter 把 examples/creative/ferry 里的编剧和导演接入 StoryStudio。保留原来的写法和参考资料，副本分别叫 ferry-writer 和 ferry-director。用临时作品试一下。
 
-项目管理和资产提取始终使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
+受管作品的项目管理和资产提取固定使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
 
 原件保留。Agent 挑出各阶段的方法和依赖，调整副本的输入、交稿和进度处理，审查后放进本仓库的 `.agents/skills/`。每个入口只读自己需要的[剧本](.agents/skills/story-project/references/screenplay.md)或[分镜](.agents/skills/story-project/references/storyboard.md)交接约定。升级时另建副本复核差异。
 

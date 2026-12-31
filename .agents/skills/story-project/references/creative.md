@@ -6,7 +6,7 @@
 
 ## 一步只交一种正文
 
-按当前委托选用一个创作入口。管理方随任务提供选区和交稿要求，向独立编剧说明本次要交可读稿、单集结构化稿还是改稿差异。受管的适配副本与内置实现遵循相同的[剧本](screenplay.md)或[分镜](storyboard.md)约定。收到结构化交稿后，bin/studio --skill prepare 的 --format 指定期望交回的格式，省略时按检出推断，不查 Skill 名称。
+按当前委托选用一个创作入口。管理方随任务提供选区和交稿要求，向编剧或导演说明本次要交可读稿、单集结构化稿还是改稿差异。受管的适配副本与内置实现遵循相同的[剧本](screenplay.md)或[分镜](storyboard.md)约定。收到结构化交稿后，bin/studio --skill prepare 的 --format 指定期望交回的格式，省略时按检出推断，不查 Skill 名称。
 
 只写或改剧本时不进入拆镜步骤。只改分镜时读取实际绑定的剧本和要改的镜头，不重做剧本。新建稿使用下列准备工具。修改已有对象按文末的 edit 流程。
 
@@ -18,7 +18,7 @@
 
 管理方可用 `bin/studio --skill choose screenplay --list` 只列可用编剧，导演用 storyboard。返回 options 及可用时的 builtin，检查 explicitOnly。列举不传 --project、--use 或 --save，不选人、不改配置。下述选择规则仅适用于受管项目的编剧和导演。
 
-用 `bin/studio --skill help` 查看本地工具。默认读取可执行文件所在 bin 目录上级的 .agents/skills，另装时用 `--skills DIR` 明确指定受信的 Skill 根目录。管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，资产提取和查询固定使用 [asset-extraction](../../asset-extraction/SKILL.md)。工作流、整理者、管理方、资产提取、适配工具和两个 demo 的内置名称不能用于创作者副本。演示转换仅供明确的联调任务。只查资料、导出或按已给定的入口受托交稿时无需选择。
+用 `bin/studio --skill help` 查看本地工具。默认读取可执行文件所在 bin 目录上级的 .agents/skills，另装时用 `--skills DIR` 明确指定受信的 Skill 根目录。管理方在接手或开始某项创作时只选一次。编剧用 screenplay，导演用 storyboard。项目管理固定由 [story-project](../SKILL.md) 负责，[资产查询与登记](assets.md)由管理方操作，资产提取与美术设计固定使用内置 [asset-extraction](../../asset-extraction/SKILL.md)。工作流、整理者、管理方、资产提取、适配工具和两个 demo 的内置名称不能用于创作者副本。演示转换仅供明确的联调任务。只查资料、导出或按已给定的入口受托交稿时无需选择。
 
 ```sh
 bin/studio --skill choose screenplay --project "$P"

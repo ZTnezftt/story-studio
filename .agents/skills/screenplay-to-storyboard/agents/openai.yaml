@@ -1,4 +1,4 @@
 interface:
-  display_name: "剧本转分镜"
-  short_description: "从单集剧本按场拆镜，安排画面与镜长，逐镜试读、逐场核对台词和接戏"
-  default_prompt: "用 $screenplay-to-storyboard 将选定的一集拆成文字分镜，按需写起幅、动作或落幅，逐镜试读，逐场对照原稿，核对镜长与接戏。"
+  display_name: "导演 · 剧本转分镜"
+  short_description: "从剧本或片段设计和修订文字分镜，核对画面、跨镜对白、镜长和接戏"
+  default_prompt: "用 $screenplay-to-storyboard 把我提供的这版剧本按场拆成文字分镜，保留指定的连续运镜，逐场核对声音与接戏。"

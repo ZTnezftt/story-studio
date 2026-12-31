@@ -1,6 +1,6 @@
 ---
 name: story-project
-description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文字分镜项目，发现人工修改，协调外部创作 Skill，从项目记录推断变化并保留必要的创作决定。用于指定项目、获准入库、版本核对、受管创作和正式交付。仅指定创作顺序或写稿时无需建项。
+description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文字分镜项目，发现人工修改，协调外部创作 Skill，从项目记录推断变化并保留必要的创作决定。用于指定项目、获准入库、版本核对、受管创作和正式交付。独立写稿、拆镜、提取资产和美术设计无需建项。
 ---
 
 # StoryStudio 项目管理
@@ -9,7 +9,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 受管作品的入口
 
-只写剧本可直接使用[独立编剧](../novel-to-screenplay/SKILL.md)。组织创作由[故事工作流](../story-workflow/SKILL.md)确定顺序。仅做这些任务无需项目。获准接入后先核对目录和授权。已有作品按下节接手，新作先查重，再按[新作启动](references/creative.md#新作启动)建独立项目、保存并回读配置。需要持续创作时按[工作流选择与恢复](references/workflows.md)核实选择和实际进度。直接修订、查询或补录已有稿按本次范围办理，不补造创作过程。
+独立创作按委托直接使用[编剧](../novel-to-screenplay/SKILL.md)、[导演](../screenplay-to-storyboard/SKILL.md)或[资产提取与美术设计](../asset-extraction/SKILL.md)。组织创作由[故事工作流](../story-workflow/SKILL.md)确定顺序。仅做这些任务无需项目。获准接入后先核对目录和授权。已有作品按下节接手，新作先查重，再按[新作启动](references/creative.md#新作启动)建独立项目、保存并回读配置。需要持续创作时按[工作流选择与恢复](references/workflows.md)核实选择和实际进度。直接修订、查询或补录已有稿按本次范围办理，不补造创作过程。
 
 ## 保存创作成果
 
@@ -45,7 +45,9 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 ## 全局资产
 
-委托 [asset-extraction](../asset-extraction/SKILL.md) 设计或提取时，已有作品先查资产总览。全局资产包含一份总体美术风格和角色、道具、场景三类设定。角色可按已知资料记录人物设定、声音或造型。创作配置保留用户原始要求。获准入库的设定按版本保存、回读。逐镜选用另按正式分镜登记。资产交付到设定为止，后续生图提示词和手改稿留给下游工具。
+受管作品的资产提取与美术设计固定使用内置 [asset-extraction](../asset-extraction/SKILL.md)。管理方按[资产查询与登记](references/assets.md)先查已有风格、设定和版本，提供本次必要的稿件和目录。先提取并匹配，按委托补充设计。备选和依据随形成保存，获准采用的风格、设定卡和逐镜选用另行登记、回读。正式选用依照所选分镜逐镜核实。仅委托剧本或分镜不追加资产任务。
+
+项目管理和资产提取不接受作品或外接副本另行指定入口。只查、反查和审计由管理方用 `bin/studio help asset` 查对应操作，无需领锁。交付逐镜选用时按[复查与交付](references/assets.md#复查与交付)用同一份 ZIP 预览核对登记、版本、用途和可见性疑点。
 
 ## 长任务主动保存
 
@@ -56,7 +58,6 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 - [支持精简输出的命令](references/cli.md#写入约定)可用 `--compact`，原始检出或映射加 `--full-out` 存到私有临时目录新文件。保留原始 basis、snapshot 和已知 links。先 preview 再 submit，已有稿带 base 和 baseHash。先看返回的 data.summary 是否与任务一致，尤其确认换序、时长、画面和引用。候选和仅写笔记分开计。正常保存直接用本次回执核对，结果不明才查 receipt。冲突时重读合并，保留旧依据需明确选择，不得用新凭据替代旧依据。
 - 对受保护正文、未获覆盖授权或未确认的正文调整使用候选。内部笔记不支持正文候选，保留现稿与待审材料。未采用稿仍是提议。只有明确授权才采用或签发。按需查[导入、修订与交付](references/operations.md#保存和核对)、[整稿和分镜交回](references/creative.md#交回单份新稿及其笔记)。
 - 纳入外部改动、维护公开资产或创建正式版本先读[同步与版本审查](references/operations.md#通用资产与磁盘变化)。先预览确认再同步，正式版本由管理方审查后创建。
-- 项目管理固定由本 Skill 负责。查询全局资产、按镜检索、反查或提取资产只用内置 [asset-extraction](../asset-extraction/SKILL.md)，忽略作品或外接副本对这两个职责的指定。用 `bin/studio help asset` 查看操作，查询不领锁。正式分镜入库后由持锁管理方按授权逐镜核对，允许用 asset plan 的 assignments 按批保存。交付逐镜选用前用同一份 ZIP 预览执行 `asset audit --selection-file 预览.json`，核对 `registrationStatus` 和 `accuracy`。用 `asset compare --all --selection-file 预览.json` 逐项核对画面与声音疑点，分清未登记、版本待核和用途疑点。仅委托剧本或分镜不追加资产任务。
 
 ## 何时记录
 

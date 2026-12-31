@@ -11,6 +11,8 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 WRITER = "novel-to-screenplay"
+DIRECTOR = "screenplay-to-storyboard"
+ASSETS = "asset-extraction"
 ORGANIZER = "story-organizer"
 WORKFLOW = "story-workflow"
 ADAPTER = "studio-adapter"
@@ -22,8 +24,11 @@ PUBLISHED = {
     "free-first": (3, "b5471a10657dc6b231335c63fe5b70f14d3d62c101aa2e2846ea3a8af2fe1c1c"),
 }
 PROHIBITED = re.compile(
-    r"story-project|bin/studio|--skill\b|STUDIO_SESSION|workspace/|\.agents/|"
-    r"studio\.json|manifest\.json|/Users/|/home/|/\.codex/|\.\./(novel-to-screenplay|story-workflow|story-organizer)/"
+    r"story-project|bin/studio|--skill\b|STUDIO_(SESSION|FORMAT)|workspace/|\.agents/|"
+    r"studio\.json|manifest\.json|/Users/|/home/|/\.codex/|"
+    r"\.\./(novel-to-screenplay|screenplay-to-storyboard|asset-extraction|story-workflow|story-organizer)/|"
+    r"(?a:\b(episode-context|shot-context|checkout|rebind|"
+    r"asset\s+(overview|boards|find|read|show|why|resolve|shot|uses|compare|audit|plan))\b)"
 )
 
 
@@ -64,9 +69,18 @@ def inspect(package):
             if section:
                 headings = re.findall(r"^#+ (.*)$", target.read_text(), re.M)
                 assert section in headings, ref
+    if package.name in (WRITER, DIRECTOR):
+        assert (package / "NOTICE.md").read_bytes() == (ROOT / "third_party/drama-skills/LICENSE").read_bytes()
     if package.name == WRITER:
         assert "strategies/hongguo.md" in entry
-        assert (package / "NOTICE.md").read_bytes() == (ROOT / "third_party/drama-skills/LICENSE").read_bytes()
+    if package.name == DIRECTOR:
+        assert "(references/direct.md)" in entry
+    if package.name == ASSETS:
+        # One entry covers extraction, comparison and optional design in that order.
+        guides = re.findall(r"\]\(references/([a-z-]+)\.md\)", entry)
+        phases = ["extraction", "matching", "art-direction", "review"]
+        assert [guide for guide in guides if guide in phases] == phases, guides
+        assert {"character", "prop", "scene"} <= set(guides), guides
     if package.name == WORKFLOW:
         for name, (version, digest) in PUBLISHED.items():
             assert selection(name, package) == dict(id=name, version=version, sha256=digest), name
@@ -89,13 +103,26 @@ def reject(package, file, added):
     body = file.read_text()
     file.write_text(body + added + "\n")
     try:
-        inspect(package)
-    except AssertionError:
-        pass
-    else:
-        raise AssertionError(f"accepted invalid package change in {file}")
+        expect_invalid(package, file)
     finally:
         file.write_text(body)
+
+
+def expect_invalid(package, file):
+    try:
+        inspect(package)
+    except AssertionError:
+        return
+    raise AssertionError(f"accepted invalid package change in {file}")
+
+
+def reject_missing(package, guide):
+    outside = package.parent / guide.name
+    guide.rename(outside)
+    try:
+        expect_invalid(package, guide)
+    finally:
+        outside.rename(guide)
 
 
 def together(home):
@@ -107,6 +134,12 @@ def together(home):
     # An installed neighbor does not make cross-package dependencies acceptable.
     reject(workflow, workflow / "SKILL.md", "[author](../novel-to-screenplay/SKILL.md)")
     reject(writer, writer / "SKILL.md", "[order](../story-workflow/SKILL.md)")
+    director = copytree(SKILLS / DIRECTOR, home / DIRECTOR, symlinks=True)
+    assets = copytree(SKILLS / ASSETS, home / ASSETS, symlinks=True)
+    for package in (writer, director, assets, workflow):
+        inspect(package)
+    reject(director, director / "SKILL.md", "[assets](../asset-extraction/SKILL.md)")
+    reject(assets, assets / "references/review.md", "[shots](../../screenplay-to-storyboard/SKILL.md)")
     free = home.parent / "free"
     free.mkdir()
     fake = free / "WORKFLOW.md"
@@ -135,7 +168,8 @@ def together(home):
 
 
 if __name__ == "__main__":
-    for source in (SKILLS / WRITER, SKILLS / ORGANIZER, SKILLS / WORKFLOW, SKILLS / ADAPTER, FERRY):
+    for source in (SKILLS / WRITER, SKILLS / DIRECTOR, SKILLS / ASSETS, SKILLS / ORGANIZER,
+                   SKILLS / WORKFLOW, SKILLS / ADAPTER, FERRY):
         name = source.name
         with TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
@@ -145,6 +179,17 @@ if __name__ == "__main__":
             (home / "outside.md").write_text("unavailable in a single-package installation")
             reject(package, package / "SKILL.md", "[outside](../outside.md)")
             reject(package, package / "agents/openai.yaml", "  command: bin/studio --skill choose")
+            if name == DIRECTOR:
+                guide = package / "references/direct.md"
+                reject_missing(package, guide)
+                for command in ("episode-context", "checkout --compact", "rebind"):
+                    reject(package, guide, command)
+            if name == ASSETS:
+                reject_missing(package, package / "references/art-direction.md")
+                reject(package, package / "references/matching.md", "先用 asset overview")
+                reject(package, package / "references/review.md", "执行 asset plan")
+                reject(package, package / "agents/openai.yaml", "  env: STUDIO_FORMAT")
+                reject(package, package / "SKILL.md", "[登记](../story-project/references/assets.md)")
             if name == ADAPTER:
                 guide = package / "references/creator.md"
                 reject(package, guide, "先在项目内运行 --skill adapt")
@@ -159,4 +204,4 @@ if __name__ == "__main__":
                 reject(package, package / "workflows/free-first/WORKFLOW.md", "内容变化但未换版")
     with TemporaryDirectory() as tmp:
         together(Path(tmp).resolve() / "skills")
-    print("独立编剧、整理、工作流、适配器及渡口副本的单包、组合、定义摘要和越界反例通过")
+    print("编剧、导演、资产提取与美术设计、整理、工作流、适配器及渡口副本的单包、组合、定义摘要和越界反例通过")

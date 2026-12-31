@@ -6,7 +6,7 @@
 
 管理 Skill 是外部 Agent 读取的一份工作方法。CLI 不运行它，也不自动写总结。每一次有效记录都是 Agent 主动提交的项目数据。关闭会话后，另一位 Agent 用同一项目继续，前任所用模型和聊天记录均可缺席。
 
-[独立编剧](../../.agents/skills/novel-to-screenplay/SKILL.md)只依赖包内资料。独立改编可以写完整部，指定受管项目后由管理方提供选区和[剧本交付格式](../../.agents/skills/story-project/references/screenplay.md)，再按授权检出、核对、保存。
+[编剧](../../.agents/skills/novel-to-screenplay/SKILL.md)、[导演](../../.agents/skills/screenplay-to-storyboard/SKILL.md)和[资产提取](../../.agents/skills/asset-extraction/SKILL.md)可分别单独安装。可按简报写戏、按指定普通剧本拆镜，或从给定材料提取资产并按需补充美术设计。三者均可直接交可读稿。接入项目后，管理方核对授权和现行版本，提供必要选区及交付要求，负责检出、核对和保存。
 
 受管创作在作品库内保留唯一的工作版本。内置和受管副本直接交管理方使用 Studio 保存。人物推演、自然稿、分析与备选在 [workspace/](../../.agents/skills/story-project/references/workspace.md) 里按需要增补、自定层级并登记引用。采用的正文与制作资产通过相应接口写入。工作流可以晚给规格，同时从第一份设计就跟踪版本。自由区在库外，独立稿与正式记录之间没有自动同步。
 
@@ -54,7 +54,7 @@
 | 项目管理 Agent | 指令、项目、进度、工作范围 | 选材、版本凭据、提交、人工反馈和交接记录 |
 | [编剧](../../.agents/skills/story-project/references/screenplay.md) | 已存方案、记忆与必要的创作要求，按需补充素材 | 逐集交 episode 或直接交 `screenplay/1` 草稿，附已知出处 |
 | [导演](../../.agents/skills/story-project/references/storyboard.md) | 已采用单集的 `screenplay/1` 及相关限制 | 单场或多场 `storyboard/2` 草稿，交回实际画面、台词与可选镜长，逐镜试读、逐场对照，管理方保留单集凭据 |
-| [内置资产设计与提取](../../.agents/skills/asset-extraction/SKILL.md) | 用户要求、已有全局资产和创作依据，逐镜选用时核对正式分镜 | 总体美术风格及角色（含声音与造型）、道具、场景三类设定，按授权登记派生关系与逐镜选用并回读 |
+| [内置资产提取与美术设计](../../.agents/skills/asset-extraction/SKILL.md) | 用户要求、已有全局资产和创作依据，逐镜选用时核对正式分镜 | 清单、可复用项与缺口，按需补充总体美术风格及角色（含声音与造型）、道具、场景三类设定。由管理方[登记、回读与复查](../../.agents/skills/story-project/references/assets.md) |
 
 一次调用只写或改一类正文。单独改剧本时保留现有分镜，单独改分镜时保留剧本。需要两者时结束上一步，再从项目检出已采用的单集，才开始下一步的镜头设计。避免从一份临时母稿分别生成剧本和分镜。一个 Agent 可在持锁期间完成两次调用。两位 Agent 可通过项目顺序接力。
 

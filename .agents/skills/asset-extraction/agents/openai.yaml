@@ -1,0 +1,4 @@
+interface:
+  display_name: "资产提取与美术设计"
+  short_description: "提取角色、道具和场景，核对已有资产，按需补足美术与声音设计"
+  default_prompt: "用 $asset-extraction 从我提供的材料提取角色、道具和场景，先核对已有资产，再按委托补充设计，标明依据和待核处。"

@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-coverage-noise
-status: open
+status: in_progress
 type: bug
 priority: 2
 tags: [code, friction, workflow]
@@ -22,6 +22,8 @@ created: 2026-12-31T01:20:00Z
 - [ ] 正常拆句pending≈0，真改词删对白仍定位
 - [ ] 计数无重复
 ## 当前研发交测（研发填写）
+- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+
 - DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
 - 根因与取舍。正确拆句仍会让按单镜查整句的办法产生重复待核。完全关闭比较也会让真正的改词、删词失去定位。增加 `shot-context` 的 `compareSpeech:true`，在原稿顺序和实际发声顺序上按文字及发声人对照，`speechDiff` 单列原块、镜号和片段位置。保留标点、停顿文字和姓名，不推断创作意图，不改写来源、待核或作品。
 - 研发定向对照。`go test -count=1 ./...` 所含 `TestSpeechDiffRepetitionsAndEdits` 正常一句跨 3 镜、两句相同台词、共 8 镜得到 0 处差异。一次改词、删去第二句“等一下。”、换发声人，得到 3 处差异，分别可定位第 2 镜“没有”改为“已经”、块 `wait2` 在第 4 与 5 镜之间、乙改为丙。另加一次有意重放只列 1 处原稿为空的差异。详版与提纲相同，均未计入 `reviewCount`，查询未产生保存。`python3 -B tests/shot_context.py` 验证 JSON 与 Agent 显示及多字节字符。
@@ -71,3 +73,4 @@ coverage已移除（dev 1838a73），V3验收pending全0噪声清零。关单。
 ## 历史（续记）
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
+- 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。

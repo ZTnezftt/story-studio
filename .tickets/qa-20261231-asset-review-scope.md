@@ -1,6 +1,6 @@
 ---
 id: qa-20261231-asset-review-scope
-status: open
+status: in_progress
 type: task
 priority: 2
 tags: [code, friction, workflow]
@@ -31,6 +31,8 @@ created: 2026-12-30T18:51:45Z
 - [ ] 自主：相同最小修订的 Agent 能自行区分“引用刷新”与“真正需重制”，回读后只执行必要步骤；分别记录实际操作次数、误报、漏报和干预。不能用只减少 audit 数字作为通过。
 
 ## 当前研发交测
+- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+
 - DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
 - 根因与取舍。即使正确改了一句台词或核实了别称，按“版本不同”逐镜要求重做仍会波及共用卡。只改提示无法消除操作，批量重写又会掩盖旧绑定。改按绑定版本、实际字段变化、继承和逐镜用途计算，分列 `referenceOnlyShots`、`evidenceChanges` 与 `reviewShots`。可反查所用版本与当前差异，保留旧引用。
 - 研发定向对照。`python3 -B tests/asset_boundaries.py` 的 `review_scope` 在两集 17 镜中改一处台词，只定位 1 镜。用 `rebind.py` 生成换版请求并保留人工声音链接，回执只更新 1 镜。之后该场景来源涉及 8 镜，仅列 1 项卡片依据变化、8 镜引用变化、0 镜需重核，原镜选用仍钉在 v1。两张卡只加别名，14 镜列出别名影响，0 镜需重核。三笔业务保存分别为改词、换版和两卡合批，每笔预览、提交、回读回执各一次，另有检出及核对。没有重写相同选用。
@@ -68,3 +70,4 @@ created: 2026-12-30T18:51:45Z
 ## 历史（续记）
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
+- 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。

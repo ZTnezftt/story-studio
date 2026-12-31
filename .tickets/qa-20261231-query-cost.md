@@ -1,12 +1,12 @@
 ---
 id: qa-20261231-query-cost
-status: open
+status: in_progress
 type: task
 priority: 2
 tags: [code, friction, query]
 deps: []
 links: []
-owner: null
+owner: DEV/Codex
 contract_rev: 1
 created: 2026-12-31T02:59:00Z
 ---
@@ -22,7 +22,8 @@ created: 2026-12-31T02:59:00Z
 ### 验收条件
 - [ ] 评估结论附数据，采纳项给出复测对比
 ## 当前研发交测（研发填写）
-- 未认领。
+- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+
 ## 当前测试裁决（QA填写）
 - 待复测。
 ## 历史（只追加）
@@ -38,3 +39,4 @@ created: 2026-12-31T02:59:00Z
 ## 历史（续记）
 
 - 2026-12-31T01:34:27Z | QA/Dot | r1 补充最新 V4 同题双路线/恢复原文反例；同轮两执行者非多个QA，保留原 121 镜测试及契约。状态 open 不变，待研发评估。
+- 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。

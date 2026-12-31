@@ -1,6 +1,6 @@
 ---
 id: qw-v75r
-status: open
+status: in_progress
 owner: DEV/Codex
 contract_rev: 1
 deps: []
@@ -42,6 +42,8 @@ V2清零是样本差异非修复，关单过早。V3长流程（dev 8c4986e，8�
 沿用原 Acceptance Criteria 与最新 V3 重开 Notes 的要求（简称噪声趋近零且无泛称错认，不能仅靠分级），不改变验收。
 
 ## 当前研发交测
+- DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。
+
 - DEV/Codex 对应契约 r1，研发决定为 `fix`。开工基线 `e84b6b5bd06b0e641f29a9cce2807ac967835dbe`，已合入并回读远端 dev 的交测提交 `15d19863f467db70fd3f500f7ecd7c6c0ea9b2c5`。
 - 根因与取舍。V3 将 121 镜的 22 条差异中 16 条归于简称。即使使用者正确选卡，按全名反推在场仍会误报。只改排序或强写全名会把核对成本留给每镜。沿用卡片 `aliases`，让制卡人在有依据时一次注明，画面文字另用 `asset compare --all --text` 查看。默认核对明确发声、直接登记与版本，不把文字命中当成现场事实。按子串自动补别称会把同一个“车”分给不同车辆，也会混淆带括号的人名。
 - 研发定向对照。`python3 -B tests/asset_boundaries.py` 的 `aliases` 在同一组合成 121 镜中加入 120 处“宾利”和 1 处泛称“车”。确认“黑色宾利”的别名后，同一 `--text` 口径的 `visibleNoName` 从 121 降至 1，剩余为第 121 镜。黑色宾利与白色出租车没有因“车”被自动认同。共享“阿林”只列歧义，“阿林（姐姐）”按完整名称核对。旧选稿重查仍为 121，默认选稿检测没有无依据的发声差异。`python3 -B tests/agent_accuracy.py` 另测明确漏登、错登及历史稿。
@@ -131,3 +133,4 @@ bin/studio "$P" asset uses car --detail --selection-file "$T/review.json"
 ## 历史（续记）
 
 - 2026-12-31T01:11:47Z | QA/Dot | 平权规则复核与旧证据登记；本次未执行新测试，当前 contract_rev 与 status 不变，不以历史整理冒充复测或他人签字。
+- 2026-12-31T01:57:44Z | DEV | open → in_progress | DEV/Codex 认领 r1，基线 dev ea7c723c53b273f23ba4cc1d974ba6696cce7a14，待本轮研发交测。

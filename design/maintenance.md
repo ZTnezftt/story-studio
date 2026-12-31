@@ -272,12 +272,22 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 说明 `.agents/skills/novel-to-screenplay/NOTICE.md` `.agents/skills/novel-to-screenplay/strategies/hongguo.md` `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
 - 验证 `tests/standalone_skills.py` `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py` `tests/consistency.py`
 
+### 创作 Skill 独立适配
+
+适配器只在改造或升级时使用。单独复制适配器和渡口编剧样例，各自检查入口、界面提示与相对引用。只保留原件中已选的创作方法和必要资料，检查固定读写、混合交稿、脚本及显式调用限制。用空目录核对单包不能依赖项目管理或命令，副本不能要求再加载适配器。安装在受管副本旁也不应自动进入角色候选。
+
+用合成材料验收一项设计和一段正文，检查获准的 `free/` 范围、同稿可读、旧稿保留和缺项补做。确认实际文件与创作方法，静态检查不能代替这一步。注册项目角色另按下节覆盖直接交稿和用户选择。
+
+- 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `.agents/skills/studio-adapter/references/creator.md` `.agents/skills/story-workflow/SKILL.md` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md` `examples/creative/ferry-author/SKILL.md` `examples/creative/ferry-author/agents/openai.yaml` `examples/creative/ferry-author/references/style.md`
+- 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/drama-skills.md` `design/headless/project-skill.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/adapter.md`
+- 验证 `tests/standalone_skills.py` `tests/skill_adapter.py` `cmd/studio/maintenance_test.go`
+
 ### 外部 Skill 接入与选择
 
-通过 `studio --skill` 调用本地工具。新增入口时登记帮助、手册和用例，核对无 Python 的 PATH、文件拒绝覆盖与非法参数。仅编剧和导演可替换。整理者名称仅为独立包保留。核对角色元数据、保留原件、按交付物制作副本、引用文件、明确点名限制、作品选择记忆和回退。接入副本按实际授权单独验收，不扫描或执行作品中的代码。
+明确注册受管角色时通过 `studio --skill` 调用本地工具。新增入口时登记帮助、手册和用例，核对无 Python 的 PATH、文件拒绝覆盖与非法参数。仅编剧和导演可替换。适配器等保留名称不可选。核对角色元数据、保留原件、按交付物制作副本、引用文件、明确点名限制、作品选择记忆和回退。接入副本按实际授权单独验收，不扫描或执行作品中的代码。
 
 - 实现 `.agents/skills/studio-adapter/SKILL.md` `.agents/skills/studio-adapter/agents/openai.yaml` `internal/skill/cli.go` `internal/skill/adapt.go` `internal/skill/roles.go` `internal/skill/choose.go` `cmd/studio/main.go` `cmd/studio/help.go` `examples/creative/ferry/SKILL.md` `examples/creative/ferry/references/style.md`
-- 说明 `design/headless/project-skill.md` `.agents/skills/story-project/references/creative.md` `README.md`
+- 说明 `design/headless/project-skill.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/adapter.md` `README.md`
 - 验证 `internal/skill/cli_test.go` `tests/skill_adapter.py` `tests/creative.py`
 
 ### 分镜换版、画面和声音

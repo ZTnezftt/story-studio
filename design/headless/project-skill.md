@@ -39,7 +39,9 @@
 
 ## 与创作 Skill 的交界
 
-[studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 只在接入或升级时工作。Agent 选择原 Skill 里可复用的创作方法，在独立副本中替换输入、交稿和进度管理。按交付物分入口，保留同一编剧内部的方法选择与按需加载。副本通过相对链接复用管理方维护的约定，无需再处理一遍完整的原生稿件。
+[studio-adapter](../../.agents/skills/studio-adapter/SKILL.md) 只在适配或升级时工作。默认由 Agent 直接制作独立创作副本，保留原入口和调用限制。副本可以只接收简报和授权选区，在指定的 `free/` 里及时保存有效设计与阶段成果。文件名、格式、层级和合写方式由作者决定。独立副本不登记为项目角色，普通文件仍可按授权接收。
+
+用户明确要[注册 Studio 项目角色](../../.agents/skills/story-project/references/adapter.md)时才制作受管副本。管理方提供交接约定，`bin/studio --skill adapt` 辅助复制已审材料并连接受管接口。副本通过相对链接复用管理方维护的约定。按交付物分入口，保留同一编剧内部的方法选择与按需加载。
 
 项目管理方用 `bin/studio --skill choose` 选择编剧和导演。接入和选择共用[角色及调用约定](../../internal/skill/roles.go)。选择时只读同级目录的 studio.json 和调用策略，不递归搜集参考资料，也不执行副本代码。本次点名、作品选择依次优先。尚未选择时用唯一接入的副本，有多个或须明确调用时先让用户选，无接入才用[内置实现](drama-skills.md)。项目偏好不能放宽调用限制。作品笔记仅记录编剧和导演的名称，缺失或职责错误时由用户重选或恢复。详见[选择与保存](../../.agents/skills/story-project/references/creative.md#选择与保存)。Go 核心不参与选择。
 

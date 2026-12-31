@@ -4,7 +4,7 @@
 
 ## 开始使用
 
-只写剧本、组织创作或整理稿件时可直接[使用独立 Skill](#创作-skill)，无需建库。本机管理项目需要 Git。制作资产和项目工具内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
+写剧本、组织创作、整理稿件或改造外部 Skill 时可直接[使用独立 Skill](#创作-skill)，无需建库。本机管理项目需要 Git。制作资产和项目工具内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
 
 ```sh
 P=./projects/my-story
@@ -120,11 +120,17 @@ bin/studio "$P" asset audit --summary
 
 ### 接入已有 Skill
 
-外部创作者可直接交普通稿。要把已有编剧或导演安装为项目可选入口时，请 Agent 使用 [studio-adapter](.agents/skills/studio-adapter/SKILL.md) 做一次适配。可以用[渡口样例](examples/creative/ferry/SKILL.md)试接，也可以直接给出自己的 Skill 目录。
+**独立使用**　复制 [studio-adapter](.agents/skills/studio-adapter/SKILL.md) 整个目录即可。它由 Agent 直接审读和改写第三方 Skill，保留原件、创作方法与调用限制，无需安装 Studio。可以对照[渡口原件](examples/creative/ferry/SKILL.md)和[适配后的独立编剧](examples/creative/ferry-author/SKILL.md)。
+
+> 用 $studio-adapter 把 examples/creative/ferry 里的编剧部分做成独立 Skill，叫 ferry-author。保留误听和短对白的写法。让它在我指定的 free/ 范围里及时保存有用的设计和稿件。
+
+日常使用时直接点名副本，提供任务、允许读取的素材、写入范围、约束和必交成果。例如「请 $ferry-author 只读这段素材，在 free/渡口/ 留下人物动机和一段戏，可写在一起，告诉我去哪里读」。不要求每份稿件带清单或固定文件名。已有普通稿也可以直接交接。
+
+**注册 Studio 项目角色**　只有要在受管作品中选择外接编剧或导演时，才按[受管接入](.agents/skills/story-project/references/adapter.md)另做专用副本。
 
 > 用 $studio-adapter 把 examples/creative/ferry 里的编剧和导演接入 StoryStudio。保留原来的写法和参考资料，副本分别叫 ferry-writer 和 ferry-director。用临时作品试一下。
 
-**仅编剧和导演可接入外部 Skill。** 项目管理和资产提取始终使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
+项目管理和资产提取始终使用内置的 [story-project](.agents/skills/story-project/SKILL.md) 和 [asset-extraction](.agents/skills/asset-extraction/SKILL.md)。
 
 原件保留。Agent 挑出各阶段的方法和依赖，调整副本的输入、交稿和进度处理，审查后放进本仓库的 `.agents/skills/`。每个入口只读自己需要的[剧本](.agents/skills/story-project/references/screenplay.md)或[分镜](.agents/skills/story-project/references/storyboard.md)交接约定。升级时另建副本复核差异。
 
@@ -134,7 +140,7 @@ bin/studio "$P" asset audit --summary
 
 > 用 $story-project 接手这部作品，让 $ferry-writer 改编第一章。剧本采用后用 $ferry-director 做第一集文字分镜。
 
-管理方只收一次结构化稿件。日常由管理工具读取副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。用 `python3 -B tests/skill_adapter.py` 可在临时作品中复核接入、选择和交稿。
+管理方只收一次结构化稿件。日常由管理工具读取受管副本自带的 `studio.json`，无需再调用 Adapter、手工维护名单或让模型把全文再写成另一种格式。用 `python3 -B tests/skill_adapter.py` 可在临时作品中复核接入、选择和交稿。
 
 ## 管理 CLI 与公开数据
 

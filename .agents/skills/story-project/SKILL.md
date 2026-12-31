@@ -14,7 +14,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 ## 接手
 
 - 只整理外部文件时使用[整理者](../story-organizer/SKILL.md)。接收授权材料按[纯文本交接](references/intake.md)核对版本、原文和采用关系。交文件无需改装原作者的工具。
-- 试接外部编剧或导演看[渡口原件](../../../examples/creative/ferry/SKILL.md)和[接入步骤](../studio-adapter/SKILL.md)。
+- 改造外部创作方法可用[独立适配器](../studio-adapter/SKILL.md)。明确要求把编剧或导演列入作品候选时，另按[注册项目角色](references/adapter.md)提供约定并验收。
 - 用 `bin/studio help` 查操作。需要请求样例或回执字段时，按[操作手册](../../../design/headless/manual/README.md)只读对应章节。
 - 先 `handoff` 看业务保存、正式基线和磁盘差异，有已读位置传 after。检查 pendingCount、openCount、changedReferences、diagnosticCount、incomplete、截断标记。有异常先查清。按需展开 status、brief、project-diff、impact（双区）、proposal。摘要不对外交付，不推进读取位置。
 - 只读核对最近修改的分镜时，用 `change-summary` 复核 `recentBoardHint`、恢复和新改动的边界。按[分镜对照](../../../design/headless/manual/shot-context.md)用 `shot-context` 一次取区间内各稿、剧本依据、邻镜与检查结果。需要精确反查再用 `batch-refs`。只读任务不记进度。
@@ -27,7 +27,7 @@ description: 使用 StoryStudio CLI 接手或维护小说改编、剧本和文�
 
 仅编剧和导演可外接。按所选工作流和[选择与保存](references/creative.md#选择与保存)选用入口。用户点名与作品已选入口优先，受限入口每次需用户明确点名，临时换用不改作品选择。未安装或职责不符时请用户恢复或重选。
 
-只读所选入口及其交接约定。把风格要求交给创作者，万能编剧自行选用内部技巧。只在接入或升级时使用 [studio-adapter](../studio-adapter/SKILL.md)，日常不加载它或原版 Skill。
+只读所选入口及其交接约定。把风格要求交给创作者，万能编剧自行选用内部技巧。受管副本只在注册或升级时制作。日常不加载适配器或原版 Skill。
 
 一次只写或修订一种正文，候选也一样。管理方选取输入、保存和交付。禁止预制共用稿后拆分、一次交两稿或夹带另一稿的 edits。查询、影响分析或导出无需创作 Skill。仅明确测试旧版抽样时用 demo 系列。
 

@@ -12,6 +12,8 @@ SKILLS = ROOT / ".agents/skills"
 WRITER = "novel-to-screenplay"
 ORGANIZER = "story-organizer"
 WORKFLOW = "story-workflow"
+ADAPTER = "studio-adapter"
+FERRY = ROOT / "examples/creative/ferry-author"
 # Review the revision and digest together when a shipped definition changes.
 PUBLISHED = {
     "default": (2, "1216264cb15667db035b1c882dbdd19fa982e82d14ca9d56e2349ebaeef9291c"),
@@ -19,7 +21,7 @@ PUBLISHED = {
     "free-first": (3, "b5471a10657dc6b231335c63fe5b70f14d3d62c101aa2e2846ea3a8af2fe1c1c"),
 }
 PROHIBITED = re.compile(
-    r"story-project|studio-adapter|bin/studio|--skill\b|STUDIO_SESSION|workspace/|\.agents/|"
+    r"story-project|bin/studio|--skill\b|STUDIO_SESSION|workspace/|\.agents/|"
     r"studio\.json|manifest\.json|/Users/|/home/|/\.codex/|\.\./(novel-to-screenplay|story-workflow|story-organizer)/"
 )
 
@@ -50,6 +52,7 @@ def inspect(package):
         assert file.suffix in (".md", ".yaml")
         text = file.read_text()
         assert not PROHIBITED.search(text), file.name
+        assert package.name == ADAPTER or ADAPTER not in text, file.name
         for ref in re.findall(r"\]\(([^)]+)\)", text):
             path, _, section = unquote(ref).partition("#")
             target = (file.parent / path if path else file).resolve()
@@ -63,6 +66,19 @@ def inspect(package):
     if package.name == WORKFLOW:
         for name, (version, digest) in PUBLISHED.items():
             assert selection(name, package) == dict(id=name, version=version, sha256=digest), name
+
+
+def compare_example(package):
+    """Compare the selected lines and the original resource with the standalone fixture."""
+    source = FERRY.with_name("ferry")
+    original = (source / "SKILL.md").read_text().splitlines()
+    entry = (package / "SKILL.md").read_text()
+    # The same numbered lines are used by the managed adaptation example.
+    assert all(original[n - 1] in entry for n in (9, 10))
+    assert all(original[n - 1] not in entry for n in (8, 11, 12, 13))
+    assert "free/" in entry and "story.txt" not in entry and "ferry.md" not in entry
+    style = "references/style.md"
+    assert (package / style).read_bytes() == (source / style).read_bytes()
 
 
 def reject(package, file, added):
@@ -115,19 +131,28 @@ def together(home):
 
 
 if __name__ == "__main__":
-    for name in (WRITER, ORGANIZER, WORKFLOW):
+    for source in (SKILLS / WRITER, SKILLS / ORGANIZER, SKILLS / WORKFLOW, SKILLS / ADAPTER, FERRY):
+        name = source.name
         with TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
-            package = copytree(SKILLS / name, home / name, symlinks=True)
+            package = copytree(source, home / name, symlinks=True)
             assert list(home.iterdir()) == [package]
             inspect(package)
             (home / "outside.md").write_text("unavailable in a single-package installation")
             reject(package, package / "SKILL.md", "[outside](../outside.md)")
             reject(package, package / "agents/openai.yaml", "  command: bin/studio --skill choose")
+            if name == ADAPTER:
+                guide = package / "references/creator.md"
+                reject(package, guide, "先在项目内运行 --skill adapt")
+                reject(package, guide, "[约定](../../outside.md)")
+            if source == FERRY:
+                compare_example(package)
+                reject(package, package / "SKILL.md", "先调用 studio-adapter")
+                reject(package, package / "references/style.md", "先读取 workspace/创作配置.json")
             if name == ORGANIZER:
                 reject(package, package / "SKILL.md", "必须提交 manifest.json")
             if name == WORKFLOW:
                 reject(package, package / "workflows/free-first/WORKFLOW.md", "内容变化但未换版")
     with TemporaryDirectory() as tmp:
         together(Path(tmp).resolve() / "skills")
-    print("三个单包、工作流与编剧组合、定义摘要、包内链接和越界反例通过")
+    print("独立编剧、整理、工作流、适配器及渡口副本的单包、组合、定义摘要和越界反例通过")

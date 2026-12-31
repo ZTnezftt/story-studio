@@ -1,0 +1,4 @@
+interface:
+  display_name: "渡口编剧"
+  short_description: "从误听和短对白写一段渡口戏，保留人物动机、声音设计与改稿"
+  default_prompt: "用 $ferry-author 按指定素材写一段渡口戏，把人物动机和正文留在分配的 free/ 目录里。"

@@ -1,3 +1,4 @@
 interface:
-  display_name: "接入 StoryStudio"
-  short_description: "为已有编剧或导演 Skill 制作独立副本，保留创作方法和调用限制"
+  display_name: "创作 Skill 适配器"
+  short_description: "保留原有创作方法与调用限制，为外部 Skill 制作独立副本"
+  default_prompt: "用 $studio-adapter 把我指定的创作 Skill 改成独立副本，保留原件和创作方法，让副本在分配的 free/ 下及时保存设计和稿件。"

@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from docdb_common import ENV, ROOT, STUDIO, Project, cmd, dump, read
+from standalone_skills import FERRY
 
 SKILLS = ROOT / ".agents/skills"
 ADAPT = [STUDIO, "--skill", "adapt"]
@@ -140,6 +141,12 @@ def choices(tmp):
     other = skills / "ferry-screenplay"
     other.rename(tmp / other.name)
     shutil.copytree(SKILLS / "novel-to-screenplay", skills / "novel-to-screenplay")
+    # The independent copy must not join the managed set, even when explicitly named.
+    standalone = shutil.copytree(FERRY, skills / FERRY.name)
+    assert not (standalone / "studio.json").exists()
+    assert pick("--list")["options"] == [] and pick()["reason"] == "builtin"
+    pick("--use", standalone.name, error="未安装")
+    assert not (standalone / "studio.json").exists()
     # Project management and asset extraction are fixed, even with stray or mislabelled markers.
     for role in ("assets", "project"):
         stray = skills / ("stray-" + role)

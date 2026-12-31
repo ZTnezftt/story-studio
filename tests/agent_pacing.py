@@ -21,6 +21,45 @@ def episode(n, size):
     return ep
 
 
+def shot_trials():
+    ep = episode(1, 0)
+    shots = [dict(key="m1", duration=1, action="侧脸"),
+             dict(key="m2", duration=4, audio=[dict(text="刘叔，开车。别让她上来了，挤死了。")])]
+    plan = timing.stats(ep, shots, target_ms=5000, trial_ms=5000)
+    assert plan["pauseReview"] == [2] and "--shot-trial-ms" in timing.summary(plan)
+    assert plan["timeline"][1]["pauseMarks"] == 3 and plan["spokenChars"] == 13
+    assert not plan["warnings"] and "shotTrialMs" not in plan["timeline"][1]
+    # Synthetic readings. No duration is inferred from the number of marks.
+    for reading in (5000, 4000, 3500):
+        result = timing.stats(ep, shots, target_ms=5000, shot_trials={"m2": reading})
+        row = result["timeline"][1]
+        assert row["shotTrialMs"] == reading and row["shotTrialDifferenceMs"] == reading - 4000
+        assert result["differenceMs"] == 0 and row["endMs"] == 5000 and "pauseReview" not in result
+        assert bool(result["warnings"]) == (reading > 4000)
+        assert timing.summary(result).count(f"含停顿试读 {reading} 毫秒") == 1
+        if reading > 4000:
+            assert "超出镜长 1000 毫秒" in timing.summary(result)
+    del shots[1]["duration"]
+    result = timing.stats(ep, shots, shot_trials={"m2": 5000})
+    assert "shotTrialDifferenceMs" not in result["timeline"][1] and "镜长未填" in timing.summary(result)
+    assert "durationMs" not in result and "shotTrialMs" not in str(shots)
+    assert timing.pause_marks("“12:30，3.5 公里？！”") == 1
+    assert timing.pause_marks("花了 1,000.50 元。") == 0
+    assert timing.pause_marks("等等……“谁？！” 你！") == 2
+    assert timing.pause_marks("……等等。") == 0
+    # Silent shots and generated display numbers cannot identify a reading.
+    for key in ("m1", "#02"):
+        try:
+            timing.stats(ep, [shots[0], dict(audio=shots[1]["audio"])], shot_trials={key: 1000})
+        except ValueError as exc:
+            assert "--shot-trial-ms" in str(exc)
+        else:
+            raise AssertionError(key)
+    cues = [["来。"], ["来……"], ["快。", "走！"], ["听...走。"]]
+    report = timing.stats(ep, [dict(duration=1, audio=[dict(text=t) for t in texts]) for texts in cues])
+    assert report["pauseReview"] == [2, 3, 4]
+
+
 def boundaries():
     for size in (0, 90, 179, 180, 240, 281):
         stats = timing.stats(episode(1,size), **preset)
@@ -47,7 +86,7 @@ def boundaries():
     assert row["matchingPictureText"]==[["m1","m2"]] and not row["warnings"]
     assert row["durationMs"]==1001 and row["voicedShots"]==1 and "targetMs" not in row
     assert row["timeline"][1]==dict(key="m2",number=2,
-                                    spokenChars=284,durationMs=1,startMs=1000,endMs=1001)
+                                    spokenChars=284,pauseMarks=1,durationMs=1,startMs=1000,endMs=1001)
     for field in ("readMs","overrunShots","requiredCharsPerSecond","charsPerSecond","readGapMs","pauseShots"):
         assert field not in json.dumps(row)
     assert timing.stats(episode(1,281),shots,target_ms=60000)["differenceMs"]==-58999
@@ -207,6 +246,7 @@ def trial_handoff(root):
         assert p.call("check")["verified"]
 
 if __name__=="__main__":
+    shot_trials()
     boundaries()
     with TemporaryDirectory() as folder:
         verify(Path(folder))

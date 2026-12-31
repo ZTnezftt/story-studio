@@ -407,7 +407,7 @@ def main():
     parser.add_argument("--excerpt", action="store_true", help="仅输出提供给创作方的选区正文")
     parser.add_argument("--draft-request", type=int, metavar="集号", help="用单集 episode 生成新建内部草稿的请求")
     parser.add_argument("--request-id", help="本次草稿保存的唯一请求号")
-    episode_timing.options(parser)
+    episode_timing.options(parser, board=True)
     args = parser.parse_args()
     try:
         if args.excerpt:

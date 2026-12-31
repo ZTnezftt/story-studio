@@ -135,6 +135,10 @@ bin/studio "$P" submit "{\"productFile\":\"$T/board.json\",\"basisFile\":\"$T/ep
 
 `duration` 输入为秒。`voicedShots` 为含台词或旁白的镜数，同镜多人只计一镜。`estimatedShots` 和 `knownDurationMs` 为已填镜数与已知毫秒数。`untimedShots` 列出缺镜长的镜号。`timeline` 保留每镜字数和已填镜长，从首个缺项起省略起止。镜长全填时报告 `durationMs`，同时给出目标才有 `differenceMs`（合计减目标）。单镜超过明确的全集目标时提醒核对单位。剧本试读见[单集核对](episodes.md#短剧复盘)。
 
+逐镜看 `timeline`。`pauseMarks` 只数同一条发声文字内部的断句位置，连续标点算一处，首尾不计。`pauseReview` 列出尚未提供单镜计时且有至少两处断句、有省略号或有多条发声的镜号，`pauseHint` 摘要最多列六镜。提示帮助安排试读顺序，所有有声镜都要核对。不要给每个逗号或句号加固定秒数。
+
+有本稿单镜实测时，可在 `prepare.py` 准备分镜、`rebind.py` 预览或 `episode.py read --target 单集ID --board 分镜ID` 时加 `--shot-trial-ms m2 5000`。用有声镜的明确短名和正整数毫秒数，每镜一次，多镜重复传参。未填短名时请先核实短名，不能用显示镜号代替。示例中若镜长 4 秒，`shotTrialMs` 为 5000，`shotTrialDifferenceMs` 为 +1000，`warnings` 提醒超时。镜长未填就只列试读值。整集达标也要处理单镜超时。改词、改切点后重新试读，读数只用于本次报告，不改变计划时长或提交内容。
+
 ## 修改已有正文
 
 使用 read 和 catalog 查清每个目标的 root、kind 和版本。--format 只校验新稿交回包。局部修改时由管理方核对 edits 中每个目标的归属。剧本修改仅涉及选定剧本树，分镜修改仅涉及选定分镜树。先核对目标全部属于当前委托，再按[局部编辑约定](cli.md)使用 edit 或 candidate。若涉及另一种正文，在笔记里写影响和待处理问题，按授权另开任务。即使只是给另一份正文提候选也要分开。

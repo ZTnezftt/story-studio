@@ -77,6 +77,9 @@ def check_metrics(book, episode):
         prepare(book, source, tmp / "invalid-time.json", key, bad, fails=key)
         assert not (tmp / "invalid-time.json").exists()
     prepare(book, "--excerpt", *opts, fails="选区模式")
+    invalid = tmp / "invalid-trial.json"
+    prepare(book, source, invalid, "--shot-trial-ms", "m1", "3000", fails="--shot-trial-ms")
+    assert not invalid.exists()
     draft = load(DRAFTS / "board.draft.json")
     save(source, draft)
     metrics = prepare(episode, source, tmp / "timed.json", *opts)
@@ -84,6 +87,16 @@ def check_metrics(book, episode):
     assert metrics["spokenChars"] == 25 and "readMs" not in metrics
     assert [r["spokenChars"] for r in metrics["timeline"][:2]] == [6, 5]
     assert "overrunShots" not in metrics and metrics["targetMs"]==20000
+    trial = tmp / "trial-board.json"
+    opt = "--shot-trial-ms"
+    measured = prepare(episode, source, trial, *opts, opt, "m1", "3000", opt, "m2", "2000")
+    first, second = measured["timeline"][:2]
+    assert first["shotTrialDifferenceMs"] == 300 and second["shotTrialMs"] == 2000
+    assert trial.read_bytes() == (tmp / "timed.json").read_bytes()
+    for args in [("m1", "1", opt, "m1", "2"), ("unknown", "1"), ("m1", "-1"),
+                 ("m1", "0"), ("m1", "1.5"), ("m1", "9007199254740992")]:
+        prepare(episode, source, invalid, opt, *args, fails=opt)
+        assert not invalid.exists()
     fast = load(episode)
     fast["data"]["product"]["episodes"][0]["scenes"][0]["blocks"][4]["text"] = "长台词。" * 25
     save(tmp / "fast.json", fast)
@@ -380,6 +393,10 @@ def exercise(out, handoff):
     assert all(term in result for term in ("分镜 26000 毫秒", "目标 20000 毫秒", "对白 21 字")) and "估读" not in result
     assert "旧依据" not in result
     review(ep, "--board", ep, fails="分镜")
+    trial = ("--shot-trial-ms", "m1", "3000")
+    review(ep, *trial, fails="--board")
+    assert "超出镜长 300 毫秒" in review(ep, "--board", adopted["id"], *trial)
+    assert "含停顿试读" not in review(ep, "--board", adopted["id"])
     assert run("status")["commit"] == at
     assert (project / board_note).is_file()
     assert board_note in str(run("refs", target=note, workspace="both"))

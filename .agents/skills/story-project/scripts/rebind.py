@@ -93,7 +93,7 @@ def main():
     parser.add_argument("--insert", type=Path, help="另给 scene、before（可选）及 shots 的插镜文件。先排原镜，再插入")
     parser.add_argument("--candidate", action="store_true", help="只准备换版候选，另行审阅和采用")
     parser.add_argument("--reason", help="记录有意省略、重复或改动的审阅理由")
-    episode_timing.options(parser)
+    episode_timing.options(parser, board=True)
     a = parser.parse_args()
     path = output_path(a.project, a.out)
     timing = episode_timing.settings(a)

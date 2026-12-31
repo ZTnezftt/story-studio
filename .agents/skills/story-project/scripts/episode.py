@@ -742,7 +742,9 @@ def save(call, card, ep, request_id, keys=False, timing=None, revise=None, citat
 
 def review(call, number, target, keys, board=None, timing=None, sources=False, review_from=None):
     require(board is None or (target and board.strip()), "--board 请配合 --target 指定已采用单集和分镜 ID")
-    timing = timing or {}
+    timing = dict(timing or {})
+    shot_trials = timing.pop("shot_trials", None)
+    require(not shot_trials or board, "--shot-trial-ms 请用 --target 和 --board 明确本次试读的分镜稿")
     args = dict(target=target) if target else dict(number=number)
     if sources:
         args.update(limit=100, textLimit=160)
@@ -776,7 +778,6 @@ def review(call, number, target, keys, board=None, timing=None, sources=False, r
         if keys and "selection" in payload:
             rows.append("原选区 " + encode(payload["selection"]))
     basis = cur.get("creativeBasis")
-    timing = dict(timing or {})
     explicit_target = timing.get("target_ms") is not None
     if not explicit_target and basis and "targetMs" in basis:
         timing["target_ms"] = basis["targetMs"]
@@ -818,7 +819,8 @@ def review(call, number, target, keys, board=None, timing=None, sources=False, r
         if board_basis["snapshot"] != data["basis"]["snapshot"]:
             rows.append(f"分镜沿用旧依据 @{board_basis['at']}，按分镜实际对白复核")
             source, = call("checkout", target=target, at=board_basis["at"])["data"]["product"]["episodes"]
-        stats = episode_timing.stats(source, episode_timing.board_shots(selected["product"]), **timing)
+        stats = episode_timing.stats(source, episode_timing.board_shots(selected["product"]),
+                                     shot_trials=shot_trials, **timing)
         rows.append(board + " " + episode_timing.summary(stats))
     rows.append(render(ep, keys or sources))
     if sources and basis:
@@ -977,7 +979,7 @@ def main():
     r.add_argument("--keys", action="store_true")
     r.add_argument("--sources", action="store_true", help="按保存版本查规划、记忆与直引段落，标出待核和截断")
     r.add_argument("--board", help="明确选用本集的一份分镜 ID")
-    episode_timing.options(r)
+    episode_timing.options(r, board=True)
     for cmd in (s, r):
         cmd.add_argument("--review-from", type=int, help="从指定集到本集汇总草稿发声字数")
         cmd.add_argument("--trial-ms", type=int, help="整集实测试读毫秒数。save 记入本版内部草稿，read 只作本次对照")

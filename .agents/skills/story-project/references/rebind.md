@@ -42,4 +42,4 @@ bin/studio "$P" checkout "{\"target\":\"$B\"}" --compact
 
 检查单集回执、绑定的剧本版本、镜头数与顺序、听到的对白和画面文字、接戏和预计时长。用 history 的 tree 范围确认换版和改镜同一提交、每镜至多一个新修订。最后重新查 impact 与导出预览。零条差异只能说明已登记的引用跟上了，不能证明表演和语义正确。
 
-换版准备时可给 rebind.py 加 `--target-ms` 或 `--short-drama`。预览中的 `timing` 汇总拟采用的镜长与字数，[试读与核对](creative.md#逐镜试读与逐场核对)结果只供复盘，不写入换版请求。
+换版准备时可给 rebind.py 加 `--target-ms` 或 `--short-drama`。已有新稿单镜连读实测时，可加 `--shot-trial-ms 镜头短名 毫秒`，按重排、插镜后的稿子核对。预览中的 `timing` 汇总拟采用的镜长与字数，[试读与核对](creative.md#逐镜试读与逐场核对)结果只供复盘，不写入换版请求。

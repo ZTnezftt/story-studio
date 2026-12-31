@@ -44,11 +44,14 @@ def layout(p, tmp):
         dump(tmp/name, obj)
     command = [sys.executable, "-B", PREPARE.with_name("rebind.py"), p.path, tmp/"ep",
                tmp/"board", tmp/"revised", tmp/"request", "--request-id", "combined",
-               "--insert", tmp/"insert", "--candidate", "--target-ms", "16000"]
+               "--insert", tmp/"insert", "--candidate", "--target-ms", "16000", "--shot-trial-ms", "new", "2500"]
     preview = subprocess.run(command, env=dict(ENV, STUDIO_SESSION=p.key), capture_output=True, check=True)
     timing = json.loads(preview.stdout.decode())["timing"]
     assert timing["durationMs"] == 15000 and timing["differenceMs"] == -1000
+    inserted = timing["timeline"][1]
+    assert inserted["key"] == "new" and inserted["shotTrialDifferenceMs"] == 500
     req = read(tmp/"request")
+    assert "shotTrialMs" not in json.dumps(req)
     assert req["order"] == [ids[3], ids[1], ids[2], ids[0]]
     assert len(req["edits"]) == 1 and req["edits"][0]["target"] == ids[0]
     assert req["boardBasis"] == board["data"]["basis"] and not req.get("confirm")

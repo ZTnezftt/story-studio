@@ -215,6 +215,8 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 分集估算事件容量，回读时核对移集与收尾。`episode_timing.py` 为 prepare.py、rebind.py 及逐集工具提供字数、镜长和显式目标统计。双方按 `voicedShots`、`estimatedShots`、`knownDurationMs`、缺项后的起止与完整稿的 `differenceMs` 对读。`--short-drama` 仅补充所选范围的发声均值或画面同文。分镜对照实际发声总量，不按人名分类。用单集静默、多人抢话、自然拆句、缺镜长、缺稿和历史回读验证。旧语速开关须拒绝。编剧核对整集，导演和管理方按分镜交接逐镜试读并逐场对照。
 
+分镜准备、指定分镜回读与换版预览用 `--shot-trial-ms` 按镜头短名核对含停顿的本次实测。检查多处断句、连续标点、省略号、接话的 `pauseMarks` 与 `pauseReview`，未测不推算时长。检查整集达标时单镜仍提示超时、缺镜长无差额、插镜重排后 `shotTrialDifferenceMs` 对应正确、重复或无效短名拒绝、请求和作品不带实测。
+
 - 实现 `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/novel-to-screenplay/agents/openai.yaml` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/screenplay-to-storyboard/agents/openai.yaml` `.agents/skills/demo-novel-to-screenplay/SKILL.md` `.agents/skills/demo-novel-to-screenplay/scripts/convert.py` `.agents/skills/demo-screenplay-to-storyboard/SKILL.md` `.agents/skills/demo-screenplay-to-storyboard/scripts/convert.py` `.agents/skills/story-project/scripts/prepare.py` `examples/creative/script.draft.json` `examples/creative/board.draft.json` `.agents/skills/story-project/scripts/episode_timing.py`
 - 说明 `.agents/skills/novel-to-screenplay/references/adapt.md` `.agents/skills/novel-to-screenplay/references/revision.md` `.agents/skills/screenplay-to-storyboard/references/direct.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `design/headless/drama-skills.md` `.agents/skills/story-project/references/episodes.md`
 - 验证 `tests/creative.py` `tests/agent_workflow_edges.py` `cmd/studio/demo_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/storyboard_v2.py`

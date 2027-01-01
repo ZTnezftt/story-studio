@@ -338,7 +338,7 @@ func TestMaintenanceWorkflowDefinitions(t *testing.T) {
 // Scope discovery to product sources and regression tools. Local projects, scratch files and
 // separately installed creative role copies aren't repository features.
 func checkFiles(t *testing.T, repo fs.FS, covered map[string]bool) {
-	for _, dir := range []string{"cmd", "internal", "examples", ".agents/skills", "design/headless/manual", "tests"} {
+	for _, dir := range []string{"cmd", "internal", "distribution", "examples", ".agents/skills", "design/headless/manual", "tests"} {
 		err := fs.WalkDir(repo, dir, func(name string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -368,7 +368,7 @@ func checkFiles(t *testing.T, repo fs.FS, covered map[string]bool) {
 				return nil
 			}
 			switch path.Ext(name) {
-			case ".go", ".py", ".json", ".html", ".md", ".yaml", ".cjs":
+			case ".go", ".py", ".json", ".html", ".md", ".yaml", ".cjs", ".in":
 				t.Errorf("%s: missing feature for %s", guide, name)
 			}
 			return nil

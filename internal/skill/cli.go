@@ -25,6 +25,7 @@ type tool struct {
 }
 
 var tools = map[string]tool{
+	"resolve": {"resolve --source FILE [--root DIR]", resolve},
 	"intake":  {"intake DIR PACKAGE KEY NEW_OUTPUT [--note-target ID PATH]...", intake},
 	"episode": {"episode DIR context|save|read|assemble [OPTIONS]", episode},
 	"rebind":  {"rebind DIR EPISODE BOARD SHOTS NEW_OUTPUT --request-id ID [--insert FILE] [--candidate] [--reason TEXT] [--target-ms N] [--short-drama] [--shot-trial-ms KEY N]...", rebind},

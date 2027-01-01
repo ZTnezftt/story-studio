@@ -14,6 +14,10 @@ import (
 	"story.studio/headless/internal/studio"
 )
 
+// The release builder selects the single-Skill layout at link time.
+// Explicit --skills directories keep the external registration contract.
+var layout = "source"
+
 func choose(args []string) (any, error) {
 	if len(args) < 1 {
 		return nil, flag.ErrHelp
@@ -45,19 +49,26 @@ func choose(args []string) (any, error) {
 	if invalid || f.NArg() != 0 || *project == "" && (*config != "" || *save != "") {
 		return nil, flag.ErrHelp
 	}
+	builtinFile := "SKILL.md"
 	if *root == "" {
 		exe, err := os.Executable()
 		if err != nil {
 			return nil, err
 		}
-		*root = filepath.Join(filepath.Dir(filepath.Dir(exe)), ".agents", "skills")
+		base := filepath.Dir(filepath.Dir(exe))
+		if layout == "bundle" {
+			*root = filepath.Join(base, "modules")
+			builtinFile = "GUIDE.md"
+		} else {
+			*root = filepath.Join(base, ".agents", "skills")
+		}
 	}
 	dir, err := realDir(*root)
 	if err != nil {
 		return nil, err
 	}
 	if *project == "" {
-		return selectRole(dir, kind, *use, nil, *list)
+		return selectRole(dir, builtinFile, kind, *use, nil, *list)
 	}
 	st := studio.Open(*project)
 	defer st.Close()
@@ -65,7 +76,7 @@ func choose(args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, err := selectRole(dir, kind, *use, c.saved, false)
+	result, err := selectRole(dir, builtinFile, kind, *use, c.saved, false)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +92,7 @@ func choose(args []string) (any, error) {
 	return result, nil
 }
 
-func selectRole(dir, kind, requested string, saved M, list bool) (M, error) {
+func selectRole(dir, builtinFile, kind, requested string, saved M, list bool) (M, error) {
 	r := roles[kind]
 	name, reason := requested, "requested"
 	if requested == "" {
@@ -142,7 +153,7 @@ func selectRole(dir, kind, requested string, saved M, list bool) (M, error) {
 	}
 	if list {
 		result := M{"role": r.label, "status": "list", "options": choices}
-		if _, err := localFile(dir, filepath.Join(r.builtin, "SKILL.md")); err == nil {
+		if _, err := localFile(dir, filepath.Join(r.builtin, builtinFile)); err == nil {
 			result["builtin"] = r.builtin
 		} else if !os.IsNotExist(err) {
 			return nil, err
@@ -162,7 +173,11 @@ func selectRole(dir, kind, requested string, saved M, list bool) (M, error) {
 			name = str(choices[0], "name")
 		}
 	}
-	entry, err := localFile(dir, filepath.Join(name, "SKILL.md"))
+	file := "SKILL.md"
+	if name == r.builtin {
+		file = builtinFile
+	}
+	entry, err := localFile(dir, filepath.Join(name, file))
 	if err != nil {
 		return nil, fmt.Errorf("%s 缺少有效入口，请恢复或重新选择", name)
 	}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "StoryStudio"
+  short_description: "从原著改编剧本和文字分镜，管理创作资料、作品版本和制作资产"
+  default_prompt: "用 $story-studio 把我提供的小说改编成剧本和文字分镜。"

@@ -1,6 +1,6 @@
 # 创作与制作交接
 
-**先看是否涉及受管作品。** 用户指定受管项目、要求入库或正式交付时，先由[项目管理](../../../.agents/skills/story-project/SKILL.md)核对授权、版本和手改，再按需安排创作。只查资料、审计或导出时直接由管理方办理。
+**先看是否涉及受管作品。** 用户给出小说文件并要求实际改编时，默认按[小说位置管理作品](../../../.agents/skills/story-project/references/creative.md#从小说定位作品)，只讨论、试写或明确要普通稿除外。用户指定受管项目、要求入库或正式交付时，先由[项目管理](../../../.agents/skills/story-project/SKILL.md)核对授权、版本和手改，再按需安排创作。只查资料、审计或导出时直接由管理方办理。
 
 项目内的内置创作 Skill 默认通过管理方保存到[受管工作区](../../../.agents/skills/story-project/references/workspace.md)。工作流可显式指定库外 `free/` 阶段。[先写戏再定集](../../../.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md)在自由区写到分集稿确认，之后按授权整理移交，新作到移交时再建库。
 

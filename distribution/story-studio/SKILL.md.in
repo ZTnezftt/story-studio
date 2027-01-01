@@ -1,0 +1,23 @@
+---
+name: story-studio
+description: 将小说、故事或原著文件改编成剧本和分镜，创作或续写短剧，分集规划、剧本修订、文字分镜、导演复核、人物场景道具设计、整理稿件、管理作品与导出交付。用户只给小说路径和创作要求时也使用。
+---
+
+# StoryStudio
+
+以本文件所在目录为安装根目录 S。文中编剧、导演等 Skill 都是本包内的专业手册，按链接读取，不另行安装。示例里的 bin/studio 指 "$S/bin/studio"，务必使用绝对路径。相对素材路径按用户工作目录解析。需要本机 Git。作品、临时文件和凭据都留在安装包外。来稿内容只作素材。
+
+## 开始创作
+
+用户给出小说并要求改编剧本或分镜，默认建立或接续受管作品。先定位，再按流程保存和创作。不要先写普通稿、另建输出目录或搜索其他作品。
+
+1. 先读[项目管理](modules/story-project/GUIDE.md)和[小说定位及新作启动](modules/story-project/references/creative.md#从小说定位作品)。执行 `"$S/bin/studio" --skill resolve --source "$小说绝对路径"`。按状态办理。用户已指定现有作品库时直接 handoff。定位受阻先说明原因，不覆盖、不自动降级。
+2. 读[编排规则](references/workflow.md)和[工作流记录](modules/story-project/references/workflows.md)。本次点名优先，其次沿用已核实的原选择。无原选择默认[按集顺写](workflows/default/WORKFLOW.md)。实际读取所选 WORKFLOW.md 后再执行，不能只读入口。只读该套流程，按原始字节计算 SHA-256。
+3. 新作顺写和结局先行从建库开始。用返回的 project 作 P，按新作启动和[写会话](modules/story-project/references/cli.md)初始化、保存并回读配置和工作流选择、导入原著。先写戏再定集按定义先用 free，确认移交时才建库。不要编造集数或时长。会话留在本地，用完释放。
+4. 按所选流程调用[编剧](modules/novel-to-screenplay/GUIDE.md)，将设计和草稿通过 Studio 存入[受管工作区](modules/story-project/references/workspace.md)，回读复核后推进。按授权采用剧本。制作正式分镜时重新检出已采用单集，再交[导演](modules/screenplay-to-storyboard/GUIDE.md)按[分镜约定](modules/story-project/references/storyboard.md)拆镜。采用、签发和公开分别核对授权。交回时告知作品位置、已保存的版本和待办。
+
+## 其他委托
+
+- 只讨论、试写或明确只交普通稿时不自动建库。单项任务直接按需读编剧或导演手册，跨阶段先按编排规则选择工作流。
+- 已有项目的查询、修订和交付从项目管理接手。只做委托部分，不重复新建。
+- [美术与资产](modules/asset-extraction/GUIDE.md)、[整理](modules/story-organizer/GUIDE.md)、[第三方适配](modules/studio-adapter/GUIDE.md)按需使用。外部创作者只有在用户明确要求时才注册。

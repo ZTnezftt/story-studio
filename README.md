@@ -2,6 +2,12 @@
 
 本地无头短剧工作室，技术预览版。输入小说或剧本，保存结构化作品、项目记忆和历史版本。创作由人或外部 Skill 完成，程序不调用模型，不需要服务器。
 
+## 安装 StoryStudio
+
+[构建单 Skill 安装包](design/development/build.md#单-skill-安装包)。解压到用户的 `~/.agents/skills/` 下，确认只有 `story-studio/SKILL.md` 一个入口和可执行的 `story-studio/bin/studio`。新会话中直接说「把 /路径/保姆.txt 改编成剧本和分镜」。运行时需要 Git，编剧和导演随包提供。作品保存在安装目录外。
+
+给出小说文件并委托实际改编，默认在原件旁使用 `保姆/project/`。先只读[核对作品](.agents/skills/story-project/references/creative.md#从小说定位作品)，有明确要求按指定位置办理。未指定流程且没有已有选择时按集顺写。只讨论、试写或明确要普通文件时不自动建库。下面的独立 Skill 及其路径面向源码使用者。
+
 ## 开始使用
 
 写剧本、组织创作、整理稿件或改造外部 Skill 时可直接[使用独立 Skill](#创作-skill)，无需建库。本机管理项目需要 Git。制作资产和项目工具内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
@@ -100,8 +106,8 @@ bin/studio "$P" asset audit --summary
 ```text
 作品目录/
 ├── free/                 可选，库外创作目录，不纳入项目跟踪
-└── project/              传给 Studio 的作品库，名称与位置自定
-    ├── source/           导入原件
+└── project/              传给 Studio 的作品库，已有库不用搬迁
+    ├── studio/           管理记录，导入事件保留原文
     ├── workspace/        受跟踪的内部资料、设计、草稿与评审
     ├── creative/         小说、剧本、分镜等正文对象
     └── assets/           制作资产

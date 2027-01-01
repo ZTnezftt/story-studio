@@ -11,3 +11,5 @@ __pycache__/
 *calls.log
 calls-*.log
 events.jsonl
+
+/dist/

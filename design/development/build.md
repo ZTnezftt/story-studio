@@ -46,3 +46,17 @@ python3 -B tests/regress.py --full
 运行资产和创作命令需要 `bin/studio` 和 Git。可在只含 Git 的 PATH 中运行临时项目回归，见 [资产入口](../../tests/asset_extraction.py) 和 [本地工具](../../internal/skill/cli_test.go)。发布时不携带测试目录。`tests/reference` 仅为生成预期结果保留创作算法的对照实现。
 
 资产查询通过同一进程的只读接口取页，生成的编辑计划仍须预览、确认和提交。回归时核对临时项目的版本引用、选稿历史、错误路径与失败后无写入。
+
+## 单 Skill 安装包
+
+在含 Git 索引的源码工作区执行。构建依赖和源码开发相同。默认目标是本机，当前已验证 macOS ARM64。
+
+```sh
+python3 -B distribution/build.py --version 0.1.0-dev --target darwin-arm64
+(cd dist && shasum -a 256 -c story-studio-0.1.0-dev-darwin-arm64.zip.sha256)
+python3 -B tests/regress.py distribution_package work_location
+```
+
+构建器从索引筛选内置模块路径，使用当前工作树内容。正式构建前核对版本与干净工作树。主入口模板位于 distribution/story-studio，按成品相对路径引用手册。内置入口改名为 GUIDE.md，保留工作流原始字节，链接时指定包内角色布局。只带运行所需的 studio、手册、示例及许可。产物和校验文件默认在 dist，可用 `--out DIR` 指定独立位置。使用能保留可执行权限的解压工具，安装到新的 Skill 目录。已安装时先核对版本，避免叠加旧文件。
+
+用临时 HOME 解压到 .agents/skills，另建只含小说的工作目录启动新会话。不给仓库指引或流程提示。检查自动发现、工作流选择、同名定位、配置与导入回读、编剧入口。到开始创作即可停止。记录客户端、实际完成步骤和未验证项。自动安装检查只覆盖包结构和工具行为。

@@ -253,6 +253,12 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 项目管理与连续创作
 
+从小说定位作品时，用临时目录核对多点文件名、显式位置、自由区、旧库、原件变化及多个来源。拒绝无关目录、嵌套作品和链接。只读定位不得建库或改动正文。
+
+- 实现 `internal/skill/resolve.go` `internal/skill/cli.go` `internal/studio/catalog.go` `internal/studio/query.go`
+- 验证 `tests/work_location.py`
+
+
 变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 6 版核对新作确认前不建库，旧项目不静默换版。确认后核对整理、私有接收、正文转换与采用分别完成，断开自由区后能按库内版本接手、拆镜和追查依据。用接收完成、尚未转换的备份验证按确认稿逐集转换、汇总与采用，无需补写规划。核对正文、时长、分集取材、引用反查、改稿影响和中断续接。
 
 匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 优先沿用本集依据，采用稿按汇总时的草稿版本定位。handoff.config 和 choose 按全项目草稿识别唯一配置，含无规划草稿。核对先写结局、后补规划、同配置多规划仍能选人、多配置截断时拒绝自动选择和写入。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
@@ -475,6 +481,14 @@ Headless 格式 6 保存场次边界、镜头正文和整数毫秒。旧开发�
 - 实现 `cmd/docdb/main.go` `cmd/docdb/output.go` `cmd/docdb/owner.go` `third_party/docdb/EMBEDDED.sha256` `third_party/docdb/UPSTREAM.sha256` `go.mod` `go.sum` `vendor/modules.txt`
 - 说明 `design/docdb/language.md` `design/docdb/write.md` `design/docdb/output.md` `design/headless/storage.md` `third_party/docdb/OPERATIONS.md` `third_party/docdb/README.md`
 - 验证 `cmd/docdb/main_test.go` `cmd/docdb/owner_test.go` `cmd/docdb/output_test.go` `third_party/docdb/request_test.go` `third_party/docdb/save_request_test.go` `third_party/docdb/recovery_test.go` `tests/docdb_integrity.py`
+
+### 单 Skill 安装包
+
+只发布一个入口。构建时从受信清单组装，校验包内引用和工作流原始字节。解压到临时路径，脱离仓库检查内置角色、执行权限与作品定位。入口模板的链接相对成品，交给构建程序检查。用重复入口和断链作反例。
+
+- 实现 `distribution/build.py` `distribution/story-studio/SKILL.md.in` `distribution/story-studio/agents/openai.yaml` `internal/skill/choose.go`
+- 说明 `design/development/build.md` `README.md`
+- 验证 `tests/distribution_package.py` `tests/work_location.py` `tests/standalone_skills.py` `cmd/studio/maintenance_test.go`
 
 ### 性能、回归工具和本清单
 

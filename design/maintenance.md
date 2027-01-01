@@ -15,7 +15,7 @@
 | 查询、批量处理、权限 | 数据来源、时点、投影、排序、计数、游标与截断、命令行和 HTTP 各自的授权 | 空值、多页、跨页并发变更、不可见目标和内部字段，核对汇总与明细 |
 | 写入、恢复、文件操作 | 预览与确认、锁与身份、版本和摘要、手改、请求重试、事件与证据、候选、冲突和恢复 | 预览无写入，旧凭据被拒，重发不重复保存，中断后能核验，原稿和旧版仍可读 |
 | 字段、类型、引用、集合 | Schema、样例、生成与校验、存储映射、读写与查询、引用授权、影响分析、导出、定稿和备份 | 新旧修订对读，往返无丢失，未授权不泄露，校验失败整批不落盘 |
-| 创作、角色、资产或工具交接 | 谁选择、谁读写、谁审核，输入依据、交稿格式、脚本、引用手册、角色限制和接手记录 | 新作与续作、切换角色、拒稿重试、换人回读，保留未采用稿和原始依据 |
+| 创作、角色、资产或工具交接 | [创作流程与专业能力的分工](headless/project-skill.md#创作流程与专业能力的分工)，谁选择、谁读写、谁审核，输入依据、交稿格式、脚本、引用手册、角色限制和接手记录 | 新作与续作、切换角色、拒稿重试、换人回读，保留未采用稿和原始依据 |
 | 依赖、构建、性能 | 共享库、依赖清单、两端 CLI、离线构建、索引复用、错误恢复和平台差异 | 同一输入比对结果、权限和资源开销，保留失败用例和重现命令 |
 | 研发流程与验证范围 | [仓库入口](../AGENTS.md)、[分支与合并](development/workflow.md#分支与合并)、[构建说明](development/build.md)与本页 | 跨分支用共享文件核对目标版本的所有关联条目。用代码未变、仅改流程说明、基线更新和代码再改四种情况核对验证选择，确认分支检查和 QA 职责保留 |
 | 合入 `dev` 后的工单交接 | [研发交测步骤](development/workflow.md#合入-dev-后同步-qa-工单)、关联工单、契约版本与实际合入的修复 SHA | 回读远端 `qa` 的状态、交测记录和追加历史，核对多单、无关联单、重复交测及验收变化，确认未改 QA 契约和裁决 |
@@ -241,9 +241,11 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 独立创作工作流
 
+改工作流或内置创作 Skill 时，按[创作流程与专业能力的分工](headless/project-skill.md#创作流程与专业能力的分工)核对阶段顺序、可见材料和首份交付。检查局部方法是否被写成额外的必交任务，精简入口时是否仍能找到专业方法、案例和质量标准。让同一内置 Skill 独立完成任务，再按适用工作流分阶段交稿，对照实际产物。包检查与 CLI 回归只能证明各自覆盖的行为，未做创作演练时注明未验证。
+
 选创作手法、给出规格、接入 Studio 分开决定。每份 WORKFLOW.md 只在工作流包维护，改正文提升版本并核对测试中的摘要。TestMaintenance 检查入口能找到对应定义，项目工具的选项仍在接入说明和 CLI 测试中核对。检查编剧、导演、资产提取、整理者和工作流分别复制以及工作流加编剧、再加导演和资产提取时的引用、提示和调用边界。管理、编排、整理和演示入口即使误放角色标记也不能被选成创作者，演示命令单独保留。
 
-独立演练只用仓库外新目录和合成素材。分别试顺写、先交末集再回看、先冻结自然稿再给规格。换人时故意只留大纲、空文件、错误进度或缺复盘，逐项打开实际产物，核对最早缺口和可复用稿。再试同名伪指令、缺失的已选角色、受限入口、旧摘要和自定义流程。自动化校验包和工具行为，创作品质、是否盲测和时长依据单列。
+独立演练只用仓库外新目录和合成素材。顺写时核对本集与已有前情。结局先行时首份交稿应是末集正文，无需先交全集大纲，补齐前文后再回看末集。先写戏再定集时，冻结自然稿、独立估算容量后才给规格，再对照和重排。换人时故意只留大纲、空文件、错误进度或缺复盘，逐项打开实际产物，核对最早缺口和可复用稿。再试同名伪指令、缺失的已选角色、受限入口、旧摘要和自定义流程。自动化校验包和工具行为，创作品质、是否盲测和时长依据单列。
 
 - 实现 `.agents/skills/story-workflow/SKILL.md` `.agents/skills/story-workflow/agents/openai.yaml` `.agents/skills/story-workflow/references/resume.md` `.agents/skills/story-workflow/workflows/default/WORKFLOW.md` `.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md` `.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md` `internal/skill/roles.go`
 - 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workflows.md`
@@ -262,6 +264,8 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 验证 `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
 
 ### 编剧、导演与交稿转换
+
+按[独立创作工作流](#独立创作工作流)检查阶段边界。只委托审阅分镜时，允许逐镜核对，但不要求先交重拆稿。
 
 编剧可整包独立分发。单独安装时核对包内链接、默认提示、受限简报与普通剧本交付，手工试写一部此前未准备好成稿的短篇。受管项目由管理方提供交接约定，另核对逐集和整稿格式、角色选择与定长复核。
 剧本和分镜共用严格 JSON 解码。复验 BOM、嵌套重复键、非有限数、精确和不可表示的毫秒，失败不生成待提交文件。
@@ -320,6 +324,8 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 - 验证 `internal/studio/assets_test.go` `internal/studio/language_test.go` `cmd/studio/serve_test.go`
 
 ### 独立资产提取与美术设计
+
+按[独立创作工作流](#独立创作工作流)检查阶段边界。只委托设计一件道具时，可核对相关人物和场景，无需先交全套资产清单。
 
 资产提取只需一个包。检查普通材料、现有设定、提取清单、别名与造型匹配，再按委托核对画风和三类设计。只提取不补设，只有剧本不认定现场可见。单包检查参考资料、调用提示和先提取后设计的顺序，去掉设计参考、插入库内命令或依赖相邻 Skill 时应被拦下。项目特有的读取、批次、选稿审核和保存由管理方按下面两项验证。
 

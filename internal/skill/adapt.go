@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -178,8 +179,29 @@ func adapt(args []string) (any, error) {
 	if err = writeJSON(filepath.Join(dest, "studio.json"), marker); err != nil {
 		return nil, err
 	}
+	guide, contract := "../story-project/SKILL.md", "../story-project/references/"+*kind+".md"
+	bundle, err := BundleRoot()
+	if err != nil {
+		return nil, err
+	}
+	if bundle != "" {
+		// The extension may move after staging. Both links stay with the installation.
+		link := func(rel string) (string, error) {
+			path, err := localFile(bundle, "modules/story-project/"+rel)
+			if err != nil {
+				return "", err
+			}
+			return (&url.URL{Path: path}).EscapedPath(), nil
+		}
+		if guide, err = link("GUIDE.md"); err != nil {
+			return nil, err
+		}
+		if contract, err = link("references/" + *kind + ".md"); err != nil {
+			return nil, err
+		}
+	}
 	quoted, _ := json.Marshal(label)
-	content := fmt.Sprintf("---\nname: %q\ndescription: %s\n---\n\n先读[%s交接](../story-project/references/%s.md)。本次只做%s。\n完整项目先由 [story-project](../story-project/SKILL.md) 接手。受托时按选区直接交回本阶段成果，项目操作留给管理方。\n\n%s\n", name, quoted, r.product, *kind, r.product, body)
+	content := fmt.Sprintf("---\nname: %q\ndescription: %s\n---\n\n先读[%s交接](%s)。本次只做%s。\n完整项目先由 [story-project](%s) 接手。受托时按选区直接交回本阶段成果，项目操作留给管理方。\n\n%s\n", name, quoted, r.product, contract, r.product, guide, body)
 	if err = writeNew(filepath.Join(dest, "SKILL.md"), strings.NewReader(content)); err != nil {
 		return nil, err
 	}

@@ -218,6 +218,20 @@ func prepare(op, arg string) (studio.M, error) {
 // The default directory is local to the invocation. Do not let a caller
 // redirect it into the project or elsewhere through an existing symlink.
 func saveDelivery(project, path string, content []byte) (string, error) {
+	bundle, err := skill.BundleRoot()
+	if err != nil {
+		return "", err
+	}
+	if bundle != "" {
+		dir, _ := filepath.Split(path)
+		if dir == "" {
+			dir = "."
+		}
+		// Check before creating deliveries/, including when cwd is a module.
+		if err := outfile.CheckDirectory(bundle, dir, "", false); err != nil {
+			return "", fmt.Errorf("请用 output 指定安装包外已有目录中的新文件，或从安装包外执行导出")
+		}
+	}
 	if path != "" {
 		if err := outfile.CheckPath(project, path, false); err != nil {
 			return "", err

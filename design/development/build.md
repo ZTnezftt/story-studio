@@ -49,7 +49,7 @@ python3 -B tests/regress.py --full
 
 ## 单 Skill 安装包
 
-在含 Git 索引的源码工作区执行。构建依赖和源码开发相同。默认目标是本机，当前已验证 macOS ARM64。
+在含 Git 索引的源码工作区执行。构建依赖和源码开发相同。默认目标是本机，可选 `darwin-arm64`、`darwin-amd64`、`linux-arm64` 和 `linux-amd64`。内嵌 DocDB 依赖 Unix 文件操作，暂不支持 Windows。当前在 macOS ARM64 验证运行，其他三种目标仅验证交叉构建。
 
 ```sh
 python3 -B distribution/build.py --version 0.1.0-dev --target darwin-arm64
@@ -58,5 +58,7 @@ python3 -B tests/regress.py distribution_package work_location
 ```
 
 构建器从索引筛选内置模块路径，使用当前工作树内容。正式构建前核对版本与干净工作树。主入口模板位于 distribution/story-studio，按成品相对路径引用手册。内置入口改名为 GUIDE.md，保留工作流原始字节，链接时指定包内角色布局。只带运行所需的 studio、手册、示例及许可。产物和校验文件默认在 dist，可用 `--out DIR` 指定独立位置。使用能保留可执行权限的解压工具，安装到新的 Skill 目录。已安装时先核对版本，避免叠加旧文件。
+
+安装包内的示例从安装包和作品库外的工作目录运行。默认 ZIP 交付目录随当前工作目录确定，安装版拒绝把 ZIP 保存到安装包内。安装版适配工具生成的角色副本按绝对路径引用包内管理手册。安装包迁移后核对并更新这些链接。
 
 用临时 HOME 解压到 .agents/skills，另建只含小说的工作目录启动新会话。不给仓库指引或流程提示。检查自动发现、工作流选择、同名定位、配置与导入回读、编剧入口。到开始创作即可停止。记录客户端、实际完成步骤和未验证项。自动安装检查只覆盖包结构和工具行为。

@@ -13,6 +13,7 @@ SKILLS = Path(".agents/skills")
 FLOW = SKILLS / "story-workflow"
 MODULES = ("story-project", "novel-to-screenplay", "screenplay-to-storyboard",
            "asset-extraction", "story-organizer", "studio-adapter", "story-workflow")
+TARGETS = ("darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64")
 LINK = re.compile(r'\[([^\]\n]*)\]\(([^)\n]+)\)')
 
 
@@ -91,14 +92,21 @@ def render(src, dest, mapping):
         body = body.replace('SOURCE=examples/creative/ferry\n', '').replace(
             'ln -s "$PWD/.agents/skills/story-project" "$T/story-project"',
             'SOURCE="$T/ferry"\ncp -R "$S/examples/creative/ferry" "$SOURCE"\n'
-            'mv "$SOURCE/SOURCE.md" "$SOURCE/SKILL.md"\n'
-            'ln -s "$S/modules/story-project" "$T/story-project"')
+            'mv "$SOURCE/SOURCE.md" "$SOURCE/SKILL.md"')
+        body = body.replace('临时链接只用于试读本仓库的交接约定，不随副本安装。',
+                            '交接链接指向当前安装包。迁移安装包后须重新核对并更新链接。')
         body = body.replace('本仓库 `.agents/skills/新名称/`，与 story-project 同级',
-                            '用户指定的受信扩展目录下，选择时传 `--skills 扩展目录`，'
-                            '将生成的项目交接链接指向安装包 modules/story-project 下的 GUIDE.md 和 references')
+                            '用户指定的受信扩展目录下，选择时传 `--skills 扩展目录`')
         body = body.replace('用 `bin/studio --skill choose screenplay`', '用 `bin/studio --skill choose screenplay --skills 扩展目录`')
-    body = body.replace(".agents/skills/story-workflow/workflows/", "workflows/").replace(
-        ".agents/skills", "modules").replace("仓库根目录", "安装包根目录").replace("本仓库", "本安装包")
+        body = body.replace('可用 `python3 -B tests/skill_adapter.py` 离线复核两个交接示例和调用限制。', '')
+    # Run examples outside the installation, where relative user input and ZIP outputs belong.
+    body = body.replace(".agents/skills/story-workflow/workflows/default/WORKFLOW.md",
+                        '"$S/workflows/default/WORKFLOW.md"')
+    body = body.replace("D=examples/creative/handoff", 'D="$S/examples/creative/handoff"').replace(
+        " examples/creative/keys.episode.json ", ' "$S/examples/creative/keys.episode.json" ')
+    body = body.replace(".agents/skills", "modules").replace("工具仓库根目录", "仓库根目录").replace(
+        "仓库根目录", "安装包和作品库外的工作目录").replace("本仓库", "本安装包")
+    body = re.sub(r'(?<![\w/])bin/studio\b', '"$S/bin/studio"', body)
     return body.encode()
 
 
@@ -115,8 +123,8 @@ def validate(files):
 def build(version, platform, out):
     if not re.fullmatch(r"[0-9][A-Za-z0-9._-]*", version):
         raise ValueError("Invalid package version")
-    if not re.fullmatch(r"(darwin|linux|windows)-(amd64|arm64)", platform):
-        raise ValueError("Unsupported build target")
+    if platform not in TARGETS:
+        raise ValueError(f"Unsupported build target {platform}. Choose from {', '.join(TARGETS)}")
     system, arch = platform.split("-")
     mapping = inputs()
     files = {dst: render(src, dst, mapping) for src, dst in mapping.items()}
@@ -124,7 +132,7 @@ def build(version, platform, out):
         files[Path(name)] = load(Path("distribution/story-studio") / (name + ".in" if name == "SKILL.md" else name))
     files[Path("VERSION")] = (version + "\n").encode()
     validate(files)
-    binary = Path("bin/studio.exe" if system == "windows" else "bin/studio")
+    binary = Path("bin/studio")
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / binary.name
         subprocess.run(["go", "build", "-mod=vendor", "-trimpath", "-buildvcs=false",
@@ -148,8 +156,11 @@ def build(version, platform, out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
-    parser.add_argument("--target", default="-".join(subprocess.check_output(
-        ["go", "env", "GOOS", "GOARCH"], text=True).splitlines()))
+    parser.add_argument("--target", choices=TARGETS)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     opts = parser.parse_args()
+    if opts.target is None:
+        opts.target = "-".join(subprocess.check_output(["go", "env", "GOOS", "GOARCH"], text=True).splitlines())
+        if opts.target not in TARGETS:
+            parser.error(f"Unsupported build target {opts.target}. Choose from {', '.join(TARGETS)}")
     build(opts.version, opts.target, opts.out)

@@ -253,7 +253,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 项目管理与连续创作
 
-从小说定位作品时，用临时目录核对多点文件名、显式位置、自由区、旧库、原件变化及多个来源。拒绝无关目录、嵌套作品和链接。只读定位不得建库或改动正文。
+从小说定位作品时，用临时目录核对多点文件名、显式位置、自由区、旧库、原件变化及多个来源。路径经链接再返回上级时按物理位置核对原件和作品目录，包括从目录别名传入相对路径。拒绝无关目录、嵌套作品、链接文件和自身为新旧作品库的自由区。含 BOM 的空稿须拒绝，有正文的原件按完整字节接续。只读定位不得建库或改动正文。
 
 - 实现 `internal/skill/resolve.go` `internal/skill/cli.go` `internal/studio/catalog.go` `internal/studio/query.go`
 - 验证 `tests/work_location.py`
@@ -484,11 +484,13 @@ Headless 格式 6 保存场次边界、镜头正文和整数毫秒。旧开发�
 
 ### 单 Skill 安装包
 
-只发布一个入口。构建时从受信清单组装，校验包内引用和工作流原始字节。解压到临时路径，脱离仓库检查内置角色、执行权限与作品定位。入口模板的链接相对成品，交给构建程序检查。用重复入口和断链作反例。
+只发布一个入口。构建时从受信清单组装，校验包内引用和工作流原始字节。仅构建 macOS 与 Linux 的 amd64、arm64，检查 Windows 目标在编译前拒绝。解压到临时路径，脱离仓库检查内置角色、执行权限与作品定位。入口模板的链接相对成品，交给构建程序检查。用重复入口和断链作反例。
 
-- 实现 `distribution/build.py` `distribution/story-studio/SKILL.md.in` `distribution/story-studio/agents/openai.yaml` `internal/skill/choose.go`
-- 说明 `design/development/build.md` `README.md`
-- 验证 `tests/distribution_package.py` `tests/work_location.py` `tests/standalone_skills.py` `cmd/studio/maintenance_test.go`
+从带空格的安装路径生成编剧和导演副本，在暂存与复制到扩展目录后分别核对交接链接。检查成品示例从包外执行，ZIP 默认输出、显式路径和目录别名都不能写入安装包，指定包外路径仍可交付。
+
+- 实现 `distribution/build.py` `distribution/story-studio/SKILL.md.in` `distribution/story-studio/agents/openai.yaml` `internal/skill/choose.go` `internal/skill/adapt.go` `cmd/studio/main.go` `internal/outfile/path.go`
+- 说明 `design/development/build.md` `README.md` `design/headless/manual/export.md` `.agents/skills/story-project/references/adapter.md`
+- 验证 `tests/distribution_package.py` `tests/work_location.py` `tests/standalone_skills.py` `tests/skill_adapter.py` `tests/delivery.py` `cmd/studio/maintenance_test.go`
 
 ### 性能、回归工具和本清单
 

@@ -18,6 +18,28 @@ import (
 // Explicit --skills directories keep the external registration contract.
 var layout = "source"
 
+func installationRoot() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if layout == "bundle" {
+		exe, err = filepath.EvalSymlinks(exe)
+		if err != nil {
+			return "", err
+		}
+	}
+	return filepath.Dir(filepath.Dir(exe)), nil
+}
+
+// BundleRoot returns the installed Skill directory, or "" for source builds.
+func BundleRoot() (string, error) {
+	if layout != "bundle" {
+		return "", nil
+	}
+	return installationRoot()
+}
+
 func choose(args []string) (any, error) {
 	if len(args) < 1 {
 		return nil, flag.ErrHelp
@@ -51,11 +73,10 @@ func choose(args []string) (any, error) {
 	}
 	builtinFile := "SKILL.md"
 	if *root == "" {
-		exe, err := os.Executable()
+		base, err := installationRoot()
 		if err != nil {
 			return nil, err
 		}
-		base := filepath.Dir(filepath.Dir(exe))
 		if layout == "bundle" {
 			*root = filepath.Join(base, "modules")
 			builtinFile = "GUIDE.md"

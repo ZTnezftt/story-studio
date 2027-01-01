@@ -21,12 +21,21 @@ func CheckPath(project, dest string, initializing bool) error {
 	return CheckDirectory(project, dir, name, initializing)
 }
 
-func CheckDirectory(project, dir, name string, initializing bool) error {
-	dir, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return err
+// PhysicalDir resolves an existing directory before cleaning parent traversals.
+// Even the working directory returned by Getwd can be a symlink.
+func PhysicalDir(dir string) (string, error) {
+	if !filepath.IsAbs(dir) {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		dir = cwd + string(filepath.Separator) + dir
 	}
-	dir, err = filepath.Abs(dir)
+	return filepath.EvalSymlinks(dir)
+}
+
+func CheckDirectory(project, dir, name string, initializing bool) error {
+	dir, err := PhysicalDir(dir)
 	if err != nil {
 		return err
 	}

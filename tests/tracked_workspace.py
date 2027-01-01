@@ -21,7 +21,7 @@ def design(p):
     request = json.loads(guide.split("```json\n")[1].split("```")[0])
     with p.lock("agent/writer"):
         note(p, CFG, '{"集数":1}', "cfg")
-        note(p, CHOICE, json.dumps(selection("free-first")), "flow")
+        note(p, CHOICE, json.dumps(selection("default")), "flow")
         summary = p.save(request)["summary"]
         assert summary["status"] == "notesOnly" and summary["created"] == 2
         pin, = p.call("read", target=PAYOFF)["referencedNotes"]
@@ -41,7 +41,7 @@ def design(p):
 
 def write(p, tmp):
     assert saved(p, PROGRESS)["completed"] == [dict(target=SCENE, version=1)]
-    assert saved(p, CHOICE) == selection("free-first")
+    assert saved(p, CHOICE) == selection("default")
     with p.lock("agent/resume"):
         note(p, "workspace/规格复盘.md", "单集，未指定时长。保留开门动作与末句。", "review")
         note(p, PLAN, "第1集 林秋让弟弟自己开门，交出钥匙。", "plan")

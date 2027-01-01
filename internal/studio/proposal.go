@@ -22,7 +22,7 @@ func (s *session) recordCandidate(r M) M {
 	}
 	// Apply the same whole-board validation as an actual write. The receipt
 	// of a proposal still reports zero published object revisions.
-	trial.writeSummary(false)
+	s.proposedSummary = trial.writeSummary(false)
 	if str(r, "op") == "preview" || str(r, "op") == "validate" {
 		delete(plan, "keys")
 		delete(plan, "id")

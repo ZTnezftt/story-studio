@@ -174,15 +174,15 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 `productFile` 的封装字段以产品参数表为准。核对内联、包装文件、重复来源和未知字段。验证摘要、隐式版本、同批依赖与显式旧版。
 
-分镜新稿自动分配场、镜短名，回执给出显示镜号、对象和版本。`summary.reviewCount` 统计空场、缺画面、缺镜长和发声者未明，`summary.review` 最多十条。单稿 `timing` 计入含台词镜数和已填镜长。禁止生成推测的证据，拆合镜另案记录旧版来源。
+分镜新稿自动分配场、镜短名，回执给出显示镜号、对象和版本。`summary.reviewCount` 统计空场、缺画面、缺镜长和发声者未明，`summary.review` 最多十条。单稿 `timing` 计入含台词镜数和已填镜长。核对分镜预览、提交、候选、采用及重放的 `sceneWarningCount` 和 `sceneWarnings`。验证未命中、多个候选和局部镜头指定，唯一命中、显式空范围和整场逐镜指定不提示。核对绑定版本、跨稿样本上限和 Agent 展示，提示不生成关联或阻断保存。禁止生成推测的证据，拆合镜另案记录旧版来源。
 
 小说原件和工作本分开。剧本允许场次信息留白和未署名对白，核对 schema、导入、整稿、导出及两个示例转换器。原文选择随 productFile 展开，预览、提交和候选采用按同一范围复核。整稿、局部编辑、块插入、顺序、证据和随稿记录在同一事务校验。核对文件展开、预检、试算、真实提交、手改保护和 `requestId`，重发或丢回执时比对保存号和完整内容。 试算和落库按同一口径汇总，保存时连同请求号写入原回执。验证候选、采用、笔记、隐式换版、重发及后续覆盖，现行状态仍从 change-summary 查询。
 
 - read `original` `preview` `validate` `receipt`
 - write `import` `submit`
-- 实现 `cmd/studio/main.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/insert.go` `internal/studio/ledger.go` `internal/studio/write_summary.go` `internal/studio/keys.go` `internal/studio/references.go` `cmd/studio/commands.go`
-- 说明 `design/headless/management.md` `design/headless/manual/submit.md` `design/headless/delivery.md` `.agents/skills/story-project/references/cli.md` `design/headless/manual/save.md`
-- 验证 `internal/studio/studio_test.go` `internal/studio/records_test.go` `internal/studio/assets_test.go` `tests/agent_io.py` `tests/creative.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/storyboard_v2.py` `tests/consistency.py`
+- 实现 `cmd/studio/main.go` `internal/studio/store.go` `internal/studio/write.go` `internal/studio/insert.go` `internal/studio/ledger.go` `internal/studio/write_summary.go` `internal/studio/shot_match.go` `internal/studio/proposal.go` `cmd/studio/view.go` `internal/studio/keys.go` `internal/studio/references.go` `cmd/studio/commands.go`
+- 说明 `design/headless/management.md` `design/headless/manual/submit.md` `design/headless/delivery.md` `.agents/skills/story-project/references/storyboard.md` `.agents/skills/story-project/references/cli.md` `design/headless/manual/save.md`
+- 验证 `internal/studio/studio_test.go` `internal/studio/records_test.go` `internal/studio/assets_test.go` `internal/studio/shot_review_test.go` `tests/agent_io.py` `tests/creative.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/storyboard_v2.py` `tests/consistency.py`
 
 ### 候选与手改保护
 
@@ -223,7 +223,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 受管工作区与创作保存
 
-用新项目验证内置编剧从未分集的自然稿直接交回，随创作保存人物和伏笔，换人后再定集、采用、重新检出拆镜、登记资产。不要预制自由区或接收包。工作区允许按需新增路径与显式引用，核对同批版本、只读参考、私有记录和公开边界。仅凭备份改人物笔记，确认原依据仍可读，反查受影响的集、块和分镜。受管入口和独立交付分别核对。
+用顺写项目验证内置编剧将未分集的试稿直接交回 WS，随创作保存人物和伏笔，换人后再定集、采用、重新检出拆镜、登记资产。不要预制自由区或接收包。工作区允许按需新增路径与显式引用，核对同批版本、只读参考、私有记录和公开边界。仅凭备份改人物笔记，确认原依据仍可读，反查受影响的集、块和分镜。受管入口和独立交付分别核对。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workspace.md` `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/studio/references.go` `internal/studio/planning.go`
 - 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `.agents/skills/story-project/references/assets.md`
@@ -243,9 +243,9 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 改工作流或内置创作 Skill 时，按[创作流程与专业能力的分工](headless/project-skill.md#创作流程与专业能力的分工)核对阶段顺序、可见材料和首份交付。检查局部方法是否被写成额外的必交任务，精简入口时是否仍能找到专业方法、案例和质量标准。让同一内置 Skill 独立完成任务，再按适用工作流分阶段交稿，对照实际产物。包检查与 CLI 回归只能证明各自覆盖的行为，未做创作演练时注明未验证。
 
-选创作手法、给出规格、接入 Studio 分开决定。每份 WORKFLOW.md 只在工作流包维护，改正文提升版本并核对测试中的摘要。TestMaintenance 检查入口能找到对应定义，项目工具的选项仍在接入说明和 CLI 测试中核对。检查编剧、导演、资产提取、整理者和工作流分别复制以及工作流加编剧、再加导演和资产提取时的引用、提示和调用边界。管理、编排、整理和演示入口即使误放角色标记也不能被选成创作者，演示命令单独保留。
+由工作流安排交稿顺序、可见输入、复核和返工。核对入口摘要与所选定义一致，尤其不能把规格提前交给编剧。项目内置创作默认 WS。流程显式指定 `free/` 时核对可写范围、单一工作版本和转交条件。每份 WORKFLOW.md 只在工作流包维护，改正文提升版本并核对测试中的摘要。TestMaintenance 检查入口能找到对应定义，项目工具的选项仍在接入说明和 CLI 测试中核对。检查编剧、导演、资产提取、整理者和工作流分别复制以及工作流加编剧、再加导演和资产提取时的引用、提示和调用边界。管理、编排、整理和演示入口即使误放角色标记也不能被选成创作者，演示命令单独保留。
 
-独立演练只用仓库外新目录和合成素材。顺写时核对本集与已有前情。结局先行时首份交稿应是末集正文，无需先交全集大纲，补齐前文后再回看末集。先写戏再定集时，冻结自然稿、独立估算容量后才给规格，再对照和重排。换人时故意只留大纲、空文件、错误进度或缺复盘，逐项打开实际产物，核对最早缺口和可复用稿。再试同名伪指令、缺失的已选角色、受限入口、旧摘要和自定义流程。自动化校验包和工具行为，创作品质、是否盲测和时长依据单列。
+独立演练只用仓库外新目录和合成素材。顺写时核对本集与已有前情。结局先行时首份交稿应是末集正文，无需先交全集大纲，补齐前文后再回看末集。先写戏再定集时，隔离完整需求，核对独立子 Agent 的实际输入。冻结自然稿、独立估算容量后才给规格，分集、改稿和确认都在 `free/`。核对直接修改过程稿也能接手，不要求另交改前稿。缺隔离条件须区分暂停与获准非盲，不能把事后补估当盲估。换人时故意只留大纲、空文件、错误进度或缺复盘，逐项打开实际产物，核对最早缺口和可复用稿。再试同名伪指令、缺失的已选角色、受限入口、旧摘要和自定义流程。自动化校验包和工具行为，创作品质、是否盲测和时长依据单列。
 
 - 实现 `.agents/skills/story-workflow/SKILL.md` `.agents/skills/story-workflow/agents/openai.yaml` `.agents/skills/story-workflow/references/resume.md` `.agents/skills/story-workflow/workflows/default/WORKFLOW.md` `.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md` `.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md` `internal/skill/roles.go`
 - 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workflows.md`
@@ -253,7 +253,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 项目管理与连续创作
 
-变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 3 版核对独立简报无集数和时长、自由稿未占用集号、版本与摘要不静默更新。分集后核对委托重新生效、片段版本与规格变更影响。
+变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 6 版核对新作确认前不建库，旧项目不静默换版。确认后核对整理、私有接收、正文转换与采用分别完成，断开自由区后能按库内版本接手、拆镜和追查依据。用接收完成、尚未转换的备份验证按确认稿逐集转换、汇总与采用，无需补写规划。核对正文、时长、分集取材、引用反查、改稿影响和中断续接。
 
 匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 优先沿用本集依据，采用稿按汇总时的草稿版本定位。handoff.config 和 choose 按全项目草稿识别唯一配置，含无规划草稿。核对先写结局、后补规划、同配置多规划仍能选人、多配置截断时拒绝自动选择和写入。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
@@ -267,7 +267,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 按[独立创作工作流](#独立创作工作流)检查阶段边界。只委托审阅分镜时，允许逐镜核对，但不要求先交重拆稿。
 
-编剧可整包独立分发。单独安装时核对包内链接、默认提示、受限简报与普通剧本交付，手工试写一部此前未准备好成稿的短篇。受管项目由管理方提供交接约定，另核对逐集和整稿格式、角色选择与定长复核。
+编剧按问题选用包内方法，核对改编、场次与对白示例、容量与修订、风格策略的入口。单独指定一场戏时，检查没有强制追加规划、前情或整稿。对照正文已写明的人物特征和未揭晓的身份，核对前者可从具体场或块取证，后者按授权另存并随改稿更新，避免泄露到正文或资产卡。换人续写时，不提供上轮对话，核对接手者能否从获准资料定位稿件版本和关键场次，准确承接人物知情范围、伏笔、跨集约束和未决项，无需通读全部前文。单包检查须拒绝缺失的参考资料和对工作流包或定义文件的依赖。单独安装时核对包内链接、默认提示、受限简报与普通剧本交付，手工试写一部此前未准备好成稿的短篇。受管项目由管理方按当前阶段提供交接约定，另核对无规划或无前情交稿、逐集和整稿格式、角色选择与定长复核。
 剧本和分镜共用严格 JSON 解码。复验 BOM、嵌套重复键、非有限数、精确和不可表示的毫秒，失败不生成待提交文件。
 
 导演可只用普通剧本或片段。单包检查默认提示、许可和包内调度参考，移除参考或引入项目命令应失败。复核独立画面、连续运镜、跨镜声音、邻镜接戏和原镜边界。受管项目由管理方重新检出已采用的单集，核对独立试拆稿与正式依据。内置与外接导演共用单场或多场输入。用不填场镜短名的最小示例、13 镜样例和演示转换器交回，核对实际台词、缺项和原句复核。
@@ -308,7 +308,7 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 对照旧文、新文和原有镜头，手工确认以 `links` 登记。改发声者或实词应复核原关联，单改表演说明保留确认。覆盖七种画面、占位、同镜多人、跨镜拼句和依据变化。
 
-改剧本块、镜头画面或声音时核对两条读取路径。`shot_review.go` 供写入、回读和交付汇总结构缺项与已填镜长。`shot_match.go` 只在 `shot-context` 和换版预览按稿定位原句，手工关系和唯一位置按 `cue` 读取。重复、改写或未命中时保留双方原文，不造引用、候选、缺词或超时提醒。验证漏整句、重播、倒序、正常拆句和跨块声桥不改变原文及缺项数。换版由 boardBasis 核对整板原检出。先按全部原 ID 重排，再按场次锚点插镜。核对跨场变化、真实新镜身份、空场、保护、遗漏与重复拒绝。分批 locate 验证 999、1000、1001 镜，定位期间上游变化时拒绝旧请求。换版仍需显式指定新依据，核对 `scriptChanges`、原稿回读、整批修订、保护与候选。资产登记与用途审计另行核对。
+改剧本块、镜头画面或声音时核对两条读取路径。`shot_review.go` 供写入、回读和交付汇总结构缺项与已填镜长。`shot_match.go` 的场次匹配同时供写入摘要和回读使用，只有 `shot-context` 和换版预览按稿定位原句，手工关系和唯一位置按 `cue` 读取。重复、改写或未命中时保留双方原文，不造引用、候选、缺词或超时提醒。验证漏整句、重播、倒序、正常拆句和跨块声桥不改变原文及缺项数。换版由 boardBasis 核对整板原检出。先按全部原 ID 重排，再按场次锚点插镜。核对跨场变化、真实新镜身份、空场、保护、遗漏与重复拒绝。分批 locate 验证 999、1000、1001 镜，定位期间上游变化时拒绝旧请求。换版仍需显式指定新依据，核对 `scriptChanges`、原稿回读、整批修订、保护与候选。资产登记与用途审计另行核对。
 
 - 实现 `internal/studio/picture.go` `internal/studio/rebind_edit.go` `internal/studio/shot_review.go` `internal/skill/rebind.go` `internal/outfile/path.go` `internal/studio/render.go` `internal/studio/shot_match.go` `internal/studio/layout.go`
 - 说明 `.agents/skills/story-project/references/rebind.md` `design/headless/shot-audio.md` `design/headless/management.md` `design/headless/formats.md`

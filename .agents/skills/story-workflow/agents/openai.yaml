@@ -1,4 +1,4 @@
 interface:
   display_name: "故事创作工作流"
   short_description: "按集顺写、先写结局或先写完整戏稿再定集，按实际稿件恢复进度"
-  default_prompt: "用 $story-workflow 组织这次改编，先让编剧写到结局，保留自然稿，复核后再按我的规格分集。"
+  default_prompt: "用 $story-workflow 按 free-first 组织这次改编，先让独立子 Agent 在 free/ 写完自然稿并估算容量，再给规格分集。"

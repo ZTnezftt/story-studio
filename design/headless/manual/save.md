@@ -58,6 +58,9 @@ bin/studio "$P" save "@$T/edit.json" --json-out "$T/saved.json"
 - 成功保存后，核实外层 `commit`、摘要的 `requestId` 和对应的目标及版本。局部修改的明细在 `written`。`status` 为 `changed`、`notesOnly`、`metadataOnly`、`candidate` 或 `noRevision`。后四者分别表示只写内部笔记、字段顺序及引用均未变、仅存候选、未生成对象修订。采用候选后另看采用回执。
 - `objectCount` 统计本次修订的对象，含 `created` 和 `metadataOnly`。`referencesChanged` 按既有对象计，更换依据或固定引用版本也计入。`orderChanged` 表示已有容器的顺序确实重排。插入内容另算。
 - 涉及分镜时查看 `boardCount`，仅一稿时含 `episodeNumber`。`shotsCreated` 与 `shotsChanged` 分别为新镜和发生变化的原有镜头数。`durationChanged`、`pictureChanged` 按镜分别统计时长和画面变更，同镜可同时命中。`shotsMoved` 数移位的镜头，互换两镜会得到 2，单改时长为 0。检查画面是否合意仍要看正文。
+- 分镜有未能确定核对范围的场次时，另给 `sceneWarningCount` 和 `sceneWarnings`。提示按场计，不阻止提交，也不计入结构缺项 `reviewCount`。预览、提交和候选都检查本次涉及的整稿，按分镜绑定的剧本版本核对。Agent 视图在摘要旁展示提示。
+- `sceneWarnings` 最多列十场，按 `sceneNumber`（从 1 起）和 `scene` 定位，多稿附 `board`。`issue` 为 `unmatchedScene` 表示未命中，`ambiguousScene` 表示有多个候选。有候选时附 `candidateCount` 和最多十个 `sceneCandidates` 短名。仅地点相似也可能只有一个候选。保存后可用 [shot-context](shot-context.md) 逐镜查看全部候选和实际范围。
+- 显式 `scriptScenes`（含空数组）、场头唯一匹配、空场，或每镜均已单独指定场次或声明整镜新增、无关联时，不提示场次缺失。自动匹配不会写入引用。显式指定无效场次仍会被拒绝。
 - 回执描述这次保存。重发同一请求仍得原结果。结果不明用 `receipt` 找回，跨轮交接或确认是否已被覆盖用 `change-summary` 加 `requestIds`。输入有误或提交失败时先核对错误，不把预览当成完成。
 
 ## 释放自己的锁

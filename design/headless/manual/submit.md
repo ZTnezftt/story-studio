@@ -49,7 +49,7 @@ bin/studio "$P" locate "{\"basisFile\":\"$T/episode.json\",\"keys\":[\"b4\"]}"
 
 ## 新交一份分镜
 
-剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/2` 产物。以下仅用于新稿。导演可先交 `scene` 与 `shots`，多场用 `scenes`，由 [bin/studio --skill prepare](../../../.agents/skills/story-project/references/creative.md#开始独立的分镜任务) 封装。场镜短名可省略。按实际回执 `data.scenes` 和 `data.shots` 核对身份、顺序、镜号及版本，预览生成的短名和 ID 不用于后续编辑。
+剧本入库后重新检出该集。`productFile` 指向完整 `storyboard/2` 产物。以下仅用于新稿。导演可先交 `scene` 与 `shots`，多场用 `scenes`，由 [bin/studio --skill prepare](../../../.agents/skills/story-project/references/creative.md#开始独立的分镜任务) 封装。场镜短名可省略。预览和提交时检查[场次提示](save.md#本次写入摘要) `summary.sceneWarnings`，按绑定剧本复核，勿按候选顺序猜测关联。按实际回执 `data.scenes` 和 `data.shots` 核对身份、顺序、镜号及版本，预览生成的短名和 ID 不用于后续编辑。
 
 ```json
 {

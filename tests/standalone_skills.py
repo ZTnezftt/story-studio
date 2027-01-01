@@ -21,7 +21,7 @@ FERRY = ROOT / "examples/creative/ferry-author"
 PUBLISHED = {
     "default": (2, "1216264cb15667db035b1c882dbdd19fa982e82d14ca9d56e2349ebaeef9291c"),
     "ending-first": (2, "1ce532aa94209bafb1f8618057b9669d28a845c25b4300b79605093a506efb00"),
-    "free-first": (3, "b5471a10657dc6b231335c63fe5b70f14d3d62c101aa2e2846ea3a8af2fe1c1c"),
+    "free-first": (6, "261304863c17f77460fac4104e7f8f9ccf4aedbd221811e9704f0a0c0ac785af"),
 }
 PROHIBITED = re.compile(
     r"story-project|bin/studio|--skill\b|STUDIO_(SESSION|FORMAT)|workspace/|\.agents/|"
@@ -61,6 +61,8 @@ def inspect(package):
         assert file.suffix in (".md", ".yaml")
         text = file.read_text()
         assert not PROHIBITED.search(text), file.name
+        if package.name == WRITER:
+            assert WORKFLOW not in text and "WORKFLOW.md" not in text, file.name
         assert package.name == ADAPTER or ADAPTER not in text, file.name
         for ref in re.findall(r"\]\(([^)]+)\)", text):
             path, _, section = unquote(ref).partition("#")
@@ -72,7 +74,8 @@ def inspect(package):
     if package.name in (WRITER, DIRECTOR):
         assert (package / "NOTICE.md").read_bytes() == (ROOT / "third_party/drama-skills/LICENSE").read_bytes()
     if package.name == WRITER:
-        assert "strategies/hongguo.md" in entry
+        guides = {ref.partition("#")[0] for ref in re.findall(r"\]\(([^)]+)\)", entry)}
+        assert {"references/adapt.md", "references/revision.md", "strategies/hongguo.md"} <= guides, guides
     if package.name == DIRECTOR:
         assert "(references/direct.md)" in entry
     if package.name == ASSETS:
@@ -179,6 +182,11 @@ if __name__ == "__main__":
             (home / "outside.md").write_text("unavailable in a single-package installation")
             reject(package, package / "SKILL.md", "[outside](../outside.md)")
             reject(package, package / "agents/openai.yaml", "  command: bin/studio --skill choose")
+            if name == WRITER:
+                reject_missing(package, package / "references/adapt.md")
+                reject_missing(package, package / "references/revision.md")
+                reject(package, package / "SKILL.md", "先调用 story-workflow")
+                reject(package, package / "references/revision.md", "按 WORKFLOW.md 安排交稿")
             if name == DIRECTOR:
                 guide = package / "references/direct.md"
                 reject_missing(package, guide)

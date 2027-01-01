@@ -213,6 +213,9 @@ func writeAgent(w io.Writer, r, out studio.M) error {
 		}
 		if summary, ok := data["summary"].(studio.M); ok {
 			data["summary"] = agentSummary(summary, data["preview"] == true)
+			if warnings, ok := summary["sceneWarnings"]; ok {
+				data["sceneWarnings"] = warnings
+			}
 			if id, ok := summary["requestId"]; ok {
 				data["requestId"] = id
 			}
@@ -247,6 +250,9 @@ func agentSummary(s studio.M, preview bool) string {
 	line := "已保存"
 	if preview {
 		line = "预览未保存"
+	}
+	if n, ok := s["sceneWarningCount"]; ok {
+		line += fmt.Sprintf("，%v 场未关联剧本场次，请核对 sceneWarnings", n)
 	}
 	switch s["status"] {
 	case "candidate":

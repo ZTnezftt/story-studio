@@ -191,7 +191,48 @@ def assets(p, root, groups, picks, script):
     assert selected(latest, 'audit')['data']['status'] == 'registered'
 
 
+def scene_warnings(root):
+    """The source block is known, but its parent is not a confirmed scene choice."""
+    p = Project(root/'scene-association')
+    p.call('init', title='取衣')
+    with p.lock('agent/director'):
+        scene = dict(key='shop', location='洗衣店', time='冬日下午', setting='内景',
+                     blocks=[dict(key='b', kind='action', text='母亲递出票据。')])
+        script = dict(format='screenplay/1', title='取衣', episodes=[dict(key='ep', scenes=[scene])])
+        ep = p.save(dict(mode='create', requestId='script', product=script))['keys']['ep']
+        basis = p.call('checkout', target=ep)['basis']
+        shot = dict(action='母亲递出票据。', duration=2, links=[dict(kind='source', target='b')])
+        draft = dict(scene='洗衣店 · 冬日下午 · 内', shots=[shot])
+        req = dict(mode='create', requestId='cut', basis=basis,
+                   product=dict(format='storyboard/2', scenes=[draft]))
+        exact = deepcopy(req)
+        exact['product']['scenes'][0]['scene'] += '景'
+        assert 'sceneWarnings' not in p.call('preview', **exact)['summary']
+        before = p.call('brief')['through']
+        for op in ('preview', 'submit'):
+            path = root/(op+'-scene.json')
+            text = run(p, op, json.dumps(req), '--json-out', path)
+            assert '1 场未关联剧本场次' in text and 'unmatchedScene' in text and 'shop' in text, text
+            record = read(path)
+            summary = record['data']['summary']
+            assert summary['sceneWarningCount'] == 1 and summary['reviewCount'] == 0
+            assert summary['sceneWarnings'] == [dict(issue='unmatchedScene', sceneNumber=1,
+                    scene=draft['scene'], candidateCount=1, sceneCandidates=['shop'])]
+            assert p.call('brief')['through'] == before + (op == 'submit')
+        board = record['data']['id']
+        row, = record['data']['scenes']
+        assert 'scriptScenes' not in row
+        edit = p.edit(board, dict(scenes=[dict(row, scriptScenes=['shop'])]))
+        saved = p.save(dict(mode='edit', requestId='resolve', edits=[edit]))
+        assert 'sceneWarnings' not in saved['summary'] and 'sceneWarningCount' not in saved['summary']
+        assert p.request('submit', **req) == record == p.call('receipt', requestId='cut')['record']
+        actual, = p.call('shot-context', target=board)['items']
+        assert actual['shots'][0]['scriptScenes'] == ['shop']
+    assert p.call('check')['verified']
+
+
 def verify(root):
+    scene_warnings(root)
     p = Project(root/'project')
     with subprocess.Popen([STUDIO,p.path], env=dict(ENV, STUDIO_FORMAT='agent'), text=True,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as stream:

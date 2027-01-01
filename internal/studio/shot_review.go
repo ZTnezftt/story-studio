@@ -1,7 +1,6 @@
 package studio
 
-// The cut itself is sufficient for saving and exporting. Only a requested
-// script comparison needs to resolve source locations.
+// Structural checks and timing are independent of script scene warnings.
 type cutReview struct {
 	rows   []M
 	issues []M

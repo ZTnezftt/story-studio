@@ -93,13 +93,13 @@ bin/studio "$P" asset audit --summary
 
 **只做资产**　单独复制 [asset-extraction](.agents/skills/asset-extraction/SKILL.md) 整个目录。用简报、剧本或分镜提取角色、道具和场景，有现成设定就一起提供。只要清单时不补设。需要美术设计时，同一个 Skill 先核对可复用的资产，再按缺口补充总体画风、角色造型与声音、道具和场景。只交普通稿即可。
 
-**按流程写作**　将 [story-workflow](.agents/skills/story-workflow/SKILL.md) 和编剧两个目录一起复制。可用普通文件走完[三套工作流](#选择创作工作流)，在开头、中途或交付时按需接入项目。
+**按流程写作**　将 [story-workflow](.agents/skills/story-workflow/SKILL.md) 和编剧两个目录一起复制。只交普通稿无需建库。按[所选流程](#选择创作工作流)指定工作区与移交时机。
 
-**直接保存到作品库**　内置编剧、导演和资产提取的成果直接交管理方通过 `bin/studio` 保存，已注册的受管角色遵循同样约定。受管的 `workspace/` 可以自由增补文档和引用。比如一份人物设定影响了哪段对白，改稿时可以从原版本反查。先写自然稿再定集也能从一开始就保存。见[直接保存和引用](.agents/skills/story-project/references/workspace.md#直接保存和引用)。
+**直接保存到作品库**　在项目内，内置编剧、导演和资产提取默认将成果交管理方通过 `bin/studio` 保存，已注册的受管角色遵循同样约定。受管的 `workspace/` 可以自由增补文档和引用。比如一份人物设定影响了哪段对白，改稿时可以从原版本反查。工作流显式指定 `free/` 时，该阶段先在库外创作，进入 Studio 前调用整理 Skill。见[直接保存和引用](.agents/skills/story-project/references/workspace.md#直接保存和引用)。
 
 ```text
 作品目录/
-├── free/                 可选，外部自由稿，不纳入项目跟踪
+├── free/                 可选，库外创作目录，不纳入项目跟踪
 └── project/              传给 Studio 的作品库，名称与位置自定
     ├── source/           导入原件
     ├── workspace/        受跟踪的内部资料、设计、草稿与评审
@@ -107,11 +107,11 @@ bin/studio "$P" asset audit --summary
     └── assets/           制作资产
 ```
 
-只列创作相关目录，按实际内容产生。已有库无需搬迁。直接创作无需准备交接包，库外不另存一份同名工作区。
+只列创作相关目录，按实际内容产生。已有库无需搬迁。直接受管创作无需准备交接包，库外不另存一份同名工作区。
 
 **整理或接收库外稿**　[story-organizer](.agents/skills/story-organizer/SKILL.md) 可单独整理指定范围的原文、人物提案、戏稿和未决项。需要接收时由管理方用 `bin/studio --skill intake` 生成私有新建请求，可为设计笔记指定新的库内路径，审核后再提交。按[《交钥匙》可运行样例](.agents/skills/story-project/references/intake.md#可运行样例)从普通文件接收、逐集采用并追查依据。`python3 -B tests/regress.py standalone_skills tracked_workspace creative_intake` 另测单包、备份换人改稿和默认 ZIP。
 
-**在本仓库管理作品**　例如「用 $story-project 为这篇小说建项目，改编成 60 集，每集 1 分钟，红果风格」。Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
+**在本仓库管理作品**　例如「用 $story-project 为这篇小说建项目，改编成 60 集，每集 1 分钟，红果风格」。默认顺写时 Agent 先查已有作品，新作先建库，写入创作配置，再导入原文。分析途中保存影响后文的决定，每集完成后从项目回读、复核并调整下一集计划。可在中途换人接手。只想讨论或试写时无需建库。详见[新作启动与分阶段保存](.agents/skills/story-project/references/creative.md#新作启动)。
 
 打开本仓库后，可以直接委托 Agent「用 $story-project 接手指定项目，将第一章改编成一集，保留取舍，提交后拆成文字分镜」。已有单集剧本可只做下一步。未自动发现 Skill 的客户端可以直接读下列文件。
 
@@ -132,7 +132,7 @@ bin/studio "$P" asset audit --summary
 |---|---|
 | [按集顺写](.agents/skills/story-workflow/workflows/default/WORKFLOW.md) | 先核对已知要求和计划，一集写完回读再写下一集 |
 | [先写结局](.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md) | 点名 `ending-first`，例如先写第三集，补齐第一、二集后再回看末集 |
-| [先写戏，再定集](.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md) | 点名 `free-first`，先复核自然稿和容量，后看集数、时长，再重排和改写 |
+| [先写戏，再定集](.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md) | 点名 `free-first`，独立子 Agent 在 `free/` 写完自然稿并估算容量，再看规格、分集、改稿和复核。确认后如需入库，先整理再接收 |
 
 未点名时沿用已核实的选择，没有选择才默认顺写。中断后回读实际成果。可[增加流程和比较成稿](.agents/skills/story-workflow/references/resume.md#扩展与比较)，无需重编译。受管项目按[接入和恢复约定](.agents/skills/story-project/references/workflows.md)核对已选版本及摘要，旧项目不自动换版。
 

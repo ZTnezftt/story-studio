@@ -214,15 +214,14 @@ type sceneSelection struct {
 	candidates []string
 }
 
-func (x *shotScript) sceneKeys(sc M) sceneSelection {
+func sceneKeys(sc M, scenes []*Object) sceneSelection {
 	if keys, ok := sc["scriptScenes"]; ok {
 		return sceneSelection{keys: as[[]string](keys), source: "scriptScenes"}
 	}
 	title := strings.TrimSpace(str(sc, "scene"))
 	plain := sceneNumberPrefix.ReplaceAllString(title, "")
 	var exact, partial []string
-	for _, id := range x.ordered[0].Children {
-		scene := x.byID[id]
+	for _, scene := range scenes {
 		location := strings.TrimSpace(str(scene.Fields, "location"))
 		if location == "" || !strings.Contains(title, location) {
 			continue
@@ -318,9 +317,13 @@ func (x *shotScript) locateCut(board *Object, shots []*Object) *cutSources {
 	cut := &cutSources{cutReview: reviewCut(board, shots), script: x, byBlock: map[string]map[int]bool{}}
 	runs := x.speechRuns()
 	scenes := as[[]M](board.Fields["scenes"])
+	headers := make([]*Object, 0, len(x.ordered[0].Children))
+	for _, id := range x.ordered[0].Children {
+		headers = append(headers, x.byID[id])
+	}
 	keys := make([]sceneSelection, len(scenes))
 	for i, scene := range scenes {
-		keys[i] = x.sceneKeys(scene)
+		keys[i] = sceneKeys(scene, headers)
 	}
 	for i, row := range cut.rows {
 		choice := keys[integer(row, "sceneNumber")-1]

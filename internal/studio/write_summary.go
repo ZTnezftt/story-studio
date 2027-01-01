@@ -79,9 +79,11 @@ func (s *session) writeSummary(candidate bool) M {
 	if len(boards) > 0 {
 		var reviewCount int
 		var issues []M
+		var warnings sceneWarnings
 		for _, id := range slices.Sorted(maps.Keys(boards)) {
 			board := s.get(id, s.seq)
 			review := s.boardReviewAt(board, s.seq)
+			s.checkSceneLinks(board, review.rows, len(boards) > 1, &warnings)
 			if len(boards) == 1 {
 				out["episodeNumber"] = s.episodeLocation(board.Basis.Target, s.seq)["episodeNumber"]
 				out["timing"] = review.timing
@@ -94,13 +96,89 @@ func (s *session) writeSummary(candidate bool) M {
 				issues = append(issues, issue)
 			}
 		}
+		if warnings.count > 0 {
+			out["sceneWarningCount"], out["sceneWarnings"] = warnings.count, warnings.items
+		}
 		out["reviewCount"] = reviewCount
 		if len(issues) > 0 {
 			out["review"] = issues
 		}
 	}
+	// Candidate object counts describe publication, but scene warnings
+	// must describe the proposed cut, before adoption.
+	if candidate && s.proposedSummary["sceneWarnings"] != nil {
+		out["sceneWarningCount"] = s.proposedSummary["sceneWarningCount"]
+		out["sceneWarnings"] = s.proposedSummary["sceneWarnings"]
+	}
 	if s.event.RequestID != "" {
 		out["requestId"] = s.event.RequestID
 	}
 	return out
+}
+
+type sceneWarnings struct {
+	count int
+	items []M
+}
+
+// A scene needs a default scope only for shots without their own decision.
+// Block and cue references alone do not set that scope in shot-context.
+func needsSceneScope(rows []M) bool {
+shots:
+	for _, row := range rows {
+		for _, link := range as[[]M](row["links"]) {
+			switch link["kind"] {
+			case "scene":
+				continue shots
+			case "added", "unlinked":
+				if link["cue"] == nil {
+					continue shots
+				}
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// Use only the pinned episode's scene headers, never its dialogue or a
+// newer script. A unique title is useful for navigation, not a saved link.
+func (s *session) checkSceneLinks(board *Object, rows []M, multi bool, warnings *sceneWarnings) {
+	var headers []*Object
+	for i, sc := range boardScenes(board) {
+		n := integer(sc, "count")
+		shots := rows[:n]
+		rows = rows[n:]
+		if _, explicit := sc["scriptScenes"]; explicit || !needsSceneScope(shots) {
+			continue
+		}
+		if headers == nil {
+			basis := board.Basis
+			ep := s.get(basis.Target, basis.At)
+			headers = make([]*Object, 0, len(ep.Children))
+			for _, id := range ep.Children {
+				headers = append(headers, s.get(id, basis.At))
+			}
+		}
+		match := sceneKeys(sc, headers)
+		if match.source != "none" {
+			continue
+		}
+		warnings.count++
+		if len(warnings.items) >= 10 {
+			continue
+		}
+		issue := M{"issue": "unmatchedScene", "sceneNumber": i + 1, "scene": sc["scene"]}
+		if multi {
+			issue["board"] = board.ID
+		}
+		if count := len(match.candidates); count > 0 {
+			if count > 1 {
+				issue["issue"] = "ambiguousScene"
+			}
+			issue["candidateCount"] = count
+			issue["sceneCandidates"] = match.candidates[:min(10, count)]
+		}
+		warnings.items = append(warnings.items, issue)
+	}
 }

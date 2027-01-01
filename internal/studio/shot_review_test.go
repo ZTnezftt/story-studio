@@ -202,3 +202,104 @@ func TestRebindAndDeliveryKeepIndependentDialogue(t *testing.T) {
 		t.Fatal("missing restored cue")
 	}
 }
+
+// Scene hints must not change the structural review count or create references.
+func TestSceneWarningsOnWrite(t *testing.T) {
+	s := project(t)
+	basis, keys := v2Script(t, s) // Two scenes with the same heading.
+	shot := M{"action": "她推门。", "duration": 1}
+	linked := M{"action": "她推门。", "duration": 1, "links": []M{{"kind": "scene", "target": "s1"}}}
+	scene := func(shots ...M) M { return M{"scene": "门厅", "shots": shots} }
+	explicit, excluded := scene(shot), scene(shot)
+	explicit["scriptScenes"] = []string{"s1", "s2"}
+	excluded["scriptScenes"] = []string{}
+	missing := M{"scene": "仓库", "shots": []M{shot, shot}}
+	added := M{"action": "空镜。", "duration": 1, "links": []M{{"kind": "added"}}}
+	req := M{"basis": basis, "product": v2Product(scene(shot, shot), explicit, excluded, scene(linked), scene(linked, shot), missing, scene(added))}
+	preview := call(t, s, "preview", req)
+	saved := call(t, s, "submit", req)
+	for _, result := range []M{preview, saved} {
+		summary := as[M](result["summary"])
+		warnings := as[[]M](summary["sceneWarnings"])
+		if integer(summary, "reviewCount") != 0 || integer(summary, "sceneWarningCount") != 3 || len(warnings) != 3 {
+			t.Fatal(summary)
+		}
+		for i, n := range []int{1, 5} {
+			if integer(warnings[i], "sceneNumber") != n || warnings[i]["issue"] != "ambiguousScene" || enc(warnings[i]["sceneCandidates"]) != `["s1","s2"]` {
+				t.Fatal(warnings)
+			}
+		}
+		if integer(warnings[2], "sceneNumber") != 6 || warnings[2]["issue"] != "unmatchedScene" || warnings[2]["sceneCandidates"] != nil {
+			t.Fatal(warnings)
+		}
+	}
+	id := str(saved, "id")
+	view := oneBoard(t, s, M{"target": id})
+	if as[[]M](view["shots"])[0]["sceneSource"] != "none" {
+		t.Fatal("warning created an association")
+	}
+	// Editing the upstream location must not change the pinned board's warning.
+	call(t, s, "submit", edit(t, s, str(keys, "s2"), 1, "location", "仓库"))
+	update := edit(t, s, str(as[[]M](saved["shots"])[0], "id"), 1, "durationMs", 2000)
+	after := as[M](call(t, s, "submit", update)["summary"])
+	if enc(after["sceneWarnings"]) != enc(as[M](saved["summary"])["sceneWarnings"]) {
+		t.Fatal(after)
+	}
+	for _, op := range []string{"preview", "submit"} {
+		bad(t, s, "INVALID_REFERENCE", op, M{"basis": call(t, s, "checkout", M{"target": keys["e"]})["basis"], "product": v2Product(M{"scene": "门厅", "scriptScenes": []string{"missing"}, "shots": []M{shot}})})
+	}
+	call(t, s, "check", nil)
+}
+
+func TestSceneWarningSamplesAndCandidate(t *testing.T) {
+	s := project(t)
+	basis, _ := v2Script(t, s)
+	scenes := make([]M, 11)
+	for i := range scenes {
+		scenes[i] = M{"scene": "门厅", "shots": []M{{"action": "等。", "duration": 1}}}
+	}
+	req := M{"mode": "candidate", "basis": basis, "product": v2Product(scenes...)}
+	preview := call(t, s, "preview", req)
+	submitted := call(t, s, "submit", req)
+	adopted := call(t, s, "adopt", M{"candidate": submitted["candidate"], "confirm": true})
+	for i, result := range []M{preview, submitted, adopted} {
+		summary := as[M](result["summary"])
+		if i < 2 && (integer(summary, "objectCount") != 0 || summary["status"] != "candidate") {
+			t.Fatal(summary)
+		}
+		if integer(summary, "sceneWarningCount") != 11 || len(as[[]M](summary["sceneWarnings"])) != 10 {
+			t.Fatal(summary)
+		}
+	}
+	call(t, s, "check", nil)
+}
+
+func TestSceneWarningMultipleBoards(t *testing.T) {
+	s := project(t)
+	basis, _ := v2Script(t, s)
+	var edits []M
+	boards := map[string]bool{}
+	for range 2 {
+		draft := v2Product(M{"scene": "门厅", "shots": []M{{"action": "等待。", "duration": 1}}})
+		saved := call(t, s, "submit", M{"basis": basis, "product": draft})
+		boards[str(saved, "id")] = true
+		shot := str(as[[]M](saved["shots"])[0], "id")
+		edits = append(edits, edit(t, s, shot, 1, "durationMs", 1500)["edits"].([]M)[0])
+	}
+	req := M{"mode": "edit", "edits": edits}
+	preview := as[M](call(t, s, "preview", req)["summary"])
+	saved := as[M](call(t, s, "submit", req)["summary"])
+	if integer(saved, "sceneWarningCount") != 2 || enc(saved["sceneWarnings"]) != enc(preview["sceneWarnings"]) {
+		t.Fatal(saved)
+	}
+	for _, warning := range as[[]M](saved["sceneWarnings"]) {
+		board := str(warning, "board")
+		if !boards[board] {
+			t.Fatal(warning)
+		}
+		delete(boards, board)
+	}
+	if len(boards) != 0 {
+		t.Fatal(boards)
+	}
+}

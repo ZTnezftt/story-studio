@@ -252,6 +252,7 @@ func (s *session) reset() {
 	s.event = event{Parent: s.head, Seq: s.at + 1}
 	s.n = 0
 	s.staged = map[string]*Object{}
+	s.proposedSummary = nil
 	s.schemas = typeSchemas{}
 	s.inputs = map[string]string{}
 }

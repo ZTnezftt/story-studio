@@ -59,6 +59,7 @@ type session struct {
 	log                            *ledger
 	event                          event
 	staged                         map[string]*Object
+	proposedSummary                M
 	writes                         map[string]docdb.FileWrite
 	inputs                         map[string]string
 	token, uid, title, actor, head string

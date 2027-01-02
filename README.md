@@ -10,7 +10,7 @@
 
 ## 开始使用
 
-写剧本、组织创作、整理稿件或改造外部 Skill 时可直接[使用独立 Skill](#创作-skill)，无需建库。本机管理项目需要 Git。制作资产和项目工具内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查看资产命令，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
+写剧本、组织创作、整理稿件或改造外部 Skill 时可直接[使用独立 Skill](#创作-skill)，无需建库。本机管理项目需要 Git。制作资产和项目工具内置于 `bin/studio`，无需安装 Python。用 `bin/studio help asset` 查文字资产，`bin/studio help media` 查角色素体和声音样本，用 `bin/studio --skill help` 查看逐集创作、角色选择、接入、离线交稿准备、分镜换版和演示转换。`bin/studio` 内嵌 DocDB 0.5.0，`bin/docdb` 可独立查询和校验。每部新作品在单独的空目录建立，保留隐藏的 `.git` 和 `.docdb/snapshots`。项目内容写入走 `bin/studio`。
 
 ```sh
 P=./projects/my-story
@@ -90,6 +90,8 @@ bin/studio "$P" asset audit --summary
 ```
 
 `uses` 默认返回去重镜号，加 `--detail` 查看用途和待核原因，配合 `--related` 查看关联路径。只读查询无需写锁。`asset plan` 仅生成请求，提交步骤见[登记约定](design/headless/asset-extraction.md#提交和检索)。通用资产按类型读取仍用 `assets`。
+
+基础角色可[上传、预览和选用素体图与声音样本](design/headless/media-assets.md)。制作一场戏前，用 `media-check` 查本场出镜人物还缺哪些素体。只在画外发声的人物无需素体，声音样本可选。
 
 ## 创作 Skill
 

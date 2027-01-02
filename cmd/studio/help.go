@@ -128,7 +128,7 @@ func (p helpPage) text() string {
 			fmt.Fprintf(&b, "\n%s · %s\n  %s\n", g.Name, g.Description, strings.Join(g.Commands, "  "))
 		}
 		fmt.Fprintln(&b, "\nstudio help find    studio help asset uses")
-		fmt.Fprintln(&b, "写入前获取 STUDIO_SESSION。单次 save、submit、import 也可用 --with-lock ACTOR。查询字段用 studio DIR describe。")
+		fmt.Fprintln(&b, "写入前获取 STUDIO_SESSION。单次 save、submit、import 或 media-upload、media-select 确认请求也可用 --with-lock ACTOR。查询字段用 studio DIR describe。")
 		return b.String()
 	}
 	// Native commands share the JSON syntax on the index. Keep the positional

@@ -49,7 +49,7 @@ func (s *session) restoreVersion(r M, dry bool) M {
 	if version > 0 {
 		at = oldRoot.Commit
 	}
-	if oldRoot.Kind == "type" || oldRoot.Kind == "file" {
+	if oldRoot.Kind == "type" || oldRoot.fileRecord() {
 		fail("UNSUPPORTED_RESTORE", "schema and media bytes are not editable revisions")
 	}
 	field := str(r, "field")

@@ -45,7 +45,7 @@ bin/studio "$P" asset read youth --format json | jq -r '.data | .profile, .visua
 | 原文依据与直接派生 | `show youth` | `data.evidence` 和 `data.variants` |
 | 哪些镜头要复核 | `uses youth --detail` | `data.groups` 按集和分镜稿列出镜号、用途和待核原因 |
 
-基础人设用 `profile` 写年龄、身份等信息，用 `visual` 写能看见的特征，用 `voice` 写音色和说话习惯。只填写已知的组，至少一组。无声角色可省略声音，未露脸的来电者可先只写声音。换装沿用基础声音。道具和场景把可复用的外观、位置关系写进 `visual`。详见[三类卡示例](../asset-extraction.md#同场设计示例)。
+基础人设用 `profile` 写年龄、身份等信息，用 `visual` 写能看见的特征，用 `voice` 写音色和说话习惯。只填写已知的组，至少一组。无声角色可省略声音，未露脸的来电者可先只写声音。换装沿用基础声音。角色卡里的 `voice` 是文字描述。实际录音和素体图按[媒体资产管理](../media-assets.md)上传到基础角色。道具和场景把可复用的外观、位置关系写进 `visual`。详见[三类卡示例](../asset-extraction.md#同场设计示例)。
 
 登记这一镜时，`setting` 选 `stairs`，`visible` 选 `youth-blue` 和 `torch`，`voice` 选 `youth`。**镜头的 `voice` 是发声角色短名数组，角色卡的 `voice` 是声音设计文本。** 如果下一镜只见空平台，画外仍是青年说话，就保留 `setting` 和 `voice`，省略 `visible`。
 

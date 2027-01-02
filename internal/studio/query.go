@@ -46,6 +46,12 @@ func (s *session) query(op string, r M) M {
 	}
 	at := readAt(r, s.at)
 	switch op {
+	case "media-list":
+		return s.mediaList(r, at, limit)
+	case "media-read":
+		return s.mediaRead(r, at)
+	case "media-check":
+		return s.mediaCheck(r, at)
 	case "formal-versions":
 		return s.formalVersions(r, at, limit)
 	case "formal-diff":

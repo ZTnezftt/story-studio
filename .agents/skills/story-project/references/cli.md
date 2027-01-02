@@ -27,7 +27,7 @@ lock、renew 的 ttl 为 1 到 3600 秒，默认 900 秒。退出 serve 后有�
 
 ### 单次写入与私有输出
 
-已经核对内容、版本和授权，且当前没有会话时，可在本地单条 `save`、`submit`、`import` 后加 `--with-lock agent/editor`。逐集工具 `bin/studio --skill episode DIR save` 也可用同一选项。写入前领取 120 秒短锁，完成或失败后释放。竞争失败保留对方会话，不自动抢占或重试。进程被强杀后查 `lock-status` 与 `receipt`，等原锁到期再核实当前稿。不要将该选项与 `session`、`STUDIO_SESSION`、预览或 NDJSON 混用。长时间多步写入按上节显式领锁、续期和释放。
+已经核对内容、版本和授权，且当前没有会话时，可在本地单条 `save`、`submit`、`import` 或 `media-upload`、`media-select` 的确认请求后加 `--with-lock agent/editor`。逐集工具 `bin/studio --skill episode DIR save` 也可用同一选项。写入前领取 120 秒短锁，完成或失败后释放。竞争失败保留对方会话，不自动抢占或重试。进程被强杀后查 `lock-status` 与 `receipt`，等原锁到期再核实当前稿。不要将该选项与 `session`、`STUDIO_SESSION`、预览或 NDJSON 混用。长时间多步写入按上节显式领锁、续期和释放。
 
 `--json-out`、`--full-out` 以及逐集工具的 `--out` 可以指定已有的作品外私有目录，路径须以 `/` 结尾。每次生成新文件，标准错误的 `studio output` 后面是 JSON 字符串形式的绝对路径。标准输出格式不变。显式文件名已存在仍会拒绝。失败时检查退出码和错误，不能把错误回执当成成功结果。
 

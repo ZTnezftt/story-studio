@@ -370,7 +370,7 @@ func editorRoutes(s *studio.Store, secret, origin, downloadKey string, allowFina
 		}
 		if r.Method == "GET" && id != "" && !refs {
 			o := reply["data"].(M)["object"].(*studio.Object)
-			if o.Kind == "note" || o.Kind == "file" {
+			if !studio.PublicID(o.ID) {
 				bad(404, "unknown resource")
 				return
 			}

@@ -10,6 +10,8 @@
 
 [Drama Skills 的调研、改编和拆镜](drama-skills.md) · [项目管理 Skill 的设计](project-skill.md) · [交给 Agent 的操作说明](../../.agents/skills/story-project/SKILL.md)
 
+[媒体资产管理](media-assets.md) · 上传和选用角色素体图与声音样本，按集、场或镜检查缺图
+
 [CLI 输入输出、Agent Token 消耗与回归验证](cli-agent-findings.md)
 
 [项目备忘录](../../MEMO.md) · [下一步验证 · 同一 Agent 连续创作](continuous-creation.md)

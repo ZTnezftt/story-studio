@@ -84,12 +84,14 @@ type ledger struct {
 	resolutions map[string]*event
 	releases    map[string]*released
 	originals   map[string]string
+	// Per-role candidates in upload order, derived from immutable creations.
+	mediaCandidates map[string][]string
 }
 
 func newLedger() *ledger {
 	return &ledger{formals: map[string][]*event{}, events: []*event{nil}, byRequest: map[string]*event{}, versions: map[string][]revision{},
 		paths: map[string]fileState{}, proposals: map[string]*event{}, resolutions: map[string]*event{},
-		releases: map[string]*released{}, originals: map[string]string{}}
+		releases: map[string]*released{}, originals: map[string]string{}, mediaCandidates: map[string][]string{}}
 }
 func (l *ledger) add(e *event) {
 	checkArchive(e.Seq == len(l.events) && e.RequestID != "" && l.byRequest[e.RequestID] == nil, "bad event sequence or duplicate receipt")
@@ -106,6 +108,11 @@ func (l *ledger) add(e *event) {
 			checkArchive(c.Before == len(list) && c.After == len(list)+1 && validDigest(c.Evidence) && c.Path != "" && c.ID != "", "invalid object revision")
 			if c.Before == 0 {
 				l.order = append(l.order, c.ID)
+			}
+			if c.Kind == mediaCandidate {
+				checkArchive(c.Before == 0 && strings.HasPrefix(c.ID, candidatePrefix), "invalid media candidate revision")
+				prefix := c.ID[:strings.LastIndexByte(c.ID, '/')+1]
+				l.mediaCandidates[prefix] = append(l.mediaCandidates[prefix], c.ID)
 			}
 			l.versions[c.ID] = append(list, revision{e.Seq, c})
 		}
@@ -252,6 +259,9 @@ func (s *session) reset() {
 	s.event = event{Parent: s.head, Seq: s.at + 1}
 	s.n = 0
 	s.staged = map[string]*Object{}
+	// An upload may stage original bytes before publish adds the records,
+	// evidence and event to this same conditional batch.
+	s.writes = map[string]docdb.FileWrite{}
 	s.proposedSummary = nil
 	s.schemas = typeSchemas{}
 	s.inputs = map[string]string{}

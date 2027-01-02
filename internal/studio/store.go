@@ -382,7 +382,7 @@ func (st *Store) run(r M, public bool) (result M) {
 			}
 		}
 		return s.transact(op, r, public)
-	case "import", "submit", "adopt", "reject", "release", "preview", "validate", "sync", "restore", "finalize":
+	case "import", "submit", "adopt", "reject", "release", "preview", "validate", "sync", "restore", "finalize", "media-upload", "media-select":
 		return s.transact(op, r, false)
 	default:
 		data := s.query(op, r)
@@ -393,7 +393,8 @@ func (st *Store) run(r M, public bool) (result M) {
 	}
 }
 func (s *session) transact(op string, r M, public bool) M {
-	dry := op == "save" && r["preview"] == true || op == "preview" || op == "validate" || (op == "sync" || op == "restore" || op == "finalize") && r["confirm"] != true
+	confirmation := op == "sync" || op == "restore" || op == "finalize" || op == "media-upload" || op == "media-select"
+	dry := op == "save" && r["preview"] == true || op == "preview" || op == "validate" || confirmation && r["confirm"] != true
 	if dry {
 		s.actor = "agent/preview"
 		if str(r, "actor") != "" {
@@ -423,6 +424,12 @@ func (s *session) transact(op string, r M, public bool) M {
 	switch op {
 	case "save":
 		data = s.saveBatch(r, dry, public)
+	case "media-upload", "media-select":
+		data = s.mediaWrite(op, r, dry)
+		if !dry && s.n == 0 {
+			data["summary"] = s.writeSummary(false)
+			return reply(s.at, data)
+		}
 	case "finalize":
 		data = s.finalize(r, dry)
 		if !dry && s.n == 0 {
@@ -449,7 +456,7 @@ func (s *session) transact(op string, r M, public bool) M {
 		if op != "finalize" {
 			out["summary"] = s.writeSummary(data["mode"] == "candidate")
 		}
-		if op == "sync" || op == "restore" || op == "finalize" {
+		if confirmation {
 			out["previewId"] = data["previewId"]
 			delete(data, "previewId")
 		}

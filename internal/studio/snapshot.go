@@ -309,6 +309,7 @@ func (s *session) verify() M {
 	st, e := s.reader.Stats()
 	must(e)
 	refs, versions := 0, 0
+	media := mediaAudit{originals: map[string]bool{}}
 	for _, id := range s.log.order {
 		for _, v := range s.log.versions[id] {
 			versions++
@@ -320,7 +321,11 @@ func (s *session) verify() M {
 			for _, l := range o.Refs {
 				checkArchive(l.At <= v.seq && l.Version > 0 && s.revision(l.Target, l.At, l.Version) != nil, "invalid stored edge: "+id)
 			}
-			if v.After == len(s.log.versions[id]) {
+			current := v.After == len(s.log.versions[id])
+			if o.Kind == mediaCandidate || o.Kind == mediaSelection {
+				media.verify(s, o, current)
+			}
+			if current {
 				refs += len(o.Refs)
 				doc, e := s.reader.Get(id)
 				must(e)
@@ -345,6 +350,10 @@ func (s *session) verify() M {
 			snapshots++
 		}
 	}
-	return M{"storage": engine, "verified": true, "formalVersions": formalCount, "project": s.uid, "head": s.head, "saves": s.at, "objects": st.Objects, "objectVersions": versions,
+	out := M{"storage": engine, "verified": true, "formalVersions": formalCount, "project": s.uid, "head": s.head, "saves": s.at, "objects": st.Objects, "objectVersions": versions,
 		"references": st.References, "snapshots": snapshots, "changedReferences": s.impactCount(), "files": len(s.actual), "diagnostics": []any{}}
+	if media.candidates > 0 {
+		out["media"] = media.counts()
+	}
+	return out
 }

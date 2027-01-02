@@ -116,7 +116,7 @@ func TestQueryDiscoveryMatchesStore(t *testing.T) {
 	if _, err := prepare("", `{"op":"asset","action":"plan"}`); err == nil {
 		t.Fatal("script accepted by NDJSON")
 	}
-	for _, op := range []string{"save", "lock", "renew", "unlock", "submit", "init", "sync", "snapshot", "serve", "asset"} {
+	for _, op := range []string{"save", "lock", "renew", "unlock", "submit", "init", "sync", "snapshot", "serve", "asset", "media-upload", "media-select"} {
 		if slices.Contains(commands.readOperations(), op) {
 			t.Fatal("script may call " + op)
 		}

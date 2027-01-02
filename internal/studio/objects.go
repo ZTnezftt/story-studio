@@ -120,8 +120,13 @@ type Object struct {
 // Hash covers identity, revision, full content, order and pinned references.
 func (o *Object) Hash() string { return sum([]byte(enc(o))) }
 
+// Attachment records share the internal files collection. Only a file
+// itself has a byte path. Candidates and choices point to sealed revisions.
+func (o *Object) fileRecord() bool {
+	return o.Kind == "file" || o.Kind == mediaCandidate || o.Kind == mediaSelection
+}
 func (o *Object) space() string {
-	if o.Kind == "note" || o.Kind == "file" {
+	if o.Kind == "note" || o.fileRecord() {
 		return "internal"
 	}
 	return "creative"

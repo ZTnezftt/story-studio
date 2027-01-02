@@ -181,8 +181,12 @@ func prepare(op, arg string) (studio.M, error) {
 		path, ok := v.(string)
 		isZip := r["format"] == "zip" || r["format"] == nil && r["target"] == nil
 		switch {
+		case op == "media-read":
+			if !ok || strings.TrimSpace(path) == "" {
+				return nil, fmt.Errorf("media-read 的 output 需要作品外的新文件路径")
+			}
 		case op != "export":
-			return nil, fmt.Errorf("output 仅供本地 export 命令保存 ZIP，请去掉 output")
+			return nil, fmt.Errorf("output 仅供本地 export 保存 ZIP 或 media-read 保存原件，请去掉 output")
 		case !ok || path == "":
 			return nil, fmt.Errorf("output 需要非空文件路径，请指定作品外的新文件名或省略 output")
 		case r["preview"] == true:
@@ -439,7 +443,7 @@ func main() {
 		if e == nil && display.lockActor != "" {
 			if _, supplied := r["session"]; supplied || os.Getenv("STUDIO_SESSION") != "" {
 				e = fmt.Errorf("--with-lock cannot be combined with session or STUDIO_SESSION")
-			} else if r["preview"] == true {
+			} else if r["preview"] == true || (op == "media-upload" || op == "media-select") && r["confirm"] != true {
 				e = fmt.Errorf("a preview does not require --with-lock")
 			} else if actor, present := r["actor"]; present && actor != display.lockActor {
 				e = fmt.Errorf("actor must match --with-lock")
@@ -486,7 +490,7 @@ func main() {
 				return
 			}
 		}
-		if op == "export" && out["ok"] == true {
+		if (op == "export" || op == "media-read" && (raw || dest != "")) && out["ok"] == true {
 			data := out["data"].(studio.M)
 			if raw {
 				warnings, _ := data["warnings"].([]string)

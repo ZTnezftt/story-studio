@@ -97,6 +97,7 @@ func newRegistry() registry {
 	r := registry{commands: map[string]command{}, groups: []commandGroup{
 		{Name: "data", Description: "通用查询和局部保存"},
 		{Name: "business", Description: "业务命令"},
+		{Name: "media", Description: "角色素体图、声音样本和制作前检查"},
 		{Name: "content", Description: "读取作品和取材"},
 		{Name: "edit", Description: "提交和候选"},
 		{Name: "project", Description: "接手、变更和影响"},
@@ -105,8 +106,8 @@ func newRegistry() registry {
 		{Name: "delivery", Description: "导出和签发"},
 	}}
 	compact := strings.Fields("save import preview validate submit adopt reject receipt changes checkout read locate catalog brief status handoff episode-context")
-	raw := strings.Fields("export released original lock read")
-	withLock := strings.Fields("save submit import")
+	raw := strings.Fields("export released original lock read media-read")
+	withLock := strings.Fields("save submit import media-upload media-select")
 	for _, s := range builtins {
 		params := studio.OperationParameters(s.name)
 		validatesKeys := len(params) > 0
@@ -145,6 +146,11 @@ const (
 // extra lists only parameters not already supplied by the underlying validators.
 // Examples use the same CLI syntax as real requests, with placeholders for IDs.
 var builtins = []struct{ group, name, permission, description, extra, example, note string }{
+	{"media", "media-list", "read", "查看基础角色的候选与选用", "", `{"owner":"shen-zhi","purpose":"body"}`, "owner 用基础角色短名。purpose 取 body 或 voice。version 回看选用版本，at 回看业务保存号，二选一。续页传相同 at 和 nextOffset 作为 offset。"},
+	{"media", "media-read", "read", "按候选 ID 取回图片或录音原件", "output", `{"candidate":"CANDIDATE_ID","output":"preview.png"}`, "output 只能指定作品外的新文件。省略时 JSON 的 content 为 Base64，加 --raw 直接输出原始字节。"},
+	{"media", "media-upload", "write", "预览或上传角色素体图与声音样本", "", `{"owner":"shen-zhi","ownerVersion":3,"purpose":"body","file":"body.png"}`, "单文件最多 64 MiB。body 接收静态 PNG、JPEG、WebP，最多 33,554,432 像素。voice 接收 PCM WAV 和 MPEG-1/2 MP3。上传不自动选用。先预览，核对原件摘要、复用或修复提示。原请求加 confirm=true、previewId 和新 requestId，持锁或用 --with-lock ACTOR 确认。"},
+	{"media", "media-select", "write", "预览或确认选用，显式传 null 清空", "", `{"owner":"shen-zhi","ownerVersion":3,"purpose":"body","expectedVersion":0,"candidate":"CANDIDATE_ID"}`, "用 media-list 核对 ownerVersion 和 selection.version，首次 expectedVersion 为 0。先预览，再持锁或用 --with-lock ACTOR 加 confirm=true、previewId 和新 requestId。仅 candidate=null 清空，保留候选。"},
+	{"media", "media-check", "read", "按集、场或镜核对出镜角色的素体", "", `{"target":"BOARD_ID","sceneKey":"sc1"}`, "target 为集、分镜稿或镜头 ID。多稿须指定分镜稿。分镜稿可加 sceneKey 或 shotKey。只看 visible 和 screen 的角色。核对 ready、missing 和未登记的 unregisteredShots，其他媒体可缺省。"},
 	{"data", "describe", "read", "查看可用集合、字段和操作", "", `{"collection":"shots"}`, "省略 collection 查看当前权限下的集合。data.fields 是以字段名为键的对象，按作品和读取时点返回。"},
 	{"data", "get", "read", "按 ID 读取一个对象", "", `{"id":"SHOT_ID"}`, "最新已保存且无手改时返回 ifMatch，可供 save 使用。"},
 	{"data", "find", "read", "筛选、排序和投影", "", `{"collection":"shots","where":{"durationMs":{">":3000}},"select":["key","action"],"limit":5}`, "collection 必填。用 describe 查字段。续页传回相同 at 和 next 作为 cursor。"},
@@ -200,7 +206,7 @@ var builtins = []struct{ group, name, permission, description, extra, example, n
 	{"admin", "init", "manage", "初始化新作品", "title", `{"title":"新作品"}`, "保留已有作品和旧库。"},
 	{"admin", "demo", "manage", "在新目录创建示例作品", "", "", ""},
 	{"admin", "lock-status", "read", "检查当前写锁", "", "", ""},
-	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION，失败看标准错误。申请冲突看 error.details.owner 和 expiresAt，状态变化时用 lock-status 复查。到期前 renew，退出时 unlock，凭据不要写进日志。已审查的单笔 save、submit、import 可改用 --with-lock ACTOR，独占 120 秒以内，结束即释放。"},
+	{"admin", "lock", "manage", "取得独占写会话", "actor ttl", `{"actor":"agent/editor","ttl":900}`, "ttl 为 1 到 3600 秒，默认 900。--raw 仅输出 STUDIO_SESSION，失败看标准错误。申请冲突看 error.details.owner 和 expiresAt，状态变化时用 lock-status 复查。到期前 renew，退出时 unlock，凭据不要写进日志。已审查的单笔 save、submit、import 或 media-upload、media-select 确认请求可改用 --with-lock ACTOR，独占 120 秒以内，结束即释放。"},
 	{"admin", "renew", "manage", "续期当前会话", "ttl", `{"ttl":900}`, "使用现有 STUDIO_SESSION，默认 900 秒，上限 3600 秒。返回 expiresAt。无需 --raw。过期后重新领锁并核对版本和回执。"},
 	{"admin", "unlock", "manage", "释放当前写锁", "", "", "沿用当前 STUDIO_SESSION，执行 unlock 不加 --raw，核对 locked=false。"},
 	{"admin", "check", "read", "检查存储和历史完整性", "", "", ""},

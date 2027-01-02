@@ -93,6 +93,12 @@ def test_package(tmp):
     assert (package/"VERSION").read_text().strip() == "0.0.0-test"
     refs = package / "modules/story-project/references"
     cli = (refs / "cli.md").read_text(encoding="utf8")
+    media = (package / "design/headless/media-assets.md").read_text(encoding="utf8")
+    for name in ("media-list", "media-upload", "media-select", "media-read", "media-check"):
+        assert f'"$S/bin/studio" "$P" {name} ' in media
+    for lib in ("github.com/hajimehoshi/go-mp3", "golang.org/x/image"):
+        license_file = Path("vendor") / lib / "LICENSE"
+        assert (package / "LICENSES" / license_file).read_bytes() == (ROOT / license_file).read_bytes()
     assert "安装包和作品库外的工作目录" in cli and '"$S/bin/studio"' in cli
     assert '"$S/workflows/default/WORKFLOW.md"' in (refs / "workflows.md").read_text(encoding="utf8")
     assert 'ln -s' not in (refs / "adapter.md").read_text(encoding="utf8")
@@ -101,6 +107,7 @@ def test_package(tmp):
         assert (package/wf).read_bytes() == (ROOT/".agents/skills/story-workflow"/wf).read_bytes()
     studio = package / "bin/studio"
     assert os.access(studio, os.X_OK)
+    assert len(cmd(studio, "help", "media", "--format", "json")["commands"]) == 5
     cwd = tmp / "作品"
     cwd.mkdir()
     before = Path.cwd()

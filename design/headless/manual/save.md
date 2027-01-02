@@ -10,7 +10,7 @@
 bin/studio "$P" save "@$T/edit.json" --with-lock agent/editor --format agent --json-out "$T/"
 ```
 
-`--with-lock` 也适用于单笔 `submit` 和 `import`。本次操作独占最多 120 秒，成功或失败后立即释放，不抢占已有会话。中断后先核对 `lock-status` 和原请求回执，按当前版本决定是否重试。输出目录须在作品外且已存在，结尾加 `/` 表示生成新名，路径见标准错误。`--full-out` 也接受目录。
+`--with-lock` 也适用于单笔 `submit`、`import` 和[媒体上传与选用](../media-assets.md)的确认请求。本次操作独占最多 120 秒，成功或失败后立即释放，不抢占已有会话。中断后先核对 `lock-status` 和原请求回执，按当前版本决定是否重试。输出目录须在作品外且已存在，结尾加 `/` 表示生成新名，路径见标准错误。`--full-out` 也接受目录。
 
 ## 领锁并重读
 

@@ -218,7 +218,7 @@ func (st *Store) language(s *session, r M, public bool) M {
 	case "get":
 		if point == s.at {
 			o := s.get(need(r, "id"), s.at)
-			if !s.dirty(o.ID) && o.Kind != "type" && o.Kind != "file" {
+			if !s.dirty(o.ID) && o.Kind != "type" && !o.fileRecord() {
 				data["ifMatch"] = matchToken(o)
 			}
 		}

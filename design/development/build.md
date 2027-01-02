@@ -4,6 +4,8 @@
 
 开发使用 Go 1.26+、Git 和 Python 3.9+。依赖随 vendor 提供，两个程序都通过[公开接口](../../third_party/docdb/worktree.go)调用内嵌的 DocDB 0.5.0。[存储约定](storage.md)说明会话、保存和升级边界。下列命令在仓库根目录执行。
 
+角色媒体检查复用 Go 标准库、`golang.org/x/image/webp` 和 `github.com/hajimehoshi/go-mp3`。依赖已随仓库提供，运行时无需网络、模型或外部解码器。用 `GOPROXY=off python3 -B tests/regress.py media_assets` 验证离线上传、回读和恢复。
+
 ## 分阶段运行
 
 按[研发流程](workflow.md#分阶段验证)选择范围。改动共享入口时覆盖相应调用方。仅构建可运行以下两条命令。

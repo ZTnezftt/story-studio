@@ -114,7 +114,7 @@ func parseOutput(args []string) ([]string, outputFlags, error) {
 	}
 	bad := fmt.Errorf("incompatible output options or arguments. Choose a single view (--format agent, --format json, --compact or --raw). Use --json-out NEW_FILE with --format agent, --full-out NEW_FILE with --compact")
 	if o.lockActor != "" && (len(args) < 2 || !commands.commands[args[1]].WithLock) {
-		return nil, o, fmt.Errorf("--with-lock ACTOR is only available for a single save, submit or import")
+		return nil, o, fmt.Errorf("--with-lock ACTOR is only available for a single save, submit, import, media-upload or media-select")
 	}
 	if len(args) > 1 && args[1] == "unlock" && o.raw {
 		return nil, o, fmt.Errorf("unlock --raw is unsupported. Set STUDIO_SESSION and run studio DIR unlock without --raw. Check locked=false")
@@ -183,7 +183,15 @@ func writeAgent(w io.Writer, r, out studio.M) error {
 	if out["ok"] != true {
 		op = "error"
 	}
-	if op == "shot-context" {
+	if op == "media-read" {
+		data := maps.Clone(out["data"].(studio.M))
+		if data["content"] != nil {
+			delete(data, "content")
+			data["hint"] = "用 --raw 读取原字节，或用 output 另存到作品外的新文件。"
+		}
+		out = maps.Clone(out)
+		out["data"] = data
+	} else if op == "shot-context" {
 		out = agentShots(out)
 	} else if op == "project-diff" || op == "review" || op == "impact" {
 		out = maps.Clone(out)

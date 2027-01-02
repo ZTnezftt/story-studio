@@ -13,6 +13,7 @@ bin/studio help
 bin/studio help data
 bin/studio help find
 bin/studio help asset
+bin/studio help media
 bin/studio help asset uses --format json
 bin/studio help asset plan --format json
 bin/studio "$P" describe '{"collection":"shots"}' --format agent
@@ -34,7 +35,7 @@ bin/studio "$P" describe '{"collection":"shots"}' --format agent
 
 查询与业务命令默认输出 JSON。Agent 直接阅读时在本次 Shell 设置 `export STUDIO_FORMAT=agent`，单次命令、业务脚本的终端输出和帮助就默认用 Agent 标签。显式 `--format json`、`--format agent`、`--raw`、`--compact` 或请求的 `view` 优先，同一调用内仍须满足互斥规则。可设 `STUDIO_FORMAT=json` 或 `unset STUDIO_FORMAT`。NDJSON、HTTP、demo 和 serve 不继承显示偏好，NDJSON 仍可逐行指定 view。使用 `--format agent --json-out NEW_FILE` 可同时查看标签和保存本次 JSON，新文件必须位于作品目录外。读取退出状态后再消费文件，失败时文件可能是错误回执。`asset plan` 的成功 JSON 可直接交给 `preview`。`--raw`、`--compact` 及其配套选项只用于单项帮助中列出的命令。
 
-`--json-out DIR/` 或 `--compact --full-out DIR/` 在已有的作品外目录中生成唯一文件，路径用标准错误输出，详见[单次写入与私有输出](../../.agents/skills/story-project/references/cli.md#单次写入与私有输出)。本地 `save`、`submit`、`import` 的帮助标明 `withLock`，可在核对后用 `--with-lock ACTOR` 领取本次短锁。该开关只在单次 CLI 生效。
+`--json-out DIR/` 或 `--compact --full-out DIR/` 在已有的作品外目录中生成唯一文件，路径用标准错误输出，详见[单次写入与私有输出](../../.agents/skills/story-project/references/cli.md#单次写入与私有输出)。本地 `save`、`submit`、`import` 和[媒体管理](media-assets.md)的 `media-upload`、`media-select` 的帮助标明 `withLock`，可在核对后用 `--with-lock ACTOR` 领取本次短锁。该开关只在单次 CLI 生效。
 
 `asset` 子操作在本地 CLI 运行，通过进程内只读接口查询。用户侧不要把 `asset uses`、`asset plan` 作为 op 发送。跨稿登记可用[多稿 assignments](manual/asset-plan.md#只改卡和跨稿批量登记)，查询差异用 `asset compare`。ZIP 的 `selectionFile` 仅读本地成功预览的选版字段。在 Agent 会话里给程序传输出时显式加 `--format json`。不要按 actor、会话凭据或是否重定向猜测接收方。
 

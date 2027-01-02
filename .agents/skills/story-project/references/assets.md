@@ -10,6 +10,8 @@
 
 在仓库根目录用 `bin/studio "$P" asset 操作 参数`，P 为作品目录。只查无需锁。Agent 直接阅读时先 `export STUDIO_FORMAT=agent`。程序消费输出时加 `--format json`。用 `bin/studio help asset` 列出操作，`bin/studio help asset uses` 只看反查参数，无需读取脚本。
 
+用户提供素体图或声音样本时，按[媒体资产管理](../../../../design/headless/media-assets.md)办理。`bin/studio help media` 列出操作。给基础角色上传候选，供用户看图或试听，按明确决定选用。按集、场、镜做制作前检查用 `media-check`，只核对出镜人物的素体，角色文字卡和声音样本可独立维护。
+
 ```sh
 bin/studio "$P" asset overview
 bin/studio "$P" asset find 手电筒

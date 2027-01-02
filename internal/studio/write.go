@@ -198,6 +198,9 @@ func (s *session) edit(r M, adopt, trial bool) M {
 		base := integer(edit, "base")
 		ensure(base >= 0, "invalid base")
 		obj := s.find(target, s.at, 0)
+		if obj != nil && obj.fileRecord() {
+			fail("INVALID_REQUEST", "attachment records cannot be edited directly")
+		}
 		if obj == nil {
 			kind, _ := typedID(target)
 			if (!notePath(target) && kind == "") || base != 0 {

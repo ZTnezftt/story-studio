@@ -23,6 +23,8 @@ python3 -B tests/docdb_integrity.py
 
 Studio 通过 `OpenWithOptions` 打开作品。达到 1 MiB 的纯附件在扫描和检出 Git 历史时分块计算 SHA-256，保留路径、大小和摘要。配置、Schema、集合正文和取材快照始终按原方式读取。显式读取附件时再次核对摘要，若工作目录中的原件已被替换或移除，则返回冲突。备份在临时目录中分块复制，逐个核对工作稿及 Git 文件，独立重开并通过校验后才发布。
 
+`media-upload` 把原始附件、文件记录、候选和事件交给同一个 DocDB 条件文件批次。`media-select` 只修订内部选用记录。候选固定原件版本，选用固定候选版本。`media/originals/` 下的原件不允许用 `sync` 改版。恢复相同摘要的文件只修复字节，不改变原件和选用版本。核对[媒体说明](../headless/media-assets.md)和 `tests/media_assets.py` 的中断恢复用例。
+
 Studio 在元数据附件中仅排除 Finder 产生的普通文件 `studio/meta/.DS_Store` 和 `studio/meta/events/.DS_Store`。它们不参与业务记录计数、工作稿差异、快照和备份。程序保留磁盘原件。符号链接、其他未知元数据、孤立事件及被篡改的证据仍按原规则检查。DocDB 默认打开方式不排除附件。
 
 常驻 Store 使用 `RefreshCached`。保存前后仍枚举全部受管路径，按可靠的文件元数据复用未变内容，事务内按内容摘要检查写入目标。普通 `Refresh` 重新读全部字节，`Rebuild` 同时重建解析结果。扫描最多保留 32 组目录句柄，超出部分从项目根读取。详见 [DocDB 扫描统计和查询索引](../../third_party/docdb/README.md#内嵌版的读写成本)。

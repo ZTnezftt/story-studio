@@ -12,6 +12,11 @@ import (
 // Only top-level operation options are checked here. In particular, data,
 // creative fields and user-defined asset schemas have their own validators.
 var commandOptions = map[string][]string{
+	"media-list":     {"owner", "purpose", "at", "version", "offset", "limit"},
+	"media-read":     {"candidate", "at"},
+	"media-check":    {"target", "sceneKey", "shotKey", "at"},
+	"media-upload":   {"owner", "ownerVersion", "purpose", "file", "note", "confirm", "previewId", "requestId", "reason"},
+	"media-select":   {"owner", "ownerVersion", "purpose", "candidate", "expectedVersion", "confirm", "previewId", "requestId", "reason"},
 	"export":         {"target", "format", "at", "formalVersion", "preview", "checklist", "novelId", "includeAssetNotes", "boardByEpisode", "episodeIndex", "editHead"},
 	"release":        {"target", "format", "at", "formalVersion", "confirm", "reason"},
 	"impact":         {"workspace", "collection", "version", "limit", "maxBytes", "cursor", "countOnly", "locate", "groupBy"},
@@ -90,14 +95,17 @@ func checkOptions(op string, r M) {
 		case "kinds", "requestIds", "terms", "boardIds":
 			var kinds []*string
 			ensure(v != nil && json.Unmarshal([]byte(enc(v)), &kinds) == nil && !slices.Contains(kinds, nil), k+" must be an array of strings")
+		case "candidate":
+			_, ok := v.(string)
+			ensure(ok || op == "media-select" && v == nil, "candidate requires an ID or explicit null to clear a selection")
 		case "version":
-			if op == "refs" {
+			if op == "refs" || op == "media-list" {
 				ensure(v != nil && integer(r, k) >= 0, "version must be a nonnegative integer")
 			} else {
 				_, ok := v.(string)
 				ensure(ok, "version must be a project version string, work or empty")
 			}
-		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset", "neighbors", "targetMs":
+		case "at", "formalVersion", "after", "through", "limit", "maxBytes", "depth", "offset", "neighbors", "targetMs", "ownerVersion", "expectedVersion":
 			if k == "at" && v == "current" {
 				continue
 			}

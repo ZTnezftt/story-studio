@@ -91,7 +91,7 @@ JSON、Agent 标签、`--json-out`、`--raw`、`--compact`、`--full-out` 与逐
 
 CLI、HTTP 和 DocDB 共享写会话。核对空闲管理、持锁身份、续期、竞争、失效和释放，脚本与输出不得泄露凭据。人工修改保护另按对象检查。 核对超限提示、过期后的拒绝、续期沿用原凭据和竞争写锁。
 
-本机单笔 save、submit、import 与 studio --skill episode DIR save 可用 --with-lock ACTOR 临时领锁。测试竞争、已有会话拒绝混用、请求失败释放、版本冲突、幂等重试和凭据隔离。NDJSON、HTTP、长会话仍显式持锁。
+本机单笔 save、submit、import、media-upload 和 media-select 确认请求与 studio --skill episode DIR save 可用 --with-lock ACTOR 临时领锁。测试竞争、已有会话拒绝混用、请求失败释放、版本冲突、幂等重试和凭据隔离。NDJSON、HTTP、长会话仍显式持锁。
 
 - read `lock-status`
 - manage `lock` `renew` `unlock`
@@ -374,6 +374,16 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 - 实现 `cmd/studio/scripts/asset.json` `internal/asset/plan.go` `internal/asset/schemas.json` `internal/asset/library.go` `internal/asset/graph.go` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-project/references/assets.md`
 - 说明 `design/headless/manual/asset-plan.md` `design/headless/manual/asset-cards.md` `design/headless/manual/practice.md` `design/headless/asset-extraction.md`
 - 验证 `internal/asset/library_test.go` `tests/asset_extraction.py` `tests/command_registry.py` `tests/agent_batch.py` `tests/agent_receipts.py` `tests/agent_accuracy.py` `tests/consistency.py`
+
+### 角色素体与声音样本
+
+按[媒体资产管理](headless/media-assets.md)在独立临时作品中验证。候选归基础角色，素体和录音分别单选。核对内容解码、摘要去重、写锁、预览变更、重复请求、中断恢复与备份。原件和候选同时生效，拒绝手改同步。选用换版不改文字卡，复核只列实际引用旧选用的记录。按逐镜登记的 visible 和 screen 及固定的派生链去重。分清未上传、未选用、原件缺失和内容异常，不影响其他范围。公开 HTTP、普通编辑和导出不得泄露候选。
+
+- read `media-list` `media-read` `media-check`
+- write `media-upload` `media-select`
+- 实现 `internal/studio/media.go` `internal/studio/media_write.go` `internal/studio/media_check.go` `internal/studio/media_format.go` `internal/asset/v4/id.go` `internal/asset/library.go` `internal/studio/options.go` `internal/studio/store.go` `internal/studio/query.go` `internal/studio/ledger.go` `internal/studio/files.go` `internal/studio/objects.go` `internal/studio/language.go` `internal/studio/write.go` `internal/studio/restore.go` `internal/studio/snapshot.go` `cmd/studio/commands.go` `cmd/studio/main.go` `cmd/studio/view.go` `cmd/studio/serve.go` `go.mod` `go.sum` `vendor/modules.txt`
+- 说明 `README.md` `design/headless/media-assets.md` `design/headless/commands.md` `design/headless/asset-extraction.md` `design/headless/manual/asset-cards.md` `design/headless/storage.md` `design/development/storage.md` `design/development/build.md` `.agents/skills/story-project/references/assets.md`
+- 验证 `internal/studio/media_format_test.go` `tests/media_assets.py` `cmd/studio/commands_test.go` `cmd/studio/serve_test.go` `tests/distribution_package.py`
 
 ### 单项导出、打包与签发
 

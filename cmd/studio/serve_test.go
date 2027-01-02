@@ -48,6 +48,12 @@ func TestPublicHTTP(t *testing.T) {
 	}
 	check("GET", "assets", "anonymous", 401)
 	check("GET", "objects/workspace/notes/opening.md", "", 404)
+	check("GET", "objects/media-selection/qing/body", "", 404)
+	check("GET", "objects/media-candidate/qing/body/abc", "", 404)
+	for _, op := range []string{"media-read", "media-list", "media-check", "media-upload", "media-select"} {
+		check("POST", "query", `{"op":"`+op+`"}`, 400)
+		check("POST", "save", `{"op":"`+op+`"}`, 400)
+	}
 	check("GET", "types", "", 200)
 	for _, path := range []string{"types?bogus=1", "changes?offset=1&offset=2", "objects?unknown=v", "assets?field=name", "lock?ttl=30"} {
 		reply, _ := studio.Parse([]byte(check("GET", path, "", 400)))

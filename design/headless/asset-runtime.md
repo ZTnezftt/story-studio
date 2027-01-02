@@ -87,7 +87,7 @@ API 的 GET 读取 DocDB 当前已确认的业务数据。外部待确认文件�
 | `types/`、`assets/` | 结构化文件带 version、data。修改只改 data，版本由程序递增。新建文件用 version 0 |
 | `creative/` | 按章、集或分镜组保存，另有作品目录。可改 fields 和已有 children 顺序。保留 ID、版本、引用和记录顺序 |
 | `workspace/`、`comments/` | 内部和公开文档。保留 Markdown 的首行元数据，JSON 笔记的 text 字符串须为合法 JSON |
-| `source/`、`media/`、`exports/` | 保留原始字节，变化登记为内部文件事件。导出稿可能丢失稳定 ID，修改它不会反向覆盖正文 |
+| `source/`、`media/`、`exports/` | 保留原始字节，变化登记为内部文件事件。[角色原件](media-assets.md)位于 `media/originals/`，仅用 `media-upload` 写入或修复。导出稿可能丢失稳定 ID，修改它不会反向覆盖正文 |
 | `studio/meta/`、`studio/files/` | 事件链、文件摘要、回执、候选、签发、原件和版本定位。不要手改 |
 | `.docdb/snapshots/`、`.git/` | 对象证据及正式版本。保留隐藏目录 |
 

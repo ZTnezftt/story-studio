@@ -13,7 +13,7 @@
 | 参数 | 命令与子操作 |
 |---|---|
 | `id` | `get`、`context`、`refs`、`project-diff` |
-| `target` | `refs`、`catalog`、`read`、`checkout`、`list`、`original`、`preview`、`validate`、`submit`、`proposal`、`changes`、`live`、`graph`、`evidence`、`episode-context`、`history`、`diff`、`formal-versions`、`formal-diff`、`finalize`、`restore`、`tree-history`、`project-diff`、`export`、`release`、`released`、`change-summary`、`shot-context` |
+| `target` | `refs`、`catalog`、`read`、`checkout`、`list`、`original`、`preview`、`validate`、`submit`、`proposal`、`changes`、`live`、`graph`、`evidence`、`episode-context`、`history`、`diff`、`formal-versions`、`formal-diff`、`finalize`、`restore`、`tree-history`、`project-diff`、`export`、`release`、`released`、`change-summary`、`shot-context`、`media-check` |
 | `targets` | `batch-refs` |
 | `root` | `list`、`search`、`overview` |
 | `parent` | `find`、`aggregate`、`catalog` |
@@ -24,8 +24,8 @@
 | `field` | `assets`、`restore` |
 | `fields`、`includeFormal` | `catalog` |
 | `value` | `assets` |
-| `at` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`read`、`checkout`、`list`、`search`、`original`、`proposal`、`history`、`diff`、`formal-versions`、`formal-diff`、`restore`、`export`、`release`、`batch-refs`、`shot-context` |
-| `version` | `get`、`context`、`refs`、`catalog`、`read`、`checkout`、`live`、`graph`、`impact`、`evidence`、`restore` |
+| `at` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`read`、`checkout`、`list`、`search`、`original`、`proposal`、`history`、`diff`、`formal-versions`、`formal-diff`、`restore`、`export`、`release`、`batch-refs`、`shot-context`、`media-list`、`media-read`、`media-check` |
+| `version` | `get`、`context`、`refs`、`catalog`、`read`、`checkout`、`live`、`graph`、`impact`、`evidence`、`restore`、`media-list` |
 | `formalVersion` | `get`、`find`、`context`、`refs`、`aggregate`、`catalog`、`read`、`checkout`、`history`、`restore`、`export`、`release`、`shot-context` |
 | `workspace` | `describe`、`get`、`find`、`context`、`refs`、`basis`、`aggregate`、`catalog`、`list`、`search`、`proposal`、`handoff`、`brief`、`overview`、`status`、`changes`、`live`、`graph`、`impact`、`evidence`、`episode-context`、`history`、`project-diff`、`batch-refs`、`change-summary` |
 | `scope` | `history`、`restore` |
@@ -46,12 +46,12 @@
 | `countOnly` | `search`、`impact` |
 | `locate` | `impact` |
 | `before` | `context` |
-| `boardIds`、`includeScript`、`shotKey`、`neighbors`、`selection`、`speechSummary`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
+| `boardIds`、`includeScript`、`neighbors`、`selection`、`speechSummary`、`outline`、`targetMs`、`terms`、`compareSpeech` | `shot-context` |
 | `after` | `context`、`handoff`、`changes`、`episode-context`、`history`、`change-summary`、`shot-context` |
 | `through` | `changes`、`change-summary` |
 | `scan` | `changes` |
-| `limit` | `find`、`context`、`refs`、`aggregate`、`catalog`、`list`、`search`、`types`、`assets`、`handoff`、`brief`、`overview`、`status`、`changes`、`graph`、`impact`、`episode-context`、`history`、`formal-versions`、`formal-diff`、`versions`、`tree-history`、`project-diff`、`batch-refs`、`change-summary`、`shot-context` |
-| `offset` | `episode-context`、`refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff`、`change-summary`、`shot-context` |
+| `limit` | `find`、`context`、`refs`、`aggregate`、`catalog`、`list`、`search`、`types`、`assets`、`handoff`、`brief`、`overview`、`status`、`changes`、`graph`、`impact`、`episode-context`、`history`、`formal-versions`、`formal-diff`、`versions`、`tree-history`、`project-diff`、`batch-refs`、`change-summary`、`shot-context`、`media-list` |
+| `offset` | `episode-context`、`refs`、`catalog`、`list`、`search`、`types`、`assets`、`overview`、`changes`、`history`、`formal-versions`、`formal-diff`、`change-summary`、`shot-context`、`media-list` |
 | `cursor`、`maxBytes` | `find`、`context`、`refs`、`aggregate`、`graph`、`impact`、`versions`、`tree-history`、`project-diff` |
 | `direction` | `refs`、`graph`、`batch-refs` |
 | `depth` | `refs`、`graph` |
@@ -71,13 +71,25 @@
 | `mode`、`baseAt`、`boardBasis`、`order`、`insert`、`edits`、`asCandidate` | `preview`、`validate`、`submit` |
 | `requires` | `save`、`preview`、`validate`、`submit` |
 | `preview` | `save`、`recover`、`export` |
-| `confirm` | `preview`、`validate`、`submit`、`adopt`、`sync`、`finalize`、`restore`、`snapshot`、`recover`、`release` |
-| `previewId` | `sync`、`finalize`、`restore` |
+| `confirm` | `preview`、`validate`、`submit`、`adopt`、`sync`、`finalize`、`restore`、`snapshot`、`recover`、`release`、`media-upload`、`media-select` |
+| `previewId` | `sync`、`finalize`、`restore`、`media-upload`、`media-select` |
 | `base` | `finalize`、`restore` |
 | `baseHash`、`expectedFormalVersion`、`allowDraftDependencies` | `finalize` |
-| `candidate` | `adopt`、`reject` |
-| `requestId` | `save`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`sync`、`finalize`、`restore`、`release` |
-| `reason` | `save`、`import`、`preview`、`validate`、`submit`、`adopt`、`reject`、`sync`、`finalize`、`restore`、`release` |
+| `candidate` | `adopt`、`reject`、`media-read`、`media-select` |
+| `requestId` | `save`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`sync`、`finalize`、`restore`、`release`、`media-upload`、`media-select` |
+| `reason` | `save`、`import`、`preview`、`validate`、`submit`、`adopt`、`reject`、`sync`、`finalize`、`restore`、`release`、`media-upload`、`media-select` |
+
+## 角色媒体
+
+| 参数 | 命令与子操作 |
+|---|---|
+| `owner`、`purpose` | `media-list`、`media-upload`、`media-select` |
+| `ownerVersion` | `media-upload`、`media-select` |
+| `file` | `asset plan`、`media-upload` |
+| `note` | `media-upload` |
+| `expectedVersion` | `media-select` |
+| `sceneKey` | `media-check` |
+| `shotKey` | `shot-context`、`media-check` |
 
 ## 管理、交接与输出
 
@@ -93,10 +105,11 @@
 | `ttl` | `lock`、`renew` |
 | `port`、`watch`、`allowFinalize` | `serve` |
 | `format` | `schema`、`export`、`release` |
-| `checklist`、`boardByEpisode`、`novelId`、`includeAssetNotes`、`episodeIndex`、`selectionFile`、`editHead`、`output` | `export` |
-| `--with-lock` | `save`、`submit`、`import` |
+| `checklist`、`boardByEpisode`、`novelId`、`includeAssetNotes`、`episodeIndex`、`selectionFile`、`editHead` | `export` |
+| `output` | `export`、`media-read` |
+| `--with-lock` | `save`、`submit`、`import`、`media-upload`、`media-select` |
 | `--compact` | `save`、`catalog`、`read`、`checkout`、`locate`、`import`、`preview`、`validate`、`submit`、`receipt`、`adopt`、`reject`、`handoff`、`brief`、`status`、`changes`、`episode-context` |
-| `--raw` | `read`、`original`、`lock`、`export`、`released` |
+| `--raw` | `read`、`original`、`lock`、`export`、`released`、`media-read` |
 
 ## 脚本位置参数与选项
 
@@ -109,7 +122,6 @@
 | `--literal`、`--all`、`--text` | `asset compare` |
 | `name` | `asset read`、`asset show`、`asset why`、`asset resolve`、`asset uses`、`asset compare` |
 | `text`、`--kind` | `asset find` |
-| `file` | `asset plan` |
 | `--edition` | `asset overview`、`asset boards`、`asset find`、`asset read`、`asset show`、`asset why`、`asset resolve`、`asset shot`、`asset uses`、`asset compare`、`asset audit`、`asset plan` |
 | `--version` | `asset read`、`asset resolve` |
 | `--batch`、`--exact`、`--related`、`--role`、`--episodes`、`--detail`、`--count` | `asset uses` |

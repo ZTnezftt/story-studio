@@ -1,6 +1,6 @@
 # 全局制作资产与逐镜选用 · V4
 
-[资产提取与美术设计](../../.agents/skills/asset-extraction/SKILL.md) · [项目查询与登记](../../.agents/skills/story-project/references/assets.md) · [CLI 与 DocDB](asset-runtime.md) · [整卡操作手册](manual/asset-cards.md)
+[资产提取与美术设计](../../.agents/skills/asset-extraction/SKILL.md) · [项目查询与登记](../../.agents/skills/story-project/references/assets.md) · [CLI 与 DocDB](asset-runtime.md) · [整卡操作手册](manual/asset-cards.md) · [角色素体与声音样本](media-assets.md)
 
 先按简报、剧本或分镜提取需求，核对已有资产和版本。只提取时保留事实、缺口和待核项。需要设计时，同一个 Skill 先沿用或拟定一份**总体美术风格**，再按**角色、道具、场景**三类补齐缺失设计。风格记录默认画法和明确采用的分段、视角或媒介例外。具体形貌、用料、陈设等写在各自的卡片上。分镜用于确认某一镜选了哪些设定、各自处于什么状态。参见[同场设计示例](#同场设计示例)。
 

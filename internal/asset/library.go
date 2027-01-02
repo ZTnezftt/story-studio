@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"story.studio/headless/internal/asset/v4"
 	"story.studio/headless/internal/studio"
 )
 
@@ -26,8 +27,8 @@ type pin struct {
 }
 
 const (
-	element   = "element-v4"
-	usageType = "shot-use-v4"
+	element   = v4.Element
+	usageType = v4.ShotUse
 	styleType = "art-style-v1"
 	styleID   = "assets/art-style-v1/global.json"
 )
@@ -134,12 +135,12 @@ func keyed(a []M, k string) index {
 func asset(x any) string {
 	k := txt(x)
 	need(slug.MatchString(k), fmt.Sprint("无效的元素短名 ", x))
-	return "assets/" + element + "/" + k + ".json"
+	return v4.ElementID(k)
 }
 func short(id string) string {
 	return strings.TrimSuffix(id[strings.LastIndexByte(id, '/')+1:], ".json")
 }
-func usage(id string) string { return "assets/" + usageType + "/s-" + id + ".json" }
+func usage(id string) string { return v4.ShotUseID(id) }
 func refs(o M, types ...string) []M {
 	out := []M{}
 	for _, r := range rows(o["refs"]) {

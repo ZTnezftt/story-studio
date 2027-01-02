@@ -53,6 +53,9 @@ func (s *session) dirty(id string) bool {
 var collections = map[string]string{"novel": "novels", "chapter": "chapters", "paragraph": "paragraphs", "screenplay": "screenplays", "episode": "episodes", "scene": "scenes", "block": "blocks", "storyboard": "boards", "shot": "shots", "type": "types", "asset": "assets", "note": "notes", "comment": "comments", "file": "files"}
 
 func collection(o *Object) string {
+	if o.fileRecord() {
+		return collections["file"]
+	}
 	if isDoc(o.Kind) && strings.HasSuffix(o.ID, ".json") {
 		return collections[o.Kind] + "JSON"
 	}
@@ -99,7 +102,7 @@ func pathFor(o *Object) string {
 	switch o.Kind {
 	case "note", "comment", "type", "asset":
 		return o.ID
-	case "file":
+	case "file", mediaCandidate, mediaSelection:
 		return "studio/files/" + sum([]byte(o.ID)) + ".json"
 	default:
 		return "creative/" + o.Kind + "/" + o.ID + ".json"
@@ -160,7 +163,7 @@ func (s *session) viewData(o *Object, at int, refs map[string]string) []byte {
 		text := str(m, "text")
 		delete(m, "text")
 		return []byte("<!-- docdb " + enc(m) + " -->\n" + text)
-	case "asset", "type", "file":
+	case "asset", "type", "file", mediaCandidate, mediaSelection:
 		return pretty(s.linked(o, refs))
 	}
 	list := []M{}
@@ -183,7 +186,6 @@ func (s *session) publish() docdb.Receipt {
 	var evidence []docdb.PreparedEvidence
 	refs := map[string]string{}
 	groups := map[string]*Object{}
-	s.writes = map[string]docdb.FileWrite{}
 	for j := range s.event.Changes {
 		c := &s.event.Changes[j]
 		if c.After == 0 {
@@ -305,7 +307,7 @@ func (s *session) fileEdits(f fileState) []M {
 		}
 		return []M{{"target": f.Path, "base": base, "set": M{"data": m["data"]}}}
 	}
-	ensure(o != nil && o.Kind != "file" && pathFor(o) == f.Path, "use import for new creative products")
+	ensure(o != nil && !o.fileRecord() && pathFor(o) == f.Path, "use import for new creative products")
 	var a, z []M
 	must(decodeNumbers(s.viewData(o, s.at, nil), &a))
 	if docdb.Decode(b, &z) != nil || len(z) != len(a) {
@@ -363,6 +365,9 @@ func (s *session) syncFiles(r M) M {
 		delete(selected, f.Path)
 		changed = append(changed, f.Path)
 		if sidecar(f.Path) {
+			if strings.HasPrefix(f.Path, originalPrefix) {
+				fail("FILE_CONFLICT", "managed media originals are immutable; restore the same bytes with media-upload or select another candidate", f.Path)
+			}
 			if f.Now == "" {
 				fail("FILE_CONFLICT", "missing file: "+f.Path)
 			}

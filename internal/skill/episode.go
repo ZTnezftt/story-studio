@@ -150,7 +150,7 @@ var episodeForms = map[string]string{
 }
 
 var episodeOptionsByCommand = map[string]string{
-	"context":  "chapters paragraphs no-plan no-previous previous-episode plan-lines config plan note-lines note-section note reference drop-note after seen out revise",
+	"context":  "chapters paragraphs no-plan no-previous previous-episode plan-lines config plan note-lines note-section note-sections note reference drop-note after seen out revise",
 	"save":     "revise request-id format out keys with-lock cite clear-target short-drama target-ms review-from trial-ms trial-scope scene-ms",
 	"read":     "number target keys sources board short-drama target-ms shot-trial-ms review-from trial-ms trial-scope scene-ms",
 	"assemble": "first count episodes title record out short-drama target-ms tail-from",
@@ -211,14 +211,22 @@ func parseEpisode(args []string) episodeOptions {
 			check(!has(ranges, path) && sections[path] == nil, "同一笔记只能选择整份、一段连续行或标题节中的一种")
 			ranges[path] = []int{number(), number()}
 			scoped = append(scoped, path)
-		case "note-section":
-			path, name := field(), field()
-			check(strings.HasSuffix(path, ".md"), "--note-section 仅用于 workspace/ 下的 Markdown 笔记")
+		case "note-section", "note-sections":
+			path, title := field(), field()
+			check(strings.HasSuffix(path, ".md"), k+" 仅用于 workspace/ 下的 Markdown 笔记")
 			check(!has(ranges, path), "同一笔记不能同时选择行和标题节")
 			if sections[path] == nil {
 				scoped = append(scoped, path)
 			}
-			sections[path] = append(sections[path], name)
+			if name == "note-section" {
+				sections[path] = append(sections[path], title)
+				break
+			}
+			for part := range strings.SplitSeq(strings.ReplaceAll(title, "，", ","), ",") {
+				part = strings.TrimSpace(part)
+				check(nonempty(part), "--note-sections 需要用逗号分隔的非空标题，标题含逗号请单用 --note-section")
+				sections[path] = append(sections[path], part)
+			}
 		case "reference":
 			path := field()
 			if !slices.Contains(o.reading, path) {

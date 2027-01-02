@@ -171,7 +171,77 @@ func TestDraftPaceChangedText(t *testing.T) {
 	}
 	ep["title"] = "新标题"
 	row, ok = paceInDraft(1, encode(body))
-	if !ok || row.TrialMs != 0 || row.Peak.BudgetMs != 0 || row.SubtitleChars != 2 {
+	if !ok || row.TrialMs != 0 || row.Peak.BudgetMs != 0 || row.Dense != nil || row.Unbudgeted != 1 || row.SubtitleChars != 2 {
 		t.Fatal(row)
+	}
+}
+
+func TestSubtitleRankings(t *testing.T) {
+	// Eight long scenes can push both short scenes off the raw character list.
+	var episodes []episodePace
+	for n := 1; n <= 8; n++ {
+		ep := M{"scenes": []M{{"key": "a", "blocks": []M{{"kind": "subtitle", "text": strings.Repeat("甲", 32)}}}}}
+		episodes = append(episodes, observeEpisode(n, ep, timing{scenes: M{"a": 45000}}, nil))
+	}
+	ep := M{"scenes": []M{
+		{"key": "a", "cast": []string{"甲", "乙"}, "blocks": []M{
+			{"kind": "subtitle", "text": strings.Repeat("长", 15)}, {"kind": "subtitle", "text": strings.Repeat("场", 15)},
+			{"kind": "dialogue", "text": strings.Repeat("说", 80)}}},
+		{"key": "b", "cast": []string{"乙", "丙"}, "blocks": []M{
+			{"kind": "subtitle", "text": strings.Repeat("短", 24)}, {"kind": "narration", "text": strings.Repeat("说", 20)}}},
+		{"key": "c", "cast": []string{}, "blocks": []M{{"kind": "subtitle", "text": "字幕"}}},
+		{"key": "d", "blocks": []M{{"kind": "action", "text": "转身"}}},
+	}}
+	row := observeEpisode(9, ep, timing{scenes: M{"a": 45000, "b": 6000, "c": 500}}, nil)
+	if row.Peak.Scene != 1 || row.Peak.Longest != 15 || row.Dense.Scene != 2 || row.Dense.Density != 4 || row.Dense.Spoken != 20 ||
+		strings.Join(row.Cast, ",") != "甲,乙,丙" || numbers(row.MissingCast) != "4" {
+		t.Fatal(row)
+	}
+	ep10 := M{"scenes": []M{{"key": "s", "blocks": []M{{"kind": "subtitle", "text": strings.Repeat("车", 20)}}}}}
+	episodes = append(episodes, row, observeEpisode(10, ep10, timing{scenes: M{"s": 8000}}, nil))
+	out := strings.Join(screenSummary(episodes), "\n")
+	for _, part := range []string{"按字数列出8/10集", "按密度列出8/10集", "【密度1】第9集共56字，第2场24字", "字幕4.00字/秒", "【密度2】第10集共20字", "字幕2.50字/秒", "【字数8】第8集", "缩小复盘区间"} {
+		if !strings.Contains(out, part) {
+			t.Fatalf("missing %s: %s", part, out)
+		}
+	}
+	if strings.Count(out, "第1集共32字") != 1 {
+		t.Fatal(out)
+	}
+	partial := observeEpisode(9, ep, timing{scenes: M{"b": 6000}}, nil)
+	if partial.Peak.Scene != 1 || partial.Peak.BudgetMs != 0 || partial.Dense.Scene != 2 || partial.Unbudgeted != 2 {
+		t.Fatal(partial)
+	}
+	// Ratios with identical rounded display and products larger than MaxInt.
+	if compareDensity(&subtitleScene{Chars: 4096, BudgetMs: maxMillis - 1}, &subtitleScene{Chars: 4096, BudgetMs: maxMillis}) <= 0 {
+		t.Fatal("lost precision ordering close rates")
+	}
+}
+
+func TestReviewSourceIdentity(t *testing.T) {
+	w := M{}
+	one := sourceUse{"p1", "book1-para"}
+	other := sourceUse{"p1", "book2-para"}
+	rows := []episodePace{{Number: 8, sources: []sourceUse{one, one}}, {Number: 3, sources: []sourceUse{other}}}
+	attachEpisodes(w, rows)
+	if has(w, "reusedSources") {
+		t.Fatal(w)
+	}
+	attachEpisodes(w, append(rows, episodePace{Number: 1, sources: []sourceUse{one}}))
+	if !eq(w["reusedSources"], []reusedSource{{"p1", []int{8, 1}}}) {
+		t.Fatal(w)
+	}
+}
+
+func TestParagraphPositionInExcerpt(t *testing.T) {
+	book := bookInput{selection: selection{
+		positions: map[string]int{"p2": 2, "p158": 156},
+		product: M{"chapters": []M{{"key": "part", "paragraphs": []M{
+			{"key": "p2", "text": "门口"}, {"key": "p158", "text": "站台"},
+		}}}},
+	}}
+	text := excerpt(book)
+	if !strings.Contains(text, "\np2 门口\n第156段 p158 站台") {
+		t.Fatal(text)
 	}
 }

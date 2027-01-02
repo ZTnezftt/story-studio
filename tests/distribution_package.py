@@ -102,6 +102,9 @@ def test_package(tmp):
     assert "安装包和作品库外的工作目录" in cli and '"$S/bin/studio"' in cli
     assert '"$S/workflows/default/WORKFLOW.md"' in (refs / "workflows.md").read_text(encoding="utf8")
     assert 'ln -s' not in (refs / "adapter.md").read_text(encoding="utf8")
+    episodes = (refs / "episodes.md").read_text(encoding="utf8")
+    assert all(term in episodes for term in ('--note-sections', 'denseScene', 'reusedSources', 'missingCastScenes'))
+    assert '"$S/bin/studio" "$P" search' in episodes
     for name in ("default", "ending-first", "free-first"):
         wf = Path("workflows") / name / "WORKFLOW.md"
         assert (package/wf).read_bytes() == (ROOT/".agents/skills/story-workflow"/wf).read_bytes()

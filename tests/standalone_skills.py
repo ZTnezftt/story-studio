@@ -19,7 +19,7 @@ ADAPTER = "studio-adapter"
 FERRY = ROOT / "examples/creative/ferry-author"
 # Review the revision and digest together when a shipped definition changes.
 PUBLISHED = {
-    "default": (3, "86601cfd5e2a4767083f1b323db7d2a841f6848ac006c1ba21db157ca6af7c14"),
+    "default": (4, "ba9e5ecded51d069da660ccaff037962500dec0ed97e886a21bd0166d4e0e139"),
     "ending-first": (2, "1ce532aa94209bafb1f8618057b9669d28a845c25b4300b79605093a506efb00"),
     "free-first": (6, "261304863c17f77460fac4104e7f8f9ccf4aedbd221811e9704f0a0c0ac785af"),
 }

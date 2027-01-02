@@ -13,7 +13,7 @@ description: 组织原创、改编或续写，按集顺写、先写结局或先�
 
 | 流程 | 何时使用 |
 | --- | --- |
-| [按集顺写](workflows/default/WORKFLOW.md) | 逐集回读，跨阶段或连续写满五集时复盘，可接续指定集 |
+| [按集顺写](workflows/default/WORKFLOW.md) | 逐集回读，跨阶段或连续写满五集时复盘主角选择、知情顺序和回放后果，可接续指定集 |
 | [结局先行](workflows/ending-first/WORKFLOW.md) | 先写最后的选择，再倒查前情 |
 | [先写戏再定集](workflows/free-first/WORKFLOW.md) | 独立子 Agent 在 `free/` 写完并估算后再看规格，分集稿确认后整理移交 |
 

@@ -78,14 +78,18 @@ func Run(args []string, out io.Writer) (err error) {
 				fmt.Fprintln(out, "studio --skill episode DIR", sub, episodeForms[sub])
 				fmt.Fprintln(out, "  --"+strings.Join(strings.Fields(episodeOptionsByCommand[sub]), " --"))
 				if sub == "save" {
-					fmt.Fprintln(out, "  保存已核对仅确认写入和回读。加 --review-from M 复盘第 M 集至本集，区间固定在本次保存号。")
+					fmt.Fprintln(out, "  保存已核对仅确认写入和回读。加 --review-from M 复盘第 M 集至本集，区间固定在本次保存号。JSON 回执 paceWindow 包含逐集出场表和跨集直引。")
 				}
 				if sub == "read" {
-					fmt.Fprintln(out, "  --number N --review-from M 只读对照第 M 至 N 集发声、字幕场次和已存试读。--short-drama 默认从第 1 集起。")
+					fmt.Fprintln(out, "  --number N --review-from M 只读对照第 M 至 N 集发声、字幕总量与密度、已存试读和跨集直引。加 --keys 列逐集出场表。--short-drama 默认从第 1 集起。")
+				}
+				if sub == "assemble" {
+					fmt.Fprintln(out, "  --short-drama 对照所选集的字幕和跨集直引段落，回看再用时谁获得新信息、改变行动。")
 				}
 				if sub == "context" {
 					fmt.Fprintln(out, "  --note-section workspace/人物.md 沈栀/基础设定  采用标题节（含子节），同一笔记可重复选不同节。重名时补上级标题。")
-					fmt.Fprintln(out, "  同一路径的 --note、--note-lines、--note-section 和只读 --reference 互斥。修订时重新指定选区。")
+					fmt.Fprintln(out, "  --note-sections workspace/人物.md 沈栀/基础设定,陆媛  一次选多节，支持中英文逗号。标题含逗号改用 --note-section。")
+					fmt.Fprintln(out, "  同一路径的整篇 --note、行号 --note-lines、标题节和只读 --reference 互斥。修订时重新指定选区。")
 				}
 			}
 		}

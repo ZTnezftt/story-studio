@@ -137,7 +137,11 @@ def mixed(p, tmp):
         text = run(p, "context", *args, *extra, "--out", card)
         assert ("段1 🪟" in text) != is_original
         dump(tmp/"ep", original(n) if is_original else sample(n))
-        run(p, "save", card, tmp/"ep", "--request-id", key, *extra)
+        proof = json.loads(run(p, "save", card, tmp/"ep", "--request-id", key, *extra,
+                               "--review-from", 1, "--format", "json"))
+        if n == 3:
+            assert proof["paceWindow"]["reusedSources"] == [
+                dict(key=k, episodes=[1, 3]) for k in ("p1", "p4", "p2")]
         row = p.call("episode-context", number=n)
         assert row["sourceCount"] == (0 if is_original else 3)
 
@@ -147,7 +151,16 @@ def mixed(p, tmp):
     package = tmp/"mixed"
     args = ["--count", 3, "--title", "雨", "--record", "workspace/汇总.md", "--out", package]
     run(p, "assemble", *args, error="直接引用")
-    assert "直接引用小说6处" in run(p, "assemble", tmp/"book", *args)
+    plain = run(p, "assemble", tmp/"book", *args)
+    assert "直接引用小说6处" in plain and "跨集直引" not in plain
+    live = run(p, "read", "--number", 3, "--review-from", 1)
+    assert "p1  第1、3集" in live and "p3  第" not in live
+    assert "跨集直引" not in run(p, "read", "--number", 3, "--review-from", 2)
+    checked = run(p, "assemble", tmp/"book", *args[:-1], tmp/"verified", "--short-drama", "--tail-from", 2)
+    assert checked.count("跨集直引") == 1 and "列出3/3段" in checked and "p3  第" not in checked
+    assert package.read_bytes() == (tmp/"verified").read_bytes()
+    reversed_view = run(p, "assemble", tmp/"book", "--episodes", "3,1", *args[2:-1], tmp/"reordered", "--short-drama")
+    assert "p4  第3、1集" in reversed_view
     data = read(package)
     assert data["sourceBasis"] == book["data"]["basis"] and len(data["links"]) == 6
     assert not any(link["owner"].startswith("b2_") for link in data["links"])

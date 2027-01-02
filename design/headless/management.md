@@ -226,6 +226,6 @@ bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20,"off
 
 单传 memory 查内部方案、规划、前稿或设定的使用范围，不与 target、number、planLines 等单集参数混用。按 nextOffset 翻页并复核 at。items 分列当前草稿和采用集。version 是引用版本，currentVersion 是记忆现版。lines 表示采用的笔记行，sections 列出标题路径，keys 限定集、场或块，未指定则适用整集。needsReview 只检查所查依据，编号规划按相关段及约束复核。boards 给出绑定到该集的分镜，需再按实际剧本版本核对。该入口限本机双区查询，未向 HTTP 和交付包开放内部记忆。
 
-本机 `episode context` 可多次传 `--note-section workspace/人物.md "沈栀/基础设定"`，每次选不同节。按唯一标题或逐级路径后缀选取，含子节。保存时再次取各节和引用关系做摘要比对，并以核实后的文件版本及哈希提交。草稿保存选择与版本。复核时对原版和现版分别定位，忽略节外插行、同级调序、CRLF 与 LF 的差异和节末空行。原始选择无法还原时标为 `untracked`。现版缺失、重名、选区内容或引用关系变化均需复核。另有整篇引用时看 `creativeBasis.wholeInputs` 或反查行的 `wholeInput`。未同步的文件仍待核。
+本机 `episode context` 可多次传 `--note-section workspace/人物.md "沈栀/基础设定"`，每次选不同节。同篇多节可简写成 `--note-sections workspace/人物.md "沈栀/基础设定,陆媛"`，在命令解析时展开为相同的选择。含中英文逗号的标题用单节参数。按唯一标题或逐级路径后缀选取，含子节。保存时再次取各节和引用关系做摘要比对，并以核实后的文件版本及哈希提交。草稿保存选择与版本。复核时对原版和现版分别定位，忽略节外插行、同级调序、CRLF 与 LF 的差异和节末空行。原始选择无法还原时标为 `untracked`。现版缺失、重名、选区内容或引用关系变化均需复核。另有整篇引用时看 `creativeBasis.wholeInputs` 或反查行的 `wholeInput`。未同步的文件仍待核。
 
 已保存的普通笔记换版时，`draftReview.noteChanges` 和 `creativeBasis.noteChanges` 按路径列出变化，反查行用 `change`。对照 `fromVersion`、`toVersion` 和 `kind`。仅在原文后新增行是 `appendedOnly`，修改或删除已有内容是 `modifiedExisting`，相同正文是 `unchangedText`。局部采用时 `selectionChanged` 表示选区正文是否变化，`changedSections` 列出有变化或无法定位的节。`refsChanged` 单列引用关系变化。分类仅帮助判断，不解除整篇采用的复核要求。

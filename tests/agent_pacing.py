@@ -171,7 +171,7 @@ def verify(root):
         run(p,"save",ctx,ep,"--revise",1,"--request-id","longer")
         assert "均值192" in run(p,"read","--number",10,"--short-drama")
         observed = window.pop("episodes")
-        expected = [dict(number=i, spokenChars=size, subtitleChars=0) for i, size in enumerate(sizes[:10], 1)]
+        expected = [dict(number=i, spokenChars=size, subtitleChars=0, cast=["甲", "乙"]) for i, size in enumerate(sizes[:10], 1)]
         expected[1]["trialMs"] = 70250
         assert observed == expected
         assert workflow.draft_window(p.request,10,window["at"],preset)==window
@@ -210,19 +210,23 @@ def stage_review(root):
             view = run(p, *save)
             assert view.startswith(f"保存已核对 {i} ") and ("逐集发声" in view) == (i == 3)
         window = json.loads(run(p, *save, "--format", "json"))["paceWindow"]
-        peak = dict(scene=2, subtitleChars=7, longestBlockChars=5, spokenChars=3, budgetMs=17000)
-        assert window["episodes"][1] == dict(number=2, spokenChars=5, subtitleChars=9, peakScene=peak,
+        peak = dict(scene=2, subtitleChars=7, longestBlockChars=5, spokenChars=3, budgetMs=17000, subtitleCharsPerSecond=7/17)
+        assert window["episodes"][1] == dict(number=2, spokenChars=5, subtitleChars=9, peakScene=peak, denseScene=peak,
+                                             cast=["甲", "乙"], missingCastScenes=[2], unbudgetedSubtitleScenes=1,
                                              trialMs=44000, trialScope="performance")
         assert "budgetMs" not in window["episodes"][2]["peakScene"]
         assert "已存试读 2/3（纯发声1，完整排演1，范围未标0）" in view
-        assert "第2集共9字，第2场7字（单块最长5字，同场发声3字，场次预算17000毫秒）" in view
+        assert view.count("第2集共9字，第2场7字（单块最长5字，同场发声3字，场次预算17000毫秒，字幕0.41字/秒）") == 1
+        assert "2个字幕场次未填预算，密度未知" in view
         start = p.call("brief")["through"]
         assert "逐集发声" not in run(p, "read", "--number", 3)
         read = run(p, "read", "--number", 3, "--review-from", 2, "--scene-ms", "s3", 9000,
                    "--trial-ms", 10000, "--trial-scope", "speech")
         assert "均值4.0字，范围3–5字" in read and "逐集发声（字） 5、3" in read
         assert "已存试读 1/2（纯发声0，完整排演1" in read and "场次预算未填" in read
-        assert "第3集共2字" in read and "车票" not in read
+        assert "第3集共2字" in read and "车票" not in read and "逐集出场表" not in read
+        cast = run(p, "read", "--number", 3, "--review-from", 2, "--keys")
+        assert "第2集 甲、乙（第2场未填）\n第3集 甲、乙" in cast and "第1集 甲、乙" not in cast
         base = ["assemble", "--title", "复盘", "--record", "workspace/对照.md", "--episodes", "3,2"]
         run(p, *base, "--out", root/"stage-plain")
         selected = run(p, *base, "--short-drama", "--out", root/"stage-checked")

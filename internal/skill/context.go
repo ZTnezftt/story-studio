@@ -80,7 +80,8 @@ func render(ep M, keys, ending bool) string {
 	}
 	return strings.Join(result, "\n")
 }
-func excerpt(raw M) string {
+func excerpt(book bookInput) string {
+	raw := book.product
 	_, extra := detail(raw, false)
 	lines := []string{str(raw, "title") + extra}
 	for _, ch := range rows(raw, "chapters") {
@@ -88,7 +89,12 @@ func excerpt(raw M) string {
 		lines = append(lines, "["+str(ch, "key")+"] "+str(ch, "title")+extra)
 		for _, p := range rows(ch, "paragraphs") {
 			_, extra = detail(p, false)
-			lines = append(lines, str(p, "key")+" "+str(p, "text")+extra)
+			key := str(p, "key")
+			label := key
+			if n := book.positions[key]; key != fmt.Sprintf("p%d", n) {
+				label = fmt.Sprintf("第%d段 %s", n, key)
+			}
+			lines = append(lines, label+" "+str(p, "text")+extra)
 		}
 	}
 	return strings.Join(lines, "\n")
@@ -210,7 +216,7 @@ func (m manager) context(o episodeOptions) (string, M) {
 			check(!slices.Contains(notes, path) && slices.Contains(original, path), "--drop-note 只用于本次不再采用的原稿笔记")
 		}
 		for _, path := range original {
-			check(slices.Contains(notes, path) || slices.Contains(dropped, path), "原稿笔记未核对，请用 --note、--note-lines 或 --note-section 继续跟踪，确认不再使用时显式 --drop-note "+path)
+			check(slices.Contains(notes, path) || slices.Contains(dropped, path), "原稿笔记未核对，请用 --note、--note-lines、--note-section 或 --note-sections 继续跟踪，确认不再使用时显式 --drop-note "+path)
 		}
 		card["baseHash"] = data["hash"]
 	} else {
@@ -319,7 +325,7 @@ func (m manager) context(o episodeOptions) (string, M) {
 		if len(book.outside) > 0 {
 			lines = append(lines, "原著选区外有变化，仍按原检出读取。示例 "+strings.Join(book.outside, "、"))
 		}
-		lines = append(lines, "参考素材，直接引用时才填 from", excerpt(book.product))
+		lines = append(lines, "按全书段序对照规划和原句，直引时用段落短名填 from", excerpt(book))
 	}
 	return strings.Join(lines, "\n"), card
 }

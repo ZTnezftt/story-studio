@@ -189,6 +189,44 @@ def revisions(tmp):
         progress(p, [1, 2])
 
 
+def ensemble(tmp):
+    p = setup(tmp, 2)
+    with p.lock('agent/ensemble'):
+        titles = [f'角色{i}/设定' for i in range(1, 9)]
+        text = '# 人物\n' + ''.join(f'## 角色{i}\n### 设定\n动作{i}。\n' for i in range(1, 9))
+        text += '## 旧友，来客\n带信。'
+        note(p, PEOPLE, text, 'cast', 1)
+        bad = tmp/'bad'
+        group = ['--note-sections', PEOPLE, '角色1/设定， 角色2/设定']
+        for flags, error in [
+            (['--note-sections', PEOPLE, '角色1/设定,,角色2/设定'], '非空标题'),
+            (['--note-sections', PEOPLE, '角色1/设定,设定'], '重名'),
+            (['--note-sections', PEOPLE, '角色1/设定,未知'], '未找到'),
+            ([*group, '--note-section', PEOPLE, '角色1/设定'], '重复选择'),
+            ([*group, '--note', PEOPLE], '同一笔记'),
+            ([*group, '--note-lines', PEOPLE, 1, 2], '同一笔记'),
+            ([*group, '--reference', PEOPLE], '只读参考'),
+        ]:
+            run(p, 'context', 1, *flags, '--out', bad, error=error)
+            assert not bad.exists()
+        assert 'draftProgress' not in p.call('handoff')
+        flags = ['--note-sections', PEOPLE, ','.join(titles)]
+        repeated = [arg for title in titles for arg in ['--note-section', PEOPLE, title]]
+        run(p, 'context', 1, *repeated, '--out', tmp/'single')
+        info = write(p, tmp, 1, *flags)
+        assert all(f'动作{i}。' in info for i in range(1, 9)) and '带信。' not in info
+        plan = json.loads(p.call('read', target=FIRST)['object']['fields']['text'])['planning']
+        assert plan['notes'] == [PEOPLE] and plan['noteSections'] == {PEOPLE: titles}
+        assert json.loads((tmp/'single').read_text())['spec'] == json.loads((tmp/'ctx1').read_text())['spec']
+        write(p, tmp, 2, *group, '--note-section', PEOPLE, '旧友，来客')
+        progress(p, [])
+        note(p, PEOPLE, text+'\n## 店主\n新到。', 'later', 2)
+        progress(p, [])
+        note(p, PEOPLE, (text+'\n## 店主\n新到。').replace('动作8', '改动8'), 'revise-cast', 3)
+        progress(p, [1])
+        assert p.call('check')['verified']
+
+
 def rolling(tmp):
     p = setup(tmp, 60)
     with p.lock('agent/series'):
@@ -212,7 +250,7 @@ def rolling(tmp):
 
 
 if __name__ == '__main__':
-    for case in (sections, reasons, revisions, rolling):
+    for case in (sections, reasons, revisions, ensemble, rolling):
         with TemporaryDirectory() as folder:
             case(Path(folder).resolve())
         print(case.__name__, 'passed', flush=True)

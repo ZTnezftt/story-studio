@@ -138,7 +138,7 @@ bin/studio "$P" asset audit --summary
 
 | 写作顺序 | 如何使用 |
 |---|---|
-| [按集顺写](.agents/skills/story-workflow/workflows/default/WORKFLOW.md) | 逐集回读，切换时间线、转入连续扩写、主要事件结束或连写五集时做阶段复盘 |
+| [按集顺写](.agents/skills/story-workflow/workflows/default/WORKFLOW.md) | 逐集回读，切换时间线、转入连续扩写、主要事件结束或连写五集时复盘主角选择、知情顺序和回放后果 |
 | [先写结局](.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md) | 点名 `ending-first`，例如先写第三集，补齐第一、二集后再回看末集 |
 | [先写戏，再定集](.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md) | 点名 `free-first`，独立子 Agent 在 `free/` 写完自然稿并估算容量，再看规格、分集、改稿和复核。确认后如需入库，先整理再接收 |
 
@@ -238,7 +238,7 @@ bin/studio "$P" init '{"title":"新作"}'
 
 Agent 对[支持的命令](.agents/skills/story-project/references/cli.md#写入约定)可用 `--compact` 精简展示，NDJSON 用顶层 `"view":"compact"`。在命令末尾追加 `--full-out 新文件`，可把同次完整响应保存在项目外。编辑和交付继续使用完整文件。详见[精简输出、按集取材与实测结果](design/headless/cli-agent-findings.md)。
 
-受管顺写中原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再[按本集实际依据选择笔记](.agents/skills/story-project/references/workspace.md#首次写稿前选择依据)。例如人物表有唯一的“沈栀”标题时，用 `bin/studio --skill episode "$P" context 1 --note-section workspace/人物.md "沈栀" --out "$T/c01.json"` 加载第一集，之后追加其他同级人物不会让本集待核。T 是作品外的私有临时目录。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`assemble` 汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
+受管顺写中原创和改编共用[逐集流程](.agents/skills/story-project/references/episodes.md)。先保存配置、分集规划和创作决定，再[按本集实际依据选择笔记](.agents/skills/story-project/references/workspace.md#首次写稿前选择依据)。例如人物表有唯一的“沈栀”标题时，用 `bin/studio --skill episode "$P" context 1 --note-section workspace/人物.md "沈栀" --out "$T/c01.json"` 加载第一集，之后追加其他同级人物不会让本集待核。群戏用 `--note-sections workspace/人物.md "沈栀,陆媛"` 一次选多节。T 是作品外的私有临时目录。仅供参考的笔记用 `--reference`，小说章段可选。用 `save` 保存并回读本集，`read --number 10 --review-from 1` 可定位字幕总量与密度最高的场次及跨集直引，`assemble --short-drama` 按实际选稿复盘，汇总预览后单独提交。用 `episode-context '{"memory":"workspace/人物.md"}'` 反查使用该设定的草稿、剧本和关联分镜。
 
 ```sh
 T=$(mktemp -d)

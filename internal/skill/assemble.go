@@ -75,7 +75,7 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 			summaries = append(summaries, fmt.Sprintf("第%d集 %s", n, strings.Join(append([]string{timingSummary(t.scriptStats(ep))}, changes...), "，")))
 		}
 		if o.short || o.tail > 0 {
-			observations = append(observations, observeEpisode(n, ep, t))
+			observations = append(observations, observeEpisode(n, ep, t, obj(plan["sourceIds"])))
 		}
 		eps = append(eps, ep)
 		outputs = append(outputs, required(ep, "key"))
@@ -156,7 +156,8 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 		result += fmt.Sprintf("\n单集目标 %d 毫秒", o.target)
 	}
 	for _, w := range optionalRows(report, "paceWindows") {
-		w["first"], w["last"], w["episodes"] = first, last, observations
+		w["first"], w["last"] = first, last
+		attachEpisodes(w, observations)
 		if o.episodes != nil {
 			result += "\n成稿位置 " + windowSummary(w)
 		} else {
@@ -169,7 +170,7 @@ func (m manager) assemble(o episodeOptions) (string, M) {
 			sizes[first+i] = num(s["spokenChars"])
 		}
 		tail := paceWindow(sizes, o.tail, last)
-		tail["episodes"] = observations[o.tail-first:]
+		attachEpisodes(tail, observations[o.tail-first:])
 		result += "\n收尾 " + windowSummary(tail)
 		result += fmt.Sprintf("。占成稿 %d/%d 集（%.1f%%）", last-o.tail+1, o.count, 100*float64(last-o.tail+1)/float64(o.count))
 	}

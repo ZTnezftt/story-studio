@@ -25,8 +25,8 @@ def existing_choice(tmp, name):
     p.call("init", title="换版核对")
     # Previously shipped definitions. The choice version is independent of the progress note.
     previous = {"free-first": "a7c993b5f71f6d4a0b1441a9854a028b036a09ae5c71b4d1a64407612dc1a4ed",
-                "default": "1216264cb15667db035b1c882dbdd19fa982e82d14ca9d56e2349ebaeef9291c"}
-    old = dict(id=name, version=2, sha256=previous[name])
+                "default": "86601cfd5e2a4767083f1b323db7d2a841f6848ac006c1ba21db157ca6af7c14"}
+    old = dict(id=name, version=3 if name == "default" else 2, sha256=previous[name])
     stage = "free" if name == "free-first" else "draft"
     with p.lock("agent/original"):
         note(p, CFG, '{"集数":3}', "cfg")
@@ -47,7 +47,7 @@ def existing_choice(tmp, name):
         note(p, PROGRESS, json.dumps(dict(workflowVersion=2, stage=stage, completed=[])), "recheck", 1)
         assert saved(p, PROGRESS, version=1)["workflowVersion"] == 1
         assert saved(p, PROGRESS)["workflowVersion"] == 2
-        assert latest["version"] != 2
+        assert latest["version"] != old["version"]
 
 
 def exercise(tmp, name):

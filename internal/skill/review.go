@@ -135,7 +135,7 @@ func (m manager) window(first, n int, at any) M {
 		for i := first; i <= n; i++ {
 			ordered = append(ordered, episodes[i])
 		}
-		out["episodes"] = ordered
+		attachEpisodes(out, ordered)
 	}
 	out["at"] = at
 	return out
@@ -225,7 +225,21 @@ func (m manager) review(o episodeOptions) string {
 	lines[0] += " 剧本 " + timingSummary(script.scriptStats(ep))
 	check(o.number > 0 || o.review == 0, "--review-from 只用于已存草稿 --number")
 	if o.number > 0 && (o.review > 0 || o.short) {
-		lines = append(lines, windowSummary(m.window(max(1, o.review), o.number, ctx["at"])))
+		window := m.window(max(1, o.review), o.number, ctx["at"])
+		lines = append(lines, windowSummary(window))
+		if episodes, ok := window["episodes"].([]episodePace); ok && o.keys {
+			lines = append(lines, "逐集出场表（按场次登记，缺名不代表缺席）")
+			for _, row := range episodes {
+				cast := strings.Join(row.Cast, "、")
+				if cast == "" {
+					cast = "未列人物"
+				}
+				if len(row.MissingCast) > 0 {
+					cast += "（第" + numbers(row.MissingCast) + "场未填）"
+				}
+				lines = append(lines, fmt.Sprintf("第%d集 %s", row.Number, cast))
+			}
+		}
 	}
 	if o.targetID != "" && o.board == "" && num(ctx["boardCount"]) > 0 {
 		ids := []string{}

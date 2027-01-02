@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agent_workflow import Project, dump, note, run
+from agent_workflow import Project, dump, note, read, run
 from agent_workflow_edges import CFG, FIRST, PLAN
 from original_episodes import original
 
@@ -38,7 +38,7 @@ def write(p, tmp, n, *args):
     ctx, body = tmp/f'ctx{n}', tmp/f'ep{n}'
     output = run(p, 'context', n, *args, '--out', ctx)
     dump(body, original(n))
-    run(p, 'save', ctx, body, '--request-id', f'ep{n}')
+    run(p, 'save', ctx, body, '--request-id', f'ep{n}', '--out', tmp/f'proof{n}')
     return output
 
 
@@ -218,7 +218,8 @@ def ensemble(tmp):
         plan = json.loads(p.call('read', target=FIRST)['object']['fields']['text'])['planning']
         assert plan['notes'] == [PEOPLE] and plan['noteSections'] == {PEOPLE: titles}
         assert json.loads((tmp/'single').read_text())['spec'] == json.loads((tmp/'ctx1').read_text())['spec']
-        write(p, tmp, 2, *group, '--note-section', PEOPLE, '旧友，来客')
+        info = write(p, tmp, 2, *group, '--note-section', PEOPLE, '旧友，来客', '--seen', tmp/'proof1')
+        assert '带信。' in info and '动作1。' not in info and '动作2。' not in info
         progress(p, [])
         note(p, PEOPLE, text+'\n## 店主\n新到。', 'later', 2)
         progress(p, [])
@@ -227,12 +228,62 @@ def ensemble(tmp):
         assert p.call('check')['verified']
 
 
+def seen_sections(tmp):
+    p = setup(tmp, 2)
+    with p.lock('agent/seen'):
+        note(p, VISUAL, TEXT, 'copy')
+        write(p, tmp, 1, *BOTH)
+        seen = ['--seen', tmp/'proof1']
+        batch = ['--note-sections', PEOPLE, '陆媛， 沈栀/基础设定']
+        cold = run(p, 'context', 2, *batch, '--out', tmp/'cold')
+        warm = run(p, 'context', 2, *batch, *seen, '--out', tmp/'warm')
+        assert '保管项链' in cold and '不知道归属' in cold
+        assert '保管项链' not in warm and '不知道归属' not in warm and '选择2' in warm
+        assert read(tmp/'cold') == read(tmp/'warm')
+        assert read(tmp/'proof1')['marks'] == read(tmp/'warm')['marks']
+        assert '保管项链' not in (tmp/'proof1').read_text()
+        dump(tmp/'wrong', dict(read(tmp/'proof1'), project='other'))
+        assert run(p, 'context', 2, *batch, '--seen', tmp/'wrong', '--out', tmp/'fallback') == cold
+        # Exact selectors only, even when another path or a longer selector yields identical text.
+        info = run(p, 'context', 2, *seen, '--note-section', VISUAL, '沈栀/基础设定',
+                   '--note-section', PEOPLE, '人物/陆媛', '--out', tmp/'other')
+        assert '保管项链' in info and '不知道归属' in info
+        for flag, args in [('note', []), ('note-lines', [2, 4]), ('reference', [])]:
+            info = run(p, 'context', 2, *seen, '--'+flag, PEOPLE, *args, '--out', tmp/flag)
+            assert '不知道归属' in info
+
+        # Omitted sections still guard save. An edit to one must not redisplay its sibling.
+        changed = '\ufeff' + TEXT.replace('保管项链', '交还项链').replace('\n', '\r\n')
+        note(p, PEOPLE, changed, 'changed', 1)
+        dump(tmp/'ep2', original(2))
+        run(p, 'save', tmp/'warm', tmp/'ep2', '--request-id', 'stale', error='创作依据或选区变化')
+        assert p.call('episode-context', number=2)['current']['missing']
+        info = run(p, 'context', 2, *batch, *seen, '--out', tmp/'changed')
+        assert '交还项链' in info and '不知道归属' not in info
+        note(p, PEOPLE, TEXT+'\n'+B, 'duplicate', 2)
+        run(p, 'context', 2, *batch, *seen, '--out', tmp/'bad', error='重名')
+        assert not (tmp/'bad').exists()
+        # Restore the original selections with only the note's refs changed.
+        p.save(dict(mode='edit', requestId='links', edits=[dict(target=PEOPLE, base=3,
+               baseHash=p.call('read', target=PEOPLE)['hash'], set=dict(text=TEXT),
+               refs=[dict(kind='uses', target=LOG, version=1, hash=p.call('read', target=LOG)['hash'])])]))
+        info = run(p, 'context', 2, *batch, *seen, '--out', tmp/'links')
+        assert '保管项链' in info and '不知道归属' in info
+        note(p, LOG, '更新讨论', 'stale-link', 1)
+        run(p, 'context', 2, *batch, *seen, '--out', tmp/'bad', error='请先核对原依据')
+        assert not (tmp/'bad').exists()
+
+
 def rolling(tmp):
     p = setup(tmp, 60)
     with p.lock('agent/series'):
         for n in range(1, 61):
             selectors = BOTH if n <= 19 else ['--note-section', PEOPLE, '陆媛'] if n <= 39 else SEL
-            write(p, tmp, n, *selectors, '--reference', LOG)
+            seen = ['--seen', tmp/f'proof{n-1}'] if n > 1 else []
+            info = write(p, tmp, n, *selectors, '--reference', LOG, *seen)
+            assert ('不知道归属' in info) == (n in (1, 40))
+            assert ('保管项链' in info) == (n == 1)
+            assert '仅参考' in info
             if n == 19:
                 note(p, LOG, '决定加入店主', 'decision', 1)
                 note(p, PEOPLE, TEXT+'\n'+C, 'shopkeeper', 1)
@@ -250,7 +301,7 @@ def rolling(tmp):
 
 
 if __name__ == '__main__':
-    for case in (sections, reasons, revisions, ensemble, rolling):
+    for case in (sections, reasons, revisions, ensemble, seen_sections, rolling):
         with TemporaryDirectory() as folder:
             case(Path(folder).resolve())
         print(case.__name__, 'passed', flush=True)

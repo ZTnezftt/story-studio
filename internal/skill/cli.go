@@ -89,6 +89,7 @@ func Run(args []string, out io.Writer) (err error) {
 				if sub == "context" {
 					fmt.Fprintln(out, "  --note-section workspace/人物.md 沈栀/基础设定  采用标题节（含子节），同一笔记可重复选不同节。重名时补上级标题。")
 					fmt.Fprintln(out, "  --note-sections workspace/人物.md 沈栀/基础设定,陆媛  一次选多节，支持中英文逗号。标题含逗号改用 --note-section。")
+					fmt.Fprintln(out, "  --seen 上集核验文件  同一对话刚复盘上集时可用。重复选同篇同一标题路径，选区和引用未变就省略该节正文。换人、恢复或压缩后不用。")
 					fmt.Fprintln(out, "  同一路径的整篇 --note、行号 --note-lines、标题节和只读 --reference 互斥。修订时重新指定选区。")
 				}
 			}

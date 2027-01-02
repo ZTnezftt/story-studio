@@ -199,7 +199,6 @@ func (m manager) context(o episodeOptions) (string, M) {
 	book := m.source(spec, supplied)
 	in := m.inputs(book, spec, nil)
 	ctx, prev, marks, card := in.ctx, in.prev, in.marks, in.card
-	card["marks"] = marks
 	spec = object(card, "spec")
 	n := o.number
 	cur := object(ctx, "current")
@@ -251,12 +250,23 @@ func (m manager) context(o episodeOptions) (string, M) {
 		data := m.note(path, ctx["at"])
 		lines = append(lines, fmt.Sprintf("仅参考 %s v%v %s", path, object(data, "object")["version"], noteText(data)))
 	}
+	sectionMarks := M{}
 	for _, path := range notes {
 		data := object(in.notes, path)
 		if names := obj(spec["noteSections"])[path]; names != nil {
 			titles := texts(names)
+			previous := obj(obj(known["noteSections"])[path])
+			refsHash := digest(optionalRows(object(data, "object"), "refs"))
+			hashes := M{}
+			sectionMarks[path] = M{"refsHash": refsHash, "sectionHashes": hashes}
 			for i, part := range in.sections[path] {
-				lines = append(lines, fmt.Sprintf("采用 %s v%v 标题节 %s\n%s", path, object(data, "object")["version"], titles[i], part))
+				// Carry forward every selected section, including those omitted from display.
+				title, hash := titles[i], digest(part)
+				hashes[title] = hash
+				if previous["refsHash"] == refsHash && obj(previous["sectionHashes"])[title] == hash {
+					continue
+				}
+				lines = append(lines, fmt.Sprintf("采用 %s v%v 标题节 %s\n%s", path, object(data, "object")["version"], title, part))
 			}
 			continue
 		}
@@ -270,6 +280,10 @@ func (m manager) context(o episodeOptions) (string, M) {
 		}
 		lines = append(lines, fmt.Sprintf("采用 %s v%v%s %s", path, object(data, "object")["version"], scope, noteSelection(data, limits)))
 	}
+	if len(sectionMarks) > 0 {
+		marks["noteSections"] = sectionMarks
+	}
+	card["marks"] = marks
 	for _, path := range texts(card["wholeInputs"]) {
 		if in.sections[path] != nil || has(obj(spec["noteLines"]), path) || slices.Contains(o.reading, path) {
 			lines = append(lines, path+" 另有整篇引用，复核仍按完整版本")

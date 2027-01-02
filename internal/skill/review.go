@@ -100,28 +100,11 @@ func timingSummary(stats M) string {
 	}
 	return strings.Join(append(parts, texts(stats["warnings"])...), "，")
 }
-func windowSummary(w M) string {
-	label := fmt.Sprintf("第%v至%v集", w["first"], w["last"])
-	if has(w, "meanChars") {
-		label += fmt.Sprintf(" 均值%.1f字", w["meanChars"])
-	}
-	return strings.Join(append(append([]string{label}, texts(w["warnings"])...), "对照成稿记录移集、合并与欠交代的事件"), " ")
-}
-func spokenInDraft(text string) (n int, ok bool) {
-	defer func() {
-		if v := recover(); v != nil {
-			if _, bad := v.(invalid); !bad {
-				panic(v)
-			}
-		}
-	}()
-	ep := object(decode(text), "episode")
-	episodeNodes(ep, 1)
-	return num(timing{}.scriptStats(ep)["spokenChars"]), true
-}
+
 func (m manager) window(first, n int, at any) M {
 	check(first >= 1 && first <= n, "--review-from 需要在本集或之前的正集号")
 	sizes := map[int]int{}
+	episodes := map[int]episodePace{}
 	for start := first; start <= n; start += 100 {
 		index := map[string]int{}
 		var ids []string
@@ -134,8 +117,10 @@ func (m manager) window(first, n int, at any) M {
 		for {
 			page := m.data("find", query)
 			for _, row := range rows(page, "items") {
-				if v, ok := spokenInDraft(str(row, "text")); ok {
-					sizes[index[str(row, "id")]] = v
+				number := index[str(row, "id")]
+				if v, ok := paceInDraft(number, str(row, "text")); ok {
+					sizes[number] = v.SpokenChars
+					episodes[number] = v
 				}
 			}
 			if page["next"] == nil {
@@ -145,6 +130,13 @@ func (m manager) window(first, n int, at any) M {
 		}
 	}
 	out := paceWindow(sizes, first, n)
+	if has(out, "meanChars") {
+		ordered := make([]episodePace, 0, len(episodes))
+		for i := first; i <= n; i++ {
+			ordered = append(ordered, episodes[i])
+		}
+		out["episodes"] = ordered
+	}
 	out["at"] = at
 	return out
 }

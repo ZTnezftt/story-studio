@@ -19,17 +19,19 @@ def saved(p, path, **options):
     return json.loads(p.call("read", target=path, **options)["object"]["fields"]["text"])
 
 
-def existing_choice(tmp):
+def existing_choice(tmp, name):
     """A new installation must leave a previous choice and its evidence recoverable."""
-    p = Project(tmp / "previous")
+    p = Project(tmp / ("previous-" + name))
     p.call("init", title="换版核对")
-    # Original standalone-compatible revision, distributed with story-project at a0f04e1.
-    old = dict(id="free-first", version=2,
-               sha256="a7c993b5f71f6d4a0b1441a9854a028b036a09ae5c71b4d1a64407612dc1a4ed")
+    # Previously shipped definitions. The choice version is independent of the progress note.
+    previous = {"free-first": "a7c993b5f71f6d4a0b1441a9854a028b036a09ae5c71b4d1a64407612dc1a4ed",
+                "default": "1216264cb15667db035b1c882dbdd19fa982e82d14ca9d56e2349ebaeef9291c"}
+    old = dict(id=name, version=2, sha256=previous[name])
+    stage = "free" if name == "free-first" else "draft"
     with p.lock("agent/original"):
         note(p, CFG, '{"集数":3}', "cfg")
         note(p, CHOICE, json.dumps(old), "select")
-        note(p, PROGRESS, json.dumps(dict(workflowVersion=1, stage="free")), "pause")
+        note(p, PROGRESS, json.dumps(dict(workflowVersion=1, stage=stage)), "pause")
     p = Project(p.path)
     through = p.call("brief")["through"]
     p.call("handoff")
@@ -42,7 +44,7 @@ def existing_choice(tmp):
         note(p, CHOICE, json.dumps(latest), "upgrade", 1)
         assert saved(p, CHOICE, version=1) == old and saved(p, CHOICE) == latest
         assert saved(p, PROGRESS)["workflowVersion"] == 1
-        note(p, PROGRESS, json.dumps(dict(workflowVersion=2, stage="free", completed=[])), "recheck", 1)
+        note(p, PROGRESS, json.dumps(dict(workflowVersion=2, stage=stage, completed=[])), "recheck", 1)
         assert saved(p, PROGRESS, version=1)["workflowVersion"] == 1
         assert saved(p, PROGRESS)["workflowVersion"] == 2
         assert latest["version"] != 2
@@ -246,7 +248,8 @@ def free_first(tmp):
 if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         base = Path(folder)
-        existing_choice(base)
+        existing_choice(base, "free-first")
+        existing_choice(base, "default")
         free_first(base/"free")
         assert exercise(base/"a", "default") != exercise(base/"b", "ending-first")
     print("自由戏稿后定集、顺写和结局先行的取材、断点恢复、修订、汇总及采用依据通过")

@@ -294,7 +294,7 @@ func (m manager) save(o episodeOptions) (string, M) {
 	current := m.note(path, nil)
 	check(eq(now.card, checked) && num(live["version"]) == version && live["commit"] == commit && live["invalidBasis"] != true && live["invalidSources"] != true && live["missingBasisOrEpisode"] != true && live["creativeBasis"] != nil && obj(live["draftReview"])["needsReview"] != true && current["hash"] == data["hash"] && eq(current["object"], root), path+" 或依据已变化，请核对现行稿")
 	check(eq(parsed["episode"], ep), "单集回读不符")
-	label := "已核"
+	label := "保存已核对"
 	if replay {
 		label = "已核回执"
 	}

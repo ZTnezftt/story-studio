@@ -19,7 +19,7 @@ description: 用 StoryStudio 接手小说改编、剧本和文字分镜项目，
 
 | 任务 | 管理方要核对的内容 |
 | --- | --- |
-| [剧本](references/screenplay.md) | [逐集交稿](references/episodes.md)前先[区分讨论材料和本集依据](references/workspace.md#首次写稿前选择依据)，逐集固定实际采用的范围和版本。定长稿采用前按[短剧复盘](references/episodes.md#短剧复盘)核对逐场预算和实测，未测标明未知。 |
+| [剧本](references/screenplay.md) | [逐集交稿](references/episodes.md)前先[区分讨论材料和本集依据](references/workspace.md#首次写稿前选择依据)，逐集固定实际采用的范围和版本。顺写到复盘节点时[对照规划与成稿](references/episodes.md#事件容量与复盘)。定长稿采用前按[短剧复盘](references/episodes.md#短剧复盘)核对逐场预算和实测，未测标明未知。 |
 | [分镜](references/storyboard.md) | 重新检出已采用的单集剧本，缺稿不代写。逐镜试读、逐场对照，核对预览和提交中的场次提示。剧本更新后按需[换版](references/rebind.md)。 |
 | [资产查询与登记](references/assets.md) | 管理方查库，提取和设计只用内置[资产提取](../asset-extraction/SKILL.md)。只提取不补设，交付时按同一份 ZIP 预览逐镜核对选用。 |
 | [接收库外稿](references/intake.md) | 工作流从 `free/` 转入项目时先调用[整理者](../story-organizer/SKILL.md)，再核对选定版本、原文和引用。已确认的分集新稿按[确认稿转换](references/intake.md#确认稿转换)办理。接收不代表采用。 |

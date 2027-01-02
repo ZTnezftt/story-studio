@@ -33,7 +33,7 @@ def check(p, tmp):
     note(p, PLAN, newer, "ep3-changed", 2)
     assert p.call("episode-context", number=1)["plan"]["text"] == "第01集 取钥匙"
     do_save = ["save", tmp/"first", tmp/"draft", "--request-id", "first"]
-    assert "已核 1" in run(p, *do_save)
+    assert "保存已核对 1" in run(p, *do_save)
     assert "已核回执" in run(p, *do_save)
     one = p.call("read", target=FIRST)
     assert one["draftReview"]["changed"] == []
@@ -66,7 +66,7 @@ def check(p, tmp):
     assert "交出钥匙" in context(1, "recheck", "--note", NOTE, "--revise", 1)
     revise = ["save", tmp/"recheck", tmp/"draft", "--request-id", "recheck"]
     run(p, *revise, error="--revise")
-    assert "已核 1 v2" in run(p, *revise, "--revise", 1)
+    assert "保存已核对 1 v2" in run(p, *revise, "--revise", 1)
     assert "已核回执" in run(p, *revise, "--revise", 1)
     assert p.call("read", target=FIRST, version=1)["hash"] == one["hash"]
     assert p.call("handoff")["draftProgress"]["review"] == []

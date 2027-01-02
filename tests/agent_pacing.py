@@ -139,7 +139,9 @@ def verify(root):
                 assert window["at"]==proof["commit"] and window["spokenChars"]==sizes[:10]
                 assert window["meanChars"]==180 and not window["warnings"]
                 assert "均值180" in run(p,*args)
-                assert "均值180" in run(p,"read","--number",10,"--short-drama")
+                summary = run(p,"read","--number",10,"--short-drama")
+                assert "均值180.0字，范围0–200字" in summary and "已存试读 1/10" in summary
+                assert "范围未标1" in summary and "逐集发声（字） "+"、".join(map(str,sizes[:10])) in summary
             else:
                 assert "paceWindow" not in proof
         assert "均值222" in run(p,"read","--number",11,"--review-from",11)
@@ -168,9 +170,77 @@ def verify(root):
         dump(ep,episode(1,320))
         run(p,"save",ctx,ep,"--revise",1,"--request-id","longer")
         assert "均值192" in run(p,"read","--number",10,"--short-drama")
+        observed = window.pop("episodes")
+        expected = [dict(number=i, spokenChars=size, subtitleChars=0) for i, size in enumerate(sizes[:10], 1)]
+        expected[1]["trialMs"] = 70250
+        assert observed == expected
         assert workflow.draft_window(p.request,10,window["at"],preset)==window
         partial = workflow.draft_window(p.request,10,window["at"]-1,preset)
         assert partial["missing"]==[10] and "meanChars" not in partial
+
+
+def stage_review(root):
+    """Use stored drafts, never a transient read override or an unselected episode."""
+    p = Project(root / "stage")
+    p.call("init", title="跨集复盘")
+    with p.lock("agent/manager"):
+        note(p, CFG, '{"集数":4}', "cfg")
+        note(p, PLAN, "第1集 返程\n第2集 回忆\n第3集 车票\n第4集 出发", "plan")
+        for i in (1, 2, 3):
+            ctx, src = root / f"c-stage{i}", root / f"stage{i}"
+            ep = episode(i, i)
+            flags = []
+            if i == 1:
+                flags = ["--trial-ms", 9000, "--trial-scope", "speech"]
+            if i == 2:
+                # Second scene is the busiest. Ignore punctuation, whitespace, emoji and sound.
+                ep["scenes"][0]["blocks"].append(dict(key="early", kind="subtitle", text="车票"))
+                ep["scenes"].append(dict(key="late", blocks=[
+                    dict(key="sub1", kind="subtitle", text="A 17：北站！🌧️"),
+                    dict(key="sub2", kind="subtitle", text="明早"),
+                    dict(key="voice", kind="narration", text="到站啦。", speaker="甲"),
+                    dict(key="noise", kind="sound", text="车铃")]))
+                flags = ["--scene-ms", "late", 17000, "--trial-ms", 44000, "--trial-scope", "performance"]
+            if i == 3:
+                ep["scenes"][0]["blocks"].append(dict(key="end", kind="subtitle", text="终点"))
+                flags = ["--review-from", 1]
+            run(p, "context", i, "--out", ctx)
+            dump(src, ep)
+            save = ["save", ctx, src, "--request-id", f"stage{i}", *flags]
+            view = run(p, *save)
+            assert view.startswith(f"保存已核对 {i} ") and ("逐集发声" in view) == (i == 3)
+        window = json.loads(run(p, *save, "--format", "json"))["paceWindow"]
+        peak = dict(scene=2, subtitleChars=7, longestBlockChars=5, spokenChars=3, budgetMs=17000)
+        assert window["episodes"][1] == dict(number=2, spokenChars=5, subtitleChars=9, peakScene=peak,
+                                             trialMs=44000, trialScope="performance")
+        assert "budgetMs" not in window["episodes"][2]["peakScene"]
+        assert "已存试读 2/3（纯发声1，完整排演1，范围未标0）" in view
+        assert "第2集共9字，第2场7字（单块最长5字，同场发声3字，场次预算17000毫秒）" in view
+        start = p.call("brief")["through"]
+        assert "逐集发声" not in run(p, "read", "--number", 3)
+        read = run(p, "read", "--number", 3, "--review-from", 2, "--scene-ms", "s3", 9000,
+                   "--trial-ms", 10000, "--trial-scope", "speech")
+        assert "均值4.0字，范围3–5字" in read and "逐集发声（字） 5、3" in read
+        assert "已存试读 1/2（纯发声0，完整排演1" in read and "场次预算未填" in read
+        assert "第3集共2字" in read and "车票" not in read
+        base = ["assemble", "--title", "复盘", "--record", "workspace/对照.md", "--episodes", "3,2"]
+        run(p, *base, "--out", root/"stage-plain")
+        selected = run(p, *base, "--short-drama", "--out", root/"stage-checked")
+        assert "成稿位置 第1至2集" in selected and "逐集发声（字） 3、5" in selected
+        assert "第2集共9字" in selected and "已存试读 1/2" in selected
+        assert (root/"stage-plain").read_bytes() == (root/"stage-checked").read_bytes()
+        tail = run(p, "assemble", "--first", 2, "--count", 2, "--tail-from", 3, "--title", "复盘",
+                   "--record", "workspace/尾段.md", "--out", root/"stage-tail")
+        assert "第2集共9字" not in tail and "第3集共2字" in tail and "已存试读 0/1" in tail
+        assert p.call("brief")["through"] == start
+
+        # A revision drops stale trial and scene data while leaving the old receipt intact.
+        run(p, "context", 2, "--revise", 1, "--out", root/"stage-revise")
+        dump(src, episode(2, 6))
+        run(p, "save", root/"stage-revise", src, "--revise", 1, "--request-id", "changed")
+        now = run(p, "read", "--number", 3, "--review-from", 2)
+        assert "逐集发声（字） 6、3" in now and "已存试读 0/2" in now and "第2集共9字" not in now
+        assert "17000" not in now and "44000" not in now and p.call("check")["verified"]
 
 
 def scene_budgets(root):
@@ -324,6 +394,7 @@ if __name__=="__main__":
     boundaries()
     with TemporaryDirectory() as folder:
         verify(Path(folder))
+        stage_review(Path(folder))
         trial_handoff(Path(folder))
         scene_budgets(Path(folder))
     print("Neutral speech counts, ten drafts, actual ending, silent action and history OK")

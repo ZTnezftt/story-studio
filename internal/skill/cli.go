@@ -77,6 +77,12 @@ func Run(args []string, out io.Writer) (err error) {
 			for _, sub := range []string{"context", "save", "read", "assemble"} {
 				fmt.Fprintln(out, "studio --skill episode DIR", sub, episodeForms[sub])
 				fmt.Fprintln(out, "  --"+strings.Join(strings.Fields(episodeOptionsByCommand[sub]), " --"))
+				if sub == "save" {
+					fmt.Fprintln(out, "  保存已核对仅确认写入和回读。加 --review-from M 复盘第 M 集至本集，区间固定在本次保存号。")
+				}
+				if sub == "read" {
+					fmt.Fprintln(out, "  --number N --review-from M 只读对照第 M 至 N 集发声、字幕场次和已存试读。--short-drama 默认从第 1 集起。")
+				}
 				if sub == "context" {
 					fmt.Fprintln(out, "  --note-section workspace/人物.md 沈栀/基础设定  采用标题节（含子节），同一笔记可重复选不同节。重名时补上级标题。")
 					fmt.Fprintln(out, "  同一路径的 --note、--note-lines、--note-section 和只读 --reference 互斥。修订时重新指定选区。")

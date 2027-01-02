@@ -85,7 +85,7 @@ def cases(p, tmp):
     run(p, "save", tmp/"damaged", draft, "--request-id", "one", error="依据或选区变化")
     # Fault injection at the Store boundary lives in TestDraftProof.
     assert p.request("brief")["commit"] == before
-    assert "已核 1" in run(p, *save)
+    assert "保存已核对 1" in run(p, *save)
     assert p.request("brief")["commit"] == before+1
     restored = run(p, *save, "--out", proof)
     assert "已核回执" in restored and p.request("brief")["commit"] == before+1

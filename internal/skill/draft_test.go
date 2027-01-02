@@ -103,3 +103,75 @@ func TestContextLimits(t *testing.T) {
 		t.Fatal("incorrect note excerpt")
 	}
 }
+
+func TestDraftPacePages(t *testing.T) {
+	// Deliberately reverse the rows, paginate, and cross the 100-id boundary.
+	var calls int
+	var omit, invalid int
+	m := manager{func(op string, r M) (M, error) {
+		if op != "find" || r["at"] != 501 {
+			t.Fatalf("unexpected read: %s %v", op, r)
+		}
+		calls++
+		ids := texts(object(object(r, "where"), "id")["in"])
+		page := M{}
+		if len(ids) == 100 {
+			if r["cursor"] == nil {
+				ids = ids[50:]
+				page["next"] = "more"
+			} else {
+				ids = ids[:50]
+			}
+		}
+		var items []M
+		for i := len(ids) - 1; i >= 0; i-- {
+			id := ids[i]
+			if id == draftPath(omit) {
+				continue
+			}
+			line := "走。"
+			if id == draftPath(104) {
+				line = "快走！"
+			}
+			text := fmt.Sprintf(`{"episode":{"scenes":[{"blocks":[{"kind":"dialogue","text":%q},{"kind":"subtitle","text":"站台"}]},{"blocks":[{"kind":"subtitle","text":"北门"}]}]}}`, line)
+			if id == draftPath(invalid) {
+				text = "{}"
+			}
+			items = append(items, M{"id": id, "text": text})
+		}
+		page["items"] = items
+		return M{"ok": true, "data": page}, nil
+	}}
+	omit, invalid = 1, 2 // outside the requested interval
+	w := m.window(4, 104, 501)
+	summary := windowSummary(w)
+	got := w["episodes"].([]episodePace)
+	if calls != 3 || len(got) != 101 || got[0].Number != 4 || got[100].SpokenChars != 2 ||
+		!strings.Contains(summary, "最低第4集，最高第104集") ||
+		!strings.Contains(summary, "列出8/101集") || strings.Count(summary, "第1场2字") != 8 ||
+		!strings.Contains(summary, "第11集共4字") || strings.Contains(summary, "第12集共") {
+		t.Fatal(summary)
+	}
+	omit, invalid = 52, 103
+	w = m.window(4, 104, 501)
+	summary = windowSummary(w)
+	if !strings.Contains(summary, "无法核实第52、103集") || has(w, "episodes") || has(w, "meanChars") || strings.Contains(summary, "已存试读") {
+		t.Fatal(summary)
+	}
+}
+
+func TestDraftPaceChangedText(t *testing.T) {
+	ep := M{"scenes": []M{{"key": "room", "blocks": []M{{"kind": "subtitle", "text": "本站"}}}}}
+	hash := trialFingerprint(ep)
+	plan := M{"trial": M{"episodeHash": hash, "trialMs": 60000}, "budget": M{"episodeHash": hash, "sceneMs": M{"room": 4200}}}
+	body := M{"episode": ep, "planning": plan}
+	row, ok := paceInDraft(1, encode(body))
+	if !ok || row.TrialMs != 60000 || row.Peak.BudgetMs != 4200 {
+		t.Fatal(row)
+	}
+	ep["title"] = "新标题"
+	row, ok = paceInDraft(1, encode(body))
+	if !ok || row.TrialMs != 0 || row.Peak.BudgetMs != 0 || row.SubtitleChars != 2 {
+		t.Fatal(row)
+	}
+}

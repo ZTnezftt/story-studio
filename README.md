@@ -138,7 +138,7 @@ bin/studio "$P" asset audit --summary
 
 | 写作顺序 | 如何使用 |
 |---|---|
-| [按集顺写](.agents/skills/story-workflow/workflows/default/WORKFLOW.md) | 先核对已知要求和计划，一集写完回读再写下一集 |
+| [按集顺写](.agents/skills/story-workflow/workflows/default/WORKFLOW.md) | 逐集回读，切换时间线、转入连续扩写、主要事件结束或连写五集时做阶段复盘 |
 | [先写结局](.agents/skills/story-workflow/workflows/ending-first/WORKFLOW.md) | 点名 `ending-first`，例如先写第三集，补齐第一、二集后再回看末集 |
 | [先写戏，再定集](.agents/skills/story-workflow/workflows/free-first/WORKFLOW.md) | 点名 `free-first`，独立子 Agent 在 `free/` 写完自然稿并估算容量，再看规格、分集、改稿和复核。确认后如需入库，先整理再接收 |
 

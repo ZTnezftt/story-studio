@@ -212,7 +212,7 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 
 新草稿交回前，指定 `number` 与 `draftKeys` 查短名冲突。`keyConflicts` 给出已保存的集号和冲突键。`previousEpisode` 只用于续写第 2 集及以后，选择已采用的前一集 ID，核实位置、整集检出和父稿。`draftProgress.continuations` 单列接续位置，`firstMissing` 仍按内部路径计算。上集结尾显示 `blockCount`，修订时用 `bin/studio --skill episode DIR` 对读前后版本。只更新自动前情版本不会逐集传递待核。
 
-小说直引按[选区](manual/sources.md#按原文选区核对)的全部段落登记对象。选区外变化不阻断，同时保留原检出与各集旧依据。内部说明的 `noteLines` 指定采用哪几行，`scopes` 指定用到本集哪些部分。另有显式整篇引用的同一份笔记仍按完整版本复核。创作配置仅排除顶层 `创作工具`、`交稿日期`、`交付日期`、`导出说明` 和 `交稿说明`，影响创作的委托要求保留在 `用户要求` 等创作字段中。
+小说直引按[选区](manual/sources.md#按原文选区核对)的全部段落登记对象。选区外变化不阻断，同时保留原检出与各集旧依据。内部草稿的 `noteLines` 按路径指定固定行，`noteSections` 按路径列出采用的 Markdown 标题节，两者对同一笔记互斥。`scopes` 指定该笔记用到本集哪些部分。另有显式整篇引用的同一份笔记仍按完整版本复核。创作配置仅排除顶层 `创作工具`、`交稿日期`、`交付日期`、`导出说明` 和 `交稿说明`，影响创作的委托要求保留在 `用户要求` 等创作字段中。
 
 `change-summary` 传 `requestIds` 时按现状核对，保留工作区和操作者过滤，只能证明已存改动。`shot-context` 的 `outline` 用于按画面和声音定位，回看原依据与新旧镜的完整对照时省略它。详见[核验流程](manual/shot-context.md#按请求号核对改稿)。
 
@@ -224,4 +224,8 @@ HTTP 仍使用本地服务的 Bearer 口令。每个前端编辑会话独立请�
 bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20,"offset":0}'
 ```
 
-单传 memory 查内部方案、规划、前稿或设定的使用范围，不与 target、number、planLines 等单集参数混用。按 nextOffset 翻页并复核 at。items 分列当前草稿和采用集。version 是引用版本，currentVersion 是记忆现版。lines 表示采用的笔记行，keys 限定集、场或块，未指定则适用整集。needsReview 只检查所查依据，编号规划按相关段及约束复核。boards 给出绑定到该集的分镜，需再按实际剧本版本核对。该入口限本机双区查询，未向 HTTP 和交付包开放内部记忆。
+单传 memory 查内部方案、规划、前稿或设定的使用范围，不与 target、number、planLines 等单集参数混用。按 nextOffset 翻页并复核 at。items 分列当前草稿和采用集。version 是引用版本，currentVersion 是记忆现版。lines 表示采用的笔记行，sections 列出标题路径，keys 限定集、场或块，未指定则适用整集。needsReview 只检查所查依据，编号规划按相关段及约束复核。boards 给出绑定到该集的分镜，需再按实际剧本版本核对。该入口限本机双区查询，未向 HTTP 和交付包开放内部记忆。
+
+本机 `episode context` 可多次传 `--note-section workspace/人物.md "沈栀/基础设定"`，每次选不同节。按唯一标题或逐级路径后缀选取，含子节。保存时再次取各节和引用关系做摘要比对，并以核实后的文件版本及哈希提交。草稿保存选择与版本。复核时对原版和现版分别定位，忽略节外插行、同级调序、CRLF 与 LF 的差异和节末空行。原始选择无法还原时标为 `untracked`。现版缺失、重名、选区内容或引用关系变化均需复核。另有整篇引用时看 `creativeBasis.wholeInputs` 或反查行的 `wholeInput`。未同步的文件仍待核。
+
+已保存的普通笔记换版时，`draftReview.noteChanges` 和 `creativeBasis.noteChanges` 按路径列出变化，反查行用 `change`。对照 `fromVersion`、`toVersion` 和 `kind`。仅在原文后新增行是 `appendedOnly`，修改或删除已有内容是 `modifiedExisting`，相同正文是 `unchangedText`。局部采用时 `selectionChanged` 表示选区正文是否变化，`changedSections` 列出有变化或无法定位的节。`refsChanged` 单列引用关系变化。分类仅帮助判断，不解除整篇采用的复核要求。

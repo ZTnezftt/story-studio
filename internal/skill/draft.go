@@ -15,7 +15,7 @@ func scopes(ep M, notes []string, citations [][2]string) M {
 	out := M{}
 	for _, pair := range citations {
 		key, path := pair[0], pair[1]
-		check(slices.Contains(notes, path), "请先用 --note 加载采用的记忆 "+path)
+		check(slices.Contains(notes, path), "请先用 --note、--note-lines 或 --note-section 加载采用的记忆 "+path)
 		check(keys[key], fmt.Sprintf("第 %s 集没有短名 %s", ep["key"], key))
 		list := texts(out[path])
 		if !slices.Contains(list, key) {
@@ -106,8 +106,10 @@ func bindInputs(req, body, card M, o episodeOptions) {
 	if has(req, "sourceKeys") {
 		planning["sourceIds"] = card["sourceIds"]
 	}
-	if len(obj(spec["noteLines"])) > 0 {
-		planning["noteLines"] = spec["noteLines"]
+	for _, key := range []string{"noteLines", "noteSections"} {
+		if len(obj(spec[key])) > 0 {
+			planning[key] = spec[key]
+		}
 	}
 	if len(texts(spec["notes"])) > 0 {
 		planning["notes"] = spec["notes"]

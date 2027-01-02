@@ -245,22 +245,23 @@ type draftTrial struct {
 }
 
 type draftPlanning struct {
-	NoPlan      bool
-	NoPrevious  bool
-	TargetMS    int `json:"targetMs,omitempty"`
-	Trial       *draftTrial
-	Budget      *draftBudget
-	Previous    *checkoutBasis
-	SourceIDs   map[string]string
-	WholeInputs []string
-	Config      string
-	NoteLines   map[string][]int
-	Plan        string
-	Version     int
-	Lines       []int
-	Inputs      map[string]int
-	Notes       []string
-	Scopes      map[string][]string
+	NoPlan       bool
+	NoPrevious   bool
+	TargetMS     int `json:"targetMs,omitempty"`
+	Trial        *draftTrial
+	Budget       *draftBudget
+	Previous     *checkoutBasis
+	SourceIDs    map[string]string
+	WholeInputs  []string
+	Config       string
+	NoteLines    map[string][]int
+	NoteSections map[string][]string
+	Plan         string
+	Version      int
+	Lines        []int
+	Inputs       map[string]int
+	Notes        []string
+	Scopes       map[string][]string
 }
 
 type planningPaths struct {
@@ -422,15 +423,6 @@ func selectedLines(text string, bounds []int) (string, bool) {
 	return strings.Join(lines[bounds[0]-1:bounds[1]], "\n"), true
 }
 
-func sameNoteLines(before, after *Object, lines []int) bool {
-	if before == nil || after == nil || !slices.Equal(before.Refs, after.Refs) {
-		return false
-	}
-	a, ok := selectedLines(str(before.Fields, "text"), lines)
-	b, valid := selectedLines(str(after.Fields, "text"), lines)
-	return ok && valid && a == b
-}
-
 func draftPath(number int) string {
 	return fmt.Sprintf("workspace/drafts/剧本/%02d.json", number)
 }
@@ -590,6 +582,23 @@ func (s *session) draftReview(o *Object, n int) M {
 			return M{"untracked": true}
 		}
 	}
+	originalSections := make(map[string][]string, len(p.NoteSections))
+	for path, names := range p.NoteSections {
+		_, byLine := p.NoteLines[path]
+		if byLine || !isWorkspaceNote(path) || !slices.Contains(p.Notes, path) || p.Inputs[path] < 1 {
+			return M{"untracked": true}
+		}
+		original := s.find(path, o.Commit, p.Inputs[path])
+		if original == nil {
+			return M{"untracked": true}
+		}
+		sections, err := SelectNoteSections(str(original.Fields, "text"), names)
+		if err != nil {
+			return M{"untracked": true}
+		}
+		originalSections[path] = sections
+	}
+	noteChanges := M{}
 	for path, version := range p.Inputs {
 		if !strings.HasPrefix(path, "workspace/") || !notePath(path) || version < 1 || path == o.ID {
 			return M{"untracked": true}
@@ -597,18 +606,24 @@ func (s *session) draftReview(o *Object, n int) M {
 		if s.dirty(path) || s.revision(path, o.Commit, version) == nil {
 			changed = append(changed, path)
 		} else if len(s.log.versions[path]) != version {
-			if slices.Contains(p.WholeInputs, path) {
+			before, after := s.find(path, o.Commit, version), s.find(path, s.at, 0)
+			if after == nil {
 				changed = append(changed, path)
 				continue
 			}
-			before, after := s.find(path, o.Commit, version), s.find(path, s.at, 0)
-			if path == p.Config && !slices.Contains(p.Notes, path) && draftNumber(path) == 0 && creativeConfig(before) == creativeConfig(after) {
+			whole := slices.Contains(p.WholeInputs, path)
+			if whole || slices.Contains(p.Notes, path) {
+				change, needsReview := noteChange(before, after, p.NoteLines[path], p.NoteSections[path], originalSections[path], whole)
+				noteChanges[path] = change
+				if needsReview {
+					changed = append(changed, path)
+				}
 				continue
 			}
-			if lines, ok := p.NoteLines[path]; ok && sameNoteLines(before, after, lines) {
+			if path == p.Config && draftNumber(path) == 0 && creativeConfig(before) == creativeConfig(after) {
 				continue
 			}
-			if n > 1 && draftNumber(path) == n-1 && !slices.Contains(p.Notes, path) {
+			if n > 1 && draftNumber(path) == n-1 {
 				previous := ""
 				if n > 2 {
 					previous = draftPath(n - 2)
@@ -622,6 +637,9 @@ func (s *session) draftReview(o *Object, n int) M {
 	}
 	slices.Sort(changed)
 	out := M{"plan": p.Plan, "config": p.Config, "version": p.Version, "changed": changed, "needsReview": len(changed) > 0}
+	if len(noteChanges) != 0 {
+		out["noteChanges"] = noteChanges
+	}
 	if preambleChanged {
 		out["preambleChanged"] = true
 	}
@@ -776,6 +794,15 @@ func (s *session) creativeBasis(draft *Object) M {
 	basis := M{"draft": draft.ID, "draftVersion": draft.Version, "number": n,
 		"inputs": p.Inputs, "notes": p.Notes, "config": p.Config, "previous": p.Previous,
 		"noteLines": p.NoteLines, "scopes": p.Scopes, "changed": review["changed"], "needsReview": review["needsReview"]}
+	if len(p.NoteSections) != 0 {
+		basis["noteSections"] = p.NoteSections
+	}
+	if len(p.WholeInputs) != 0 {
+		basis["wholeInputs"] = p.WholeInputs
+	}
+	if changes, ok := review["noteChanges"]; ok {
+		basis["noteChanges"] = changes
+	}
 	if p.NoPlan {
 		basis["noPlan"] = true
 	} else {
@@ -890,6 +917,15 @@ func (s *session) memoryUses(path string, offset, limit int) M {
 			"version": v, "needsReview": slices.Contains(changed, path)}
 		if lines := p.NoteLines[path]; len(lines) > 0 {
 			row["lines"] = lines
+		}
+		if sections := p.NoteSections[path]; len(sections) != 0 {
+			row["sections"] = sections
+		}
+		if slices.Contains(p.WholeInputs, path) {
+			row["wholeInput"] = true
+		}
+		if changes, ok := review["noteChanges"].(M); ok && changes[path] != nil {
+			row["change"] = changes[path]
 		}
 		if keys := p.Scopes[path]; len(keys) != 0 {
 			row["keys"] = keys

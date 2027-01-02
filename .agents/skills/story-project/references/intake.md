@@ -81,7 +81,7 @@ bin/studio --skill episode "$P" read --number 1 --sources
 bin/studio --skill episode "$P" assemble --count 1 --title 交钥匙 --record workspace/交钥匙汇总-1.md --out "$T/汇总.json"
 ```
 
-`--note` 及 `--note-lines` 登记采用的版本和行，`--cite` 绑定具体场或块。`--reference` 只供阅读。选入笔记直接引用的内部 Markdown 会参与核验，更深层或 JSON 依据需要驱动复核时显式选入。不要把整个索引、进度或未采用方案当作单集输入。context 会显示私有内容与配置，只给外部编剧另行获准的简报和选区。
+`--note`、[`--note-section`](episodes.md#按标题节采用笔记) 和 `--note-lines` 分别采用整篇、Markdown 标题节和连续行，均登记所用版本，`--cite` 绑定具体场或块。`--reference` 只供阅读。选入笔记直接引用的内部 Markdown 会参与核验，更深层或 JSON 依据需要驱动复核时显式选入。不要把整个索引、进度或未采用方案当作单集输入。context 会显示私有内容与配置，只给外部编剧另行获准的简报和选区。
 
 核对汇总文件和覆盖范围后，样例获准创建一部新剧本。已有正文修订按[剧本交接](screenplay.md)保留对象身份。受保护的正文或需要先审的改动交候选。单纯整稿导入的随稿记录能追溯所列材料，不能补造逐集草稿历史。
 

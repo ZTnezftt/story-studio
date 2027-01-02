@@ -25,10 +25,36 @@
 ```
 
 - 行首用“第01集”或“第一集”，标题文字前留空格或加冒号等分隔符，可加 Markdown 标题或列表符。“第2集的钥匙”按正文读。取到下一个集标题前。首个编号前的总纲仅提示 `preambleLines` 行号，变动看 `draftProgress.preambleChanged`。核对后将要贯穿全剧的内容记成 `@约束 * 内容`。`@约束 3,6` 只在第 3、6 集带出，`3-6` 表示连续四集，`*` 每集都带出。写明事实、出处、范围，计划或推测要标清。约束可写在任意行。范围支持中英文逗号和分隔符旁的空白。看 `constraintIssues` 定位错误，适用范围不明时先澄清。过长的适用约束按 `constraintLines` 从相同版本的规划完整回读。
-- 采用的方案或人物设定用 `--note workspace/人物.md`，可重复。只采用连续几行时改用 `--note-lines workspace/人物.md 2 4`，含首末行。修订时重新指定行号。`save --cite` 限定用在稿件的哪一处，二者可以同时用。只供阅读用 `--reference workspace/备选.md`，这份材料不因本次阅读进入提交依赖。笔记里的路径不会自动打开。自动带出的相关笔记、手改、候选每类只列前八项，笔记最多摘 120 字。按提示补查，不要把样本数当总数。无编号的自由规划才需按已核对的 `--plan-lines 首行 末行` 截取，省略会读取整份。编号缺失、重复或传了错行时先核对规划。
+- 先按[工作区约定](workspace.md#首次写稿前选择依据)区分依据与参考。持续增补的人物表优先[按标题节采用](#按标题节采用笔记)。整篇任一处更新都需复核时用 `--note workspace/规则.md`，可重复。无标题的连续几行用 `--note-lines workspace/人物.md 2 4`，含首末行。前文插行会改变这些行的内容，修订时重新定位。`save --cite` 限定用在稿件的哪一处，二者可以同时用。只供阅读用 `--reference workspace/备选.md`，这份材料不因本次阅读进入提交依赖。笔记里的路径不会自动打开。自动带出的相关笔记、手改、候选每类只列前八项，笔记最多摘 120 字。按提示补查，不要把样本数当总数。无编号的自由规划才需按已核对的 `--plan-lines 首行 末行` 截取，省略会读取整份。编号缺失、重复或传了错行时先核对规划。
 - 原著用全书从 1 开始的段序或章序。查锚点可用 `search` 的 `kind=paragraph`、`root=原著ID` 和原检出 `at`，看 `location.paragraphNumber`。`--paragraphs 1-3,7` 允许不连续取材，整章用 `--chapters`。
 
-`context --config workspace/本季.json --plan workspace/本季.md` 可选择其他配置与规划。单集优先沿用本集保存的依据。项目接手先核对 `handoff.config`，没有规划的草稿也能记住配置。多套配置时按 `planningChoices` 指定 `--config`，同一配置有多份规划时按需指定 `--plan`。后补规划可沿用原配置，旧稿的实际依据不变。配置顶层的 `创作工具`、`交稿日期`、`交付日期`、`导出说明`、`交稿说明` 专供工具选择和交付安排，变更仍可追溯。创作要求写在 `用户要求` 等创作字段中，这些改动需要重核。自由规划只核所选行，笔记只核明确采用的行，引用关系和待同步文件仍须检查。
+`context --config workspace/本季.json --plan workspace/本季.md` 可选择其他配置与规划。单集优先沿用本集保存的依据。项目接手先核对 `handoff.config`，没有规划的草稿也能记住配置。多套配置时按 `planningChoices` 指定 `--config`，同一配置有多份规划时按需指定 `--plan`。后补规划可沿用原配置，旧稿的实际依据不变。配置顶层的 `创作工具`、`交稿日期`、`交付日期`、`导出说明`、`交稿说明` 专供工具选择和交付安排，变更仍可追溯。创作要求写在 `用户要求` 等创作字段中，这些改动需要重核。自由规划只核所选行，局部笔记核对所选标题节或固定行，引用关系和待同步文件仍须检查。
+
+## 按标题节采用笔记
+
+例如 `workspace/人物.md` 中分别记录了两人的基础设定和后续剧情。
+
+```md
+# 人物
+## 沈栀
+### 基础设定
+开篇不知道项链的归属。
+### 后续进展
+第 20 集收到信。
+## 陆媛
+### 基础设定
+替人保管项链。
+```
+
+```sh
+bin/studio --skill episode "$P" context 1 \
+  --note-section workspace/人物.md "沈栀/基础设定" \
+  --note-section workspace/人物.md "陆媛" --out "$T/人物选区.json"
+```
+
+- 仅用于 `workspace/` 的 `.md`。认行首一至六个 `#` 后接空格或制表符的标题，忽略反引号或波浪号围栏内的示例标题。用原始标题文字，省略开头的井号。唯一标题可直接写。重名时用 `/` 从上级到子级逐层补足，直到唯一。标题本身避免使用 `/`。找不到、仍重名或重复选同一节时先核对原文。
+- 选区含标题及子节，到下一个同级或更高标题之前。可对同一篇重复指定不同标题节，不能与该路径的 `--note`、`--note-lines`、`--reference` 混用。`--cite` 限定这一份笔记的所有选区在稿件里用到哪里。
+- 前文插行、同级节调序或新增其他人物，只要所选标题路径仍唯一且选区内容未变，就不引发复核。选区内追加、标题消失或重名要重核。选区比对统一换行符，忽略节末空行。笔记自身的引用关系变化或待同步手改仍须核对。若其他输入另有指向同一文件的整篇引用，仍按完整版本复核。
 
 ## 事件容量与复盘
 
@@ -61,10 +87,10 @@ bin/studio --skill episode "$P" assemble --count 60 --title "$TITLE" --record wo
 
 ## 连续新稿
 
-所有剧本共用同一条命令。默认加载配置、本集规划、跨集约束和上集结尾。以下例子假定人物设定已经保存。无需其他记忆时省略 `--note`。仅参考的内容后来决定采用时，重新取本集上下文，将该路径放到 `--note`。
+所有剧本共用同一条命令。默认加载配置、本集规划、跨集约束和上集结尾。以下例子沿用上面的人物表。无需其他记忆时省略 `--note`。仅参考的内容后来决定采用时，重新取本集上下文，明确选择要采用的范围。
 
 ```sh
-bin/studio --skill episode "$P" context 1 --note workspace/人物.md --out "$T/c01.json"
+bin/studio --skill episode "$P" context 1 --note-section workspace/人物.md "沈栀/基础设定" --out "$T/c01.json"
 ```
 
 接续已采用的剧本可用 `context 2 --previous-episode 上集ID --out "$T/c2.json"`。先核对采用的版本和在原剧本中的集序。工具固定该集完整检出并检查上级和全部内容，后续修订默认沿用该对象，无需补造第一集草稿。`handoff` 的 `draftProgress.continuations` 列出这类接续。`firstMissing` 只统计草稿路径，不能据此重复补写已采用集。
@@ -93,10 +119,10 @@ bin/studio --skill episode "$P" context 2 --seen "$T/v01.json" --out "$T/c02.jso
 
 先看 `handoff` 的 `draftProgress`。`firstMissing` 是按路径找到的第一个缺号，`review` 列需要重核的草稿，截断时按集查 `episode-context`。若一集的 `from` 超出选区，先区分短名不存在和未选。只补读有权查阅的缺段，核实引用文字，按原范围和确认新增的段落重取 context。保留旧卡和原草稿，避免用全书跳过检查。
 
-复盘草稿用 `read --number 1 --keys` 看版本、原笔记路径、选区和每块的来源。加 `--sources` 对照原本的段落摘录，按首次引用列出，最多 100 段、每段 160 字。标明 stale、pending 或 truncated 时回到原检出核查。段号合法仍可能指错原文。确认要修订或核实依据后沿用原文时，context 与 save 同时指明原草稿版本。仍用原笔记就带 `--note` 或 `--note-lines`，明确放弃某份原笔记才用 `--drop-note 路径`。核对旧稿、手改和新依据后再写，保留历史。已采用稿另用 `read --target 单集ID` 和原检出修订。
+复盘草稿用 `read --number 1 --keys` 看版本、原笔记路径、选区和每块的来源。加 `--sources` 对照原本的段落摘录，按首次引用列出，最多 100 段、每段 160 字。标明 stale、pending 或 truncated 时回到原检出核查。段号合法仍可能指错原文。确认要修订或核实依据后沿用原文时，context 与 save 同时指明原草稿版本。仍用原笔记时重传所需的每个 `--note-section`、行号或整篇选择。同路径从整篇改选标题节无需 `--drop-note`。明确放弃某份原笔记才用 `--drop-note 路径`，改用新路径时另带新选择。核对旧稿、手改和新依据后再写，保留历史。已采用稿另用 `read --target 单集ID` 和原检出修订。
 
 ```sh
-bin/studio --skill episode "$P" context 1 --revise 1 --note workspace/人物.md --out "$T/c01-v2.json"
+bin/studio --skill episode "$P" context 1 --revise 1 --note-section workspace/人物.md "沈栀/基础设定" --out "$T/c01-v2.json"
 bin/studio --skill episode "$P" save "$T/c01-v2.json" "$T/01-v2.json" --revise 1 --request-id draft-01-v2 --out "$T/v01-v2.json"
 ```
 
@@ -119,6 +145,8 @@ bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20}'
 ```
 
 回读展示当时的规划和采用记忆的版本、范围及节选。反查按 `nextOffset` 传回 `offset` 翻页，核对每页保存号一致。分开看草稿和已采用稿，`needsReview` 表示对应依据需要复核。关联分镜仅供定位，逐镜核对后再决定是否修订。
+
+`read --sources` 按当时版本回读每个选区。看 `creativeBasis.noteSections` 和反查行的 `sections` 确认标题路径。文件换版时，看 `noteChanges` 或反查行的 `change` 区分末尾追加、修改已有内容、正文相同，并核对 `changedSections` 和 `refsChanged`。末尾追加也可能推翻旧设定。整篇采用时仍需判断影响，确认沿用原文也按版本修订后再汇总。
 
 ## 汇总与采用
 

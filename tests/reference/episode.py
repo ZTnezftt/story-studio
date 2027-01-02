@@ -41,8 +41,9 @@ def bind_inputs(req, card):
         planning["previous"] = spec["previousBasis"]
     if req.get("sourceKeys"):
         planning["sourceIds"] = card["sourceIds"]
-    if spec.get("noteLines"):
-        planning["noteLines"] = spec["noteLines"]
+    for key in ("noteLines", "noteSections"):
+        if spec.get(key):
+            planning[key] = spec[key]
     if spec["notes"]:
         planning["notes"] = spec["notes"]
     if not card["numbered"] and spec["lines"]:

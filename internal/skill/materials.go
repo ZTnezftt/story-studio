@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"story.studio/headless/internal/studio"
 )
 
 type bookInput struct {
@@ -106,6 +108,17 @@ func noteSelection(data M, limits any) string {
 	check(nonempty(selected), label+" 所选行为空")
 	return selected
 }
+
+// Keep each selected section separate in the guard. Joining the display
+// strings first would lose the boundary between two selections.
+func noteSections(data M, selectors any) []string {
+	parts, err := studio.SelectNoteSections(noteText(data), texts(selectors))
+	if err != nil {
+		check(false, str(object(data, "object"), "id")+" "+err.Error())
+	}
+	return parts
+}
+
 func withoutConstraints(text string) string {
 	lines := strings.Split(text, "\n")
 	return strings.Join(slices.DeleteFunc(lines, func(s string) bool { return strings.HasPrefix(strings.TrimSpace(s), "@约束") }), "\n")
@@ -113,10 +126,11 @@ func withoutConstraints(text string) string {
 
 type materials struct {
 	ctx, notes, prev, marks, card M
+	sections                      map[string][]string
 }
 
 // Recompute all guards from the Store both before and after a save. Only
-// selected note lines may survive changes elsewhere in that same note.
+// selected note lines or sections may survive changes elsewhere in that same note.
 func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	spec = maps.Clone(spec)
 	n := num(spec["number"])
@@ -149,6 +163,10 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	check(spec["config"] != spec["plan"], "配置与规划须分开")
 	for path := range lines {
 		check(slices.Contains(notes, path), "笔记行号与输入不符")
+	}
+	sections := obj(spec["noteSections"])
+	for path := range sections {
+		check(slices.Contains(notes, path) && strings.HasSuffix(path, ".md") && !has(lines, path), "笔记标题节与输入不符")
 	}
 	pins := map[string]M{}
 	order := []string{}
@@ -208,6 +226,7 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 		check(nonempty(str(row, "text")), path+" 所选内容为空")
 	}
 	materialNotes, ranges, hashes := M{}, M{}, M{}
+	parts := make(map[string][]string, len(sections))
 	pending := map[string]bool{}
 	if len(notes) > 0 && num(ctx["pendingCount"]) > 0 {
 		for _, file := range rows(m.data("status", M{}), "files") {
@@ -219,9 +238,16 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 		check(strings.HasPrefix(path, "workspace/") && !pending[path], "请核对内部笔记 "+path)
 		data := material(path)
 		materialNotes[path] = data
-		if has(lines, path) {
+		if has(lines, path) || has(sections, path) {
 			refs := optionalRows(object(data, "object"), "refs")
-			ranges[path] = []any{noteSelection(data, lines[path]), append([]M{}, refs...)}
+			var selection any
+			if has(sections, path) {
+				parts[path] = noteSections(data, sections[path])
+				selection = parts[path]
+			} else {
+				selection = noteSelection(data, lines[path])
+			}
+			ranges[path] = []any{selection, append([]M{}, refs...)}
 		} else {
 			hashes[path] = data["hash"]
 		}
@@ -251,7 +277,7 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	guards := []M{}
 	for _, path := range order {
 		guards = append(guards, pins[path])
-		if cited[path] || path != spec["config"] && path != spec["plan"] && !has(lines, path) {
+		if cited[path] || path != spec["config"] && path != spec["plan"] && !has(ranges, path) {
 			stable[path] = pins[path]
 		}
 	}
@@ -274,5 +300,5 @@ func (m manager) inputs(book bookInput, spec M, keys []string) materials {
 	if book.ids != nil {
 		card["sourceIds"] = book.ids
 	}
-	return materials{ctx, materialNotes, prev, marks, card}
+	return materials{ctx: ctx, notes: materialNotes, prev: prev, marks: marks, card: card, sections: parts}
 }

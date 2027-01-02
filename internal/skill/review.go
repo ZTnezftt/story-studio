@@ -6,6 +6,39 @@ import (
 	"strings"
 )
 
+func noteChangeHints(basis M) []string {
+	changes := obj(basis["noteChanges"])
+	var hints []string
+	for _, path := range texts(basis["changed"]) {
+		change := obj(changes[path])
+		if change == nil {
+			continue
+		}
+		label := "修改或删除了已有内容"
+		switch change["kind"] {
+		case "appendedOnly":
+			label = "仅末尾追加了正文，请核对新增设定"
+		case "unchangedText":
+			label = "正文相同，版本已变化"
+		}
+		if names := texts(change["changedSections"]); len(names) > 0 {
+			label += "，待核标题节 " + strings.Join(names, "、")
+		} else if change["selectionChanged"] == false {
+			label += "，选区正文未变"
+		} else if change["selectionChanged"] == true {
+			label += "，选区正文已变"
+		}
+		if change["refsChanged"] == true {
+			label += "，引用关系已变"
+		}
+		if change["wholeInput"] == true {
+			label += "，另有整篇引用"
+		}
+		hints = append(hints, fmt.Sprintf("%s v%v → v%v %s", path, change["fromVersion"], change["toVersion"], label))
+	}
+	return hints
+}
+
 func timingSummary(stats M) string {
 	var parts []string
 	if has(stats, "voicedShots") {
@@ -169,6 +202,7 @@ func (m manager) review(o episodeOptions) string {
 		lines = append(lines, "原选区 "+encode(body["selection"]))
 	}
 	basis := obj(cur["creativeBasis"])
+	lines = append(lines, noteChangeHints(basis)...)
 	explicit, recorded := o.target > 0, o.trial == 0
 	lines = append(lines, o.restore(ep, basis["targetMs"], obj(basis["draftTrial"]), obj(basis["draftBudget"]))...)
 	if recorded && o.trial > 0 {
@@ -235,6 +269,13 @@ func (m manager) review(o episodeOptions) string {
 				v = basis["planVersion"]
 			}
 			data := m.data("read", M{"target": path, "version": v})
+			if names := obj(basis["noteSections"])[path]; names != nil {
+				titles := texts(names)
+				for i, part := range noteSections(data, names) {
+					lines = append(lines, fmt.Sprintf("%s v%v 标题节 %s\n%s", path, v, titles[i], noteExcerpt(part)))
+				}
+				continue
+			}
 			text := noteSelection(data, obj(basis["noteLines"])[path])
 			if path == basis["plan"] {
 				all := strings.Split(text, "\n")
@@ -245,10 +286,7 @@ func (m manager) review(o episodeOptions) string {
 					text += "\n" + all[j]
 				}
 			}
-			if chars := []rune(text); len(chars) > 240 {
-				text = string(chars[:240]) + "…（节选）"
-			}
-			lines = append(lines, fmt.Sprintf("%s v%v %s", path, v, text))
+			lines = append(lines, fmt.Sprintf("%s v%v %s", path, v, noteExcerpt(text)))
 		}
 		if len(paths) > 20 {
 			lines = append(lines, fmt.Sprintf("已列 20/%d 份创作依据，余项按路径和版本回读", len(paths)))
@@ -271,4 +309,11 @@ func (m manager) review(o episodeOptions) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+func noteExcerpt(text string) string {
+	if chars := []rune(text); len(chars) > 240 {
+		return string(chars[:240]) + "…（节选）"
+	}
+	return text
 }

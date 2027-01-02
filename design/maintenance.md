@@ -129,14 +129,16 @@ catalog 列剧本子集、按 kind 列 episode 或 storyboard 时默认 100 行�
 
 定长稿核对目标、分场预算、试读范围、漏填、改稿失效、采用后换版及公开交付边界。
 
+按路径反查标题节时核对草稿、采用集和分镜。对照 draftReview、creativeBasis 的 noteChanges 与 memory 的 change。重名、删除、改名和子节修改需待核，同级调序不误报。整篇追加仅提示原因，仍须复核。
+
 三集联查 read、handoff 和汇总。上集仅更新自动关联的前集版本时不继续传播待核。改场景或其他输入仍要提示，历史草稿不改写。
 
 改事件、候选、笔记或分镜归属时核对双区增量、外改提示、截断、规划选区、取材和单集待办。保留分页边界，在读完后才前移进度。逐集脚本和紧凑输出共同消费这些回执。`recentBoardHint` 仅按连续动作建议范围，应以 `change-summary` 核实前一笔、恢复边界和区间内逐次保存。 按集号截取规划，只展开本集约束。按明确的目标集数检查尾部缺口，区分规划与实际保存。本机 episode-context 用 memory 和 offset 分页反查草稿、采用集和绑定分镜。creativeBasis 从同次汇总的 outputs、uses 还原各集创作依据。核对版本、范围、隐私与规划局部变化。草稿保存依据用于接手和影响检查，区分无关改动与待复核的草稿。 单独的 Markdown 分幕标题紧接下一集时不计入前集。验证保留正文、约束和已写稿依据。
 
 - read `brief` `handoff` `changes` `episode-context`
-- 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/skill/choose.go` `internal/skill/materials.go` `internal/studio/query.go` `internal/skill/episode.go` `internal/studio/planning.go` `internal/skill/timing.go`
+- 实现 `internal/studio/brief.go` `internal/studio/episode_context.go` `internal/skill/choose.go` `internal/skill/materials.go` `internal/studio/query.go` `internal/skill/episode.go` `internal/studio/planning.go` `internal/skill/timing.go` `internal/studio/note_sections.go` `internal/studio/note_review.go`
 - 说明 `.agents/skills/story-project/references/cli.md` `.agents/skills/story-project/references/episodes.md` `design/headless/manual/query.md` `design/headless/project-skill.md` `design/headless/management.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/consistency.py`
+- 验证 `internal/studio/agent_test.go` `internal/studio/handoff_search_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/planning.py` `internal/studio/agent_workflow_test.go` `tests/original_episodes.py` `tests/agent_pacing.py` `tests/consistency.py` `tests/note_sections.py` `internal/studio/note_sections_test.go`
 
 ### 分镜对照和批量引用
 
@@ -223,11 +225,11 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 ### 受管工作区与创作保存
 
-用顺写项目验证内置编剧将未分集的试稿直接交回 WS，随创作保存人物和伏笔，换人后再定集、采用、重新检出拆镜、登记资产。不要预制自由区或接收包。工作区允许按需新增路径与显式引用，核对同批版本、只读参考、私有记录和公开边界。仅凭备份改人物笔记，确认原依据仍可读，反查受影响的集、块和分镜。受管入口和独立交付分别核对。
+首次绑定前区分讨论、设定、时序事实和成稿对照。核对只读参考、跨集约束、按节采用与整篇间接引用的实际范围。用顺写项目验证内置编剧将未分集的试稿直接交回 WS，随创作保存人物和伏笔，换人后再定集、采用、重新检出拆镜、登记资产。不要预制自由区或接收包。工作区允许按需新增路径与显式引用，核对同批版本、只读参考、私有记录和公开边界。仅凭备份改人物笔记，确认原依据仍可读，反查受影响的集、块和分镜。受管入口和独立交付分别核对。
 
 - 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-project/references/workspace.md` `.agents/skills/novel-to-screenplay/SKILL.md` `.agents/skills/screenplay-to-storyboard/SKILL.md` `.agents/skills/asset-extraction/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/studio/references.go` `internal/studio/planning.go`
 - 说明 `AGENTS.md` `README.md` `design/headless/manual/creation.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/screenplay.md` `.agents/skills/story-project/references/storyboard.md` `.agents/skills/story-project/references/assets.md`
-- 验证 `tests/tracked_workspace.py` `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/creative.py` `tests/asset_extraction.py` `tests/creative_intake.py`
+- 验证 `tests/tracked_workspace.py` `tests/standalone_skills.py` `tests/custom_workflows.py` `tests/creative.py` `tests/asset_extraction.py` `tests/creative_intake.py` `tests/note_sections.py`
 
 ### 库外整理与纯文本接收
 
@@ -261,13 +263,13 @@ speechSummary 逐稿核对单镜多人、匿名发声、非 BMP 字符、无声�
 
 变更工作流须核对管理 Skill 入口、默认顺写、先写结局和先写戏再定集、授权和选人、选择笔记与断点恢复。检查 --list 不自动选择，--no-plan 和 --no-previous 只省略对应输入，--episodes 按指定顺序汇总。用同源临时项目验证采用后依据仍可追溯，工作流记录不混入交稿。free-first 第 6 版核对新作确认前不建库，旧项目不静默换版。确认后核对整理、私有接收、正文转换与采用分别完成，断开自由区后能按库内版本接手、拆镜和追查依据。用接收完成、尚未转换的备份验证按确认稿逐集转换、汇总与采用，无需补写规划。核对正文、时长、分集取材、引用反查、改稿影响和中断续接。
 
-匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 优先沿用本集依据，采用稿按汇总时的草稿版本定位。handoff.config 和 choose 按全项目草稿识别唯一配置，含无规划草稿。核对先写结局、后补规划、同配置多规划仍能选人、多配置截断时拒绝自动选择和写入。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用记忆，--note-lines 限定来源行，--reference 只读参考，save --cite 细化作用范围。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
+匹配作品、保存并回读配置、导入素材、规划选区、逐集检出与交稿、回读复盘和中断恢复相互依赖。检查管理方工具、近期变化和完整回执，核对时长、重试、写锁释放和下一位接手者的可见范围。 逐集 context 优先沿用本集依据，采用稿按汇总时的草稿版本定位。handoff.config 和 choose 按全项目草稿识别唯一配置，含无规划草稿。核对先写结局、后补规划、同配置多规划仍能选人、多配置截断时拒绝自动选择和写入。核对中文标题、正文边界、总纲提示、范围分隔、超长约束回读和仅改交稿安排。--note 采用整篇，--note-lines 限定来源行，--note-section 可重复选同篇不同节，--reference 只读参考，save --cite 细化作用范围。核对围栏、同名路径、同篇互斥、检出后移位、失效拒存、回执重放、按版本回读、另有整篇引用和汇总阻断。核对未引用的素材不锁定、直引不越界、修订保留旧稿和内部依据不进入交付。核对新短名回显、跨集重名、按已采用稿续写、实际改动对照、独立指定起始集、分别检出后直引汇总和重试。回放六集及六十集，测试早期决定、恢复、重排规划、明确修订、原笔记遗失和汇总过期。外部复测状态单列。 管理方按需评估事件容量，成稿对照独立维护。逐集正常保存比对预览和本次回执，结果遗失才查询原回执。studio --skill episode DIR save 默认展示正文，--format json 输出与 --out 相同的复用凭据。保留按保存号及现行稿回读。
 
 定长短剧用 --target-ms 与 --trial-ms 核对实际试读差额。目标随本集草稿独立保存，修订沿用，明确 --clear-target 撤销。读数按正文摘要复用。检查 targetMs、reviewHint、两向差额、无试读和取消后重放。检查 `creativeBasis.draftTrial`、续集不因纯计时变更待核、改词后不套旧读数、ZIP 不带计时记录。--review-from 在指定保存号读取选定区间的 notesJSON，--tail-from 使用实际成稿集号。测试缺稿、修订后重查、静默戏、目标换算和交付字节不受影响。TestMaintenanceProjectOptions 核查项目脚本选项的操作指引和回归引用。
 
-- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go`
-- 说明 `README.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md`
-- 验证 `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go`
+- 实现 `.agents/skills/story-project/SKILL.md` `.agents/skills/story-workflow/SKILL.md` `internal/skill/materials.go` `internal/skill/context.go` `internal/skill/draft.go` `internal/skill/assemble.go` `internal/skill/review.go` `internal/skill/episode.go` `internal/skill/timing.go` `internal/skill/prepare.go` `internal/studio/planning.go` `internal/skill/rebind.go` `internal/outfile/path.go` `internal/studio/note_sections.go` `internal/studio/note_review.go`
+- 说明 `README.md` `design/headless/project-skill.md` `.agents/skills/story-project/references/workflows.md` `.agents/skills/story-project/references/creative.md` `.agents/skills/story-project/references/episodes.md` `.agents/skills/story-project/references/operations.md` `.agents/skills/story-project/references/cli.md` `design/headless/continuous-creation.md` `MEMO.md` `AGENTS.md` `design/headless/manual/creation.md` `design/headless/agent-workflow-checklist.md` `.agents/skills/story-project/references/workspace.md` `.agents/skills/story-project/references/intake.md` `design/headless/management.md`
+- 验证 `tests/custom_workflows.py` `tests/skill_adapter.py` `tests/reference/__init__.py` `tests/reference/episode.py` `tests/reference/episode_timing.py` `tests/reference/prepare.py` `internal/skill/cli_test.go` `internal/skill/draft_test.go` `tests/agent_workflow.py` `tests/agent_workflow_edges.py` `tests/agent_scale.py` `tests/agent_io.py` `tests/planning.py` `tests/review_trial.py` `tests/original_episodes.py` `tests/agent_receipts.py` `tests/agent_pacing.py` `tests/agent_session.py` `tests/creative.py` `cmd/studio/maintenance_test.go` `tests/note_sections.py` `internal/studio/note_sections_test.go`
 
 ### 编剧、导演与交稿转换
 
@@ -440,12 +442,12 @@ asset compare 单卡与 --all 均可接 --selection-file，选稿 audit 同时�
 
 ### 工作稿、影响和证据
 
-区分可达关系、直接取材变化和文本命中。检查引用边去重、分集定位、旧证据、未确认目标、缺失诊断和不完整结果。变更引用或对象层级时联查交接和换版。 分集统计按集 ID 和镜头分别计数，页级统计和草稿样本必须计入 DocDB 字节预算。草稿复核在当前内部区单列，不改变引用变化总数。
+区分可达关系、直接取材变化和文本命中。检查引用边去重、分集定位、旧证据、未确认目标、缺失诊断和不完整结果。变更引用或对象层级时联查交接和换版。 分集统计按集 ID 和镜头分别计数，页级统计和草稿样本必须计入 DocDB 字节预算。草稿复核在当前内部区单列，不改变引用变化总数。对照按节采用的待核集数与 memory 分页结果。
 
 - read `live` `graph` `impact` `evidence`
 - 实现 `internal/studio/snapshot.go` `internal/studio/impact_episode.go` `internal/studio/noterefs.go` `internal/studio/planning.go`
 - 说明 `design/headless/storage.md` `design/headless/manual/sources.md` `design/headless/management.md` `design/headless/manual/query.md`
-- 验证 `internal/studio/docdb_test.go` `internal/studio/impact_episode_test.go` `internal/studio/noterefs_test.go` `tests/asset_extraction.py` `tests/agent_io.py` `tests/planning.py`
+- 验证 `internal/studio/docdb_test.go` `internal/studio/impact_episode_test.go` `internal/studio/noterefs_test.go` `tests/asset_extraction.py` `tests/agent_io.py` `tests/planning.py` `tests/note_sections.py`
 
 ### 项目快照与审查
 

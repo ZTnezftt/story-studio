@@ -150,7 +150,7 @@ var episodeForms = map[string]string{
 }
 
 var episodeOptionsByCommand = map[string]string{
-	"context":  "chapters paragraphs no-plan no-previous previous-episode plan-lines config plan note-lines note reference drop-note after seen out revise",
+	"context":  "chapters paragraphs no-plan no-previous previous-episode plan-lines config plan note-lines note-section note reference drop-note after seen out revise",
 	"save":     "revise request-id format out keys with-lock cite clear-target short-drama target-ms review-from trial-ms trial-scope scene-ms",
 	"read":     "number target keys sources board short-drama target-ms shot-trial-ms review-from trial-ms trial-scope scene-ms",
 	"assemble": "first count episodes title record out short-drama target-ms tail-from",
@@ -159,7 +159,8 @@ var episodeOptionsByCommand = map[string]string{
 func parseEpisode(args []string) episodeOptions {
 	o := episodeOptions{project: args[0], command: args[1]}
 	spec := M{"basis": nil, "chapters": nil, "paragraphs": nil, "config": nil, "plan": nil, "lines": nil, "after": 0, "previousEpisode": nil, "revise": nil}
-	notes, drops, sections := []string{}, []string{}, []string{}
+	notes, drops, scoped := []string{}, []string{}, []string{}
+	sections := map[string][]string{}
 	ranges := M{}
 	allowed := strings.Fields(episodeOptionsByCommand[o.command])
 	check(len(allowed) > 0, "请指定 context、save、read 或 assemble")
@@ -207,9 +208,17 @@ func parseEpisode(args []string) episodeOptions {
 			drops = append(drops, field())
 		case "note-lines":
 			path := field()
-			check(!has(ranges, path), "同一笔记请选择整份或一段连续行")
+			check(!has(ranges, path) && sections[path] == nil, "同一笔记只能选择整份、一段连续行或标题节中的一种")
 			ranges[path] = []int{number(), number()}
-			sections = append(sections, path)
+			scoped = append(scoped, path)
+		case "note-section":
+			path, name := field(), field()
+			check(strings.HasSuffix(path, ".md"), "--note-section 仅用于 workspace/ 下的 Markdown 笔记")
+			check(!has(ranges, path), "同一笔记不能同时选择行和标题节")
+			if sections[path] == nil {
+				scoped = append(scoped, path)
+			}
+			sections[path] = append(sections[path], name)
 		case "reference":
 			path := field()
 			if !slices.Contains(o.reading, path) {
@@ -288,10 +297,13 @@ func parseEpisode(args []string) episodeOptions {
 		o.number = positive(files[len(files)-1], "集号")
 		check(spec["noPlan"] != true || spec["plan"] == nil && spec["lines"] == nil, "--no-plan 与 --plan、--plan-lines 互斥")
 		check(spec["noPrevious"] != true || spec["previousEpisode"] == nil && o.seen == "", "--no-previous 与 --previous-episode、--seen 互斥")
-		for _, path := range sections {
-			check(!slices.Contains(notes, path), "同一笔记请选择整份或一段连续行")
+		for _, path := range scoped {
+			check(!slices.Contains(notes, path), "同一笔记不能同时选择整份和局部")
 		}
-		spec["number"], spec["notes"], spec["noteLines"], spec["dropNotes"] = o.number, append(notes, sections...), ranges, drops
+		if len(sections) > 0 {
+			spec["noteSections"] = sections
+		}
+		spec["number"], spec["notes"], spec["noteLines"], spec["dropNotes"] = o.number, append(notes, scoped...), ranges, drops
 		o.spec = spec
 	case "read":
 		check(len(files) == 0 && (o.targetID != "") != (o.number != 0), "请选 --number 或 --target")

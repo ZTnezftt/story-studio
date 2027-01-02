@@ -121,7 +121,7 @@ func alerts(ctx, explicit M) []string {
 				clipped = clipped || row["truncated"] == true
 			}
 			if clipped {
-				out = append(out, "相关笔记有摘录，请核对原文，内部笔记可用 --note 路径")
+				out = append(out, "相关笔记有摘录，请核对原文，只读用 --reference，采用时选 --note-section、--note-lines 或 --note")
 			}
 		}
 		out = append(out, fmt.Sprintf("%s %d/%d %s", k, len(sample), total, encode(sample)))
@@ -210,7 +210,7 @@ func (m manager) context(o episodeOptions) (string, M) {
 			check(!slices.Contains(notes, path) && slices.Contains(original, path), "--drop-note 只用于本次不再采用的原稿笔记")
 		}
 		for _, path := range original {
-			check(slices.Contains(notes, path) || slices.Contains(dropped, path), "原稿笔记未核对，请用 --note 继续跟踪，确认不再使用时显式 --drop-note "+path)
+			check(slices.Contains(notes, path) || slices.Contains(dropped, path), "原稿笔记未核对，请用 --note、--note-lines 或 --note-section 继续跟踪，确认不再使用时显式 --drop-note "+path)
 		}
 		card["baseHash"] = data["hash"]
 	} else {
@@ -241,12 +241,19 @@ func (m manager) context(o episodeOptions) (string, M) {
 		lines = append(lines, m.previousDiff(old, n, prev)...)
 	}
 	for _, path := range o.reading {
-		check(strings.HasPrefix(path, "workspace/") && !has(in.notes, path), "只读参考须为未列入 --note 的内部笔记")
+		check(strings.HasPrefix(path, "workspace/") && !has(in.notes, path), "只读参考须为未被本集采用的内部笔记")
 		data := m.note(path, ctx["at"])
 		lines = append(lines, fmt.Sprintf("仅参考 %s v%v %s", path, object(data, "object")["version"], noteText(data)))
 	}
 	for _, path := range notes {
 		data := object(in.notes, path)
+		if names := obj(spec["noteSections"])[path]; names != nil {
+			titles := texts(names)
+			for i, part := range in.sections[path] {
+				lines = append(lines, fmt.Sprintf("采用 %s v%v 标题节 %s\n%s", path, object(data, "object")["version"], titles[i], part))
+			}
+			continue
+		}
 		limits := obj(spec["noteLines"])[path]
 		if limits == nil && obj(known["notes"])[path] == data["hash"] {
 			continue
@@ -257,10 +264,19 @@ func (m manager) context(o episodeOptions) (string, M) {
 		}
 		lines = append(lines, fmt.Sprintf("采用 %s v%v%s %s", path, object(data, "object")["version"], scope, noteSelection(data, limits)))
 	}
+	for _, path := range texts(card["wholeInputs"]) {
+		if in.sections[path] != nil || has(obj(spec["noteLines"]), path) || slices.Contains(o.reading, path) {
+			lines = append(lines, path+" 另有整篇引用，复核仍按完整版本")
+		}
+	}
 	if spec["noPlan"] != true && known != nil && known["plan"] != marks["plan"] {
 		lines = append(lines, "规划已更新，请复核本集内容和跨集约束")
 	}
 	if o.revise > 0 {
+		lines = append(lines, noteChangeHints(review)...)
+		if has(old, "noteSections") && !eq(old["noteSections"], spec["noteSections"]) {
+			lines = append(lines, "原稿标题节 "+encode(old["noteSections"])+"，请核对本次选区变化")
+		}
 		if spec["noPlan"] == true && has(old, "plan") {
 			lines = append(lines, fmt.Sprintf("本次不再自动跟踪原规划 %s v%v，请核对原约束", old["plan"], old["version"]))
 		}

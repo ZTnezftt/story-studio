@@ -43,9 +43,9 @@ bin/studio "$P" episode-context '{"memory":"workspace/人物.md","limit":20}'
 bin/studio "$P" episode-context '{"number":1}'
 ```
 
-本机按笔记路径反查。结果按草稿和通过逐集汇总采用的剧集分别列出。`version` 是采用时的笔记版本，`needsReview` 针对这份笔记。未限定 `keys` 时按整集核对。`boards` 列出绑定该集的分镜，是否要改还需逐镜判断。翻页将 `nextOffset` 传回 `offset`，核对各页 `at` 一致。
+本机按笔记路径反查。结果按草稿和通过逐集汇总采用的剧集分别列出。`version` 是采用时的笔记版本，`needsReview` 针对这份笔记。`sections` 和 `lines` 分别列出采用的标题节或行号。未限定 `keys` 时按整集核对。`boards` 列出绑定该集的分镜，是否要改还需逐镜判断。翻页将 `nextOffset` 传回 `offset`，核对各页 `at` 一致。
 
-按集号查草稿或用 `target` 查已采用集时，查看 `current.creativeBasis` 中的规划、记忆版本和范围。此处的 `needsReview` 汇总本集各项创作依据的变化。只有明确直引的小说段落才出现在取材列表中。
+按集号查草稿或用 `target` 查已采用集时，查看 `current.creativeBasis` 中的规划、记忆版本和范围。此处的 `needsReview` 汇总本集各项创作依据的变化。笔记换版时看 `creativeBasis.noteChanges` 或反查行的 `change`，核对末尾追加、正文改动和涉及的标题节。`selectionChanged: false` 只代表选区正文未变，另有整篇引用或引用关系变化仍可能待核。见[依据与复核](../management.md)。只有明确直引的小说段落才出现在取材列表中。
 
 ## 哪些镜头超过 3 秒？全稿多长？
 

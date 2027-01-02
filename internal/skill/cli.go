@@ -77,6 +77,10 @@ func Run(args []string, out io.Writer) (err error) {
 			for _, sub := range []string{"context", "save", "read", "assemble"} {
 				fmt.Fprintln(out, "studio --skill episode DIR", sub, episodeForms[sub])
 				fmt.Fprintln(out, "  --"+strings.Join(strings.Fields(episodeOptionsByCommand[sub]), " --"))
+				if sub == "context" {
+					fmt.Fprintln(out, "  --note-section workspace/人物.md 沈栀/基础设定  采用标题节（含子节），同一笔记可重复选不同节。重名时补上级标题。")
+					fmt.Fprintln(out, "  同一路径的 --note、--note-lines、--note-section 和只读 --reference 互斥。修订时重新指定选区。")
+				}
 			}
 		}
 		return err

@@ -1,6 +1,6 @@
 ---
 id: qw-t7xh
-status: open
+status: awaiting_qa
 contract_rev: 2
 owner: DEV/Codex
 deps: []
@@ -29,6 +29,15 @@ tags: [workflow, creation, skill]
 - [ ] 独立验收：定向复测＋真正无上下文长流程，仍保留 Muse 免费版独立盲测（自主发现与创作行为）。报告实际模型、素材是否被人为固定、首次失败、干预成本和必要证据；不得由强模型成功或异常样本本身不满足目标直接关闭/定性。正确决策仍失败才归因产品机制，必要时另建工单。
 
 ## 当前研发交测（r2）
+
+- DEV/Codex · r2 · discuss · 基线 `e17f661c23d89fa76aba4d54cf03ee82d7e32293`，已合入并回读远端 dev `aca477df9b22292e50fadffd8e71dbe3f72910d9`，树 `e7da1c8d911ab7a97400c4f5d5bc7da1a0ca8faf`。本轮补充剧本阶段的跨集审核与试读反馈，保留原 r2 验收及上轮交测。
+- 即使管理方正确选择了区间，旧摘要也只列发声均值，仍需逐集查找屏幕文字集中在哪一场、哪些集有有效试读。默认顺写第 3 版在连续扩写、切换时间线、主要事件结束或连续写满五集时复盘。区间摘要列出逐集发声、字幕集中场次、该场预算和已存试读覆盖，区分纯发声、完整排演与范围未标。读数缺失保持未知，不增设保存门槛。
+- 对照上轮 [规划预算意见](../attachments/verify-c50/report.md)，本轮未新增规划阶段的超量拆集提示。已知预算与目标的差额仍按原有剧本复核流程处理。合成十集均分配 60 秒预算，试读覆盖 0/10，其中一场预算 17 秒、字幕 60 字、同场发声 40 字。可定位需复核的场次，尚不能据此推出实际超时或必须拆集。请 QA 单独复核该取舍，保留上轮未决项。
+- macOS arm64，Go 1.27.5。合入树通过 `go test -count=1 ./...`、`go vet ./...`。复用同一实现的 `python3 -B tests/regress.py agent_pacing agent_workflow_edges planning agent_receipts original_episodes creative agent_session note_sections agent_workflow` 和 `python3 -B tests/regress.py standalone_skills custom_workflows distribution_package skill_adapter`。13 个专项通过，覆盖临时试读隔离、改稿后旧记录失效、选稿重排、交付字节一致及旧流程恢复。开发线的 `design/development/episode-review-analysis.md` 有合成对照及复跑方法。
+- 建议按 r2 在新临时项目分别检查合理静默、过密、过短、受保护稿及修订换版。核对时长缺口首次被发现的位置和后续处置。字幕列表按每集单场最高字数取前八集，可能遗漏时间短的场次。研发仅作定向演练与工程验证，未实测配音、实拍或进行 Muse 免费版独立盲测。自主创作、实际片长与分镜质量留待 QA 独立复测。
+
+### 上轮研发交测原文（r2 · c50bcc4）
+
 - DEV/Codex · r2 · fix · 开工基线 `788cb6672d483e1252f4869300c4bcd92a19f935` · 已核实远端 dev `c50bcc44b3cc8564340d93568071ebef2c914ca8`，树 `9f570a03eef5c7a64c3e1e90325b973c118b4f9b`。
 - 操作者逐场给出合理计划后，先前工具仍无法核对漏场、合计或超额，纯发声与完整表演共用一个读数。现在逐集保存、回读、汇总可用 `--scene-ms` 校验场次预算，`--trial-scope` 标明实测范围。剧本承担容量与节奏审核，换版前先在授权范围内处理剧本。镜长分配问题局部修订，受保护内容和片长约束冲突交由管理方裁决。保留双向提醒，不用固定语速或机械门槛替代拍摄判断。
 - [操作路径、合成对照与限制](../attachments/qw-t7xh/dev-c50bcc4.md)。`tests/agent_pacing.py` 等通过。目标 60 秒、纯发声 42 秒、场次预算 45 + 20 秒，回读超额 5 秒。缺场只报小计，正文修改后旧试读、旧预算失效。高密度合成稿修订采用后，分镜计划 107.9 → 60 秒，原分镜历史读数 107.9 秒，另一集仍为 74.8 秒。制作表与选稿回读一致，交付不带私有计划。合成输入不证明原词可在 60 秒演完。
@@ -138,3 +147,8 @@ dev 8c4986e移除估读后：6/8集超60秒（95.5/64.5/59.5/43.5/83/80.5/81/79�
 ## Notes 追加（QA · 2026-12-31 c50bcc4验证）
 规划预算工具不校验超量，靠集纲自觉。非阻塞（60集靠预算自觉达标），后续优化：超量提示拆集。保持open。
 证据 attachments/verify-c50/report.md
+
+## 历史（续记）
+
+- 2027-01-02T17:38:17Z | DEV | r2 | open → in_progress | DEV/Codex 合入后补记认领。已核对原负责人及空依赖，基线 `e17f661c23d89fa76aba4d54cf03ee82d7e32293`。上轮原文及 QA 关于规划超量的意见保留，原状态见 `qa@ad5f1b78409a6158532e6b16d158708ef5980881`。
+- 2027-01-02T17:38:17Z | DEV | r2 | in_progress → awaiting_qa | discuss，交测 dev `aca477df9b22292e50fadffd8e71dbe3f72910d9` 的阶段复盘和多集试读反馈。规划超量拆集提示仍待讨论，原验收条件和独立盲测要求不变。
